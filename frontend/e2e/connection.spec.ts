@@ -16,7 +16,8 @@ test(scenario('connection', 'Manual disconnect'), async ({ operator }) => {
   await expect(operator.badge).toHaveText('OFFLINE');
   await expect(operator.text('connectBtn')).toBeEnabled();
   await expect(operator.text('disconnectBtn')).toBeDisabled();
-  await expect(operator.text('chartConnectionLost')).toBeVisible();
+  await expect(operator.connectionBanner).toContainText('Press Connect');
+  await expect(operator.connectionBanner).toContainText(/Last reading \d/);
 
   // It stays that way
   await operator.page.waitForTimeout(4000);
@@ -28,7 +29,31 @@ test(scenario('connection', 'Manual reconnect after disconnect'), async ({ opera
   await operator.text('disconnectBtn').click();
   await operator.text('connectBtn').click();
   await operator.expectLive();
-  await expect(operator.text('chartConnectionLost')).toBeHidden();
+  await expect(operator.connectionBanner).toBeHidden();
+});
+
+test(scenario('connection', 'Old readings never look live'), async ({ operator, sim }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setFault('Kiln thermocouple failed', true);
+  await expect(operator.faultBanner).toBeVisible();
+  await sim.kill();
+  await expect(operator.connectionBanner).toContainText('Connection lost');
+  await expect(operator.connectionBanner).toContainText('press OFF at the furnace');
+  await expect(operator.faultBanner).toBeHidden();
+  await expect(operator.page.locator('.dashboard-grid')).toHaveCSS('opacity', '0.45');
+  await expect(operator.text('dashKiln')).toHaveText(/^\d/);
+  const controls = operator.page.locator('.controls-section :is(button, input, select):enabled');
+  await expect(controls).toHaveCount(2);
+  for (const id of ['stopBtn', 'disconnectBtn']) await expect(operator.text(id)).toBeEnabled();
+  for (const page of ['profiles', 'logs', 'preferences', 'debug', 'about']) {
+    await operator.go(`#/${page}`);
+    await expect(operator.connectionBanner).toBeVisible();
+  }
+  await sim.start();
+  await operator.expectLive();
+  await expect(operator.connectionBanner).toBeHidden();
+  await expect(operator.faultBanner).toBeVisible();
 });
 
 test(scenario('connection', 'Successful auto-reconnect'), async ({ operator, sim }) => {
@@ -107,4 +132,74 @@ test(scenario('connection', 'Cancel auto-reconnect by clicking Disconnect'), asy
   await operator.page.waitForTimeout(4000);
   await expect(operator.connection).toHaveText('Disconnected');
   await expect(operator.text('connectBtn')).toBeEnabled();
+});
+
+test(scenario('connection', 'Stop pressed while the connection is lost'), async ({ operator, page }) => {
+  let isCut = false;
+  await page.routeWebSocket(/\/ws$/, socket => {
+    if (isCut) { void socket.close(); return; }
+    const server = socket.connectToServer();
+    socket.onMessage(message => { if (!isCut) server.send(message); });
+    server.onMessage(message => { if (!isCut) socket.send(message); });
+  });
+  await operator.open();
+  await operator.run();
+
+  // Nobody knows yet that the connection is dead, so this one is lost on the way
+  isCut = true;
+  await operator.text('stopBtn').click();
+  await expect(operator.commandError).toContainText("hasn't confirmed Stop");
+  await expect(operator.text('stopPending')).toBeVisible({ timeout: 13000 });
+
+  // Changing your mind
+  await operator.button('Cancel Stop').click();
+  await expect(operator.text('stopPending')).toBeHidden();
+  isCut = false;
+  await operator.expectLive();
+  await page.waitForTimeout(1000);
+  await expect(operator.badge).toHaveText('PROFILE: RUNNING');
+
+  // Pressed after Disconnect, it connects by itself
+  await operator.text('disconnectBtn').click();
+  await operator.text('stopBtn').click();
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.text('stopSentBanner')).toContainText('reached the furnace');
+  await operator.button('Dismiss').click();
+  await expect(operator.text('stopSentBanner')).toBeHidden();
+});
+
+test(scenario('connection', 'A Stop lost on the way is sent again'), async ({ operator, page }) => {
+  let isCut = false;
+  await page.routeWebSocket(/\/ws$/, socket => {
+    if (isCut) { void socket.close(); return; }
+    const server = socket.connectToServer();
+    socket.onMessage(message => { if (!isCut) server.send(message); });
+    server.onMessage(message => { if (!isCut) socket.send(message); });
+  });
+  await operator.open();
+  await operator.run();
+  isCut = true;
+  await operator.text('stopBtn').click();
+  await expect(operator.commandError).toContainText("hasn't confirmed Stop");
+  await expect(operator.text('stopPending')).toBeVisible({ timeout: 13000 });
+  isCut = false;
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.text('stopSentBanner')).toBeVisible();
+});
+
+test(scenario('connection', 'Stop is repeated until the furnace confirms it'), async ({ operator, page }) => {
+  let isCut = false;
+  await page.routeWebSocket(/\/ws$/, socket => {
+    const server = socket.connectToServer();
+    socket.onMessage(message => { if (!isCut) server.send(message); });
+  });
+  await operator.open();
+  await operator.run();
+  isCut = true;
+  await operator.text('stopBtn').click();
+  await expect(operator.commandError).toContainText("hasn't confirmed Stop");
+  await expect(operator.badge).toHaveText('PROFILE: RUNNING');
+  isCut = false;
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.commandError).toBeEmpty();
 });

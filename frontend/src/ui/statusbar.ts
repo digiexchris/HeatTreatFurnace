@@ -1,6 +1,6 @@
 // Status bar and UI updates
 
-import { state, isLoadAllowed, setIsLoadAllowed } from '../state.js';
+import { state, isLoadAllowed, setIsLoadAllowed, isOnline, manualDisconnect, stopPressedAt } from '../state.js';
 import { Allowed, formatModeStatus, statusClass } from '../types/state.js';
 import type { FurnaceState } from '../types/state.js';
 import { formatTemp } from '../utils.js';
@@ -56,8 +56,62 @@ export function updateUI() {
   if (dashTime) dashTime.textContent = formatTime(s.curr_time);
   if (dashChange) dashChange.textContent = `${(s.temp_change || 0).toFixed(1)}°C/h`;
 
+  document.body.classList.remove('offline');
+  setHidden('connectionBanner', true);
+  updateFaultBanner(s);
   updateControls(s);
   updateModeSelector(s.mode);
+}
+
+function setText(id: string, text: string) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+function setHidden(id: string, isHidden: boolean) {
+  const el = document.getElementById(id);
+  if (el) el.hidden = isHidden;
+}
+
+function updateFaultBanner(s: FurnaceState) {
+  const isFault = isOnline && s.mode === 1;
+  if (isFault) setText('errorMessage', s.error_message || 'Unknown fault');
+  setHidden('faultBanner', !isFault);
+}
+
+function clockTime(time: Date): string {
+  return time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Stays until dismissed, because the user may have walked away since pressing Stop */
+export function showStopSent(pressedAt: Date) {
+  setText('stopSentMessage', `The Stop you pressed at ${clockTime(pressedAt)} reached the furnace at ${clockTime(new Date())}, when the connection returned.`);
+  setHidden('stopSentBanner', false);
+}
+
+export function dismissStopSent() {
+  setHidden('stopSentBanner', true);
+}
+
+// The last readings stay, greyed, because they're still useful after a power cut
+export function showOffline(lastReading: Date | null) {
+  document.body.classList.add('offline');
+  for (const id of ['statusKiln', 'statusTarget', 'statusEnv', 'statusHeat']) setText(id, 'N/A');
+  const badge = document.getElementById('statusBadge');
+  if (badge) {
+    badge.textContent = 'OFFLINE';
+    badge.className = 'profile-status error';
+  }
+
+  const last = lastReading ? ` Last reading ${clockTime(lastReading)}.` : '';
+  setText('connectionTitle', manualDisconnect ? 'Disconnected' : 'Connection lost');
+  setText('connectionMessage', (manualDisconnect ? 'Press Connect to connect to the furnace.' : 'Reconnecting the web interface.')
+    + `${last}${stopPressedAt ? '' : ' To stop the furnace now, press OFF at the furnace.'}`);
+  setHidden('stopPending', !stopPressedAt);
+  setText('stopPendingWhen', manualDisconnect ? 'when you press Connect' : 'as soon as it reconnects');
+  setHidden('connectionBanner', false);
+  updateFaultBanner(state);
+  updateControls(state);
 }
 
 function formatTime(time: string | null): string {
@@ -72,15 +126,17 @@ function setEnabled(id: string, isEnabled: boolean) {
 
 // The furnace says which commands it accepts, so the rules aren't repeated here
 function updateControls(s: FurnaceState) {
-  const can = (command: number) => (s.allowed_commands & command) !== 0;
+  const can = (command: number) => isOnline && (s.allowed_commands & command) !== 0;
 
   setIsLoadAllowed(can(Allowed.Load));
   applyProfileLoadButtons();
   setEnabled('profileSelect', can(Allowed.Load));
   setEnabled('sidebarLoadBtn', can(Allowed.Load));
   setEnabled('sidebarClearBtn', can(Allowed.Unload));
+  setEnabled('clearFaultBtn', can(Allowed.ClearFault));
   setEnabled('startBtn', can(Allowed.Start));
-  setEnabled('stopBtn', can(Allowed.Stop));
+  // Pressed while offline, it's sent when the connection returns
+  setEnabled('stopBtn', !isOnline || can(Allowed.Stop));
   setEnabled('clampCurrent', can(Allowed.CalibrateCurrent));
   setEnabled('calibrateBtn', can(Allowed.CalibrateCurrent));
   const calibration = document.getElementById('calibrationStatus');
@@ -90,8 +146,10 @@ function updateControls(s: FurnaceState) {
   setEnabled('modeSelect', can(Allowed.ModeOff | Allowed.ModeProfile | Allowed.ModeManual));
   setEnabled('modeSetBtn', can(Allowed.ModeOff | Allowed.ModeProfile | Allowed.ModeManual));
 
-  const hint = document.getElementById('controlHint');
-  if (hint) hint.textContent = getHint(s);
+  document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('#simulatorControls button, #simulatorControls input')
+    .forEach(el => { el.disabled = !isOnline; });
+
+  setText('controlHint', isOnline ? getHint(s) : '');
 }
 
 // What to do next, naming the buttons in the order to press them
@@ -100,7 +158,7 @@ function getHint(s: FurnaceState): string {
   const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
   const step = s.step ? ` at step ${s.step}` : '';
 
-  if (s.mode === 1) return 'Fix the fault shown on the Dashboard, then press Clear Fault.';
+  if (s.mode === 1) return 'Fix the fault shown at the top of the page, then press Clear Fault.';
   if (s.is_restored) {
     const mode = s.mode === 2 ? '' : 'set the mode to Profile and ';
     return `Previous run interrupted${step}. ${capital(`${on}${mode}press Start to resume.`)} `
@@ -140,7 +198,6 @@ export function applyProfileLoadButtons() {
   document.querySelectorAll<HTMLButtonElement>('.profile-load-btn').forEach(btn => {
     btn.disabled = !isLoadAllowed;
     btn.classList.toggle('primary', isLoadAllowed);
-    btn.classList.toggle('running-disabled', !isLoadAllowed);
   });
 }
 

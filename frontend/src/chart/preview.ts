@@ -1,12 +1,14 @@
 // Profile preview charts
 
 import { previewCharts, previewCache, ws } from '../state.js';
-import { getErrorMessage, timeToSeconds, formatPreviewTimeLabel, cssEscape } from '../utils.js';
+import { getErrorMessage, buildCurve, formatPreviewTimeLabel, cssEscape } from '../utils.js';
 import {
   encodeGetProfileRequest,
   sendRequest,
   DecodedProfileContentResponse,
 } from '../flatbuffers.js';
+
+const DEFAULT_START_TEMP = 20;
 
 declare const uPlot: typeof import('../types/uplot');
 
@@ -27,29 +29,7 @@ export function buildProfilePreviewData(content: string): [number[], number[]] |
     const profile = JSON.parse(content);
     const segments = Array.isArray(profile.segments) ? profile.segments : [];
     if (!segments.length) return null;
-    const minutes: number[] = [0];
-    const temps: number[] = [(segments[0].target ?? 0)];
-    let elapsed = 0;
-    let currentTemp = temps[0];
-    for (const segment of segments) {
-      const target = typeof segment.target === 'number' ? segment.target : currentTemp;
-      const rampSeconds = timeToSeconds(segment.ramp_time);
-      if (rampSeconds > 0) {
-        elapsed += rampSeconds;
-        minutes.push(elapsed / 60);
-        temps.push(target);
-      } else if (target !== currentTemp) {
-        minutes.push(elapsed / 60);
-        temps.push(target);
-      }
-      currentTemp = target;
-      const dwellSeconds = timeToSeconds(segment.dwell_time);
-      if (dwellSeconds > 0) {
-        elapsed += dwellSeconds;
-        minutes.push(elapsed / 60);
-        temps.push(target);
-      }
-    }
+    const { minutes, temps } = buildCurve(segments, profile.start_temp ?? DEFAULT_START_TEMP);
     return [minutes, temps];
   } catch {
     return null;
@@ -102,6 +82,7 @@ export async function showProfilePreview(name: string, container?: HTMLElement) 
         },
       ],
       cursor: { show: false },
+      legend: { show: false },
     };
     const existingChart = previewCharts.get(name);
     if (existingChart) {

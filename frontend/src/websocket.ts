@@ -6,13 +6,13 @@ import {
   RECONNECT_INTERVAL_MS, SILENCE_TIMEOUT_MS, resetChartData,
   setProfileCurve, setProfileCurveLocked, state,
   setIsSimulator, setTimeScale, setSimulatedNow, isSimulator, timeScale,
+  setIsOnline, stopPressedAt, setStopPressedAt,
 } from './state.js';
 import type { FurnaceState, FurnaceModeCode, ProfileSubStateCode, ManualSubStateCode, IncomingMessage } from './types/state.js';
-import { encodeSetTimeScaleCommand } from './flatbuffers.js';
+import { encodeSetTimeScaleCommand, encodeStopCommand, sendRequest, RequestTimeout } from './flatbuffers.js';
 import { getErrorMessage } from './utils.js';
 import { log } from './views/debug.js';
-import { updateUI, showCommandError } from './ui/statusbar.js';
-import { Allowed } from './types/state.js';
+import { updateUI, showOffline, showCommandError, showStopSent } from './ui/statusbar.js';
 import { addChartPoint, loadChartHistory } from './chart/dashboard.js';
 import { reloadView } from './router.js';
 import { loadProfileSelect } from './views/profiles.js';
@@ -25,6 +25,7 @@ import {
 } from './flatbuffers.js';
 
 let silenceTimeout: number | null = null;
+let lastReading: Date | null = null;
 
 function clearTimers() {
   if (reconnectTimeout !== null) window.clearTimeout(reconnectTimeout);
@@ -66,6 +67,7 @@ export function connect() {
     restartSilenceTimer(socket);
     setConnected(true);
     log('ack', 'Connected (FlatBuffers mode)');
+    if (stopPressedAt) void deliverStop(true);
     void loadProfileSelect();
     resetChartData();
     void loadChartHistory();
@@ -96,6 +98,46 @@ export function connect() {
   };
 }
 
+// Kept until the furnace confirms it. A dead connection can look alive for 10 seconds, so having sent it isn't enough
+export function sendStop() {
+  setStopPressedAt(new Date());
+  if (manualDisconnect) manualConnect();
+  else if (ws && ws.readyState === WebSocket.OPEN) void deliverStop(false);
+  else setConnected(false);
+}
+
+export function cancelStop() {
+  setStopPressedAt(null);
+  setConnected(false);
+}
+
+const STOP_RETRY_MS = 2000;
+
+async function deliverStop(isLate: boolean) {
+  const socket = ws;
+  const pressedAt = stopPressedAt;
+  if (!socket) return;
+  showCommandError(null);
+  // Repeating Stop is harmless, so keep trying until it's answered, cancelled, or the connection changes
+  while (pressedAt && ws === socket && stopPressedAt === pressedAt) {
+    log('sent', '[FlatBuffers] stop');
+    try {
+      await sendRequest(socket, encodeStopCommand(), STOP_RETRY_MS);
+      showCommandError(null);
+      if (isLate) showStopSent(pressedAt);
+      setStopPressedAt(null);
+    } catch (err) {
+      if (ws !== socket) return;
+      if (err instanceof RequestTimeout) {
+        showCommandError("The furnace hasn't confirmed Stop yet. Trying again. To stop now, press OFF at the furnace.");
+      } else {
+        showCommandError(`Stop failed: ${getErrorMessage(err)}. Press Stop again, or press OFF at the furnace.`);
+        setStopPressedAt(null);
+      }
+    }
+  }
+}
+
 export function disconnect() {
   setManualDisconnect(true);
   clearTimers();
@@ -124,26 +166,18 @@ function setConnected(connected: boolean) {
   if (connectBtn) connectBtn.disabled = !manualDisconnect;
   if (disconnectBtn) disconnectBtn.disabled = manualDisconnect;
 
-  const chartOverlay = document.getElementById('chartConnectionLost');
-  if (chartOverlay) {
-    (chartOverlay as HTMLElement).style.display = connected ? 'none' : 'flex';
-  }
-
   if (!connected) {
-    const statusKiln = document.getElementById('statusKiln');
-    const statusTarget = document.getElementById('statusTarget');
-    const statusEnv = document.getElementById('statusEnv');
-    const statusHeat = document.getElementById('statusHeat');
-    const statusBadge = document.getElementById('statusBadge');
-    if (statusKiln) statusKiln.textContent = 'N/A';
-    if (statusTarget) statusTarget.textContent = 'N/A';
-    if (statusEnv) statusEnv.textContent = 'N/A';
-    if (statusHeat) statusHeat.textContent = 'N/A';
-    if (statusBadge) {
-      statusBadge.textContent = 'OFFLINE';
-      statusBadge.className = 'profile-status error';
-    }
+    setIsOnline(false);
+    showOffline(lastReading);
   }
+}
+
+// Only a reading counts as being online: an open socket alone would make the old ones look live
+function showReading(s: FurnaceState) {
+  setState(s);
+  setIsOnline(true);
+  lastReading = new Date();
+  updateUI();
 }
 
 function handleMessage(msg: IncomingMessage) {
@@ -152,8 +186,7 @@ function handleMessage(msg: IncomingMessage) {
   }
 
   if (msg.type === 'state') {
-    setState(msg.data as FurnaceState);
-    updateUI();
+    showReading(msg.data as FurnaceState);
     if (state.kiln_temp !== undefined && state.set_temp !== undefined) {
       addChartPoint(state.kiln_temp, state.set_temp, state.env_temp, state.case_temp);
     }
@@ -187,22 +220,6 @@ function updateSimulatorUI() {
 export function sendTimeScale(scale: number) {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(encodeSetTimeScaleCommand(scale));
-  }
-}
-
-function updateFaultOverlay(s: FurnaceState) {
-  const overlay = document.getElementById('errorOverlay');
-  const messageEl = document.getElementById('errorMessage');
-  
-  if (!overlay) return;
-  
-  if (s.mode === 1) {
-    if (messageEl) messageEl.textContent = s.error_message || 'Unknown fault';
-    const clearBtn = document.getElementById('clearFaultBtn') as HTMLButtonElement | null;
-    if (clearBtn) clearBtn.disabled = (s.allowed_commands & Allowed.ClearFault) === 0;
-    overlay.style.display = 'flex';
-  } else {
-    overlay.style.display = 'none';
   }
 }
 
@@ -244,9 +261,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         is_restored: s.isRestored,
         restored_kiln_temp: s.restoredKilnTemp,
       };
-      setState(newState);
-      
-      // Update simulator state
+      // Before the rest of the page, which uses the simulated time
       setIsSimulator(s.isSimulator);
       setTimeScale(s.timeScale);
       if (s.isSimulator && s.currTimeMs) {
@@ -254,10 +269,8 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
       } else {
         setSimulatedNow(null);
       }
+      showReading(newState);
       updateSimulatorUI();
-      updateFaultOverlay(newState);
-      
-      updateUI();
       if (newState.kiln_temp !== undefined && newState.set_temp !== undefined) {
         addChartPoint(newState.kiln_temp, newState.set_temp, newState.env_temp, newState.case_temp);
       }

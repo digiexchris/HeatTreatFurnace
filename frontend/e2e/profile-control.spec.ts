@@ -131,7 +131,7 @@ test(scenario('profile-control', 'Switching the furnace off at its OFF button st
   await operator.run();
   await operator.pressOff();
   await expect(operator.badge).toHaveText('PROFILE: STOPPED');
-  await expect(operator.overlay).toBeHidden();
+  await expect(operator.faultBanner).toBeHidden();
   await expect(operator.hint).toContainText('Press ON at the furnace');
 });
 

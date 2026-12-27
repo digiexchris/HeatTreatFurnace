@@ -22,7 +22,7 @@ Feature: Profiles Page
     When I click the "Preview" button for "test-profile.json"
     Then a description row should appear below the profile row
     And a chart row should appear below the description row
-    And the chart should display the temperature profile
+    And the chart should display the temperature profile, starting from the profile's start temperature, or 20°C if it has none
     And the chart X-axis should show time in HH:MM format
     And the chart Y-axis should show temperature in °C
 

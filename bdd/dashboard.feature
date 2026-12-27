@@ -146,19 +146,29 @@ Feature: Dashboard View
     And the profile should NOT remain at the old start time
 
   @dashboard @fault
-  Scenario: Fault overlay shows what went wrong
+  Scenario: Fault banner shows what went wrong
     Given a profile is running
     When the kiln thermocouple fails
     Then the heater should switch off
     And the status badge should show "FAULT"
-    And an overlay should show the fault code and message
-    And the overlay should say how to continue
+    And a banner should show the fault code and message
+    And the banner should say how to continue
 
   @dashboard @fault
-  Scenario: Fault overlay persists on page reload
+  Scenario: Fault banner persists on page reload
     Given the furnace is in the Fault state
     When I reload the page
-    Then the overlay should still show the same fault
+    Then the banner should still show the same fault
+
+  @dashboard @fault
+  Scenario: A fault is explained on every page
+    Given the furnace is in the Fault state
+    When I open any other page
+    Then the banner should show the fault, with "Clear Fault"
+
+  @dashboard
+  Scenario: Disabled buttons look disabled
+    Then every disabled button should be plain grey
 
   @dashboard @fault
   Scenario: Only Clear Fault clears a fault
@@ -167,7 +177,7 @@ Feature: Dashboard View
     And choosing any mode should leave it in the Fault state
     And "Clear Fault" should be refused, with a reason, while the cause is still there
     When the cause is gone and I click "Clear Fault"
-    Then the overlay should disappear
+    Then the banner should disappear
     And the status badge should show "OFF"
 
   @dashboard @current

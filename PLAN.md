@@ -254,11 +254,11 @@ Recommendations from looking at every page and state in a browser, at desktop an
 
 **A. Fix what could mislead someone: old readings, hidden faults, and wrong previews**
 
-- [ ] **Old readings look live when the connection is lost.** The header shows N/A, but the dashboard cards keep the last temperatures and status, and the control buttons stay lit. Grey the cards, show "Last reading 14:32", and disable every control except Connect
-- [ ] **A fault hides the lost connection.** The fault panel covers the "connection lost" message, with Clear Fault still lit. Show connection problems in a banner across the top of every page, separate from the chart
-- [ ] **A fault is only explained on the Dashboard.** On other pages there's just a small red badge. Use the same banner for faults, with the message and Clear Fault
-- [ ] **A profile preview leaves out the first ramp.** It draws the line starting at the first target, so hardening.json appears to start at 800°C. Start it from the kiln's current temperature, as the dashboard does
-- [ ] **Disabled buttons look usable.** Start stays green when disabled, and small buttons such as Calibrate and Clear Fault don't change at all. Make every disabled button plain grey
+- [x] **Old readings look live when the connection is lost.** The header shows N/A, but the dashboard cards keep the last temperatures and status, and the control buttons stay lit. Grey the cards, show "Last reading 14:32", and disable every control except Connect
+- [x] **A fault hides the lost connection.** The fault panel covers the "connection lost" message, with Clear Fault still lit. Show connection problems in a banner across the top of every page, separate from the chart
+- [x] **A fault is only explained on the Dashboard.** On other pages there's just a small red badge. Use the same banner for faults, with the message and Clear Fault
+- [x] **A profile preview leaves out the first ramp.** It draws the line starting at the first target, so hardening.json appears to start at 800°C. **DECIDED:** start it from the profile's own start temperature, 20°C if it has none
+- [x] **Disabled buttons look usable.** Start stays green when disabled, and small buttons such as Calibrate and Clear Fault don't change at all. Make every disabled button plain grey
 - [ ] **On a phone it can't be operated.** The page is wider than the screen, temperatures are hidden from the header, menu items lose their icons as well as their names, and the controls overlap the content. See D
 
 **B. Rearrange the Dashboard, and add the profile editor, start points, lid, and System page**
@@ -267,7 +267,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - **DECIDED:** no hint during a normal run, because the progress summary already says it. Show one only when it adds something, such as waiting for the furnace to catch up
 - [ ] **Show only the controls for the current mode:** profile choice, Start, and Clear in Profile; temperature and Set in Manual. At present all of them always show, and half are disabled
 - [ ] **Replace the mode list and Set Mode button with three buttons:** Off, Profile, Manual. The current one is highlighted. One click instead of three, and the list can no longer show a mode the furnace isn't in. In a fault the list goes blank
-- [ ] **Keep Stop visible on every page,** always enabled, in the same place. The exception is a lost connection, when it can't work: disable it and say "To stop it now, press OFF at the furnace"
+- [ ] **Keep Stop visible on every page,** always enabled, in the same place. **DECIDED: it works during a lost connection too.** The page remembers it and sends it as soon as it reconnects. Until the furnace confirms it, the page says "The furnace has NOT stopped yet", with Cancel Stop and a reminder to press OFF at the furnace to stop now. This part is built; the page must stay open
 - [ ] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
 - [ ] **DECIDED: the chart keeps showing the temperature history in every state,** including Off and Manual with nothing set. Changing mode never clears it; only the profile line goes away
 - [ ] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the profile waits for the kiln
@@ -347,7 +347,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [ ] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
 - [ ] **Move the simulator controls to their own strip** below the header. They squeeze the header and push the status off the edge of the screen
 - [ ] **Move Connect and Disconnect out of the main controls,** into the connection indicator. It reconnects by itself, so they're rarely needed
-- [ ] Fix overlaps: Set Mode runs over the page content, long profile names spill out of their card, and the preview's legend covers the next row
+- [ ] Fix overlaps: Set Mode runs over the page content, long profile names spill out of their card. The preview's legend covering the next row is fixed
 
 **C. Reword messages, and add equipment type, units, and plain preferences**
 

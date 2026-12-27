@@ -3,10 +3,10 @@
 import { ws } from './state.js';
 import { log } from './views/debug.js';
 import { showCommandError } from './ui/statusbar.js';
+import { sendStop } from './websocket.js';
 import { SIMULATED_FAULTS } from './types/state.js';
 import {
   encodeStartCommand,
-  encodeStopCommand,
   encodeLoadCommand,
   encodeUnloadCommand,
   encodeSetTempCommand,
@@ -18,6 +18,10 @@ import {
 } from './flatbuffers.js';
 
 export function sendCommand(action: string, params: Record<string, unknown> = {}) {
+  if (action === 'stop') {
+    sendStop();
+    return;
+  }
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     log('error', 'Not connected');
     showCommandError('Not connected');
@@ -32,9 +36,6 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
         params.segment as number | undefined,
         params.minute as number | undefined
       );
-      break;
-    case 'stop':
-      encoded = encodeStopCommand();
       break;
     case 'load':
       encoded = encodeLoadCommand(params.profile as string);

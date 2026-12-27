@@ -74,7 +74,8 @@ export class Operator {
   get connection() { return this.page.locator('#connection span'); }
   get hint() { return this.page.locator('#controlHint'); }
   get commandError() { return this.page.locator('#commandError'); }
-  get overlay() { return this.page.locator('#errorOverlay'); }
+  get faultBanner() { return this.page.locator('#faultBanner'); }
+  get connectionBanner() { return this.page.locator('#connectionBanner'); }
   text(id: string) { return this.page.locator(`#${id}`); }
 
   async open(hash = '#/') {

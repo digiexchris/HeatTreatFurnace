@@ -5,7 +5,7 @@ import {
   profileCurve, setProfileCurve,
   profileCurveLocked, setProfileCurveLocked,
 } from '../state.js';
-import { getErrorMessage, timeToSeconds } from '../utils.js';
+import { getErrorMessage, buildCurve } from '../utils.js';
 import { updateChartData, getNowSeconds } from './dashboard.js';
 import {
   encodeGetProfileRequest,
@@ -39,46 +39,18 @@ export async function loadProfileCurve(profileName: string | null) {
 
     // Start at current kiln temperature - the first segment will ramp from here
     const startTemp = state.kiln_temp ?? 0;
-    const times: number[] = [0];
-    const temps: number[] = [startTemp];
-    let elapsed = 0;
-    let currentTemp = startTemp;
-
-    for (const segment of segments) {
-      const target = segment.target ?? currentTemp;
-      const rampSeconds = timeToSeconds(segment.ramp_time);
-
-      if (rampSeconds > 0) {
-        // Ramp phase: add point at end of ramp
-        elapsed += rampSeconds;
-        times.push(elapsed / 60);
-        temps.push(target);
-      } else if (target !== currentTemp) {
-        // No ramp time but target changed: instant jump to new target
-        times.push(elapsed / 60);
-        temps.push(target);
-      }
-
-      currentTemp = target;
-      const dwellSeconds = timeToSeconds(segment.dwell_time);
-
-      if (dwellSeconds > 0) {
-        // Dwell phase: add point at end of dwell (same temp)
-        elapsed += dwellSeconds;
-        times.push(elapsed / 60);
-        temps.push(target);
-      }
-    }
+    const { minutes: times, temps } = buildCurve(segments, startTemp);
+    const durationMinutes = times[times.length - 1];
 
     setProfileCurve({
       name: profileName,
       startTime: null,
-      durationMinutes: elapsed / 60,
+      durationMinutes,
       times,
       temps,
     });
 
-    console.log('Loaded profile line:', profileName, 'duration:', elapsed / 60, 'min', 'points:', times.length);
+    console.log('Loaded profile line:', profileName, 'duration:', durationMinutes, 'min', 'points:', times.length);
     updateChartData();
   } catch (err) {
     console.warn('Failed to load profile line:', getErrorMessage(err));

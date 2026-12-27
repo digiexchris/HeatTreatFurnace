@@ -702,6 +702,8 @@ export function decodeServerMessage(data: ArrayBuffer): DecodedServerMessage | n
 /**
  * Send a request and wait for response with matching request_id
  */
+export class RequestTimeout extends Error {}
+
 export function sendRequest(
   ws: WebSocket,
   encodedMessage: Uint8Array,
@@ -715,7 +717,7 @@ export function sendRequest(
     
     const timeout = setTimeout(() => {
       pendingRequests.delete(requestId);
-      reject(new Error(`Request ${requestId} timed out`));
+      reject(new RequestTimeout(`Request ${requestId} timed out`));
     }, timeoutMs);
     
     registerPendingRequest(requestId, (response) => {

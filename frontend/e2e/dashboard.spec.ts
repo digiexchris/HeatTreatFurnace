@@ -15,27 +15,49 @@ test(scenario('dashboard', 'Temperature chart displays history'), async ({ opera
   for (const line of ['Kiln', 'Target', 'Env', 'Case']) await expect(operator.text('chartLegend')).toContainText(line);
 });
 
-test(scenario('dashboard', 'Fault overlay shows what went wrong'), async ({ operator }) => {
+test(scenario('dashboard', 'Fault banner shows what went wrong'), async ({ operator }) => {
   await operator.open();
   await operator.run();
   await expect.poll(async () => parseFloat(await operator.text('dashHeat').innerText())).toBeGreaterThan(0);
   await operator.setFault(SENSOR, true);
   await expect(operator.badge).toHaveText('FAULT');
-  await expect(operator.overlay).toBeVisible();
+  await expect(operator.faultBanner).toBeVisible();
   await expect(operator.text('errorMessage')).toHaveText(/\d{3}/);
-  await expect(operator.overlay).toContainText('press ON at the furnace');
+  await expect(operator.faultBanner).toContainText('press ON at the furnace');
   await expect(operator.text('dashHeat')).toHaveText('0%');
   await expect(operator.text('dashCurrent')).toHaveText('0.0 A');
 });
 
-test(scenario('dashboard', 'Fault overlay persists on page reload'), async ({ operator }) => {
+test(scenario('dashboard', 'Fault banner persists on page reload'), async ({ operator }) => {
   await operator.open();
   await operator.setFault(SENSOR, true);
-  await expect(operator.overlay).toBeVisible();
+  await expect(operator.faultBanner).toBeVisible();
   const message = await operator.text('errorMessage').innerText();
   await operator.page.reload();
-  await expect(operator.overlay).toBeVisible();
+  await expect(operator.faultBanner).toBeVisible();
   await expect(operator.text('errorMessage')).toHaveText(message);
+});
+
+test(scenario('dashboard', 'A fault is explained on every page'), async ({ operator }) => {
+  await operator.open();
+  await operator.setFault(SENSOR, true);
+  for (const page of ['profiles', 'logs', 'preferences', 'debug', 'about']) {
+    await operator.go(`#/${page}`);
+    await expect(operator.text('errorMessage')).toHaveText(/\d{3}/);
+    await expect(operator.text('clearFaultBtn')).toBeVisible();
+  }
+  await operator.setFault(SENSOR, false);
+  await expect(operator.text('clearFaultBtn')).toBeEnabled();
+  await operator.text('clearFaultBtn').click();
+  await expect(operator.faultBanner).toBeHidden();
+});
+
+test(scenario('dashboard', 'Disabled buttons look disabled'), async ({ operator }) => {
+  await operator.open();
+  for (const id of ['startBtn', 'calibrateBtn', 'tempSetBtn', 'connectBtn', 'clearFaultBtn']) {
+    await expect(operator.text(id)).toBeDisabled();
+    await expect(operator.text(id)).toHaveCSS('background-color', 'rgb(42, 42, 49)');
+  }
 });
 
 test(scenario('dashboard', 'Only Clear Fault clears a fault'), async ({ operator }) => {
@@ -54,7 +76,7 @@ test(scenario('dashboard', 'Only Clear Fault clears a fault'), async ({ operator
   await expect(operator.badge).toHaveText('FAULT');
   await operator.setFault(SENSOR, false);
   await operator.text('clearFaultBtn').click();
-  await expect(operator.overlay).toBeHidden();
+  await expect(operator.faultBanner).toBeHidden();
   await expect(operator.badge).toHaveText('OFF');
 });
 

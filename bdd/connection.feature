@@ -24,7 +24,7 @@ Feature: WebSocket Connection Management
     And the status badge should show "OFFLINE"
     And the Connect button should be enabled
     And the Disconnect button should be disabled
-    And the chart should display "CONNECTION LOST" overlay
+    And a banner on every page should say so, with the time of the last reading
 
   @connection @reconnect
   Scenario: Manual reconnect after disconnect
@@ -33,7 +33,7 @@ Feature: WebSocket Connection Management
     Then the connection indicator should show "Connected"
     And the status bar should display current temperatures
     And the chart should reload history data
-    And the "CONNECTION LOST" overlay should be hidden
+    And the banner should be hidden
 
   @connection @auto-reconnect
   Scenario: Automatic reconnection after server disconnect
@@ -41,7 +41,7 @@ Feature: WebSocket Connection Management
     When the server closes the connection unexpectedly
     Then the connection indicator should show "Reconnecting..."
     And the status bar should show "N/A" for all temperatures
-    And the chart should display "CONNECTION LOST" overlay
+    And a banner on every page should say so, with the time of the last reading
     And the Disconnect button should be enabled
     And the Connect button should be disabled
 
@@ -58,6 +58,42 @@ Feature: WebSocket Connection Management
     When nothing arrives from the server for 10 seconds
     Then the connection indicator should show "Reconnecting..."
     And the status bar should show "N/A" for all temperatures
+
+  @connection @safety
+  Scenario: Old readings never look live
+    Given the furnace is in the Fault state
+    When the connection is lost
+    Then the connection banner should show in place of the fault, on every page
+    And it should say to press OFF at the furnace to stop it now
+    And the dashboard should keep the last readings, greyed
+    And every control except Stop, Connect, and Disconnect should be disabled
+    When the connection returns
+    Then the fault should show again
+
+  @connection @safety
+  Scenario: Stop pressed while the connection is lost
+    Given a profile is running and the connection is lost
+    When I click the "Stop" button
+    Then the banner should say the furnace has NOT stopped yet, with "Cancel Stop"
+    And cancelling should leave the profile running after the connection returns
+    When I disconnect and then click the "Stop" button
+    Then the page should connect by itself and stop the profile
+    And a banner should say when Stop was pressed and when it reached the furnace, until I dismiss it
+
+  @connection @safety
+  Scenario: A Stop lost on the way is sent again
+    Given a profile is running
+    When the connection fails without the page knowing, and I click the "Stop" button
+    Then the banner should say the furnace has NOT stopped yet
+    When the connection returns
+    Then the profile should stop
+
+  @connection @safety
+  Scenario: Stop is repeated until the furnace confirms it
+    Given a profile is running
+    When I click the "Stop" button and the furnace doesn't confirm it
+    Then the page should say so and send it again every 2 seconds
+    And the message should go once the furnace confirms it
 
   @connection @auto-reconnect @success
   Scenario: Successful auto-reconnect

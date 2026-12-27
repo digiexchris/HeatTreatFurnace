@@ -49,6 +49,14 @@ export function setProfileCurve(p: ProfileCurve | null) { profileCurve = p; }
 export let profileCurveLocked = false;
 export function setProfileCurveLocked(v: boolean) { profileCurveLocked = v; }
 
+// Whether readings are arriving now
+export let isOnline = false;
+export function setIsOnline(v: boolean) { isOnline = v; }
+
+// When Stop was pressed, until the furnace confirms it
+export let stopPressedAt: Date | null = null;
+export function setStopPressedAt(v: Date | null) { stopPressedAt = v; }
+
 // Whether the furnace accepts a profile now
 export let isLoadAllowed = false;
 export function setIsLoadAllowed(v: boolean) { isLoadAllowed = v; }
