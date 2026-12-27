@@ -20,8 +20,8 @@ namespace HeatTreatFurnace::Control
         /// Take this reading as no current. Returns false if it's too far from zero to be one
         bool TrySetZero(float aReading);
 
-        /// Average the reading while the SSR is on, ready for Calibrate
-        void Track(float aReading, bool anIsSsrOn, Millis anElapsed);
+        /// Add a measurement taken while the SSR was on to the average that Calibrate uses
+        void Track(float aReading);
         void ResetAverage();
 
         /// Set the factor from the true current, in amps
@@ -35,8 +35,7 @@ namespace HeatTreatFurnace::Control
         ControlConfig myConfig;
         Calibration myCalibration;
         float myAverage = 0.0F;
-        Millis myAverageTime{0};
-        Millis myOnTime{0};
+        std::uint32_t myAverageCount = 0U;
     };
 }
 

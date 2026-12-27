@@ -18,7 +18,7 @@ namespace HeatTreatFurnace::Control
         else if (aRequest.closeK1 != myOutputs.closeK1)
         {
             // Switch the SSR off first, and move K1 only once it has been off for a cycle
-            const bool canMove = !myOutputs.ssrOn;
+            const bool canMove = myOutputs.ssr.mode == SsrMode::Off;
             PowerRequest next;
             next.closeK1 = canMove ? aRequest.closeK1 : myOutputs.closeK1;
             PrivWrite(next);
@@ -36,7 +36,7 @@ namespace HeatTreatFurnace::Control
 
     void OutputGate::PrivWrite(const PowerRequest& aRequest)
     {
-        myIo.SetSsr(aRequest.ssrOn);
+        myIo.SetSsr(aRequest.ssr);
         myIo.SetK1(aRequest.closeK1);
         myOutputs = aRequest;
     }

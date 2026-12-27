@@ -62,7 +62,8 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `env_temp` | float | Environment/ambient temperature (°C) |
 | `case_temp` | float | Controller housing temperature (°C) |
 | `heat_percent` | int | Heater duty cycle (0-100%) |
-| `element_current` | float | Heating element current (A). It switches with the SSR, so it reads 0 between pulses |
+| `element_current` | float | Heating element current (A): the last one measured while the SSR was on during a run or hold, otherwise what the sensor reads now |
+| `ssr_report_number`, `ssr_report_ms`, `ssr_on_ms`, `ssr_on_current` | uint32, float | The SSR's latest whole windows, covering at least a second: how long they lasted, the time on, and the current while on (A). The number changes with each report, and is 0 before the first |
 | `current_calibrated` | bool | False until the current sensor has been calibrated |
 | `temp_change` | float | Temperature change rate (°C/hour) |
 | `step` | string | Current profile step (e.g., "2 of 7") |

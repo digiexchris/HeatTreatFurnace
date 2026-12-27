@@ -85,54 +85,155 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("A failed element and a stuck SSR are found at every window length")
+        {
+            for (const Millis window : {1ms, 50ms, 100ms, 1000ms, 5000ms})
+            {
+                for (const bool isStuck : {false, true})
+                {
+                    CAPTURE(window.count());
+                    CAPTURE(isStuck);
+                    ControlConfig config;
+                    config.ssrWindow = window;
+                    ControlFixture fixture(config);
+                    Hold(fixture, 200.0F); // At 50% power, being cold
+                    fixture.Run(20s);
+                    REQUIRE(fixture.Get().fault == FaultCode::None);
+                    REQUIRE(fixture.Get().power == doctest::Approx(50.0F));
+                    fixture.furnace.elementFailed = !isStuck;
+                    fixture.furnace.ssrStuckOn = isStuck;
+                    CHECK(TimeToFault(fixture, 60s) <= 17s);
+                    CHECK(fixture.Get().fault == (isStuck ? FaultCode::SsrStuckOn : FaultCode::NoHeatingCurrent));
+                }
+            }
+        }
+
         TEST_CASE("Two failures and then a pass don't trip, however often it happens")
         {
-            ControlConfig config;
+            const ControlConfig config;
             const CurrentLimits limits = CurrentMeter(config).GetLimits();
             for (const bool isOn : {true, false})
             {
                 SsrMonitor monitor(config);
-                const float good = isOn ? 20.0F : 0.0F;
-                const float bad = isOn ? 0.0F : 20.0F;
-                const auto pulse = [&](float aCurrent)
+                SsrStatus status;
+                status.onCurrent = 20.0F;
+                CHECK(monitor.Update(status, limits, 100ms) == FaultCode::None);
+                const auto check = [&](bool anIsGood)
                 {
-                    FaultCode fault = FaultCode::None;
-                    for (int i = 0; i < 10; ++i)
-                    {
-                        const FaultCode found = monitor.Update(aCurrent, isOn, limits, 100ms);
-                        fault = (found != FaultCode::None) ? found : fault;
-                    }
-                    for (int i = 0; i < 10; ++i)
-                    {
-                        const FaultCode found = monitor.Update(isOn ? 0.0F : 20.0F, !isOn, limits, 100ms);
-                        fault = (found != FaultCode::None) ? found : fault;
-                    }
-                    return fault;
+                    status.switches += 2U;
+                    ++status.onChecks;
+                    ++status.offChecks;
+                    status.onCurrent = (isOn && !anIsGood) ? 0.0F : 20.0F;
+                    status.offCurrent = (isOn || anIsGood) ? 0.0F : 20.0F;
+                    return monitor.Update(status, limits, 1s);
                 };
                 for (int i = 0; i < 5; ++i)
                 {
-                    CHECK(pulse(bad) == FaultCode::None);
-                    CHECK(pulse(bad) == FaultCode::None);
-                    CHECK(pulse(good) == FaultCode::None);
+                    CHECK(check(false) == FaultCode::None);
+                    CHECK(check(false) == FaultCode::None);
+                    CHECK(check(true) == FaultCode::None);
                 }
                 CHECK(monitor.GetFailureCount() == 10U);
-                CHECK(pulse(bad) == FaultCode::None);
-                CHECK(pulse(bad) == FaultCode::None);
-                CHECK(pulse(bad) == (isOn ? FaultCode::NoHeatingCurrent : FaultCode::SsrStuckOn));
+                CHECK(check(false) == FaultCode::None);
+                CHECK(check(false) == FaultCode::None);
+                CHECK(check(false) == (isOn ? FaultCode::NoHeatingCurrent : FaultCode::SsrStuckOn));
             }
         }
 
-        TEST_CASE("Pulses too short to measure are skipped")
+        TEST_CASE("Checks count once a second while switching, and every 5 seconds while not")
+        {
+            const CurrentLimits limits = CurrentMeter(ControlConfig{}).GetLimits();
+            for (const auto& [switches, expected] : {std::pair{2U, 2s}, std::pair{0U, 10s}})
+            {
+                SsrMonitor monitor{ControlConfig{}};
+                SsrStatus status; // No current while on
+                CHECK(monitor.Update(status, limits, 100ms) == FaultCode::None);
+                Millis time{0};
+                FaultCode fault = FaultCode::None;
+                while (fault == FaultCode::None && time < 60s)
+                {
+                    status.switches += switches;
+                    ++status.onChecks;
+                    fault = monitor.Update(status, limits, 100ms);
+                    time += 100ms;
+                }
+                CHECK(fault == FaultCode::NoHeatingCurrent);
+                CHECK(time == expected + 100ms);
+            }
+        }
+
+        TEST_CASE("Measurements from before the heating began don't count")
         {
             SsrMonitor monitor{ControlConfig{}};
             const CurrentLimits limits = CurrentMeter(ControlConfig{}).GetLimits();
-            for (int i = 0; i < 100; ++i)
+            SsrStatus status;
+            for (int i = 0; i < 10; ++i)
             {
-                CHECK(monitor.Update(0.0F, true, limits, 100ms) == FaultCode::None);
-                CHECK(monitor.Update(0.0F, true, limits, 100ms) == FaultCode::None);
-                CHECK(monitor.Update(20.0F, false, limits, 100ms) == FaultCode::None);
+                ++status.onChecks;
+                CHECK(monitor.Update(status, limits, 1s) == FaultCode::None);
+                monitor.Reset();
             }
             CHECK(monitor.GetFailureCount() == 0U);
+        }
+    }
+
+    TEST_SUITE("Element current and energy")
+    {
+        TEST_CASE("The current shown is steady while the SSR switches, and live once stopped")
+        {
+            ControlFixture fixture;
+            Hold(fixture, 200.0F);
+            for (int i = 0; i < 300; ++i)
+            {
+                fixture.Run(ControlFixture::CYCLE);
+                CHECK(fixture.Get().elementCurrent == doctest::Approx(20.0F));
+            }
+            fixture.Send(CommandId::Stop);
+            fixture.Run(1s);
+            CHECK(fixture.Get().elementCurrent == doctest::Approx(0.0F));
+        }
+
+        TEST_CASE("Energy counts the time on, at every window length")
+        {
+            for (const Millis window : {50ms, 100ms, 5000ms})
+            {
+                ControlConfig config;
+                config.ssrWindow = window;
+                ControlFixture fixture(config);
+                Hold(fixture, 200.0F);
+                const double before = fixture.Get().totals.charge;
+                fixture.Run(100s);
+                CHECK(fixture.Get().totals.charge - before == doctest::Approx(20.0 * 50.0).epsilon(0.03));
+            }
+        }
+
+        TEST_CASE("Reports cover whole windows, and at least a second")
+        {
+            for (const auto& [window, time] : {std::pair{100ms, 1000ms}, std::pair{5000ms, 5000ms}})
+            {
+                ControlConfig config;
+                config.ssrWindow = window;
+                ControlFixture fixture(config);
+                CHECK(fixture.Get().ssrReport.number == 0U);
+                Hold(fixture, 200.0F);
+                fixture.Run(60s);
+                const SsrReport report = fixture.Get().ssrReport;
+                CHECK(report.number >= static_cast<std::uint32_t>(60s / time) - 6U);
+                CHECK(report.time.count() == doctest::Approx(std::chrono::duration_cast<Micros>(time).count()).epsilon(0.11));
+                CHECK(report.onTime.count() == doctest::Approx(report.time.count() / 2.0).epsilon(0.1));
+                CHECK(report.current == doctest::Approx(20.0F));
+            }
+        }
+
+        TEST_CASE("Too much current is noticed on the first short pulse")
+        {
+            ControlFixture fixture;
+            Hold(fixture, 200.0F);
+            fixture.Run(1s);
+            fixture.furnace.elementCurrent = 80.0F;
+            CHECK(TimeToFault(fixture, 6s) <= 300ms);
+            CHECK(fixture.Get().fault == FaultCode::CurrentTooHigh);
+            CHECK(fixture.Get().faultRecord.readings.current == doctest::Approx(80.0F));
         }
     }
 
@@ -321,13 +422,13 @@ namespace HeatTreatFurnace::Test
             Hold(fixture, 900.0F);
             CHECK(Calibrate(fixture, 20.0F) == Result::CalibrationNotReady);
             fixture.Run(10s);
-            CHECK(fixture.Get().readings.current == doctest::Approx(16.0F));
+            CHECK(fixture.Get().elementCurrent == doctest::Approx(16.0F));
             CHECK(Calibrate(fixture, 200.0F) == Result::CalibrationImplausible);
             CHECK(Calibrate(fixture, NAN) == Result::CalibrationImplausible);
             CHECK_FALSE(fixture.Get().calibration.isCalibrated);
             CHECK(Calibrate(fixture, 20.0F) == Result::Accepted);
-            fixture.Run(ControlFixture::CYCLE);
-            CHECK(fixture.Get().readings.current == doctest::Approx(20.0F));
+            fixture.Run(1s);
+            CHECK(fixture.Get().elementCurrent == doctest::Approx(20.0F));
             CHECK(fixture.Get().calibration.isCalibrated);
         }
 

@@ -58,7 +58,7 @@ namespace HeatTreatFurnace::Test
             const Control::ControlConfig expected;
             const Control::ControlConfig config = defaults.GetControlSettings().config;
             CHECK(config.ssrWindow == expected.ssrWindow);
-            CHECK(config.ssrSettleTime == expected.ssrSettleTime);
+            CHECK(config.ssrSwitchTime == expected.ssrSwitchTime);
             CHECK(config.contactorSettleTime == expected.contactorSettleTime);
             CHECK(config.maxReadingAge == expected.maxReadingAge);
             CHECK(config.maxTargetTemp == expected.maxTargetTemp);
@@ -85,7 +85,7 @@ namespace HeatTreatFurnace::Test
             Preferences preferences;
             Preferences::ErrorText error;
             for (const auto& [name, value] : {std::pair{"MAX_Temperature", "1201"}, {"MAX_Temperature", "hot"}, {"MAX_Temperature", ""}, {"MAX_Temperature", "nan"},
-                                              {"PID_Window", "5000.5"}, {"PID_Window", "0"}, {"LOG_Files_Limit", "0"}, {"WiFi_SSID", "a\nMAX_Temperature = 5"},
+                                              {"PID_Window", "5000.5"}, {"PID_Window", "0"}, {"SSR_Switch_Time", "-1"}, {"LOG_Files_Limit", "0"}, {"WiFi_SSID", "a\nMAX_Temperature = 5"},
                                               {"WiFi_SSID", " a"}, {"WiFi_SSID", "123456789012345678901234567890123"}, {"Nothing", "1"}})
             {
                 CAPTURE(name);
@@ -106,7 +106,7 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("Preferences that contradict each other are refused")
         {
-            for (const char* json : {R"({"Current_Min":70})", R"({"Current_Off_Threshold":"6"})", R"({"MIN_Temperature":90,"MAX_Temperature":80})", R"({"SSR_Settle_Time":2000,"PID_Window":4000})"})
+            for (const char* json : {R"({"Current_Min":70})", R"({"Current_Off_Threshold":"6"})", R"({"MIN_Temperature":90,"MAX_Temperature":80})"})
             {
                 CAPTURE(json);
                 Preferences preferences;

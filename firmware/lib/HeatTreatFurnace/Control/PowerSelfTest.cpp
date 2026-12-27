@@ -19,7 +19,7 @@ namespace HeatTreatFurnace::Control
         else if ((myStep != Step::Passed) && (myStep != Step::Failed))
         {
             const PowerRequest request = GetRequest();
-            const bool isApplied = (request.closeK1 == anOutputs.closeK1) && (request.ssrOn == anOutputs.ssrOn);
+            const bool isApplied = (request.closeK1 == anOutputs.closeK1) && (request.ssr.mode == anOutputs.ssr.mode);
             myStepTime = isApplied ? (myStepTime + anElapsed) : Millis{0};
             if (myStepTime.count() >= PrivGetSettleTime().count())
             {
@@ -82,7 +82,7 @@ namespace HeatTreatFurnace::Control
     {
         PowerRequest request;
         request.closeK1 = (myStep == Step::SsrBlocks) || (myStep == Step::Heats) || (myStep == Step::Passed);
-        request.ssrOn = (myStep == Step::K1Blocks) || (myStep == Step::Heats);
+        request.ssr.mode = ((myStep == Step::K1Blocks) || (myStep == Step::Heats)) ? SsrMode::On : SsrMode::Off;
         return request;
     }
 
@@ -164,11 +164,11 @@ namespace HeatTreatFurnace::Control
 
     Millis PowerSelfTest::PrivGetSettleTime() const
     {
-        Millis settleTime = myConfig.ssrSettleTime;
+        Millis settleTime = myConfig.ssrSwitchTime + CURRENT_MEASURING_TIME;
 
         if ((myStep == Step::AllOff) || (myStep == Step::SsrBlocks))
         {
-            settleTime = std::max(myConfig.ssrSettleTime, myConfig.contactorSettleTime);
+            settleTime = std::max(settleTime, myConfig.contactorSettleTime);
         }
 
         return settleTime;

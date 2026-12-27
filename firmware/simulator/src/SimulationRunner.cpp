@@ -19,7 +19,7 @@ namespace Simulator
         constexpr Millis STEP{Config::TICK_INTERVAL_MS};
 
         myLoop.reset();
-        myFurnace.SetSsr(false);
+        myFurnace.SetSsr(HeatTreatFurnace::Control::SsrCommand{});
         myFurnace.SetK1(false);
         myFurnace.SetK2Hold(false);
         for (Millis time{0}; time < aTime; time += STEP)

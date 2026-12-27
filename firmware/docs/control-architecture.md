@@ -146,41 +146,46 @@ Normal control then takes over, with K1 already closed.
 
 **What it can't see:** one shorted SSR channel or one welded K1 pole, because the others in the chain still block the current. It also doesn't test K2, which would need ON pressed again.
 
+### SSR switching
+
+The control loop works out the power every 0.1 s. A hardware timer does the switching, so the loop's own timing doesn't matter. `SsrTimer` in the shared library works out when to switch and when to measure, and the ESP32's driver and the simulator both run it.
+
+- **Permission:** a hardware timer doesn't stop when the loop does, so each command is good for 1 second only. After that the timer switches the SSR off, and keeps it off until the next command. It looks at least every 10 ms while the SSR is on. 1 second, because a flash write can hold the loop up for 0.4 s
+- **Stop, faults, and the lid** switch the pin off directly, without waiting for the timer
+- If interrupts stop too, the ESP32's interrupt watchdog resets the chip, which turns the SSR off. The external watchdog drops K2 after about 8 s, whatever the ESP32 is doing
+- **Whole mains cycles:** every pulse and gap is a whole number of them, and so is the window. A window shorter than one cycle becomes one cycle. The line frequency is measured from the current, so there's no setting; until some has flowed, 60 Hz is assumed
+- **The remainder is carried over** to the next windows, so the average power is exact at any length
+- **A new power, including 0%, takes effect at the next window.** A pulse is only cut short when heating stops altogether
+- `PID_Window` is 100 ms by default, and can be anything from 1 ms to an hour
+
 ### SSR checks while heating
 
-Every time the SSR switches during a run or manual hold, the current is checked:
+While heating, the current is measured each time the SSR has been on or off for long enough:
 
-| Command | Check | Failed check if |
+| SSR | Check | Failed check if |
 |---|---|---|
-| Switched on | current appears within the settling time | low or no current: failed element, open circuit, or SSR stuck off |
-| Switched off | current stops within the settling time | current still flowing: SSR stuck on |
+| On | current is flowing | low or no current: failed element, open circuit, or SSR stuck off |
+| Off | no current is flowing | current still flowing: SSR stuck on |
 
-A pulse shorter than the settling time plus one measurement is too short to judge, so that check is skipped. At full power there are no off periods, so the off check waits for the next one.
-
-**Planned (Phase 4.5):** a hardware timer switches the SSR instead of the control loop, and `PID_Window` can be any length, 0.1 seconds by default.
-
-- The control loop works out the power every 0.1 s, and hands the timer the on time and window
-- **A hardware timer doesn't stop when the loop does,** so it needs the loop's permission. The timer's interrupt switches the SSR off, and keeps it off, once the loop hasn't renewed its permission for 1 s. Stop, faults, and the lid switch the pin off directly
-- If interrupts stop too, the ESP32's interrupt watchdog resets the chip, which turns the SSR off. The external watchdog drops K2 after about 8 s, whatever the ESP32 is doing
-- The current is judged only on pulses of about 60 ms or more: `SSR_Switch_Time`, 20 ms from the datasheet, plus 2 mains cycles of measuring. Shorter ones count as neither a pass nor a failure
-- After 5 seconds without a check, the firmware holds the SSR on or off for long enough to make one, then takes that time back from later windows
-- While the SSR is switching, at most one check of each kind counts per second, so a very short window can't trip on one brief disturbance
-- Pulses are a whole number of mains cycles, and the remainder is carried over, so the average power stays right
-- A new power takes effect at the next window. A pulse is only cut short when heating stops altogether
+- **Long enough** is `SSR_Switch_Time`, 20 ms from the datasheet, plus 2 mains cycles of measuring: 53 ms at 60 Hz, 60 ms at 50 Hz. Shorter pulses count as neither a pass nor a failure
+- **At least every 5 seconds.** If no pulse or gap has been long enough, the timer makes one that is, then takes the time back from later windows. It waits until that has been paid back before forcing another, so at very low or very high power the checks are further apart: at 0.1%, about once a minute
+- There is no on check at 0%, and no off check at 100%
+- **At most one of each kind counts per second** while the SSR is switching, so one brief disturbance can't trip a very short window. While it stays on or off, one counts every 5 seconds
 
 **One failed check isn't a fault.** It logs a warning and adds one to a counter. `SSR_Check_Fail_Limit` failures in a row, 3 by default, are a fault (301 or 302). A passed check resets the counter.
 
 - **On and off checks have separate counters.** With an SSR stuck on, every on check passes, so a shared counter would keep resetting and never trip
-- **If the current is still wrong and the SSR isn't due to switch,** the check repeats every `PID_Window` (planned: every 5 seconds) and counts again. Otherwise an SSR stuck on at 0% power would never be checked a second time
-- A stuck SSR can therefore heat for up to about 3 windows before the trip (planned: about 15 seconds at worst). The temperature limits still apply during that time
+- **If the current is still wrong and the SSR isn't due to switch,** the check repeats every 5 seconds and counts again. Otherwise an SSR stuck on at 0% power would never be checked a second time
+- A stuck SSR can therefore heat for up to about 15 seconds before the trip, or 3 windows if they're longer than 5 seconds. The temperature limits still apply during that time
 - The counters reset when a run or manual hold starts
+- Too much current (303) is looked for in every pulse, however short: the driver reports the highest current since the last cycle
 - Too much current (303) and current with K1 open (304) are faults straight away, as is any failed self-test step
 
 ### Self-test settings
 
 | Setting (proposed name) | Default |
 |---|---|
-| `SSR_Settle_Time` | 250 ms (planned: `SSR_Switch_Time`, 20 ms from the datasheet) |
+| `SSR_Switch_Time` | 20 ms, from the datasheet. The self-test waits another 40 ms to measure the current |
 | `Contactor_Settle_Time` | 250 ms |
 | `SSR_Check_Fail_Limit`, failed checks in a row before a fault | 3 |
 | `Current_Min` / `Current_Max` while on, until calibrated | 5 A / 60 A, to be set on the bench |
@@ -274,7 +279,7 @@ While the kiln is below a set temperature, power is capped, so a cold furnace an
 
 - It depends on the measured kiln temperature, not the target
 - It caps everything: full power below the band, and the PID's output inside it. It applies to both profiles and manual holds
-- Power means SSR duty cycle: 50% is on for half of each `PID_Window`, which gives half the average power. A new power takes effect at the next window, except 0%, which switches off at once. On time too short for one control cycle is saved up for a later window. The current while on is still the full element current
+- Power means SSR duty cycle: 50% is on for half of each `PID_Window`, which gives half the average power. A new power takes effect at the next window. The current while on is still the full element current
 - Inside the band the PID stays active while capped, with the cap as its upper output limit. The integral stops growing while the output is at the limit, and can still shrink
 - The no-rise check allows for the slower heating while capped
 - The power self-test is exempt, since it's on for only a moment
@@ -322,7 +327,7 @@ Opening the lid stops the heat. Closing it carries on from the same place, with 
 
 **Protocol additions:** a Clear Fault command, a Calibrate Current command, the allowed commands, fault code, self-test state and result, waiting-for-temperature flag, position of both contactors, and element current.
 
-**Current in the web UI:** element current on the System page (planned, Phase 4.5), average power on the dashboard chart, and current in the history. Each run's log records the average current per row and a running kWh total. The firmware adds up the energy every control cycle, so short SSR pulses are counted, and the final kWh is shown when the run ends. It's an estimate, using a configurable supply voltage. The SSR switches on and off, so report both the current while on and the average.
+**Current in the web UI:** element current on the System page, average power on the dashboard chart, and current in the history. Each run's log records the average current per row and a running kWh total. The firmware multiplies the exact time the SSR was on by the last current measured while on, so pulses too short to measure are counted, and the final kWh is shown when the run ends. It's an estimate, using a configurable supply voltage. The SSR switches on and off, so report both the current while on and the average.
 
 **Changing in Phase 4.5:** energy will be line voltage × current from a table × time the SSR is on, with K1 and K2 closed, instead of a sum of measured current. The table holds the current for each 50°C band. It's filled the first time the furnace heats through each band, then follows the elements slowly as they age. A reference copy from calibration never changes by itself: the current limits and the drift reminder compare against that. The current sensor keeps doing the SSR and self-test checks. A 10% drift from the reference, in 5 runs in a row, shows a reminder to recalibrate, not a fault.
 

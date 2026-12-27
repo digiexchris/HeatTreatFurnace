@@ -2,17 +2,21 @@
 
 #include "Communication/Generated/furnace_generated.h"
 #include "Control/IFurnaceIo.hpp"
+#include "Control/SsrTimer.hpp"
 #include "SimulatorConfig.hpp"
+
+#include <array>
 
 namespace Simulator
 {
+    using HeatTreatFurnace::Control::Micros;
     using HeatTreatFurnace::Control::Millis;
 
     /**
      * @brief Simulated kiln, contactors, SSR and sensors
      *
      * Knows nothing about modes or targets: like the real furnace, it heats when both contactors are closed
-     * and the SSR is on.
+     * and the SSR is on. The SSR only switches when the mains voltage crosses zero, twice in each cycle.
      */
     class SimulatedFurnace : public HeatTreatFurnace::Control::IFurnaceIo
     {
@@ -20,7 +24,7 @@ namespace Simulator
         SimulatedFurnace();
 
         HeatTreatFurnace::Control::Readings Read() override;
-        void SetSsr(bool anIsOn) override;
+        void SetSsr(const HeatTreatFurnace::Control::SsrCommand& aCommand) override;
         void SetK1(bool anIsClosed) override;
         void SetK2Hold(bool anIsHeld) override;
         void PulseWatchdog() override;
@@ -39,13 +43,27 @@ namespace Simulator
 
     private:
         [[nodiscard]] bool PrivIsPowered() const;
+        void PrivRunTimer();
+        /// The mains voltage crosses zero: record the half cycle that ends, and start the next
+        void PrivCrossZero();
+        [[nodiscard]] float PrivGetCurrent() const; ///< Over the last 2 mains cycles
         [[nodiscard]] bool PrivHas(::Furnace::SimulatedFault aFault) const;
 
         HeatTreatFurnace::Control::Readings myReadings;
         float myKilnTemp = Config::AMBIENT_TEMP; ///< What the kiln really is, whatever the sensor says
         uint32_t myFaults = 0U;
         Millis myK1Time{0};
-        bool mySsr = false;
+        HeatTreatFurnace::Control::SsrTimer mySsrTimer;
+        HeatTreatFurnace::Control::SsrStatus myMeasured;
+        std::array<bool, 4> myHalfCycles{}; ///< Whether current flowed in each of the latest ones
+        size_t myHalfCycle = 0;
+        std::chrono::nanoseconds myNow{0};
+        std::chrono::nanoseconds myNextCrossing{0};
+        std::chrono::nanoseconds myNextTimer{0};
+        std::chrono::nanoseconds myPoweredTime{0}; ///< Since the last Advance
+        float myPeakCurrent = 0.0f;
+        bool mySsr = false; ///< The SSR's input
+        bool myIsConducting = false; ///< Until the next crossing
         bool myK1 = false;
         bool myK2Hold = false;
         bool myK2 = false;

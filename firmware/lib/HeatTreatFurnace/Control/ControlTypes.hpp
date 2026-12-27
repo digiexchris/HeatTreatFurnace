@@ -3,10 +3,12 @@
 
 #include <chrono>
 #include <cstdint>
+#include <limits>
 
 namespace HeatTreatFurnace::Control
 {
     using Millis = std::chrono::milliseconds;
+    using Micros = std::chrono::microseconds;
 
     enum class State : std::uint8_t
     {
@@ -98,13 +100,51 @@ namespace HeatTreatFurnace::Control
         SavedDataDamaged = 501U
     };
 
+    enum class SsrMode : std::uint8_t
+    {
+        Off,
+        On,
+        Regulate ///< On for a share of each window
+    };
+
+    /// What the SSR's timer should do until the next command
+    struct SsrCommand
+    {
+        static constexpr std::int32_t FULL_POWER = 10000;
+
+        Micros mainsCycle{16667}; ///< Length of one cycle of the mains supply
+        Millis window{100};
+        Millis switchTime{20}; ///< Longest time the SSR takes to switch
+        Millis permission{1000}; ///< Without a new command for this long, the SSR switches off
+        std::int32_t power = 0; ///< Out of FULL_POWER. A new one applies from the next window
+        SsrMode mode = SsrMode::Off;
+    };
+
+    /// What the SSR has done since startup. Compare two of them to see what happened in between
+    struct SsrStatus
+    {
+        Micros onTime{0};
+        Micros windowsTime{0}; ///< Length of all finished windows
+        Micros windowsOnTime{0}; ///< onTime at the end of the last one
+        std::uint32_t windows = 0U;
+        std::uint32_t switches = 0U; ///< Times it has been switched on or off
+        std::uint32_t onChecks = 0U; ///< Measurements taken while on
+        std::uint32_t offChecks = 0U;
+        float onCurrent = 0.0F; ///< The last of each, in amps. Uncalibrated from the driver, like Readings::current
+        float offCurrent = 0.0F;
+        bool isOn = false; ///< What it's told to be now
+    };
+
     struct Readings
     {
         Millis kilnAge{0}; ///< Time since kilnTemp was last read without an error
         Millis caseAge{0};
         float kilnTemp = 0.0F; ///< The last good reading. Drivers must not replace it with a bad one
         float caseTemp = 0.0F;
-        float current = 0.0F; ///< Amps. Drivers give it uncalibrated; ControlLoop calibrates it
+        float current = 0.0F; ///< Amps over the last 2 mains cycles. Drivers give it uncalibrated; ControlLoop calibrates it
+        float peakCurrent = 0.0F; ///< The same, but the highest since the last Read
+        Micros mainsCycle{0}; ///< Measured from the current, or 0 if none has flowed yet
+        SsrStatus ssr;
         bool isKilnValid = false; ///< False if the latest attempt to read it failed
         bool isCaseValid = false;
         bool isK1Closed = false;
@@ -116,7 +156,16 @@ namespace HeatTreatFurnace::Control
     struct PowerRequest
     {
         bool closeK1 = false;
-        bool ssrOn = false;
+        SsrCommand ssr;
+    };
+
+    /// The heating over one or more whole windows, for the web page
+    struct SsrReport
+    {
+        std::uint32_t number = 0U; ///< Changes with each new one. 0 if there isn't one yet
+        Micros time{0};
+        Micros onTime{0};
+        float current = 0.0F; ///< Amps while on
     };
 
     /// What current to expect, in amps
@@ -131,7 +180,7 @@ namespace HeatTreatFurnace::Control
     struct Totals
     {
         Millis time{0};
-        double charge = 0.0; ///< Element current over time, in amp-seconds
+        double charge = 0.0; ///< Element current over time, in amp-seconds. The time on x the last current measured while on
         double power = 0.0; ///< Percent-seconds
     };
 
@@ -180,6 +229,12 @@ namespace HeatTreatFurnace::Control
     [[nodiscard]] const char* ToText(State aState);
     [[nodiscard]] const char* ToText(Result aResult);
     [[nodiscard]] const char* ToText(FaultCode aCode);
+
+    /// The next number for a counter, skipping 0 when it wraps around
+    [[nodiscard]] constexpr std::uint32_t NextCount(std::uint32_t aCount)
+    {
+        return (aCount < std::numeric_limits<std::uint32_t>::max()) ? (aCount + 1U) : 1U;
+    }
 
     [[nodiscard]] constexpr CommandSet ToBit(CommandId anId)
     {

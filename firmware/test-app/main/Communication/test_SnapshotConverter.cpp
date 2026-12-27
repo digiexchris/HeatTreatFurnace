@@ -55,7 +55,8 @@ namespace HeatTreatFurnace::Test
             snapshot.state = Control::State::ProfileRunning;
             snapshot.readings.kilnTemp = 512.5F;
             snapshot.readings.caseTemp = 33.0F;
-            snapshot.readings.current = 29.5F;
+            snapshot.elementCurrent = 29.5F;
+            snapshot.ssrReport = {7U, Control::Micros{1000020}, Control::Micros{400000}, 30.0F};
             snapshot.readings.isK1Closed = true;
             snapshot.readings.isK2Closed = true;
             snapshot.targetTemp = 520.0F;
@@ -78,6 +79,10 @@ namespace HeatTreatFurnace::Test
             CHECK(state->kiln_temp() == doctest::Approx(512.5F));
             CHECK(state->case_temp() == doctest::Approx(33.0F));
             CHECK(state->element_current() == doctest::Approx(29.5F));
+            CHECK(state->ssr_report_number() == 7U);
+            CHECK(state->ssr_report_ms() == 1000U);
+            CHECK(state->ssr_on_ms() == 400U);
+            CHECK(state->ssr_on_current() == doctest::Approx(30.0F));
             CHECK(state->heater_contactor_closed());
             CHECK(state->main_contactor_closed());
             CHECK(state->set_temp() == doctest::Approx(520.0F));

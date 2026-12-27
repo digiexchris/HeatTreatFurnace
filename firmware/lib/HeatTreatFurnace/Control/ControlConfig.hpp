@@ -6,11 +6,14 @@
 
 namespace HeatTreatFurnace::Control
 {
+    /// The current sensor's reading covers this much of the past: 2 mains cycles at 50 Hz
+    inline constexpr Millis CURRENT_MEASURING_TIME{40};
+
     /// Settings for the control cycle. The current limits are placeholders until measured on the bench
     struct ControlConfig
     {
-        Millis ssrWindow{5000};
-        Millis ssrSettleTime{250};
+        Millis ssrWindow{100};
+        Millis ssrSwitchTime{20}; ///< From its datasheet
         Millis contactorSettleTime{250};
         Millis maxReadingAge{2000};
         float minTargetTemp = 20.0F;
@@ -31,7 +34,7 @@ namespace HeatTreatFurnace::Control
         float maxZeroOffset = 2.0F;
         float minCalibrationFactor = 0.5F;
         float maxCalibrationFactor = 2.0F;
-        Millis minCalibrationTime{5000}; ///< SSR on time to measure before calibrating
+        std::uint32_t minCalibrationReadings = 5U; ///< Measurements to average before calibrating
         Millis sensorFaultWindow{10000};
         std::uint32_t sensorFaultLimit = 5U; ///< Bad readings within the window before a fault, up to FaultCounter::MAX_LIMIT
         std::uint32_t ssrCheckFailLimit = 3U; ///< Failed checks in a row before a fault

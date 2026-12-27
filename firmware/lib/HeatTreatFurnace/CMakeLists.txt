@@ -28,7 +28,7 @@ add_library(HeatTreatFurnace
         Control/ProfileRunner.cpp
         Control/ModeController.cpp
         Control/HeatRegulator.cpp
-        Control/SsrModulator.cpp
+        Control/SsrTimer.cpp
         Control/PowerSelfTest.cpp
         Control/SafetyMonitor.cpp
         Control/OutputGate.cpp

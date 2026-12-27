@@ -22,11 +22,10 @@ namespace HeatTreatFurnace::Control
 
         /**
          * @brief Call every cycle while heating, with K1 and K2 closed
-         * @param aCurrent Element current, in amps
-         * @param anIsSsrOn What the SSR has been commanded to do since the last cycle
+         * @param aStatus With its currents in amps
          * @return The fault to trip, or None
          */
-        FaultCode Update(float aCurrent, bool anIsSsrOn, const CurrentLimits& aLimits, Millis anElapsed);
+        FaultCode Update(const SsrStatus& aStatus, const CurrentLimits& aLimits, Millis anElapsed);
 
         /// Call when not heating
         void Reset();
@@ -35,15 +34,25 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] std::uint32_t GetFailureCount() const;
 
     private:
-        FaultCode PrivCheck(float aCurrent, const CurrentLimits& aLimits);
+        /// One of these for on checks, one for off checks
+        struct Kind
+        {
+            Millis time{0}; ///< Since the last one that counted
+            std::uint32_t checks = 0U; ///< Seen so far
+            std::uint32_t switches = 0U; ///< At the last one that counted
+            std::uint32_t failures = 0U; ///< In a row
+        };
+
+        /// Returns true if there's a new measurement, and it's time to count one
+        static bool PrivIsDue(Kind& aKind, std::uint32_t aChecks, std::uint32_t aSwitches, Millis anElapsed);
+        /// Returns true if it's one failure too many
+        bool PrivCount(Kind& aKind, bool anIsGood);
 
         ControlConfig myConfig;
-        Millis myTime{0}; ///< Since the SSR last switched
-        Millis myNextCheck{0};
+        Kind myOn;
+        Kind myOff;
         std::uint32_t myFailureCount = 0U;
-        std::uint32_t myOnFailures = 0U;
-        std::uint32_t myOffFailures = 0U;
-        bool myIsOn = false;
+        bool myIsStarted = false;
     };
 }
 

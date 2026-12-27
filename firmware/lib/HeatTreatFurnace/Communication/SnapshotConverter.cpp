@@ -120,7 +120,11 @@ namespace HeatTreatFurnace::Communication
 
         aState.kilnTemp = aSnapshot.readings.kilnTemp;
         aState.caseTemp = aSnapshot.readings.caseTemp;
-        aState.elementCurrent = aSnapshot.readings.current;
+        aState.elementCurrent = aSnapshot.elementCurrent;
+        aState.ssrReportNumber = aSnapshot.ssrReport.number;
+        aState.ssrReportMs = static_cast<uint32_t>(std::chrono::duration_cast<Control::Millis>(aSnapshot.ssrReport.time).count());
+        aState.ssrOnMs = static_cast<uint32_t>(std::chrono::duration_cast<Control::Millis>(aSnapshot.ssrReport.onTime).count());
+        aState.ssrOnCurrent = aSnapshot.ssrReport.current;
         aState.isCurrentCalibrated = aSnapshot.calibration.isCalibrated;
         aState.isK1Closed = aSnapshot.readings.isK1Closed;
         aState.isK2Closed = aSnapshot.readings.isK2Closed;

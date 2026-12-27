@@ -534,7 +534,7 @@ Each item needs a control in the simulator's strip on the page, a unit test, and
 
 **H. Switch the SSR from a hardware timer, and check its current on short pulses**
 
-- [ ] **Firmware: switch the SSR accurately and safely.** Do this before allowing short windows
+- [x] **Firmware: switch the SSR accurately and safely.** Built in the shared library (`SsrTimer`) and tested in the simulator. The ESP32 driver for it is in Phase 5
   - **DECIDED: switch the SSR from a hardware timer, not the control loop.** The loop runs every 0.1 s, which limited the SSR to 0.1 s steps. The loop still works out the power every 0.1 s and hands the timer the on time and window
   - **DECIDED: the timer needs the control loop's permission.** By itself a hardware timer keeps going when the loop stalls, which would leave the heat pulsing with nothing in control
     - "Permission" is a time limit in shared memory. After each good cycle the control loop writes "allowed until 1 s from now", along with the on time and window. It never waits for the timer
@@ -625,6 +625,12 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
 - [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
+- [ ] **SSR driver:** run `SsrTimer` from a GPTimer callback, which runs in the interrupt, and set the alarm to the time it returns
+  - Set `CONFIG_GPTIMER_ISR_CACHE_SAFE`, and keep `SsrTimer` and what it calls in RAM, so a flash write can't make a pulse up to 0.4 s too long
+  - Keep the interrupt out while the control loop passes a command or reads the status
+  - Off switches the pin off directly, before anything else
+  - When it asks for a measurement, note the time, and take the RMS of the 2 mains cycles that ended then. Also report the highest 2 cycle RMS since the last read, for fault 303
+  - Test each case: stop the loop with the SSR on and with it off, block interrupts, and write to flash during a pulse
 - [ ] **Sample the element current fast enough to measure it.** Use the ADC's continuous mode, which runs from 20,000 samples a second, about 333 per mains cycle at 60 Hz. The minimum to see 60 Hz at all is 120 a second, but an accurate RMS needs 20 or more per cycle
   - Work out the RMS over 2 whole mains cycles, with the zero offset removed: 33 ms at 60 Hz, 40 ms at 50 Hz. Measure the line frequency from the same samples during the power self-test. Start timing from when the SSR's pin changes, not from the control loop
   - Keep sampling during flash writes (`CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE`), with a buffer longer than the longest write

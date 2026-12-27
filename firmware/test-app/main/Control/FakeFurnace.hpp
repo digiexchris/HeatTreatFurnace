@@ -2,7 +2,9 @@
 #define HEATTREATFURNACE_TEST_FAKE_FURNACE_HPP
 
 #include "Control/ControlLoop.hpp"
+#include "Control/SsrTimer.hpp"
 
+#include <algorithm>
 #include <vector>
 
 namespace HeatTreatFurnace::Test
@@ -27,6 +29,7 @@ namespace HeatTreatFurnace::Test
         float sensorOffset = 0.0F;
         float sensorGain = 1.0F;
         bool k1MovedUnderLoad = false;
+        Micros poweredTime{0}; ///< During the last Advance
         int k1Closures = 0;
         int watchdogPulses = 0;
         Millis k1Delay{100}; ///< Time K1 takes to move
@@ -45,13 +48,22 @@ namespace HeatTreatFurnace::Test
         Readings Read() override
         {
             Readings sensed = readings;
-            sensed.current = (readings.current * sensorGain) + sensorOffset;
+            const auto sense = [this](float aCurrent) { return (aCurrent * sensorGain) + sensorOffset; };
+            sensed.current = sense(readings.current);
+            sensed.peakCurrent = sense(std::max(peakCurrent, readings.current));
+            sensed.ssr = ssrTimer.GetStatus();
+            sensed.ssr.onChecks = measured.onChecks;
+            sensed.ssr.offChecks = measured.offChecks;
+            sensed.ssr.onCurrent = sense(measured.onCurrent);
+            sensed.ssr.offCurrent = sense(measured.offCurrent);
+            peakCurrent = 0.0F;
             return sensed;
         }
 
-        void SetSsr(bool anIsOn) override
+        void SetSsr(const SsrCommand& aCommand) override
         {
-            ssr = anIsOn;
+            ssrTimer.Set(aCommand, now);
+            RunTimer();
         }
 
         void SetK1(bool anIsClosed) override
@@ -93,13 +105,43 @@ namespace HeatTreatFurnace::Test
             {
                 readings.isK1Closed = ((k1 && readings.isLidClosed) || k1Welded) && !k1StuckOpen;
             }
+            const Micros end = now + anElapsed;
+            Micros powered{0};
+            while (now < end)
+            {
+                const Micros next = std::max(std::min(nextTimer, end), now + Micros{1});
+                powered += IsPowered() ? next - now : Micros{0};
+                peakCurrent = IsPowered() ? std::max(peakCurrent, elementCurrent) : peakCurrent;
+                now = next;
+                RunTimer();
+            }
+            poweredTime = powered;
             offTime = IsPowered() ? Millis{0} : offTime + anElapsed;
             readings.current = (IsPowered() || (offTime <= currentDecay && offTime < Millis{10000})) ? elementCurrent : 0.0F;
             const float seconds = static_cast<float>(anElapsed.count()) / 1000.0F;
-            readings.kilnTemp += (IsPowered() && !isThermocoupleOut ? heatRate * seconds : 0.0F) - ((readings.kilnTemp - 20.0F) * 0.00005F * seconds);
+            const float heatedSeconds = std::chrono::duration<float>(powered).count();
+            readings.kilnTemp += (isThermocoupleOut ? 0.0F : heatRate * heatedSeconds) - ((readings.kilnTemp - 20.0F) * 0.00005F * seconds);
         }
 
+        SsrTimer ssrTimer;
+
     private:
+        void RunTimer()
+        {
+            const SsrTimer::Step step = ssrTimer.Update(now);
+            nextTimer = step.next;
+            if (step.isMeasurementDue)
+            {
+                (step.isMeasurementOn ? measured.onCurrent : measured.offCurrent) = IsPowered() ? elementCurrent : 0.0F;
+                ++(step.isMeasurementOn ? measured.onChecks : measured.offChecks);
+            }
+            ssr = step.isOn;
+        }
+
+        SsrStatus measured;
+        Micros now{0};
+        Micros nextTimer{0};
+        float peakCurrent = 0.0F;
         Millis k1Time{0};
         Millis offTime{20000};
     };

@@ -11,7 +11,6 @@
 #include "Control/PowerSelfTest.hpp"
 #include "Control/RiseMonitor.hpp"
 #include "Control/SafetyMonitor.hpp"
-#include "Control/SsrModulator.hpp"
 #include "Control/SsrMonitor.hpp"
 
 namespace HeatTreatFurnace::Control
@@ -33,7 +32,7 @@ namespace HeatTreatFurnace::Control
 
     private:
         void PrivHandleCommands(const Readings& aReadings);
-        void PrivCheckSafety(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
+        void PrivCheckSafety(const Readings& aReadings, float aRawOnCurrent, Millis anElapsed);
         /// If a fault has just tripped, record what was happening and stop
         void PrivHandleFault(const Readings& aReadings);
         [[nodiscard]] Result PrivCalibrate(const Command& aCommand);
@@ -42,10 +41,12 @@ namespace HeatTreatFurnace::Control
         void PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
         [[nodiscard]] PowerRequest PrivRegulate(const Readings& aReadings, Millis anElapsed);
         void PrivAddTotals(const Readings& aReadings, Millis anElapsed);
+        void PrivUpdateReport(const Readings& aReadings);
         void PrivPublish(const Readings& aReadings);
 
         IFurnaceIo& myIo;
         Mailbox& myMailbox;
+        ControlConfig myConfig;
         CurrentMeter myMeter;
         SafetyMonitor mySafety;
         SsrMonitor mySsrMonitor;
@@ -53,14 +54,19 @@ namespace HeatTreatFurnace::Control
         FaultRecord myFaultRecord;
         ModeController myMode;
         HeatRegulator myRegulator;
-        SsrModulator myModulator;
         PowerSelfTest mySelfTest;
         OutputGate myOutputs;
         Furnace::Profile myIncomingProfile;
         std::optional<float> myTarget;
         Totals myTotals;
         std::uint32_t myPublishedProfile = 0U; ///< Its number
+        SsrReport myReport;
+        SsrStatus myReportedSsr; ///< When the last report was made
+        Micros myCountedOnTime{0}; ///< Already in the totals
+        std::uint32_t myOnChecks = 0U; ///< Measurements already used
+        Micros myMainsCycle{SsrCommand{}.mainsCycle};
         float myPower = 0.0F;
+        float myOnCurrent = 0.0F; ///< Amps, last time the SSR was on
         PowerSelfTest::Step myLastTestStep = PowerSelfTest::Step::Idle;
     };
 }

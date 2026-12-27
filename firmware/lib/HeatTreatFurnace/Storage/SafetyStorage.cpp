@@ -45,7 +45,7 @@ namespace HeatTreatFurnace::Storage
             reader.ReadFlag("k1_closed", fault.readings.isK1Closed);
             reader.ReadFlag("k2_closed", fault.readings.isK2Closed);
             reader.ReadFlag("k1_commanded", fault.outputs.closeK1);
-            reader.ReadFlag("ssr_commanded", fault.outputs.ssrOn);
+            reader.ReadFlag("ssr_commanded", fault.readings.ssr.isOn);
             reader.Read("current_zero", saved.calibration.zero);
             reader.Read("current_factor", saved.calibration.factor);
             reader.Read("normal_current", saved.calibration.normalCurrent);
@@ -82,7 +82,7 @@ namespace HeatTreatFurnace::Storage
         Text::AddFlag(myText, "k1_closed", fault.readings.isK1Closed);
         Text::AddFlag(myText, "k2_closed", fault.readings.isK2Closed);
         Text::AddFlag(myText, "k1_commanded", fault.outputs.closeK1);
-        Text::AddFlag(myText, "ssr_commanded", fault.outputs.ssrOn);
+        Text::AddFlag(myText, "ssr_commanded", fault.readings.ssr.isOn);
         Text::AddField(myText, "current_zero", aSaved.calibration.zero);
         Text::AddField(myText, "current_factor", aSaved.calibration.factor);
         Text::AddField(myText, "normal_current", aSaved.calibration.normalCurrent);

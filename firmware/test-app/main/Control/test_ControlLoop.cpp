@@ -594,46 +594,6 @@ namespace HeatTreatFurnace::Test
             CHECK(regulator.Update(240.0F, 241.0F, 100ms) < 5.0F);
         }
 
-        TEST_CASE("The SSR is on for the requested share of each window")
-        {
-            SsrModulator modulator(5s);
-            int on = 0;
-            for (int i = 0; i < 1000; ++i)
-            {
-                on += modulator.Update(30.0F, 100ms) ? 1 : 0;
-            }
-            CHECK(on == 300);
-            CHECK_FALSE(modulator.Update(0.0F, 100ms));
-        }
-
-        TEST_CASE("Power that keeps dropping to zero doesn't switch the SSR more than once a window")
-        {
-            SsrModulator modulator(5s);
-            int on = 0;
-            int switches = 0;
-            bool wasOn = false;
-            for (int i = 0; i < 10000; ++i)
-            {
-                const bool isOn = modulator.Update((i % 2) == 0 ? 2.0F : 0.0F, 100ms);
-                on += isOn ? 1 : 0;
-                switches += (isOn && !wasOn) ? 1 : 0;
-                wasOn = isOn;
-            }
-            CHECK(on <= 200);
-            CHECK(switches <= 200);
-        }
-
-        TEST_CASE("Power too small for one cycle isn't rounded up or lost")
-        {
-            SsrModulator modulator(5s);
-            int on = 0;
-            for (int i = 0; i < 10000; ++i)
-            {
-                on += modulator.Update(0.5F, 100ms) ? 1 : 0;
-            }
-            CHECK(on == doctest::Approx(50).epsilon(0.1));
-        }
-
         TEST_CASE("The control loop itself refuses new settings while heating")
         {
             ControlFixture fixture;
@@ -698,7 +658,8 @@ namespace HeatTreatFurnace::Test
 
                     fixture.loop.Cycle(ControlFixture::CYCLE);
                     const Snapshot snapshot = fixture.Get();
-                    if (fixture.furnace.ssr)
+                    fixture.furnace.Advance(ControlFixture::CYCLE);
+                    if (fixture.furnace.ssr || fixture.furnace.poweredTime > 0us)
                     {
                         const bool isTesting = snapshot.state == State::ProfileChecking || snapshot.state == State::ManualChecking;
                         CHECK((isTesting || snapshot.hasTarget));
@@ -712,7 +673,6 @@ namespace HeatTreatFurnace::Test
                         CHECK_FALSE(fixture.furnace.k1);
                         CHECK_FALSE(fixture.furnace.k2Hold);
                     }
-                    fixture.furnace.Advance(ControlFixture::CYCLE);
                     Reply reply;
                     while (fixture.mailbox.TakeReply(reply))
                     {

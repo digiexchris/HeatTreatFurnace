@@ -794,7 +794,11 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_RUN_ENDED = 88,
     VT_VOLTAGE_KNOWN = 90,
     VT_POWER_KW = 92,
-    VT_LAST_RUN = 94
+    VT_LAST_RUN = 94,
+    VT_SSR_REPORT_NUMBER = 96,
+    VT_SSR_REPORT_MS = 98,
+    VT_SSR_ON_MS = 100,
+    VT_SSR_ON_CURRENT = 102
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -934,6 +938,18 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::LastRun *last_run() const {
     return GetPointer<const Furnace::LastRun *>(VT_LAST_RUN);
   }
+  uint32_t ssr_report_number() const {
+    return GetField<uint32_t>(VT_SSR_REPORT_NUMBER, 0);
+  }
+  uint32_t ssr_report_ms() const {
+    return GetField<uint32_t>(VT_SSR_REPORT_MS, 0);
+  }
+  uint32_t ssr_on_ms() const {
+    return GetField<uint32_t>(VT_SSR_ON_MS, 0);
+  }
+  float ssr_on_current() const {
+    return GetField<float>(VT_SSR_ON_CURRENT, 0.0f);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -986,6 +1002,10 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<float>(verifier, VT_POWER_KW, 4) &&
            VerifyOffset(verifier, VT_LAST_RUN) &&
            verifier.VerifyTable(last_run()) &&
+           VerifyField<uint32_t>(verifier, VT_SSR_REPORT_NUMBER, 4) &&
+           VerifyField<uint32_t>(verifier, VT_SSR_REPORT_MS, 4) &&
+           VerifyField<uint32_t>(verifier, VT_SSR_ON_MS, 4) &&
+           VerifyField<float>(verifier, VT_SSR_ON_CURRENT, 4) &&
            verifier.EndTable();
   }
 };
@@ -1132,6 +1152,18 @@ struct StateBuilder {
   void add_last_run(::flatbuffers::Offset<Furnace::LastRun> last_run) {
     fbb_.AddOffset(State::VT_LAST_RUN, last_run);
   }
+  void add_ssr_report_number(uint32_t ssr_report_number) {
+    fbb_.AddElement<uint32_t>(State::VT_SSR_REPORT_NUMBER, ssr_report_number, 0);
+  }
+  void add_ssr_report_ms(uint32_t ssr_report_ms) {
+    fbb_.AddElement<uint32_t>(State::VT_SSR_REPORT_MS, ssr_report_ms, 0);
+  }
+  void add_ssr_on_ms(uint32_t ssr_on_ms) {
+    fbb_.AddElement<uint32_t>(State::VT_SSR_ON_MS, ssr_on_ms, 0);
+  }
+  void add_ssr_on_current(float ssr_on_current) {
+    fbb_.AddElement<float>(State::VT_SSR_ON_CURRENT, ssr_on_current, 0.0f);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1190,12 +1222,20 @@ inline ::flatbuffers::Offset<State> CreateState(
     bool run_ended = false,
     bool voltage_known = false,
     float power_kw = 0.0f,
-    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0) {
+    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0,
+    uint32_t ssr_report_number = 0,
+    uint32_t ssr_report_ms = 0,
+    uint32_t ssr_on_ms = 0,
+    float ssr_on_current = 0.0f) {
   StateBuilder builder_(_fbb);
   builder_.add_start_ms(start_ms);
   builder_.add_curr_time_ms(curr_time_ms);
   builder_.add_prog_end_ms(prog_end_ms);
   builder_.add_prog_start_ms(prog_start_ms);
+  builder_.add_ssr_on_current(ssr_on_current);
+  builder_.add_ssr_on_ms(ssr_on_ms);
+  builder_.add_ssr_report_ms(ssr_report_ms);
+  builder_.add_ssr_report_number(ssr_report_number);
   builder_.add_last_run(last_run);
   builder_.add_power_kw(power_kw);
   builder_.add_hold_time_s(hold_time_s);
@@ -1288,7 +1328,11 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     bool run_ended = false,
     bool voltage_known = false,
     float power_kw = 0.0f,
-    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0) {
+    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0,
+    uint32_t ssr_report_number = 0,
+    uint32_t ssr_report_ms = 0,
+    uint32_t ssr_on_ms = 0,
+    float ssr_on_current = 0.0f) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -1339,7 +1383,11 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       run_ended,
       voltage_known,
       power_kw,
-      last_run);
+      last_run,
+      ssr_report_number,
+      ssr_report_ms,
+      ssr_on_ms,
+      ssr_on_current);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {

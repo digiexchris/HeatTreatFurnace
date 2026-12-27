@@ -263,8 +263,28 @@ lastRun(obj?:LastRun):LastRun|null {
   return offset ? (obj || new LastRun()).__init(this.bb!.__indirect(this.bb_pos + offset), this.bb!) : null;
 }
 
+ssrReportNumber():number {
+  const offset = this.bb!.__offset(this.bb_pos, 96);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+ssrReportMs():number {
+  const offset = this.bb!.__offset(this.bb_pos, 98);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+ssrOnMs():number {
+  const offset = this.bb!.__offset(this.bb_pos, 100);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+ssrOnCurrent():number {
+  const offset = this.bb!.__offset(this.bb_pos, 102);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(46);
+  builder.startObject(50);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -451,6 +471,22 @@ static addLastRun(builder:flatbuffers.Builder, lastRunOffset:flatbuffers.Offset)
   builder.addFieldOffset(45, lastRunOffset, 0);
 }
 
+static addSsrReportNumber(builder:flatbuffers.Builder, ssrReportNumber:number) {
+  builder.addFieldInt32(46, ssrReportNumber, 0);
+}
+
+static addSsrReportMs(builder:flatbuffers.Builder, ssrReportMs:number) {
+  builder.addFieldInt32(47, ssrReportMs, 0);
+}
+
+static addSsrOnMs(builder:flatbuffers.Builder, ssrOnMs:number) {
+  builder.addFieldInt32(48, ssrOnMs, 0);
+}
+
+static addSsrOnCurrent(builder:flatbuffers.Builder, ssrOnCurrent:number) {
+  builder.addFieldFloat32(49, ssrOnCurrent, 0.0);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
@@ -504,7 +540,11 @@ unpack(): StateT {
     this.runEnded(),
     this.voltageKnown(),
     this.powerKw(),
-    (this.lastRun() !== null ? this.lastRun()!.unpack() : null)
+    (this.lastRun() !== null ? this.lastRun()!.unpack() : null),
+    this.ssrReportNumber(),
+    this.ssrReportMs(),
+    this.ssrOnMs(),
+    this.ssrOnCurrent()
   );
 }
 
@@ -556,6 +596,10 @@ unpackTo(_o: StateT): void {
   _o.voltageKnown = this.voltageKnown();
   _o.powerKw = this.powerKw();
   _o.lastRun = (this.lastRun() !== null ? this.lastRun()!.unpack() : null);
+  _o.ssrReportNumber = this.ssrReportNumber();
+  _o.ssrReportMs = this.ssrReportMs();
+  _o.ssrOnMs = this.ssrOnMs();
+  _o.ssrOnCurrent = this.ssrOnCurrent();
 }
 }
 
@@ -606,7 +650,11 @@ constructor(
   public runEnded: boolean = false,
   public voltageKnown: boolean = false,
   public powerKw: number = 0.0,
-  public lastRun: LastRunT|null = null
+  public lastRun: LastRunT|null = null,
+  public ssrReportNumber: number = 0,
+  public ssrReportMs: number = 0,
+  public ssrOnMs: number = 0,
+  public ssrOnCurrent: number = 0.0
 ){}
 
 
@@ -663,6 +711,10 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   State.addVoltageKnown(builder, this.voltageKnown);
   State.addPowerKw(builder, this.powerKw);
   State.addLastRun(builder, lastRun);
+  State.addSsrReportNumber(builder, this.ssrReportNumber);
+  State.addSsrReportMs(builder, this.ssrReportMs);
+  State.addSsrOnMs(builder, this.ssrOnMs);
+  State.addSsrOnCurrent(builder, this.ssrOnCurrent);
 
   return State.endState(builder);
 }

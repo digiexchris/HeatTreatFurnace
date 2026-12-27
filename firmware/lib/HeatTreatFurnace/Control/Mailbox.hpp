@@ -22,6 +22,7 @@ namespace HeatTreatFurnace::Control
         std::optional<Millis> stoppedAt; ///< Where the run in progress would resume, even if the place has been moved since
         float targetTemp = 0.0F; ///< Only valid if hasTarget is set
         float power = 0.0F;
+        float elementCurrent = 0.0F; ///< Amps while the SSR is on during heating, otherwise what the sensor reads now
         std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress
         std::uint16_t placeSegment = 0U; ///< 1-based, where the run is or would start. 0 if nothing is loaded
         std::uint16_t segmentCount = 0U;
@@ -31,6 +32,7 @@ namespace HeatTreatFurnace::Control
         FaultRecord faultRecord; ///< Only valid with a fault
         Calibration calibration;
         Totals totals;
+        SsrReport ssrReport;
         RunPlace place; ///< Of the loaded profile
         double holdCharge = 0.0; ///< Amp-seconds used by the latest manual hold
         Millis holdTime{0}; ///< Real time since it began, or how long it lasted

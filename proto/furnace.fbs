@@ -97,7 +97,7 @@ table State {
   waiting_for_temperature: bool;  // The profile clock is waiting for the kiln
   heater_contactor_closed: bool;  // K1
   main_contactor_closed: bool;  // K2. Start and set temp are refused while it's open
-  element_current: float;  // Amps
+  element_current: float;  // Amps while the SSR is on during heating, otherwise what the sensor reads now
   current_calibrated: bool;
   simulated_faults: uint;  // One bit for each SimulatedFault that's on
   self_test_step: ubyte;  // 1 to 4 while checking the power circuit, otherwise 0
@@ -123,6 +123,11 @@ table State {
   voltage_known: bool;  // Without it, every kW and kWh is 0
   power_kw: float;  // Average power now, if the current sensor is calibrated
   last_run: LastRun;  // Of the loaded profile, or missing
+  // The SSR's latest whole windows of heating, at least a second of them
+  ssr_report_number: uint;  // Changes with each new report. 0 before the first
+  ssr_report_ms: uint;  // How long it covers
+  ssr_on_ms: uint;  // Time on within that
+  ssr_on_current: float;  // Amps while on
 }
 
 table Ack {

@@ -31,7 +31,7 @@ export async function loadPreferences() {
       PID: ['PID_Window', 'PID_Kp', 'PID_Ki', 'PID_Kd', 'PID_Temp_Threshold', 'Profile_Wait', 'PID_Band_Margin', 'PID_Integral_Limit', 'Low_Temp_Threshold', 'Low_Temp_Max_Power'],
       'Runs and Logs': ['Run_Save_Interval', 'Supply_Voltage', 'LOG_Window', 'LOG_Files_Limit'],
       Safety: ['MIN_Temperature', 'MAX_Temperature', 'MAX_Housing_Temperature', 'Thermal_Runaway', 'Alarm_Timeout', 'MAX31855_Error_Grace_Count', 'MAX31855_Error_Window', 'Sensor_Stale_Time'],
-      'Power Circuit': ['SSR_Settle_Time', 'Contactor_Settle_Time', 'SSR_Check_Fail_Limit', 'Current_Off_Threshold', 'Current_Min', 'Current_Max', 'Current_Tolerance'],
+      'Power Circuit': ['SSR_Switch_Time', 'Contactor_Settle_Time', 'SSR_Check_Fail_Limit', 'Current_Off_Threshold', 'Current_Min', 'Current_Max', 'Current_Tolerance'],
       Debug: ['DBG_Serial', 'DBG_Syslog', 'DBG_Syslog_Srv', 'DBG_Syslog_Port'],
     };
 

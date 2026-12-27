@@ -32,37 +32,28 @@ namespace HeatTreatFurnace::Control
         return isValid;
     }
 
-    void CurrentMeter::Track(float aReading, bool anIsSsrOn, Millis anElapsed)
+    void CurrentMeter::Track(float aReading)
     {
-        myOnTime = anIsSsrOn ? (myOnTime + anElapsed) : Millis{0};
-
-        if (myOnTime.count() > myConfig.ssrSettleTime.count())
+        // An average over the last few measurements, so it follows the elements as they warm up
+        myAverageCount = std::min(NextCount(myAverageCount), std::max(myConfig.minCalibrationReadings, 1U));
+        const auto count = static_cast<float>(myAverageCount);
+        if (count >= 1.0F)
         {
-            // An average over the last few seconds of on time, so it follows the elements as they warm up
-            const float reading = aReading - myCalibration.zero;
-            const Millis time = std::min(myAverageTime + anElapsed, myConfig.minCalibrationTime);
-            const auto timeMs = static_cast<float>(time.count());
-            if (timeMs >= 1.0F)
-            {
-                const float weight = static_cast<float>(anElapsed.count()) / timeMs;
-                myAverage += (reading - myAverage) * std::min(weight, 1.0F);
-                myAverageTime = time;
-            }
+            myAverage += ((aReading - myCalibration.zero) - myAverage) / count;
         }
     }
 
     void CurrentMeter::ResetAverage()
     {
         myAverage = 0.0F;
-        myAverageTime = Millis{0};
-        myOnTime = Millis{0};
+        myAverageCount = 0U;
     }
 
     Result CurrentMeter::Calibrate(float aTrueCurrent)
     {
         Result result = Result::Accepted;
 
-        if ((myAverageTime.count() < myConfig.minCalibrationTime.count()) || (!std::isfinite(myAverage)) || (myAverage <= 0.0F))
+        if ((myAverageCount < myConfig.minCalibrationReadings) || (!std::isfinite(myAverage)) || (myAverage <= 0.0F))
         {
             result = Result::CalibrationNotReady;
         }

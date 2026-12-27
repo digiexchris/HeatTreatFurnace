@@ -121,10 +121,11 @@ namespace HeatTreatFurnace::Control
 
     FaultCode SafetyMonitor::PrivFindPowerFault(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits) const
     {
-        const Millis currentStopTime = myConfig.contactorSettleTime + myConfig.ssrSettleTime;
+        const Millis currentStopTime = myConfig.contactorSettleTime + myConfig.ssrSwitchTime + CURRENT_MEASURING_TIME;
         FaultCode fault = FaultCode::None;
 
-        if (!(aReadings.current <= aLimits.maxOn))
+        // The peak, because a short pulse can start and end between two readings
+        if (!(aReadings.peakCurrent <= aLimits.maxOn))
         {
             fault = FaultCode::CurrentTooHigh;
         }

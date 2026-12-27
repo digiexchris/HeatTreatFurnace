@@ -38,6 +38,10 @@ namespace HeatTreatFurnace::Communication
         float timeScale = 1.0f;
         uint32_t allowedCommands = 0U;
         float elementCurrent = 0.0f;
+        uint32_t ssrReportNumber = 0;
+        uint32_t ssrReportMs = 0;
+        uint32_t ssrOnMs = 0;
+        float ssrOnCurrent = 0.0f;
         uint32_t simulatedFaults = 0U;
         float energy = 0.0f; ///< kWh
         float powerKw = 0.0f; ///< Only valid if the voltage is known and the current is calibrated

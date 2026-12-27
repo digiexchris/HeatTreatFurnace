@@ -1,5 +1,6 @@
 #include "SimulatedFurnace.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace Simulator
@@ -15,12 +16,52 @@ namespace Simulator
 
     HeatTreatFurnace::Control::Readings SimulatedFurnace::Read()
     {
-        return myReadings;
+        HeatTreatFurnace::Control::Readings readings = myReadings;
+        readings.peakCurrent = myPeakCurrent;
+        readings.ssr = mySsrTimer.GetStatus();
+        readings.ssr.onChecks = myMeasured.onChecks;
+        readings.ssr.offChecks = myMeasured.offChecks;
+        readings.ssr.onCurrent = myMeasured.onCurrent;
+        readings.ssr.offCurrent = myMeasured.offCurrent;
+        myPeakCurrent = readings.current;
+        return readings;
     }
 
-    void SimulatedFurnace::SetSsr(bool anIsOn)
+    void SimulatedFurnace::SetSsr(const HeatTreatFurnace::Control::SsrCommand& aCommand)
     {
-        mySsr = anIsOn;
+        mySsrTimer.Set(aCommand, std::chrono::duration_cast<Micros>(myNow));
+        PrivRunTimer();
+    }
+
+    void SimulatedFurnace::PrivRunTimer()
+    {
+        const auto step = mySsrTimer.Update(std::chrono::duration_cast<Micros>(myNow));
+        myNextTimer = step.next;
+        if (step.isMeasurementDue)
+        {
+            (step.isMeasurementOn ? myMeasured.onCurrent : myMeasured.offCurrent) = PrivGetCurrent();
+            ++(step.isMeasurementOn ? myMeasured.onChecks : myMeasured.offChecks);
+        }
+        mySsr = step.isOn;
+    }
+
+    void SimulatedFurnace::PrivCrossZero()
+    {
+        myHalfCycles[myHalfCycle] = myIsConducting;
+        myHalfCycle = (myHalfCycle + 1) % myHalfCycles.size();
+        myPeakCurrent = std::max(myPeakCurrent, PrivGetCurrent());
+        if (myIsConducting)
+        {
+            myReadings.mainsCycle = std::chrono::duration_cast<Micros>(Config::HALF_MAINS_CYCLE * 2);
+        }
+        myIsConducting = PrivIsPowered();
+        myNextCrossing += Config::HALF_MAINS_CYCLE;
+    }
+
+    float SimulatedFurnace::PrivGetCurrent() const
+    {
+        const auto count = std::count(myHalfCycles.begin(), myHalfCycles.end(), true);
+        return Config::ELEMENT_CURRENT * std::sqrt(static_cast<float>(count) / static_cast<float>(myHalfCycles.size()));
     }
 
     void SimulatedFurnace::SetK1(bool anIsClosed)
@@ -71,9 +112,28 @@ namespace Simulator
             myReadings.isK1Closed = (myK1 && myReadings.isLidClosed) || PrivHas(SimulatedFault::K1StuckClosed);
         }
         myReadings.isK2Closed = myK2 || PrivHas(SimulatedFault::K2StuckClosed);
-        myReadings.current = PrivIsPowered() ? Config::ELEMENT_CURRENT : 0.0f;
 
-        const float heating = PrivIsPowered() ? Config::HEATER_POWER : 0.0f;
+        const std::chrono::nanoseconds end = myNow + anElapsed;
+        myPoweredTime = std::chrono::nanoseconds{0};
+        while (myNow < end)
+        {
+            const auto next = std::max(myNow, std::min({myNextCrossing, myNextTimer, end}));
+            // A contactor cuts the current at once, even between crossings
+            myIsConducting = myIsConducting && myReadings.isK1Closed && myReadings.isK2Closed;
+            myPoweredTime += myIsConducting ? next - myNow : std::chrono::nanoseconds{0};
+            myNow = next;
+            if (myNow >= myNextTimer)
+            {
+                PrivRunTimer();
+            }
+            if (myNow >= myNextCrossing)
+            {
+                PrivCrossZero();
+            }
+        }
+        myReadings.current = PrivGetCurrent();
+
+        const float heating = seconds > 0.0f ? Config::HEATER_POWER * std::chrono::duration<float>(myPoweredTime).count() / seconds : 0.0f;
         const float cooling = Config::COOLING_COEFFICIENT * (myReadings.isLidClosed ? 1.0f : Config::OPEN_LID_COOLING);
         const float loss = cooling * (myKilnTemp - Config::AMBIENT_TEMP);
         myKilnTemp += (heating - loss) * seconds;

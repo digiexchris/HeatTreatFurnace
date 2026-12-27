@@ -29,7 +29,7 @@ namespace HeatTreatFurnace::Settings
             {"Daylight_Offset_sec", "0", 0.0F, 7200.0F, Kind::Whole, false},
             {"Initial_Date", "2025-01-01", 0.0F, 10.0F, Kind::Text, false},
             {"Initial_Time", "00:00:00", 0.0F, 8.0F, Kind::Text, false},
-            {"PID_Window", "5000", 1000.0F, 60000.0F, Kind::Whole, true},
+            {"PID_Window", "100", 1.0F, 3600000.0F, Kind::Whole, true},
             {"PID_Kp", "20", 0.0F, NO_LIMIT, Kind::Real, true},
             {"PID_Ki", "0.2", 0.0F, NO_LIMIT, Kind::Real, true},
             {"PID_Kd", "0.1", 0.0F, NO_LIMIT, Kind::Real, true},
@@ -53,7 +53,7 @@ namespace HeatTreatFurnace::Settings
             {"MAX31855_Error_Grace_Count", "5", 1.0F, 16.0F, Kind::Whole, true},
             {"MAX31855_Error_Window", "10", 1.0F, 600.0F, Kind::Whole, true},
             {"Sensor_Stale_Time", "2000", 500.0F, 10000.0F, Kind::Whole, true},
-            {"SSR_Settle_Time", "250", 50.0F, 2000.0F, Kind::Whole, true},
+            {"SSR_Switch_Time", "20", 0.0F, 2000.0F, Kind::Whole, true},
             {"Contactor_Settle_Time", "250", 50.0F, 5000.0F, Kind::Whole, true},
             {"SSR_Check_Fail_Limit", "3", 1.0F, 20.0F, Kind::Whole, true},
             {"Current_Off_Threshold", "0.5", 0.1F, 100.0F, Kind::Real, true},
@@ -206,10 +206,6 @@ namespace HeatTreatFurnace::Settings
         {
             anError = "MIN_Temperature must be below MAX_Temperature";
         }
-        else if ((GetNumber("SSR_Settle_Time") * 2.0F) >= GetNumber("PID_Window"))
-        {
-            anError = "SSR_Settle_Time must be less than half of PID_Window";
-        }
         else
         {
             isValid = true;
@@ -338,7 +334,7 @@ namespace HeatTreatFurnace::Settings
         Control::ControlSettings settings;
         Control::ControlConfig& config = settings.config;
         config.ssrWindow = toMillis("PID_Window");
-        config.ssrSettleTime = toMillis("SSR_Settle_Time");
+        config.ssrSwitchTime = toMillis("SSR_Switch_Time");
         config.contactorSettleTime = toMillis("Contactor_Settle_Time");
         config.maxReadingAge = toMillis("Sensor_Stale_Time");
         config.maxTargetTemp = GetNumber("MAX_Temperature");

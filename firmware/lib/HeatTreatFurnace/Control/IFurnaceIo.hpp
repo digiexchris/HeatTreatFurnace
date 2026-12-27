@@ -16,7 +16,12 @@ namespace HeatTreatFurnace::Control
         IFurnaceIo& operator=(IFurnaceIo&&) = delete;
 
         virtual Readings Read() = 0;
-        virtual void SetSsr(bool anIsOn) = 0;
+        /**
+         * @brief Pass the command to the SSR's timer. See SsrTimer
+         *
+         * SsrMode::Off must also switch the pin off directly, without waiting for the timer.
+         */
+        virtual void SetSsr(const SsrCommand& aCommand) = 0;
         virtual void SetK1(bool anIsClosed) = 0;
         /// False trips K2 and keeps it tripped. How that maps to the trip relay's pin is up to the driver
         virtual void SetK2Hold(bool anIsHeld) = 0;

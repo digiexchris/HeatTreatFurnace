@@ -182,6 +182,10 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_run_ended(aState.isRunEnded);
         stateBuilder.add_voltage_known(aState.isVoltageKnown);
         stateBuilder.add_power_kw(aState.powerKw);
+        stateBuilder.add_ssr_report_number(aState.ssrReportNumber);
+        stateBuilder.add_ssr_report_ms(aState.ssrReportMs);
+        stateBuilder.add_ssr_on_ms(aState.ssrOnMs);
+        stateBuilder.add_ssr_on_current(aState.ssrOnCurrent);
         if (lastRunOffset.o != 0)
         {
             stateBuilder.add_last_run(lastRunOffset);

@@ -1,17 +1,24 @@
 #include "Control/ControlLoop.hpp"
 
+#include <cmath>
+
 namespace HeatTreatFurnace::Control
 {
+    namespace
+    {
+        constexpr float POWER_STEPS = static_cast<float>(SsrCommand::FULL_POWER) / 100.0F; ///< Per percent
+    }
+
     ControlLoop::ControlLoop(IFurnaceIo& anIo, Mailbox& aMailbox, const ControlConfig& aConfig, const Pid::PidConfig& aPidConfig)
         : myIo(anIo),
           myMailbox(aMailbox),
+          myConfig(aConfig),
           myMeter(aConfig),
           mySafety(aConfig),
           mySsrMonitor(aConfig),
           myRiseMonitor(aConfig),
           myMode(aConfig),
           myRegulator(aConfig, aPidConfig),
-          myModulator(aConfig.ssrWindow),
           mySelfTest(aConfig),
           myOutputs(anIo)
     {
@@ -38,9 +45,20 @@ namespace HeatTreatFurnace::Control
     {
         Readings readings = myIo.Read();
         const float rawCurrent = readings.current;
+        const float rawOnCurrent = readings.ssr.onCurrent;
         readings.current = myMeter.ToAmps(rawCurrent);
+        readings.peakCurrent = myMeter.ToAmps(readings.peakCurrent);
+        readings.ssr.onCurrent = myMeter.ToAmps(rawOnCurrent);
+        readings.ssr.offCurrent = myMeter.ToAmps(readings.ssr.offCurrent);
+        // 40 to 70 Hz. Anything else is a bad measurement
+        constexpr Micros MIN_MAINS_CYCLE{14286};
+        constexpr Micros MAX_MAINS_CYCLE{25000};
+        if ((readings.mainsCycle.count() >= MIN_MAINS_CYCLE.count()) && (readings.mainsCycle.count() <= MAX_MAINS_CYCLE.count()))
+        {
+            myMainsCycle = readings.mainsCycle;
+        }
 
-        PrivCheckSafety(readings, rawCurrent, anElapsed);
+        PrivCheckSafety(readings, rawOnCurrent, anElapsed);
         myMode.UpdateLid(readings.isLidClosed, anElapsed);
         PrivHandleCommands(readings);
 
@@ -52,15 +70,19 @@ namespace HeatTreatFurnace::Control
 
         PrivUpdateSelfTest(readings, rawCurrent, anElapsed);
         const PowerRequest heating = PrivRegulate(readings, anElapsed);
-        const PowerRequest request = myMode.IsChecking() ? mySelfTest.GetRequest() : heating;
+        PowerRequest request = myMode.IsChecking() ? mySelfTest.GetRequest() : heating;
+        request.ssr.mainsCycle = myMainsCycle;
+        request.ssr.window = myConfig.ssrWindow;
+        request.ssr.switchTime = myConfig.ssrSwitchTime;
 
         myOutputs.Apply(request, mySafety.IsPowerAllowed());
         PrivAddTotals(readings, anElapsed);
+        PrivUpdateReport(readings);
         PrivPublish(readings);
         myIo.PulseWatchdog();
     }
 
-    void ControlLoop::PrivCheckSafety(const Readings& aReadings, float aRawCurrent, Millis anElapsed)
+    void ControlLoop::PrivCheckSafety(const Readings& aReadings, float aRawOnCurrent, Millis anElapsed)
     {
         const PowerRequest outputs = myOutputs.GetOutputs();
         const CurrentLimits limits = myMeter.GetLimits();
@@ -69,8 +91,12 @@ namespace HeatTreatFurnace::Control
 
         if (myMode.IsHeating() && outputs.closeK1 && aReadings.isK1Closed && aReadings.isK2Closed)
         {
-            mySafety.Trip(mySsrMonitor.Update(aReadings.current, outputs.ssrOn, limits, anElapsed));
-            myMeter.Track(aRawCurrent, outputs.ssrOn, anElapsed);
+            mySafety.Trip(mySsrMonitor.Update(aReadings.ssr, limits, anElapsed));
+            if (aReadings.ssr.onChecks != myOnChecks)
+            {
+                myOnCurrent = aReadings.ssr.onCurrent;
+                myMeter.Track(aRawOnCurrent);
+            }
         }
         else
         {
@@ -78,6 +104,7 @@ namespace HeatTreatFurnace::Control
             myMeter.ResetAverage();
         }
 
+        myOnChecks = aReadings.ssr.onChecks;
         PrivHandleFault(aReadings);
     }
 
@@ -88,6 +115,22 @@ namespace HeatTreatFurnace::Control
             myFaultRecord.code = mySafety.GetFault();
             myFaultRecord.state = myMode.GetState();
             myFaultRecord.readings = aReadings;
+            if (myMode.IsHeating() && (myFaultRecord.code == FaultCode::NoHeatingCurrent))
+            {
+                myFaultRecord.readings.current = aReadings.ssr.onCurrent;
+            }
+            else if (myMode.IsHeating() && (myFaultRecord.code == FaultCode::SsrStuckOn))
+            {
+                myFaultRecord.readings.current = aReadings.ssr.offCurrent;
+            }
+            else if (myFaultRecord.code == FaultCode::CurrentTooHigh)
+            {
+                myFaultRecord.readings.current = aReadings.peakCurrent;
+            }
+            else
+            {
+                // The current at this moment is the one that matters
+            }
             myFaultRecord.targetTemp = myTarget.value_or(0.0F);
             myFaultRecord.segment = myMode.GetProgress().segment;
             myFaultRecord.outputs = myOutputs.GetOutputs();
@@ -141,10 +184,10 @@ namespace HeatTreatFurnace::Control
         {
             // Nothing is heating, so these have nothing to remember
             myRegulator = HeatRegulator(settings.config, settings.pid);
-            myModulator = SsrModulator(settings.config.ssrWindow);
             mySelfTest = PowerSelfTest(settings.config);
             myRiseMonitor = RiseMonitor(settings.config);
 
+            myConfig = settings.config;
             myMeter.SetConfig(settings.config);
             mySafety.SetConfig(settings.config);
             mySsrMonitor.SetConfig(settings.config);
@@ -192,6 +235,7 @@ namespace HeatTreatFurnace::Control
             {
                 // A result is good for one start only
                 mySelfTest.Reset();
+                myOnCurrent = aReadings.current;
                 myMode.OnCheckPassed();
             }
             else if (mySelfTest.GetStep() == PowerSelfTest::Step::Failed)
@@ -218,13 +262,13 @@ namespace HeatTreatFurnace::Control
         if (myTarget.has_value() && aReadings.isK1Closed && aReadings.isK2Closed)
         {
             myPower = myRegulator.Update(*myTarget, aReadings.kilnTemp, anElapsed);
-            request.ssrOn = myModulator.Update(myPower, anElapsed);
+            request.ssr.mode = SsrMode::Regulate;
+            request.ssr.power = static_cast<std::int32_t>(std::lround(myPower * POWER_STEPS));
         }
         else
         {
             myPower = 0.0F;
             myRegulator.Reset();
-            myModulator.Reset();
         }
 
         if (myRiseMonitor.Update(myTarget, aReadings.kilnTemp, myPower, anElapsed))
@@ -241,14 +285,43 @@ namespace HeatTreatFurnace::Control
     {
         constexpr double MS_PER_SECOND = 1000.0;
         const double seconds = static_cast<double>(anElapsed.count()) / MS_PER_SECOND;
+        const double onSeconds = std::chrono::duration<double>(aReadings.ssr.onTime - myCountedOnTime).count();
+        myCountedOnTime = aReadings.ssr.onTime;
         // The sensor's noise around zero isn't energy
-        const bool hasCurrent = aReadings.current > myMeter.GetLimits().maxOff;
-        const double charge = hasCurrent ? (static_cast<double>(aReadings.current) * seconds) : 0.0;
+        const bool hasCurrent = aReadings.isK1Closed && aReadings.isK2Closed && (myOnCurrent > myMeter.GetLimits().maxOff);
+        const double charge = hasCurrent ? (static_cast<double>(myOnCurrent) * onSeconds) : 0.0;
 
         myTotals.time += anElapsed;
         myTotals.charge += charge;
         myTotals.power += static_cast<double>(myPower) * seconds;
         myMode.AddUsage(anElapsed, charge);
+    }
+
+    void ControlLoop::PrivUpdateReport(const Readings& aReadings)
+    {
+        constexpr Micros MIN_TIME{1'000'000};
+
+        const SsrStatus& now = aReadings.ssr;
+        const Micros time = now.windowsTime - myReportedSsr.windowsTime;
+
+        if (!myMode.IsHeating())
+        {
+            // The window it stopped in isn't finished, so it's left out
+            myReportedSsr = now;
+            myReportedSsr.windowsOnTime = now.onTime;
+        }
+        else if (time.count() >= MIN_TIME.count())
+        {
+            myReport.number = NextCount(myReport.number);
+            myReport.time = time;
+            myReport.onTime = now.windowsOnTime - myReportedSsr.windowsOnTime;
+            myReport.current = myOnCurrent;
+            myReportedSsr = now;
+        }
+        else
+        {
+            // Too little to report yet
+        }
     }
 
     void ControlLoop::PrivPublish(const Readings& aReadings)
@@ -278,6 +351,8 @@ namespace HeatTreatFurnace::Control
         snapshot.targetTemp = myTarget.value_or(0.0F);
         snapshot.hasTarget = myTarget.has_value();
         snapshot.power = myPower;
+        snapshot.elementCurrent = myMode.IsHeating() ? myOnCurrent : aReadings.current;
+        snapshot.ssrReport = myReport;
         snapshot.allowed = ModeController::GetAvailable(state, aReadings.isK2Closed, myMode.IsLidClosed());
         snapshot.isLidSwitchFitted = myMode.IsLidSwitchFitted();
         snapshot.isLidClosed = myMode.IsLidClosed();

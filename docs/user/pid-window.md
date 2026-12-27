@@ -1,6 +1,6 @@
 # Choosing a PID window
 
-> Draft for the wiki. The settings described here aren't built yet, and the calculated figures haven't been measured on a real furnace.
+> Draft for the wiki. The calculated figures haven't been measured on a real furnace.
 
 The controller holds a temperature by switching the heat fully on and off. The **PID window** is the length of one on and off cycle. At 40% power with a 2 second window, the heat is on for 0.8 seconds and off for 1.2.
 
