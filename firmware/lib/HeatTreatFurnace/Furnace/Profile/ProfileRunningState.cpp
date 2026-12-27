@@ -18,8 +18,8 @@ namespace HeatTreatFurnace::Furnace
         if (!fsm.IsProfileSet())
         {
             //Transition immediately to Profile with no loaded profile.
-            EvtModeProfile evt;
-            fsm.Post(evt);
+            const EvtModeProfile evt;
+            fsm.PostInternal(evt);
         }
         else
         {
@@ -43,29 +43,23 @@ namespace HeatTreatFurnace::Furnace
         fsm.SetHeaterOff();
     }
 
-    etl::fsm_state_id_t ProfileRunningState::on_event(EvtModeOff const& anEvent)
+    etl::fsm_state_id_t ProfileRunningState::on_event(EvtModeOff const&)
     {
         return STATE_OFF;
     }
 
-    etl::fsm_state_id_t ProfileRunningState::on_event(EvtModeManual const& anEvent)
+    etl::fsm_state_id_t ProfileRunningState::on_event(EvtModeManual const&)
     {
         return STATE_MANUAL;
     }
 
-    // etl::fsm_state_id_t ProfileRunningState::on_event(EvtManualSetTemp const& anEvent)
-    // {
-    //     auto& fsm = get_fsm_context();
-    //     return fsm.HandleEvent(anEvent);
-    // }
-
-    etl::fsm_state_id_t ProfileRunningState::on_event(EvtProfileStop const& anEvent)
+    etl::fsm_state_id_t ProfileRunningState::on_event(EvtProfileStop const&)
     {
         //The exit state takes care of the heater, so we just need to transition.
         return STATE_PROFILE_STOPPED;
     }
 
-    etl::fsm_state_id_t ProfileRunningState::on_event(EvtProfileComplete const& anEvent)
+    etl::fsm_state_id_t ProfileRunningState::on_event(EvtProfileComplete const&)
     {
         auto& fsm = get_fsm_context();
         fsm.SetProfileCompleted();
@@ -75,11 +69,14 @@ namespace HeatTreatFurnace::Furnace
     etl::fsm_state_id_t ProfileRunningState::on_event(EvtProfileSetNextSegment const& anEvent)
     {
         auto& fsm = get_fsm_context();
-        fsm.SetCurrentProfileCurrentSegment(anEvent.segmentIndex, anEvent.segmentTime);
+        if (!fsm.SetCurrentProfileCurrentSegment(anEvent.segmentIndex, anEvent.segmentTime))
+        {
+            fsm.SendLog(Log::LogLevel::Warn, *this, "Segment {} is outside the profile, ignored", anEvent.segmentIndex);
+        }
         return No_State_Change;
     }
 
-    etl::fsm_state_id_t ProfileRunningState::on_event(EvtTick const& anEvent)
+    etl::fsm_state_id_t ProfileRunningState::on_event(EvtTick const&)
     {
         auto& fsm = get_fsm_context();
         auto result = fsm.UpdateNextProfileTempTarget();
@@ -87,13 +84,13 @@ namespace HeatTreatFurnace::Furnace
         return No_State_Change;
     }
 
-    etl::fsm_state_id_t ProfileRunningState::on_event(EvtError const& anEvent)
+    etl::fsm_state_id_t ProfileRunningState::on_event(EvtError const&)
     {
         //unconditionally transition to error
         return STATE_ERROR;
     }
 
-    etl::fsm_state_id_t ProfileRunningState::on_event_unknown(etl::imessage const& aMsg)
+    etl::fsm_state_id_t ProfileRunningState::on_event_unknown(etl::imessage const&)
     {
         auto& fsm = get_fsm_context();
         fsm.SendLog(Log::LogLevel::Debug, *this, "Unknown event received, stopping profile");

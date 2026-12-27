@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_COMMUNICATION_ISTATE_PROVIDER_HPP
+#define HEATTREATFURNACE_COMMUNICATION_ISTATE_PROVIDER_HPP
 
 #include "Communication/Generated/furnace_generated.h"
 #include "Furnace/StateId.hpp"
@@ -11,9 +12,9 @@ namespace HeatTreatFurnace::Communication
      */
     struct FurnaceStateData
     {
-        ::Furnace::FurnaceMode mode = ::Furnace::FurnaceMode_Off;
-        ::Furnace::ProfileSubState profileState = ::Furnace::ProfileSubState_None;
-        ::Furnace::ManualSubState manualState = ::Furnace::ManualSubState_Off;
+        ::Furnace::FurnaceMode mode = ::Furnace::FurnaceMode::Off;
+        ::Furnace::ProfileSubState profileState = ::Furnace::ProfileSubState::None;
+        ::Furnace::ManualSubState manualState = ::Furnace::ManualSubState::Off;
         etl::string<64> programName;
         float kilnTemp = 0.0f;
         float setTemp = 0.0f;
@@ -42,11 +43,20 @@ namespace HeatTreatFurnace::Communication
     {
     public:
         virtual ~IStateProvider() = default;
+        IStateProvider(const IStateProvider&) = delete;
+        IStateProvider& operator=(const IStateProvider&) = delete;
+        IStateProvider(IStateProvider&&) = delete;
+        IStateProvider& operator=(IStateProvider&&) = delete;
 
         /**
          * @brief Get current furnace state data
          * @return FurnaceStateData populated with current values
          */
         virtual FurnaceStateData GetCurrentState() const = 0;
+
+    protected:
+        IStateProvider() = default;
     };
 } // namespace HeatTreatFurnace::Communication
+
+#endif // HEATTREATFURNACE_COMMUNICATION_ISTATE_PROVIDER_HPP

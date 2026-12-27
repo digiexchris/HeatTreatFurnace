@@ -3,25 +3,26 @@
 namespace HeatTreatFurnace::Heater
 {
     HeaterController::HeaterController(Log::LogService& aLogger)
-        : myPid(Pid::PidConfig{}),
+        : IHeaterController(),
+          myPid(Pid::PidConfig{}),
           myLogger(aLogger)
     {
     }
 
     bool HeaterController::Enable()
     {
-        IHeaterController::Enable();
+        const bool enabled = IHeaterController::Enable();
         myLogger.Log(Log::LogLevel::Info, "HeaterController", "Heater enabled");
-        return true;
+        return enabled;
     }
 
     bool HeaterController::Disable()
     {
-        IHeaterController::Disable();
+        const bool disabled = IHeaterController::Disable();
         myOutput = 0.0f;
         myPid.Reset();
         myLogger.Log(Log::LogLevel::Info, "HeaterController", "Heater disabled");
-        return true;
+        return disabled;
     }
 
     bool HeaterController::SetTargetTemp(float aTemp)
@@ -33,7 +34,7 @@ namespace HeatTreatFurnace::Heater
 
     float HeaterController::Update(float aCurrentTemp)
     {
-        if (!myIsEnabled)
+        if (!IsEnabled())
         {
             myOutput = 0.0f;
             return myOutput;

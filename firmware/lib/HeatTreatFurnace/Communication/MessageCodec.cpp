@@ -1,14 +1,45 @@
 #include "MessageCodec.hpp"
-#include <cstring>
+#include <algorithm>
 #include <etl/vector.h>
 
 namespace HeatTreatFurnace::Communication
 {
+    namespace
+    {
+        constexpr size_t INITIAL_BUILDER_SIZE = 512U;
+
+        /// Returns the message size, or 0 if it doesn't fit
+        size_t CopyToBuffer(const flatbuffers::FlatBufferBuilder& aBuilder, etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
+        {
+            const auto size = static_cast<size_t>(aBuilder.GetSize());
+            const bool fits = size <= aOutBuffer.max_size();
+
+            aOutBuffer.clear();
+            if (fits)
+            {
+                aOutBuffer.resize(size);
+                (void)std::copy_n(aBuilder.GetBufferPointer(), size, aOutBuffer.begin());
+            }
+
+            return fits ? size : 0U;
+        }
+
+        flatbuffers::Offset<flatbuffers::String> CreateOptionalString(flatbuffers::FlatBufferBuilder& aBuilder, const char* aText)
+        {
+            flatbuffers::Offset<flatbuffers::String> offset;
+            if (aText != nullptr)
+            {
+                offset = aBuilder.CreateString(aText);
+            }
+            return offset;
+        }
+    }
+
     DecodedClientMessage MessageCodec::DecodeClientEnvelope(const uint8_t* aData, size_t aLen)
     {
         DecodedClientMessage result;
 
-        if (aData == nullptr || aLen == 0)
+        if ((aData == nullptr) || (aLen == 0U))
         {
             return result;
         }
@@ -38,26 +69,18 @@ namespace HeatTreatFurnace::Communication
         const char* aError,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
-        flatbuffers::FlatBufferBuilder builder(256);
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
-        auto errorOffset = aError ? builder.CreateString(aError) : 0;
+        auto errorOffset = CreateOptionalString(builder, aError);
         auto ack = ::Furnace::CreateAck(builder, aSuccess, aRequestId, errorOffset);
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage_Ack,
+            ::Furnace::ServerMessage::Ack,
             ack.Union());
 
         builder.Finish(envelope);
-
-        auto* bufPtr = builder.GetBufferPointer();
-        auto bufSize = builder.GetSize();
-
-        aOutBuffer.clear();
-        aOutBuffer.resize(bufSize);
-        std::memcpy(aOutBuffer.data(), bufPtr, bufSize);
-
-        return bufSize;
+        return CopyToBuffer(builder, aOutBuffer);
     }
 
     size_t MessageCodec::EncodeError(
@@ -66,26 +89,18 @@ namespace HeatTreatFurnace::Communication
         const char* aMessage,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
-        flatbuffers::FlatBufferBuilder builder(256);
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
-        auto messageOffset = aMessage ? builder.CreateString(aMessage) : builder.CreateString("");
+        auto messageOffset = builder.CreateString((aMessage != nullptr) ? aMessage : "");
         auto error = ::Furnace::CreateError(builder, aCode, messageOffset);
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage_Error,
+            ::Furnace::ServerMessage::Error,
             error.Union());
 
         builder.Finish(envelope);
-
-        auto* bufPtr = builder.GetBufferPointer();
-        auto bufSize = builder.GetSize();
-
-        aOutBuffer.clear();
-        aOutBuffer.resize(bufSize);
-        std::memcpy(aOutBuffer.data(), bufPtr, bufSize);
-
-        return bufSize;
+        return CopyToBuffer(builder, aOutBuffer);
     }
 
     size_t MessageCodec::EncodeState(
@@ -93,17 +108,11 @@ namespace HeatTreatFurnace::Communication
         const FurnaceStateData& aState,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
-        flatbuffers::FlatBufferBuilder builder(512);
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
-        auto programNameOffset = aState.programName.empty()
-                                     ? 0
-                                     : builder.CreateString(aState.programName.c_str());
-        auto stepOffset = aState.step.empty()
-                              ? 0
-                              : builder.CreateString(aState.step.c_str());
-        auto errorMessageOffset = aState.errorMessage.empty()
-                                      ? 0
-                                      : builder.CreateString(aState.errorMessage.c_str());
+        auto programNameOffset = CreateOptionalString(builder, aState.programName.empty() ? nullptr : aState.programName.c_str());
+        auto stepOffset = CreateOptionalString(builder, aState.step.empty() ? nullptr : aState.step.c_str());
+        auto errorMessageOffset = CreateOptionalString(builder, aState.errorMessage.empty() ? nullptr : aState.errorMessage.c_str());
 
         ::Furnace::StateBuilder stateBuilder(builder);
         stateBuilder.add_mode(aState.mode);
@@ -137,26 +146,18 @@ namespace HeatTreatFurnace::Communication
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage_State,
+            ::Furnace::ServerMessage::State,
             state.Union());
 
         builder.Finish(envelope);
-
-        auto* bufPtr = builder.GetBufferPointer();
-        auto bufSize = builder.GetSize();
-
-        aOutBuffer.clear();
-        aOutBuffer.resize(bufSize);
-        std::memcpy(aOutBuffer.data(), bufPtr, bufSize);
-
-        return bufSize;
+        return CopyToBuffer(builder, aOutBuffer);
     }
 
     size_t MessageCodec::EncodeProgramListResponse(
         uint32_t aRequestId,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
-        flatbuffers::FlatBufferBuilder builder(256);
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
         // Empty program list for now
         etl::vector<flatbuffers::Offset<::Furnace::ProgramInfo>, 8> emptyPrograms;
@@ -165,19 +166,11 @@ namespace HeatTreatFurnace::Communication
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage_ProgramListResponse,
+            ::Furnace::ServerMessage::ProgramListResponse,
             response.Union());
 
         builder.Finish(envelope);
-
-        auto* bufPtr = builder.GetBufferPointer();
-        auto bufSize = builder.GetSize();
-
-        aOutBuffer.clear();
-        aOutBuffer.resize(bufSize);
-        std::memcpy(aOutBuffer.data(), bufPtr, bufSize);
-
-        return bufSize;
+        return CopyToBuffer(builder, aOutBuffer);
     }
 
     size_t MessageCodec::EncodePreferencesResponse(
@@ -185,26 +178,18 @@ namespace HeatTreatFurnace::Communication
         const char* aJson,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
-        flatbuffers::FlatBufferBuilder builder(256 + std::strlen(aJson));
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
         auto jsonOffset = builder.CreateString(aJson);
         auto response = ::Furnace::CreatePreferencesResponse(builder, jsonOffset);
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage_PreferencesResponse,
+            ::Furnace::ServerMessage::PreferencesResponse,
             response.Union());
 
         builder.Finish(envelope);
-
-        auto* bufPtr = builder.GetBufferPointer();
-        auto bufSize = builder.GetSize();
-
-        aOutBuffer.clear();
-        aOutBuffer.resize(bufSize);
-        std::memcpy(aOutBuffer.data(), bufPtr, bufSize);
-
-        return bufSize;
+        return CopyToBuffer(builder, aOutBuffer);
     }
 
     size_t MessageCodec::EncodeDebugInfoResponse(
@@ -212,25 +197,17 @@ namespace HeatTreatFurnace::Communication
         const char* aJson,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
-        flatbuffers::FlatBufferBuilder builder(256 + std::strlen(aJson));
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
         auto jsonOffset = builder.CreateString(aJson);
         auto response = ::Furnace::CreateDebugInfoResponse(builder, jsonOffset);
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage_DebugInfoResponse,
+            ::Furnace::ServerMessage::DebugInfoResponse,
             response.Union());
 
         builder.Finish(envelope);
-
-        auto* bufPtr = builder.GetBufferPointer();
-        auto bufSize = builder.GetSize();
-
-        aOutBuffer.clear();
-        aOutBuffer.resize(bufSize);
-        std::memcpy(aOutBuffer.data(), bufPtr, bufSize);
-
-        return bufSize;
+        return CopyToBuffer(builder, aOutBuffer);
     }
 } // namespace HeatTreatFurnace::Communication

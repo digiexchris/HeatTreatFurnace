@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_FURNACE_FURNACE_FSM_HPP
+#define HEATTREATFURNACE_FURNACE_FURNACE_FSM_HPP
 
 #include "EventQueueManager.hpp"
 #include "Types.hpp"
@@ -21,7 +22,7 @@
 
 namespace HeatTreatFurnace::Furnace
 {
-    const etl::message_router_id_t FURNACE_FSM_ROUTER = 0;
+    inline constexpr etl::message_router_id_t FURNACE_FSM_ROUTER = 0;
 
     /**
      * @brief Main FSM class for furnace state management
@@ -36,6 +37,10 @@ namespace HeatTreatFurnace::Furnace
         FurnaceFsm(Log::LogService& aLogger, Heater::IHeaterController& aHeater);
 
         ~FurnaceFsm() override = default;
+        FurnaceFsm(const FurnaceFsm&) = delete;
+        FurnaceFsm& operator=(const FurnaceFsm&) = delete;
+        FurnaceFsm(FurnaceFsm&&) = delete;
+        FurnaceFsm& operator=(FurnaceFsm&&) = delete;
 
         void Init();
 
@@ -52,13 +57,29 @@ namespace HeatTreatFurnace::Furnace
         {
             if constexpr (std::is_same_v<T, EvtError>)
             {
-                myQueueManager.Flush();
-                etl::fsm::receive(aMsg);
+                PostInternal(aMsg);
                 return true;
             }
             else
             {
                 return myQueueManager.Post(aMsg);
+            }
+        }
+
+        /// Discard pending events and deliver the error immediately
+        void PostInternal(EvtError const& anError)
+        {
+            myQueueManager.Flush();
+            etl::fsm::receive(anError);
+        }
+
+        /// Post an event raised by a state, which has no caller to report a full queue to
+        template <typename T>
+        void PostInternal(T const& aMsg)
+        {
+            if (!Post(aMsg))
+            {
+                Log(Log::LogLevel::Error, "FurnaceFsm", "Internal event dropped, the queue is full");
             }
         }
 
@@ -74,20 +95,14 @@ namespace HeatTreatFurnace::Furnace
         template <typename... Args>
         void SendLog(Log::LogLevel aLevel, BaseState& aState, const etl::string_view& aFormat, Args&&... aArgs)
         {
-            myLogService.Log(aLevel, aState.Name(), aFormat, std::forward<Args>(aArgs)...);
+            Log(aLevel, aState.Name(), aFormat, std::forward<Args>(aArgs)...);
         }
 
         /**
          * @brief Get the current state ID
          * @return Current state identifier (mapped to Furnace::StateId)
          */
-        [[nodiscard]] StateId GetCurrentState() const noexcept;
-
-        /**
-         * @brief Get reference to LogService for states to access
-         * @return Reference to logging service
-         */
-        Log::LogService& GetLogger() noexcept { return myLogger; }
+        [[nodiscard]] StateId GetCurrentState() const;
 
         /**
          * @brief Get the overflow counter from the queue manager
@@ -117,7 +132,7 @@ namespace HeatTreatFurnace::Furnace
 
         bool IsProfileSet() { return myCurrentProfile.isValid; }
 
-        void LoadProfile(Profile& aProfile)
+        void LoadProfile(const Profile& aProfile)
         {
             myCurrentProfile = aProfile;
             myCurrentProfile.isValid = true;
@@ -125,7 +140,7 @@ namespace HeatTreatFurnace::Furnace
         }
 
     private:
-        enum class ProfileUpdateResult
+        enum class ProfileUpdateResult : uint8_t
         {
             START,
             HOLD,
@@ -136,11 +151,10 @@ namespace HeatTreatFurnace::Furnace
         };
 
         ProfileUpdateResult UpdateNextProfileTempTarget();
-        bool ClearProgram();
         bool IsHeaterOn() const;
-        bool SetHeaterOn();
-        bool SetHeaterOff();
-        bool SetHeaterTarget(float aTargetTemp);
+        void SetHeaterOn();
+        void SetHeaterOff();
+        void SetHeaterTarget(float aTargetTemp);
 
         //This changes the next segment and segment position that will be executed by the next UpdateNextProfileTempTarget().
         bool SetCurrentProfileCurrentSegment(uint16_t aSegment, std::chrono::seconds aSegmentTimePosition);
@@ -149,22 +163,15 @@ namespace HeatTreatFurnace::Furnace
         {
             if (aResult == FurnaceFsm::ProfileUpdateResult::END)
             {
-                EvtProfileStop evt;
-                Post(evt);
+                const EvtProfileStop evt;
+                PostInternal(evt);
                 SendLog(Log::LogLevel::Debug, aState, "Program completed");
             }
-        }
-
-        etl::fsm_state_id_t HandleEvent(EvtManualSetTemp const& anEvent)
-        {
-            SetHeaterTarget(anEvent.targetTemp);
-            return STATE_MANUAL;
         }
 
         Profile myCurrentProfile;
 
         EventQueueManager myQueueManager;
-        Log::LogService& myLogger;
         Heater::IHeaterController& myHeater;
         etl::fsm_state_pack<OffState,
                             ErrorState,
@@ -190,3 +197,4 @@ namespace HeatTreatFurnace::Furnace
     };
 } // namespace HeatTreatFurnace::FSM
 
+#endif // HEATTREATFURNACE_FURNACE_FURNACE_FSM_HPP

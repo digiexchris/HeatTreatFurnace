@@ -19,17 +19,19 @@ sudo apt install build-essential cmake libssl-dev zlib1g-dev
 ### Build Steps
 
 ```bash
-cd firmware/simulator
-mkdir build && cd build
-cmake ..
-make -j$(nproc)
+# From the repository root
+cmake --preset simulator
+cmake --build --preset simulator
 ```
 
 ## Running
 
 ```bash
-./furnace_simulator
+# From the repository root
+build/simulator/firmware/simulator/furnace_simulator -w frontend/dist -d firmware/simulator/programs
 ```
+
+The default directories are relative to the current directory, so pass both.
 
 The simulator will start on port 5173 by default, serving:
 - HTTP static files from `frontend/dist/` at `http://localhost:5173/`

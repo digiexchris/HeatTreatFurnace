@@ -9,9 +9,9 @@
 
 namespace HeatTreatFurnace::Furnace
 {
-    constexpr size_t MAX_PROFILE_SEGMENTS = 32;
-    constexpr size_t MAX_PROFILE_NAME_LEN = 64;
-    constexpr size_t MAX_PROFILE_DESC_LEN = 1024;
+    inline constexpr size_t MAX_PROFILE_SEGMENTS = 32;
+    inline constexpr size_t MAX_PROFILE_NAME_LEN = 64;
+    inline constexpr size_t MAX_PROFILE_DESC_LEN = 1024;
     /**
      * @brief A segment of the profile, describing how long to get to the target, and how long to hold it
 
@@ -43,52 +43,6 @@ namespace HeatTreatFurnace::Furnace
         std::chrono::seconds currentSegmentTime = std::chrono::seconds(0); //not saved to disk. the current position within the current segment
         bool runCompleted = false;
         bool isValid = false;
-        
-        
-
-        // Copy constructor
-        Profile(const Profile& other)
-            : name(other.name),
-              description(other.description),
-              segments(other.segments),
-              currentSegment(other.currentSegment),
-              currentSegmentTime(other.currentSegmentTime),
-              runCompleted(other.runCompleted),
-              isValid(other.isValid)
-        {
-        }
-
-        // Copy assignment operator
-        Profile& operator=(const Profile& other)
-        {
-            if (this != &other)
-            {
-                name = other.name;
-                description = other.description;
-                segments = other.segments;
-                currentSegment = other.currentSegment;
-                currentSegmentTime = other.currentSegmentTime;
-                runCompleted = other.runCompleted;
-                isValid = other.isValid;
-            }
-            return *this;
-        }
-
-        // Move constructor
-        Profile(Profile&& other) noexcept
-            : name(std::move(other.name)),
-              description(std::move(other.description)),
-              segments(std::move(other.segments)),
-              currentSegment(other.currentSegment),
-              currentSegmentTime(other.currentSegmentTime),
-              runCompleted(other.runCompleted),
-              isValid(other.isValid)
-        {
-        }
-
-
-        Profile() = default;
-        ~Profile() = default;
     };
 } //HeatTreatFurnace::Profile
 

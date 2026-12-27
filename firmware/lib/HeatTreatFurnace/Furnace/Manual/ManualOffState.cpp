@@ -18,8 +18,8 @@ namespace HeatTreatFurnace::Furnace
         if (fsm.IsHeaterOn())
         {
             fsm.SetHeaterOff();
-            EvtError evt(Error::SafetyInterlock, Domain::Furnace, "Exiting ManualOffState with the heater already on, this should never happen.");
-            fsm.Post(evt);
+            const EvtError evt(Error::SafetyInterlock, Domain::Furnace, "Exiting ManualOffState with the heater already on, this should never happen.");
+            fsm.PostInternal(evt);
         }
         get_fsm_context().SendLog(Log::LogLevel::Info, *this, "Exiting MANUAL_TEMP_OFF state");
     }
@@ -32,17 +32,17 @@ namespace HeatTreatFurnace::Furnace
     }
 
 
-    etl::fsm_state_id_t ManualOffState::on_event(EvtManualSetOn const& anEvent)
+    etl::fsm_state_id_t ManualOffState::on_event(EvtManualSetOn const&)
     {
         return STATE_MANUAL_ON;
     }
 
-    etl::fsm_state_id_t ManualOffState::on_event(EvtModeProfile const& anEvent)
+    etl::fsm_state_id_t ManualOffState::on_event(EvtModeProfile const&)
     {
         return STATE_PROFILE;
     }
 
-    etl::fsm_state_id_t ManualOffState::on_event(EvtModeOff const& anEvent)
+    etl::fsm_state_id_t ManualOffState::on_event(EvtModeOff const&)
     {
         return STATE_OFF;
     }

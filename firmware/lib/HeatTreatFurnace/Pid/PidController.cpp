@@ -1,6 +1,7 @@
 #include "Pid/PidController.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace HeatTreatFurnace::Pid
 {
@@ -11,8 +12,19 @@ namespace HeatTreatFurnace::Pid
 
     float PidController::Compute(float aSetpoint, float aMeasured)
     {
-        float dtSeconds = PrivGetDtSeconds();
-        float error = aSetpoint - aMeasured;
+        return PrivCompute(aSetpoint, aMeasured, myConfig.sampleTimeMs);
+    }
+
+    float PidController::Compute(float aSetpoint, float aMeasured, std::chrono::milliseconds anElapsed)
+    {
+        return PrivCompute(aSetpoint, aMeasured, static_cast<float>(anElapsed.count()));
+    }
+
+    float PidController::PrivCompute(float aSetpoint, float aMeasured, float aSampleTimeMs)
+    {
+        const float sampleTimeMs = std::max(aSampleTimeMs, 1.0f);
+        const float dtSeconds = sampleTimeMs / 1000.0f;
+        const float error = aSetpoint - aMeasured;
 
         if (!myState.hasPrev)
         {
@@ -21,15 +33,27 @@ namespace HeatTreatFurnace::Pid
             myState.hasPrev = true;
         }
 
-        myState.integral += error * dtSeconds;
+        const float measuredRate = (myState.prevMeasured - aMeasured) / dtSeconds;
+        float rawDerivative = 0.0f;
+        if (std::isfinite(measuredRate))
+        {
+            rawDerivative = measuredRate;
+        }
+        const float filteredDerivative = PrivApplyDerivativeFilter(rawDerivative);
+
+        const float proportionalDerivative = (myConfig.kp * error) + (myConfig.kd * filteredDerivative);
+        const float previousOutput = proportionalDerivative + (myConfig.ki * myState.integral);
+
+        // Don't build up the integral in a direction the output can't follow
+        const bool isSaturated = ((previousOutput >= myConfig.outputMax) && (error > 0.0f)) ||
+                                 ((previousOutput <= myConfig.outputMin) && (error < 0.0f));
+        if (!isSaturated)
+        {
+            myState.integral += error * dtSeconds;
+        }
         myState.integral = PrivClamp(myState.integral, myConfig.integralMin, myConfig.integralMax);
 
-        float rawDerivative = -(aMeasured - myState.prevMeasured) / dtSeconds;
-        float filteredDerivative = PrivApplyDerivativeFilter(rawDerivative);
-
-        float output = (myConfig.kp * error) +
-                       (myConfig.ki * myState.integral) +
-                       (myConfig.kd * filteredDerivative);
+        float output = proportionalDerivative + (myConfig.ki * myState.integral);
 
         output = PrivClamp(output, myConfig.outputMin, myConfig.outputMax);
 
@@ -65,18 +89,12 @@ namespace HeatTreatFurnace::Pid
 
     float PidController::PrivApplyDerivativeFilter(float aRawDerivative)
     {
-        float coeff = PrivClamp(myConfig.derivativeFilterCoeff, 0.0f, 1.0f);
+        const float coeff = PrivClamp(myConfig.derivativeFilterCoeff, 0.0f, 1.0f);
         return (coeff * aRawDerivative) + ((1.0f - coeff) * myState.prevDerivative);
     }
 
     float PidController::PrivClamp(float aValue, float aMin, float aMax)
     {
         return std::clamp(aValue, aMin, aMax);
-    }
-
-    float PidController::PrivGetDtSeconds() const
-    {
-        float clampedMs = std::max(myConfig.sampleTimeMs, 1.0f);
-        return clampedMs / 1000.0f;
     }
 }

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_FURNACE_EVENTS_HPP
+#define HEATTREATFURNACE_FURNACE_EVENTS_HPP
 
 #include "Furnace/Types.hpp"
 
@@ -15,7 +16,7 @@ namespace HeatTreatFurnace::Furnace
     /**
      * @brief Event message IDs for ETL message routing
      */
-    enum EventId : etl::message_id_t
+    enum class EventId : etl::message_id_t
     {
         EVENT_MODE_OFF = 0,
         EVENT_MODE_PROFILE,
@@ -35,39 +36,76 @@ namespace HeatTreatFurnace::Furnace
         NUM_EVENTS
     };
 
+    using enum EventId;
+
     inline etl::string<32> EventIdToString(EventId anEvtId)
     {
+        etl::string<32> name;
+
         switch (anEvtId)
         {
-        case EVENT_MODE_OFF: return "EVENT_MODE_OFF";
-        case EVENT_MODE_PROFILE: return "EVENT_MODE_PROFILE";
-        case EVENT_MODE_MANUAL: return "EVENT_MODE_MANUAL";
-        case EVENT_PROFILE_LOAD: return "EVENT_PROFILE_LOAD";
-        case EVENT_PROFILE_ALREADY_LOADED: return "EVENT_PROFILE_ALREADY_LOADED";
-        case EVENT_PROFILE_START: return "EVENT_PROFILE_START";
-        case EVENT_PROFILE_SET_NEXT_SEGMENT: return "EVENT_PROFILE_SET_NEXT_SEGMENT";
-        case EVENT_PROFILE_STOP: return "EVENT_PROFILE_STOP";
-        case EVENT_PROFILE_CLEAR: return "EVENT_PROFILE_CLEAR";
-        case EVENT_PROFILE_COMPLETE: return "EVENT_PROFILE_COMPLETE";
-        case EVENT_MANUAL_SET_TEMP: return "EVENT_MANUAL_SET_TEMP";
-        case EVENT_MANUAL_SET_ON: return "EVENT_MANUAL_SET_ON";
-        case EVENT_MANUAL_SET_OFF: return "EVENT_MANUAL_SET_OFF";
-        case EVENT_TICK: return "EVENT_TICK";
-        case EVENT_ERROR: return "EVENT_ERROR";
-        case NUM_EVENTS: return "NUM_EVENTS";
-        default: return "UNKNOWN_EVENT";
+        case EVENT_MODE_OFF:
+            name = "EVENT_MODE_OFF";
+            break;
+        case EVENT_MODE_PROFILE:
+            name = "EVENT_MODE_PROFILE";
+            break;
+        case EVENT_MODE_MANUAL:
+            name = "EVENT_MODE_MANUAL";
+            break;
+        case EVENT_PROFILE_LOAD:
+            name = "EVENT_PROFILE_LOAD";
+            break;
+        case EVENT_PROFILE_ALREADY_LOADED:
+            name = "EVENT_PROFILE_ALREADY_LOADED";
+            break;
+        case EVENT_PROFILE_START:
+            name = "EVENT_PROFILE_START";
+            break;
+        case EVENT_PROFILE_SET_NEXT_SEGMENT:
+            name = "EVENT_PROFILE_SET_NEXT_SEGMENT";
+            break;
+        case EVENT_PROFILE_STOP:
+            name = "EVENT_PROFILE_STOP";
+            break;
+        case EVENT_PROFILE_CLEAR:
+            name = "EVENT_PROFILE_CLEAR";
+            break;
+        case EVENT_PROFILE_COMPLETE:
+            name = "EVENT_PROFILE_COMPLETE";
+            break;
+        case EVENT_MANUAL_SET_TEMP:
+            name = "EVENT_MANUAL_SET_TEMP";
+            break;
+        case EVENT_MANUAL_SET_ON:
+            name = "EVENT_MANUAL_SET_ON";
+            break;
+        case EVENT_MANUAL_SET_OFF:
+            name = "EVENT_MANUAL_SET_OFF";
+            break;
+        case EVENT_TICK:
+            name = "EVENT_TICK";
+            break;
+        case EVENT_ERROR:
+            name = "EVENT_ERROR";
+            break;
+        case NUM_EVENTS:
+            name = "NUM_EVENTS";
+            break;
+        default:
+            name = "UNKNOWN_EVENT";
+            break;
         }
+
+        return name;
     }
 
     template <EventId E>
-
-    struct EvtBase : public etl::message<E>
+    struct EvtBase : public etl::message<static_cast<etl::message_id_t>(E)>
     {
-        EvtBase() : etl::message<E>()
+        EvtBase() : etl::message<static_cast<etl::message_id_t>(E)>()
         {
         }
-
-        EventId eventId = E;
     };
 
     /// Event to switch furnace to OFF mode, turn off the emergency relay, turn off the heaters.
@@ -220,3 +258,5 @@ namespace HeatTreatFurnace::Furnace
         }
     };
 } // namespace HeatTreatFurnace::FSM
+
+#endif // HEATTREATFURNACE_FURNACE_EVENTS_HPP

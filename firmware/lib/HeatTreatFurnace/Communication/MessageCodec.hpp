@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_COMMUNICATION_MESSAGE_CODEC_HPP
+#define HEATTREATFURNACE_COMMUNICATION_MESSAGE_CODEC_HPP
 
 #include "Communication/Generated/furnace_generated.h"
 #include "Communication/IStateProvider.hpp"
@@ -10,7 +11,7 @@ namespace HeatTreatFurnace::Communication
     /**
      * @brief Maximum size for encoded FlatBuffer messages
      */
-    constexpr size_t MAX_MESSAGE_SIZE = 4096;
+    inline constexpr size_t MAX_MESSAGE_SIZE = 4096;
 
     /**
      * @brief Result of decoding a client message
@@ -19,7 +20,7 @@ namespace HeatTreatFurnace::Communication
     {
         bool isValid = false;
         uint32_t requestId = 0;
-        ::Furnace::ClientMessage messageType = ::Furnace::ClientMessage_NONE;
+        ::Furnace::ClientMessage messageType = ::Furnace::ClientMessage::NONE;
         const ::Furnace::ClientEnvelope* envelope = nullptr;
     };
 
@@ -112,3 +113,5 @@ namespace HeatTreatFurnace::Communication
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
     };
 } // namespace HeatTreatFurnace::Communication
+
+#endif // HEATTREATFURNACE_COMMUNICATION_MESSAGE_CODEC_HPP

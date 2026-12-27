@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [test-app, test-app-sanitize, test-app-tsan]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang libclang-rt-18-dev ninja-build ccache
+      - run: cmake --preset ${{ matrix.preset }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+
+  simulator:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build ccache libssl-dev zlib1g-dev
+      - run: cmake --preset simulator
+      - run: cmake --build --preset simulator
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install flatc
+        run: |
+          curl -fsSL -o /tmp/flatc.zip https://github.com/google/flatbuffers/releases/download/v23.5.26/Linux.flatc.binary.clang%2B%2B-12.zip
+          echo "bc419762a9d545dec72cad81310bb88eb85c1114f0daaa4b46477de0bac361cd  /tmp/flatc.zip" | sha256sum -c -
+          sudo unzip -q /tmp/flatc.zip -d /usr/local/bin
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Check generated code is up to date
+        run: |
+          flatc --cpp --scoped-enums -o /tmp/gen ../proto/furnace.fbs
+          diff /tmp/gen/furnace_generated.h ../firmware/lib/HeatTreatFurnace/Communication/Generated/furnace_generated.h
+          git diff --exit-code -- src/generated
+
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang clang-tidy libclang-rt-18-dev ninja-build ccache
+      - run: cmake --preset test-app
+      - run: find firmware/lib/HeatTreatFurnace -name '*.cpp' | xargs -P "$(nproc)" -n 3 clang-tidy -p build/test-app --quiet
+
+  misra:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang ninja-build
+      - name: Install CodeQL and the MISRA C++:2023 queries
+        run: |
+          curl -fsSL -o /tmp/codeql.zip https://github.com/github/codeql-cli-binaries/releases/download/v2.23.9/codeql-linux64.zip
+          curl -fsSL -o /tmp/packs.zip https://github.com/github/codeql-coding-standards/releases/download/v2.63.0/coding-standards-codeql-packs.zip
+          sha256sum -c - <<'SUMS'
+          15e935b4e96fb86141d435ec07d4fda8355e1e2152cf5a4b6d9080ae7290a9a5  /tmp/codeql.zip
+          897f8bfb5a13683ad611fcdd07e4cd2cd96ab3973253c439ea6fc8882b32c8cc  /tmp/packs.zip
+          SUMS
+          mkdir -p "$RUNNER_TEMP/packs" "$RUNNER_TEMP/standards/misra-cpp"
+          unzip -q /tmp/codeql.zip -d "$RUNNER_TEMP"
+          unzip -q /tmp/packs.zip -d "$RUNNER_TEMP/packs"
+          tar xzf "$RUNNER_TEMP/packs/misra-cpp-coding-standards.tgz" -C "$RUNNER_TEMP/standards/misra-cpp"
+          echo "$RUNNER_TEMP/codeql" >> "$GITHUB_PATH"
+          echo "CODING_STANDARDS_DIR=$RUNNER_TEMP/standards" >> "$GITHUB_ENV"
+      - run: firmware/tools/misra/run.sh

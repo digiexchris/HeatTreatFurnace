@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_FURNACE_EVENT_QUEUE_HPP
+#define HEATTREATFURNACE_FURNACE_EVENT_QUEUE_HPP
 
 #include <etl/message.h>
 #include <etl/message_packet.h>
@@ -21,3 +22,4 @@ namespace HeatTreatFurnace::Furnace
     using EventQueue = etl::queue<MessagePacket*, 48U>;
 } // namespace HeatTreatFurnace::FSM
 
+#endif // HEATTREATFURNACE_FURNACE_EVENT_QUEUE_HPP

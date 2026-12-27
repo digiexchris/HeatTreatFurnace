@@ -23,6 +23,16 @@ endif()
 set(FLATBUFFERS_INCLUDE_DIR ${CMAKE_CURRENT_LIST_DIR}/../flatbuffers-23.5.26/include)
 
 add_library(HeatTreatFurnace
+        Control/ControlTypes.cpp
+        Control/ProfileRunner.cpp
+        Control/ModeController.cpp
+        Control/HeatRegulator.cpp
+        Control/SsrModulator.cpp
+        Control/PowerSelfTest.cpp
+        Control/SafetyMonitor.cpp
+        Control/OutputGate.cpp
+        Control/Mailbox.cpp
+        Control/ControlLoop.cpp
         Furnace/EventQueueManager.cpp
         Furnace/FurnaceFsm.cpp
         Furnace/Profile/ProfileStoppedState.cpp
@@ -33,7 +43,6 @@ add_library(HeatTreatFurnace
         Furnace/Profile/ProfileLoadedState.cpp
         Furnace/Manual/ManualState.cpp
         Furnace/Profile/Profile.hpp
-        Log/LogBackend.cpp
         Log/LogBackend.hpp
         Log/LogService.cpp
         Log/LogService.hpp
@@ -55,5 +64,11 @@ target_link_libraries(HeatTreatFurnace PUBLIC etl::etl fmt::fmt-header-only)
 set_property(TARGET HeatTreatFurnace PROPERTY CXX_STANDARD 23)
 target_include_directories(HeatTreatFurnace PUBLIC . ${FLATBUFFERS_INCLUDE_DIR})
 
-
-
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(HeatTreatFurnace PRIVATE
+            -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wnon-virtual-dtor -Wold-style-cast)
+endif ()
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(HeatTreatFurnace PRIVATE
+            -Werror)
+endif ()

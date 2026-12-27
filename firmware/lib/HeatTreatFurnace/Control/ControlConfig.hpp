@@ -1,0 +1,30 @@
+#ifndef HEATTREATFURNACE_CONTROL_CONTROL_CONFIG_HPP
+#define HEATTREATFURNACE_CONTROL_CONTROL_CONFIG_HPP
+
+#include "Control/ControlTypes.hpp"
+
+namespace HeatTreatFurnace::Control
+{
+    /// Settings for the control cycle. The current limits are placeholders until measured on the bench
+    struct ControlConfig
+    {
+        Millis ssrWindow{5000};
+        Millis ssrSettleTime{250};
+        Millis contactorSettleTime{250};
+        Millis maxReadingAge{2000};
+        float minTargetTemp = 20.0F;
+        float maxTargetTemp = 1200.0F;
+        float minKilnTemp = -10.0F;
+        float maxKilnTemp = 1200.0F;
+        float maxCaseTemp = 70.0F;
+        float bandWidth = 25.0F;
+        float bandMargin = 2.0F;
+        float lowTempThreshold = 250.0F;
+        float lowTempMaxPower = 50.0F;
+        float maxOffCurrent = 0.5F;
+        float minOnCurrent = 5.0F;
+        float maxOnCurrent = 60.0F;
+    };
+}
+
+#endif // HEATTREATFURNACE_CONTROL_CONTROL_CONFIG_HPP

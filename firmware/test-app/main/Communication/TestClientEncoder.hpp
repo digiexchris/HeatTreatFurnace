@@ -22,7 +22,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_StartCommand,
+                ::Furnace::ClientMessage::StartCommand,
                 cmd.Union());
 
             builder.Finish(envelope);
@@ -37,7 +37,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_StopCommand,
+                ::Furnace::ClientMessage::StopCommand,
                 cmd.Union());
 
             builder.Finish(envelope);
@@ -53,7 +53,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_LoadCommand,
+                ::Furnace::ClientMessage::LoadCommand,
                 cmd.Union());
 
             builder.Finish(envelope);
@@ -68,7 +68,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_UnloadCommand,
+                ::Furnace::ClientMessage::UnloadCommand,
                 cmd.Union());
 
             builder.Finish(envelope);
@@ -83,7 +83,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_SetTempCommand,
+                ::Furnace::ClientMessage::SetTempCommand,
                 cmd.Union());
 
             builder.Finish(envelope);
@@ -98,7 +98,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_SetModeCommand,
+                ::Furnace::ClientMessage::SetModeCommand,
                 cmd.Union());
 
             builder.Finish(envelope);
@@ -113,7 +113,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_ListProgramsRequest,
+                ::Furnace::ClientMessage::ListProgramsRequest,
                 req.Union());
 
             builder.Finish(envelope);
@@ -128,7 +128,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_GetPreferencesRequest,
+                ::Furnace::ClientMessage::GetPreferencesRequest,
                 req.Union());
 
             builder.Finish(envelope);
@@ -143,7 +143,7 @@ namespace HeatTreatFurnace::Test
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage_GetDebugInfoRequest,
+                ::Furnace::ClientMessage::GetDebugInfoRequest,
                 req.Union());
 
             builder.Finish(envelope);

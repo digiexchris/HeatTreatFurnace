@@ -18,7 +18,7 @@ namespace HeatTreatFurnace::Test
 
             REQUIRE(decoded.isValid);
             REQUIRE(decoded.requestId == 123);
-            REQUIRE(decoded.messageType == ::Furnace::ClientMessage_StartCommand);
+            REQUIRE(decoded.messageType == ::Furnace::ClientMessage::StartCommand);
             REQUIRE(decoded.envelope != nullptr);
 
             auto* cmd = decoded.envelope->message_as_StartCommand();
@@ -35,7 +35,7 @@ namespace HeatTreatFurnace::Test
 
             REQUIRE(decoded.isValid);
             REQUIRE(decoded.requestId == 456);
-            REQUIRE(decoded.messageType == ::Furnace::ClientMessage_LoadCommand);
+            REQUIRE(decoded.messageType == ::Furnace::ClientMessage::LoadCommand);
 
             auto* cmd = decoded.envelope->message_as_LoadCommand();
             REQUIRE(cmd != nullptr);
@@ -51,7 +51,7 @@ namespace HeatTreatFurnace::Test
 
             REQUIRE(decoded.isValid);
             REQUIRE(decoded.requestId == 789);
-            REQUIRE(decoded.messageType == ::Furnace::ClientMessage_SetTempCommand);
+            REQUIRE(decoded.messageType == ::Furnace::ClientMessage::SetTempCommand);
 
             auto* cmd = decoded.envelope->message_as_SetTempCommand();
             REQUIRE(cmd != nullptr);
@@ -60,17 +60,17 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("DecodeClientEnvelope - valid SetModeCommand")
         {
-            auto msg = TestClientEncoder::EncodeSetModeCommand(100, ::Furnace::FurnaceMode_Profile);
+            auto msg = TestClientEncoder::EncodeSetModeCommand(100, ::Furnace::FurnaceMode::Profile);
 
             auto decoded = MessageCodec::DecodeClientEnvelope(msg.data(), msg.size());
 
             REQUIRE(decoded.isValid);
             REQUIRE(decoded.requestId == 100);
-            REQUIRE(decoded.messageType == ::Furnace::ClientMessage_SetModeCommand);
+            REQUIRE(decoded.messageType == ::Furnace::ClientMessage::SetModeCommand);
 
             auto* cmd = decoded.envelope->message_as_SetModeCommand();
             REQUIRE(cmd != nullptr);
-            REQUIRE(cmd->mode() == ::Furnace::FurnaceMode_Profile);
+            REQUIRE(cmd->mode() == ::Furnace::FurnaceMode::Profile);
         }
 
         TEST_CASE("DecodeClientEnvelope - null data returns invalid")
@@ -115,7 +115,7 @@ namespace HeatTreatFurnace::Test
             auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
             REQUIRE(envelope != nullptr);
             REQUIRE(envelope->request_id() == 123);
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_Ack);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Ack);
 
             auto* ack = envelope->message_as_Ack();
             REQUIRE(ack != nullptr);
@@ -153,7 +153,7 @@ namespace HeatTreatFurnace::Test
             auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
             REQUIRE(envelope != nullptr);
             REQUIRE(envelope->request_id() == 789);
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_Error);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Error);
 
             auto* error = envelope->message_as_Error();
             REQUIRE(error != nullptr);
@@ -164,9 +164,9 @@ namespace HeatTreatFurnace::Test
         TEST_CASE("EncodeState - full state data")
         {
             FurnaceStateData state;
-            state.mode = ::Furnace::FurnaceMode_Profile;
-            state.profileState = ::Furnace::ProfileSubState_Running;
-            state.manualState = ::Furnace::ManualSubState_Off;
+            state.mode = ::Furnace::FurnaceMode::Profile;
+            state.profileState = ::Furnace::ProfileSubState::Running;
+            state.manualState = ::Furnace::ManualSubState::Off;
             state.programName = "TestProgram";
             state.kilnTemp = 750.5f;
             state.setTemp = 800.0f;
@@ -189,12 +189,12 @@ namespace HeatTreatFurnace::Test
             auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
             REQUIRE(envelope != nullptr);
             REQUIRE(envelope->request_id() == 0);
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_State);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::State);
 
             auto* fbState = envelope->message_as_State();
             REQUIRE(fbState != nullptr);
-            REQUIRE(fbState->mode() == ::Furnace::FurnaceMode_Profile);
-            REQUIRE(fbState->profile_state() == ::Furnace::ProfileSubState_Running);
+            REQUIRE(fbState->mode() == ::Furnace::FurnaceMode::Profile);
+            REQUIRE(fbState->profile_state() == ::Furnace::ProfileSubState::Running);
             REQUIRE(fbState->kiln_temp() == doctest::Approx(750.5f));
             REQUIRE(fbState->set_temp() == doctest::Approx(800.0f));
             REQUIRE(fbState->heat_percent() == 75);
@@ -213,7 +213,7 @@ namespace HeatTreatFurnace::Test
             auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
             REQUIRE(envelope != nullptr);
             REQUIRE(envelope->request_id() == 100);
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_ProgramListResponse);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProgramListResponse);
 
             auto* resp = envelope->message_as_ProgramListResponse();
             REQUIRE(resp != nullptr);
@@ -231,7 +231,7 @@ namespace HeatTreatFurnace::Test
             auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
             REQUIRE(envelope != nullptr);
             REQUIRE(envelope->request_id() == 200);
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_PreferencesResponse);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::PreferencesResponse);
 
             auto* resp = envelope->message_as_PreferencesResponse();
             REQUIRE(resp != nullptr);

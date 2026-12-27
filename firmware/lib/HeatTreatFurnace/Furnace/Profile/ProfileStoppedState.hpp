@@ -45,8 +45,6 @@ namespace HeatTreatFurnace::Furnace
 
         [[nodiscard]] StateName Name() const override;
 
-    private:
-        static constexpr etl::string_view myDomain = "FSM::Cancelled";
     };
 } // namespace HeatTreatFurnace::FSM
 

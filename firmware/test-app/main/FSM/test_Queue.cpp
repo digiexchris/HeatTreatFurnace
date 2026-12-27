@@ -31,10 +31,35 @@ namespace HeatTreatFurnace::Test
             });
 
             REQUIRE(eventIds.size() == 4);
-            REQUIRE(eventIds[0] == EVENT_MANUAL_SET_ON);
-            REQUIRE(eventIds[1] == EVENT_MANUAL_SET_OFF);
-            REQUIRE(eventIds[2] == EVENT_MODE_MANUAL);
-            REQUIRE(eventIds[3] == EVENT_MODE_PROFILE);
+            REQUIRE(static_cast<EventId>(eventIds[0]) == EVENT_MANUAL_SET_ON);
+            REQUIRE(static_cast<EventId>(eventIds[1]) == EVENT_MANUAL_SET_OFF);
+            REQUIRE(static_cast<EventId>(eventIds[2]) == EVENT_MODE_MANUAL);
+            REQUIRE(static_cast<EventId>(eventIds[3]) == EVENT_MODE_PROFILE);
+        }
+
+        TEST_CASE("Posting while draining a full queue drops the event without crashing")
+        {
+            FsmTestFixture fixture;
+            ALLOW_CALL(fixture.mockLogBackend, WriteLog(trompeloeil::_, trompeloeil::_, trompeloeil::_));
+
+            while (fixture.queueManager.Post(EvtModeProfile()))
+            {
+            }
+            const uint32_t overflowBefore = fixture.queueManager.GetOverflowCount();
+
+            bool first = true;
+            bool posted = true;
+            fixture.queueManager.DrainQueue([&](etl::imessage&)
+            {
+                if (first)
+                {
+                    first = false;
+                    posted = fixture.queueManager.Post(EvtModeManual());
+                }
+            });
+
+            CHECK_FALSE(posted);
+            CHECK(fixture.queueManager.GetOverflowCount() == overflowBefore + 1U);
         }
 
         TEST_CASE("Flush clears all events from queue")

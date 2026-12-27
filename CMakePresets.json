@@ -2,68 +2,106 @@
   "version": 3,
   "cmakeMinimumRequired": {
     "major": 3,
-    "minor": 16,
-    "patch": 0
+    "minor": 28,
+    "patch": 3
   },
   "configurePresets": [
     {
-      "name": "esp32",
-      "displayName": "ESP32 Application",
-      "description": "Build ESP32 application for hardware",
+      "name": "host-base",
+      "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/firmware/esp32/build",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug"
-      },
-      "toolchainFile": "/home/chris/esp/v5.5.1/",
-      "environment": {
-        "IDF_PATH": "/home/chris/esp/v5.5.1/esp-idf"
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
     },
     {
       "name": "test-app",
       "displayName": "Test Application",
-      "description": "Build test application for host-based testing with CppUTest Linux target",
-      "generator": "Ninja",
+      "description": "Unit tests with coverage",
+      "inherits": "host-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_C_COMPILER": "clang",
-        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
-        "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
-        "CMAKE_CXX_COMPILER": "clang++",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+        "FURNACE_BUILD_SIMULATOR": "OFF",
         "CMAKE_CXX_FLAGS": "-fcoverage-mapping -fprofile-instr-generate",
         "CMAKE_C_FLAGS": "-fcoverage-mapping -fprofile-instr-generate"
-      },
-      "environment": {
+      }
+    },
+    {
+      "name": "test-app-sanitize",
+      "displayName": "Test Application (sanitizers)",
+      "description": "Unit tests with the address and undefined-behaviour sanitizers",
+      "inherits": "host-base",
+      "cacheVariables": {
+        "FURNACE_BUILD_SIMULATOR": "OFF",
+        "CMAKE_CXX_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=all",
+        "CMAKE_C_FLAGS": "-fsanitize=address,undefined -fno-sanitize-recover=all"
+      }
+    },
+    {
+      "name": "test-app-tsan",
+      "displayName": "Test Application (thread sanitizer)",
+      "description": "Unit tests with the thread sanitizer",
+      "inherits": "host-base",
+      "cacheVariables": {
+        "FURNACE_BUILD_SIMULATOR": "OFF",
+        "CMAKE_CXX_FLAGS": "-fsanitize=thread",
+        "CMAKE_C_FLAGS": "-fsanitize=thread"
       }
     },
     {
       "name": "simulator",
       "displayName": "Backend Simulator",
-      "description": "Build simulator application for host-based testing with the frontend",
-      "generator": "Ninja",
+      "description": "Simulator that runs the firmware library and serves the frontend",
+      "inherits": "host-base",
       "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_C_COMPILER": "clang",
-        "CMAKE_C_COMPILER_LAUNCHER": "ccache",
-        "CMAKE_CXX_COMPILER_LAUNCHER": "ccache",
-        "CMAKE_CXX_COMPILER": "clang++",
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
-      },
-      "environment": {
+        "FURNACE_BUILD_TESTS": "OFF"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "esp32",
-      "configurePreset": "esp32"
-    },
-    {
       "name": "test-app",
       "configurePreset": "test-app"
+    },
+    {
+      "name": "test-app-sanitize",
+      "configurePreset": "test-app-sanitize"
+    },
+    {
+      "name": "simulator",
+      "configurePreset": "simulator"
+    },
+    {
+      "name": "test-app-tsan",
+      "configurePreset": "test-app-tsan"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "test-app",
+      "configurePreset": "test-app",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "test-app-sanitize",
+      "configurePreset": "test-app-sanitize",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "test-app-tsan",
+      "configurePreset": "test-app-tsan",
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }
-

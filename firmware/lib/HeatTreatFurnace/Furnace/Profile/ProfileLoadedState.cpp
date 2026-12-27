@@ -18,29 +18,25 @@ namespace HeatTreatFurnace::Furnace
         get_fsm_context().SendLog(Log::LogLevel::Info, *this, "Exiting LOADED state");
     }
 
-    etl::fsm_state_id_t ProfileLoadedState::on_event(EvtProfileStart const& anEvent)
+    etl::fsm_state_id_t ProfileLoadedState::on_event(EvtProfileStart const&)
     {
         get_fsm_context().SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileStart");
 
         return STATE_PROFILE_RUNNING;
     }
 
-    etl::fsm_state_id_t ProfileLoadedState::on_event(EvtProfileLoad const& anEvent)
+    etl::fsm_state_id_t ProfileLoadedState::on_event(EvtProfileLoad const&)
     {
-        etl::fsm_state_id_t result = No_State_Change;
-
         get_fsm_context().SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileLoad, replacing current profile");
 
         // TODO: Replace the loaded profile with new profile
         // Profile is owned by FurnaceState, not FSM
 
         get_fsm_context().SendLog(Log::LogLevel::Info, *this, "Profile reloaded");
-        result = No_State_Change;
-
-        return result;
+        return No_State_Change;
     }
 
-    etl::fsm_state_id_t ProfileLoadedState::on_event(EvtProfileClear const& anEvent)
+    etl::fsm_state_id_t ProfileLoadedState::on_event(EvtProfileClear const&)
     {
         auto& fsm = get_fsm_context();
 
@@ -62,7 +58,10 @@ namespace HeatTreatFurnace::Furnace
     etl::fsm_state_id_t ProfileLoadedState::on_event(EvtProfileSetNextSegment const& anEvent)
     {
         auto& fsm = get_fsm_context();
-        fsm.SetCurrentProfileCurrentSegment(anEvent.segmentIndex, anEvent.segmentTime);
+        if (!fsm.SetCurrentProfileCurrentSegment(anEvent.segmentIndex, anEvent.segmentTime))
+        {
+            fsm.SendLog(Log::LogLevel::Warn, *this, "Segment {} is outside the profile, ignored", anEvent.segmentIndex);
+        }
         return No_State_Change;
     }
 

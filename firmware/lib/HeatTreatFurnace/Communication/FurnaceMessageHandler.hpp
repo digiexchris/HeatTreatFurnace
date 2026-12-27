@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_COMMUNICATION_FURNACE_MESSAGE_HANDLER_HPP
+#define HEATTREATFURNACE_COMMUNICATION_FURNACE_MESSAGE_HANDLER_HPP
 
 #include "IMessageHandler.hpp"
 #include "ITransport.hpp"
@@ -61,6 +62,8 @@ namespace HeatTreatFurnace::Communication
         void PrivHandleListLogsRequest(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleGetLogRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetLogRequest* aReq);
 
+        /// Acknowledge a command, reporting failure if the event queue was full
+        void PrivSendPostResult(uint32_t aRequestId, uint32_t aClientId, bool aPosted);
         void PrivSendAck(uint32_t aRequestId, uint32_t aClientId, bool aSuccess, const char* aError = nullptr);
         void PrivSendError(uint32_t aRequestId, uint32_t aClientId, int32_t aCode, const char* aMessage);
 
@@ -72,3 +75,5 @@ namespace HeatTreatFurnace::Communication
         etl::vector<uint8_t, MAX_MESSAGE_SIZE> myEncodeBuffer;
     };
 } // namespace HeatTreatFurnace::Communication
+
+#endif // HEATTREATFURNACE_COMMUNICATION_FURNACE_MESSAGE_HANDLER_HPP

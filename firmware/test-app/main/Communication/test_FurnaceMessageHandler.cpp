@@ -74,7 +74,7 @@ namespace HeatTreatFurnace::Test
             auto* sent = fixture.mockTransport.GetLastSentMessage();
             REQUIRE(sent != nullptr);
             auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_Ack);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Ack);
             auto* ack = envelope->message_as_Ack();
             REQUIRE(ack->success() == true);
         }
@@ -219,7 +219,7 @@ namespace HeatTreatFurnace::Test
             REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE);
 
             // Send SetModeCommand(Off)
-            auto msg = TestClientEncoder::EncodeSetModeCommand(7, ::Furnace::FurnaceMode_Off);
+            auto msg = TestClientEncoder::EncodeSetModeCommand(7, ::Furnace::FurnaceMode::Off);
             fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
             fixture.fsm.ProcessQueue();
 
@@ -235,7 +235,7 @@ namespace HeatTreatFurnace::Test
             REQUIRE(fixture.fsm.GetCurrentState() == StateId::OFF);
 
             // Send SetModeCommand(Profile)
-            auto msg = TestClientEncoder::EncodeSetModeCommand(8, ::Furnace::FurnaceMode_Profile);
+            auto msg = TestClientEncoder::EncodeSetModeCommand(8, ::Furnace::FurnaceMode::Profile);
             fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
             fixture.fsm.ProcessQueue();
 
@@ -251,7 +251,7 @@ namespace HeatTreatFurnace::Test
             REQUIRE(fixture.fsm.GetCurrentState() == StateId::OFF);
 
             // Send SetModeCommand(Manual)
-            auto msg = TestClientEncoder::EncodeSetModeCommand(9, ::Furnace::FurnaceMode_Manual);
+            auto msg = TestClientEncoder::EncodeSetModeCommand(9, ::Furnace::FurnaceMode::Manual);
             fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
             fixture.fsm.ProcessQueue();
 
@@ -272,7 +272,7 @@ namespace HeatTreatFurnace::Test
             auto* sent = fixture.mockTransport.GetLastSentMessage();
             REQUIRE(sent != nullptr);
             auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_Error);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Error);
             auto* error = envelope->message_as_Error();
             REQUIRE(error->code() == ErrorCode::BadRequest);
         }
@@ -289,7 +289,7 @@ namespace HeatTreatFurnace::Test
             auto* sent = fixture.mockTransport.GetLastSentMessage();
             REQUIRE(sent != nullptr);
             auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_ProgramListResponse);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProgramListResponse);
             REQUIRE(envelope->request_id() == 10);
         }
 
@@ -305,7 +305,7 @@ namespace HeatTreatFurnace::Test
             auto* sent = fixture.mockTransport.GetLastSentMessage();
             REQUIRE(sent != nullptr);
             auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_PreferencesResponse);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::PreferencesResponse);
             auto* resp = envelope->message_as_PreferencesResponse();
             REQUIRE(resp->json() != nullptr);
         }
@@ -316,7 +316,7 @@ namespace HeatTreatFurnace::Test
             ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
             fixture.Init();
 
-            fixture.mockStateProvider.State().mode = ::Furnace::FurnaceMode_Profile;
+            fixture.mockStateProvider.State().mode = ::Furnace::FurnaceMode::Profile;
             fixture.mockStateProvider.State().kilnTemp = 500.0f;
 
             fixture.handler->BroadcastState();
@@ -326,9 +326,9 @@ namespace HeatTreatFurnace::Test
             REQUIRE(messages[0].isBroadcast == true);
 
             auto* envelope = ::Furnace::GetServerEnvelope(messages[0].data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage_State);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::State);
             auto* state = envelope->message_as_State();
-            REQUIRE(state->mode() == ::Furnace::FurnaceMode_Profile);
+            REQUIRE(state->mode() == ::Furnace::FurnaceMode::Profile);
             REQUIRE(state->kiln_temp() == doctest::Approx(500.0f));
         }
     }

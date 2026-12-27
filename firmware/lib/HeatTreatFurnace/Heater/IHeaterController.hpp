@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_HEATER_IHEATER_CONTROLLER_HPP
+#define HEATTREATFURNACE_HEATER_IHEATER_CONTROLLER_HPP
 
 namespace HeatTreatFurnace::Heater
 {
@@ -6,6 +7,10 @@ namespace HeatTreatFurnace::Heater
     {
     public:
         virtual ~IHeaterController() = default;
+        IHeaterController(const IHeaterController&) = delete;
+        IHeaterController& operator=(const IHeaterController&) = delete;
+        IHeaterController(IHeaterController&&) = delete;
+        IHeaterController& operator=(IHeaterController&&) = delete;
 
         virtual bool Enable()
         {
@@ -34,6 +39,11 @@ namespace HeatTreatFurnace::Heater
         virtual void SetPidOutputLimits(float aMin, float aMax) = 0;
 
     protected:
+        IHeaterController() = default;
+
+    private:
         bool myIsEnabled = false;
     };
 }
+
+#endif // HEATTREATFURNACE_HEATER_IHEATER_CONTROLLER_HPP

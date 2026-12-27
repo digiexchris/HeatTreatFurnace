@@ -103,21 +103,21 @@ namespace Simulator
         switch (aStateId)
         {
         case StateId::OFF:
-            return ::Furnace::FurnaceMode_Off;
+            return ::Furnace::FurnaceMode::Off;
         case StateId::ERROR:
-            return ::Furnace::FurnaceMode_Error;
+            return ::Furnace::FurnaceMode::Error;
         case StateId::PROFILE:
         case StateId::PROFILE_LOADED:
         case StateId::PROFILE_RUNNING:
         case StateId::PROFILE_COMPLETED:
         case StateId::PROFILE_STOPPED:
-            return ::Furnace::FurnaceMode_Profile;
+            return ::Furnace::FurnaceMode::Profile;
         case StateId::MANUAL:
         case StateId::MANUAL_OFF:
         case StateId::MANUAL_ON:
-            return ::Furnace::FurnaceMode_Manual;
+            return ::Furnace::FurnaceMode::Manual;
         default:
-            return ::Furnace::FurnaceMode_Off;
+            return ::Furnace::FurnaceMode::Off;
         }
     }
 
@@ -129,15 +129,15 @@ namespace Simulator
         switch (aStateId)
         {
         case StateId::PROFILE_LOADED:
-            return ::Furnace::ProfileSubState_Loaded;
+            return ::Furnace::ProfileSubState::Loaded;
         case StateId::PROFILE_RUNNING:
-            return ::Furnace::ProfileSubState_Running;
+            return ::Furnace::ProfileSubState::Running;
         case StateId::PROFILE_STOPPED:
-            return ::Furnace::ProfileSubState_Stopped;
+            return ::Furnace::ProfileSubState::Stopped;
         case StateId::PROFILE_COMPLETED:
-            return ::Furnace::ProfileSubState_Completed;
+            return ::Furnace::ProfileSubState::Completed;
         default:
-            return ::Furnace::ProfileSubState_None;
+            return ::Furnace::ProfileSubState::None;
         }
     }
 
@@ -149,12 +149,12 @@ namespace Simulator
         switch (aStateId)
         {
         case StateId::MANUAL_ON:
-            return ::Furnace::ManualSubState_On;
+            return ::Furnace::ManualSubState::On;
         case StateId::MANUAL_OFF:
         case StateId::MANUAL:
-            return ::Furnace::ManualSubState_Off;
+            return ::Furnace::ManualSubState::Off;
         default:
-            return ::Furnace::ManualSubState_Off;
+            return ::Furnace::ManualSubState::Off;
         }
     }
 } // namespace Simulator

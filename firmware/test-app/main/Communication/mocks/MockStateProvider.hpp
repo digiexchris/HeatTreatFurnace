@@ -37,9 +37,9 @@ namespace HeatTreatFurnace::Test
         void Reset()
         {
             myState = Communication::FurnaceStateData{};
-            myState.mode = ::Furnace::FurnaceMode_Off;
-            myState.profileState = ::Furnace::ProfileSubState_None;
-            myState.manualState = ::Furnace::ManualSubState_Off;
+            myState.mode = ::Furnace::FurnaceMode::Off;
+            myState.profileState = ::Furnace::ProfileSubState::None;
+            myState.manualState = ::Furnace::ManualSubState::Off;
             myState.kilnTemp = 25.0f;
             myState.setTemp = 0.0f;
             myState.envTemp = 22.0f;

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_PID_PID_STATE_HPP
+#define HEATTREATFURNACE_PID_PID_STATE_HPP
 
 namespace HeatTreatFurnace::Pid
 {
@@ -10,3 +11,5 @@ namespace HeatTreatFurnace::Pid
         bool hasPrev = false;
     };
 }
+
+#endif // HEATTREATFURNACE_PID_PID_STATE_HPP

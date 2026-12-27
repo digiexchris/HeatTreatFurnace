@@ -1,0 +1,146 @@
+#include "Control/PowerSelfTest.hpp"
+
+#include <algorithm>
+
+namespace HeatTreatFurnace::Control
+{
+    PowerSelfTest::PowerSelfTest(const ControlConfig& aConfig)
+        : myConfig(aConfig)
+    {
+    }
+
+    void PowerSelfTest::Update(const Readings& aReadings, const PowerRequest& anOutputs, Millis anElapsed)
+    {
+        if (myStep == Step::Idle)
+        {
+            myStep = Step::AllOff;
+            myStepTime = Millis{0};
+        }
+        else if ((myStep != Step::Passed) && (myStep != Step::Failed))
+        {
+            const PowerRequest request = GetRequest();
+            const bool isApplied = (request.closeK1 == anOutputs.closeK1) && (request.ssrOn == anOutputs.ssrOn);
+            myStepTime = isApplied ? (myStepTime + anElapsed) : Millis{0};
+            if (myStepTime.count() >= PrivGetSettleTime().count())
+            {
+                PrivFinishStep(aReadings);
+            }
+        }
+        else
+        {
+            // Finished: keeps its result until reset
+        }
+    }
+
+    void PowerSelfTest::Reset()
+    {
+        myStep = Step::Idle;
+        myStepTime = Millis{0};
+        myFault = FaultCode::None;
+    }
+
+    PowerSelfTest::Step PowerSelfTest::GetStep() const
+    {
+        return myStep;
+    }
+
+    FaultCode PowerSelfTest::GetFault() const
+    {
+        return myFault;
+    }
+
+    PowerRequest PowerSelfTest::GetRequest() const
+    {
+        PowerRequest request;
+        request.closeK1 = (myStep == Step::SsrBlocks) || (myStep == Step::Heats) || (myStep == Step::Passed);
+        request.ssrOn = (myStep == Step::K1Blocks) || (myStep == Step::Heats);
+        return request;
+    }
+
+    void PowerSelfTest::PrivFinishStep(const Readings& aReadings)
+    {
+        const bool hasCurrent = aReadings.current > myConfig.maxOffCurrent;
+        FaultCode fault = FaultCode::None;
+        Step next = Step::Failed;
+
+        switch (myStep)
+        {
+        case Step::AllOff:
+            if (hasCurrent)
+            {
+                fault = FaultCode::K1NotBlocking;
+            }
+            else if (aReadings.isK1Closed)
+            {
+                fault = FaultCode::K1DidNotOpen;
+            }
+            else
+            {
+                next = Step::K1Blocks;
+            }
+            break;
+        case Step::K1Blocks:
+            fault = hasCurrent ? FaultCode::K1NotBlocking : FaultCode::None;
+            next = Step::SsrOffBeforeK1;
+            break;
+        case Step::SsrOffBeforeK1:
+            next = Step::SsrBlocks;
+            break;
+        case Step::SsrBlocks:
+            if (hasCurrent)
+            {
+                fault = FaultCode::SsrStuckOn;
+            }
+            else if (!aReadings.isK1Closed)
+            {
+                fault = FaultCode::K1DidNotClose;
+            }
+            else
+            {
+                next = Step::Heats;
+            }
+            break;
+        case Step::Heats:
+            if (aReadings.current > myConfig.maxOnCurrent)
+            {
+                fault = FaultCode::CurrentTooHigh;
+            }
+            else if (aReadings.current < myConfig.minOnCurrent)
+            {
+                fault = FaultCode::NoHeatingCurrent;
+            }
+            else
+            {
+                next = Step::Passed;
+            }
+            break;
+        case Step::Idle:
+        case Step::Passed:
+        case Step::Failed:
+        default:
+            next = myStep;
+            break;
+        }
+
+        PrivFinish(fault, next);
+    }
+
+    void PowerSelfTest::PrivFinish(FaultCode aFault, Step aNextStep)
+    {
+        myFault = aFault;
+        myStep = (aFault == FaultCode::None) ? aNextStep : Step::Failed;
+        myStepTime = Millis{0};
+    }
+
+    Millis PowerSelfTest::PrivGetSettleTime() const
+    {
+        Millis settleTime = myConfig.ssrSettleTime;
+
+        if ((myStep == Step::AllOff) || (myStep == Step::SsrBlocks))
+        {
+            settleTime = std::max(myConfig.ssrSettleTime, myConfig.contactorSettleTime);
+        }
+
+        return settleTime;
+    }
+}

@@ -30,15 +30,13 @@ firmware/
 
 1. Activate ESP-IDF environment:
 ```bash
-source /home/chris/esp/v5.5.1/esp-idf/export.sh
+source $IDF_PATH/export.sh
 ```
 
-2. For test-app (Linux target):
+2. For the unit tests and simulator (host, from the repository root):
 ```bash
-cd firmware/test-app
-idf.py --preview set-target linux
-idf.py build
-idf.py monitor
+cmake --preset test-app && cmake --build --preset test-app && ctest --preset test-app
+cmake --preset simulator && cmake --build --preset simulator
 ```
 
 3. For esp32 app (ESP32 hardware):
@@ -62,6 +60,9 @@ The test-app uses CppUTest for unit testing and runs on the Linux host target. T
 ## CMake Presets
 
 CMake presets are configured in `CMakePresets.json`:
-- `esp32`: Builds the ESP32 application
-- `test-app`: Builds the test application for Linux
+- `test-app`: unit tests with coverage
+- `test-app-sanitize`: unit tests with the address and undefined-behaviour sanitizers
+- `simulator`: the simulator
+
+The ESP32 application is a separate ESP-IDF project, built with `idf.py`, not a preset.
 

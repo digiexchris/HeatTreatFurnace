@@ -6,7 +6,7 @@
 
 namespace HeatTreatFurnace::Furnace
 {
-    constexpr size_t MAX_STATE_ID_NAME_LENGTH = 24;
+    inline constexpr size_t MAX_STATE_ID_NAME_LENGTH = 24;
 
     using StateName = etl::string<MAX_STATE_ID_NAME_LENGTH>;
 
@@ -25,22 +25,29 @@ namespace HeatTreatFurnace::Furnace
         NUM_STATES
     };
 
-    constexpr etl::fsm_state_id_t STATE_OFF = static_cast<etl::fsm_state_id_t>(StateId::OFF);
-    constexpr etl::fsm_state_id_t STATE_ERROR = static_cast<etl::fsm_state_id_t>(StateId::ERROR);
-    constexpr etl::fsm_state_id_t STATE_PROFILE = static_cast<etl::fsm_state_id_t>(StateId::PROFILE);
-    constexpr etl::fsm_state_id_t STATE_PROFILE_LOADED = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_LOADED);
-    constexpr etl::fsm_state_id_t STATE_PROFILE_RUNNING = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_RUNNING);
-    constexpr etl::fsm_state_id_t STATE_PROFILE_COMPLETED = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_COMPLETED);
-    constexpr etl::fsm_state_id_t STATE_PROFILE_STOPPED = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_STOPPED);
-    constexpr etl::fsm_state_id_t STATE_MANUAL = static_cast<etl::fsm_state_id_t>(StateId::MANUAL);
-    constexpr etl::fsm_state_id_t STATE_MANUAL_OFF = static_cast<etl::fsm_state_id_t>(StateId::MANUAL_OFF);
-    constexpr etl::fsm_state_id_t STATE_MANUAL_ON = static_cast<etl::fsm_state_id_t>(StateId::MANUAL_ON);
+    inline constexpr etl::fsm_state_id_t STATE_OFF = static_cast<etl::fsm_state_id_t>(StateId::OFF);
+    inline constexpr etl::fsm_state_id_t STATE_ERROR = static_cast<etl::fsm_state_id_t>(StateId::ERROR);
+    inline constexpr etl::fsm_state_id_t STATE_PROFILE = static_cast<etl::fsm_state_id_t>(StateId::PROFILE);
+    inline constexpr etl::fsm_state_id_t STATE_PROFILE_LOADED = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_LOADED);
+    inline constexpr etl::fsm_state_id_t STATE_PROFILE_RUNNING = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_RUNNING);
+    inline constexpr etl::fsm_state_id_t STATE_PROFILE_COMPLETED = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_COMPLETED);
+    inline constexpr etl::fsm_state_id_t STATE_PROFILE_STOPPED = static_cast<etl::fsm_state_id_t>(StateId::PROFILE_STOPPED);
+    inline constexpr etl::fsm_state_id_t STATE_MANUAL = static_cast<etl::fsm_state_id_t>(StateId::MANUAL);
+    inline constexpr etl::fsm_state_id_t STATE_MANUAL_OFF = static_cast<etl::fsm_state_id_t>(StateId::MANUAL_OFF);
+    inline constexpr etl::fsm_state_id_t STATE_MANUAL_ON = static_cast<etl::fsm_state_id_t>(StateId::MANUAL_ON);
 
     class BaseState
     {
     public:
         virtual ~BaseState() = default;
+        BaseState(const BaseState&) = delete;
+        BaseState& operator=(const BaseState&) = delete;
+        BaseState(BaseState&&) = delete;
+        BaseState& operator=(BaseState&&) = delete;
         [[nodiscard]] virtual StateName Name() const = 0;
+
+    protected:
+        BaseState() = default;
     };
 } //namespace HeatTreatFurnace::Furnace
 

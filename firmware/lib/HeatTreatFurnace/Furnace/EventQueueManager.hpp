@@ -1,8 +1,10 @@
-#pragma once
+#ifndef HEATTREATFURNACE_FURNACE_EVENT_QUEUE_MANAGER_HPP
+#define HEATTREATFURNACE_FURNACE_EVENT_QUEUE_MANAGER_HPP
 
 #include "Log/LogService.hpp"
 
 #include <etl/message.h>
+#include <etl/pool.h>
 #include <mutex>
 
 #include "EventQueue.hpp"
@@ -28,23 +30,21 @@ namespace HeatTreatFurnace::Furnace
         template <typename T>
         bool Post(T const& aMsg)
         {
-            bool success = false;
+            std::lock_guard<std::recursive_mutex> lock(myMutex);
 
-            if (!myQueue.full())
+            // The packet being handled has left the queue but still holds a pool slot
+            const bool hasRoom = (!myQueue.full()) && (!myEventPool.full());
+
+            if (hasRoom)
             {
-                std::lock_guard<std::recursive_mutex> lock(myMutex);
-                MessagePacket* packet = myEventPool.allocate();
-                new(packet) MessagePacket(aMsg);
-                myQueue.push(packet);
-                success = true;
+                myQueue.push(myEventPool.create(aMsg));
             }
             else
             {
-                auto evtId = static_cast<EventId>(aMsg.get_message_id());
-                success = PrivHandleOverflow(evtId);
+                PrivHandleOverflow(static_cast<EventId>(aMsg.get_message_id()));
             }
 
-            return success;
+            return hasRoom;
         }
 
         /**
@@ -52,24 +52,14 @@ namespace HeatTreatFurnace::Furnace
          * @param aHandler Callback to process each message (typically FSM receive)
          */
         template <typename Handler>
-        void DrainQueue(Handler&& aHandler)
+        void DrainQueue(const Handler& aHandler)
         {
-            while (!myQueue.empty())
+            MessagePacket* packet = PrivPopFront();
+            while (packet != nullptr)
             {
-                MessagePacket* packet = nullptr;
-                {
-                    std::lock_guard<std::recursive_mutex> lock(myMutex);
-                    packet = myQueue.front();
-                    myQueue.pop();
-                }
-
-                assert(packet != nullptr); //TODO: there needs to be a watchdog that reboots if we're stuck on an assert too long
                 aHandler(packet->get());
-
-                {
-                    std::lock_guard<std::recursive_mutex> lock(myMutex);
-                    myEventPool.release(packet);
-                }
+                PrivRelease(packet);
+                packet = PrivPopFront();
             }
         }
 
@@ -82,11 +72,11 @@ namespace HeatTreatFurnace::Furnace
         void Flush()
         {
             std::lock_guard<std::recursive_mutex> lock(myMutex);
-            while (!myQueue.empty())
+            MessagePacket* packet = PrivPopFront();
+            while (packet != nullptr)
             {
-                MessagePacket* packet = myQueue.front();
-                myQueue.pop();
-                myEventPool.release(packet);
+                PrivRelease(packet);
+                packet = PrivPopFront();
             }
         }
 
@@ -108,11 +98,14 @@ namespace HeatTreatFurnace::Furnace
         uint32_t myOverflowCount{0U};
         Log::LogService& myLogger;
 
-        /**
-         * @brief Handle queue overflow
-         * @return false (overflow condition)
-         */
-        bool PrivHandleOverflow(EventId andEvtId);
+        /// Count and log an event dropped because the queue is full
+        void PrivHandleOverflow(EventId anEvtId);
+
+        /// Remove the oldest packet, or return nullptr if the queue is empty. The caller must release it
+        [[nodiscard]] MessagePacket* PrivPopFront();
+
+        void PrivRelease(const MessagePacket* aPacket);
     };
 } // namespace HeatTreatFurnace::FSM
 
+#endif // HEATTREATFURNACE_FURNACE_EVENT_QUEUE_MANAGER_HPP

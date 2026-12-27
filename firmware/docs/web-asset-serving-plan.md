@@ -12,7 +12,7 @@ Extend the firmware web stack to serve frontend assets (HTML, JS, CSS, images) s
 ├─────────────────────────────────────────────────────────────┤
 │  GET /              → index.html                            │
 │  GET /app.js        → JavaScript bundle                     │
-│  GET /icons/*.png   → Icon images                           │
+│  GET /uPlot.min.css → Chart styles                          │
 │  GET /uPlot.*.js    → Library files                         │
 │  WS  /ws            → WebSocket (existing)                  │
 └─────────────────────────────────────────────────────────────┘
@@ -63,7 +63,7 @@ class IWebAssetProvider
 public:
     virtual ~IWebAssetProvider() = default;
     
-    // Get asset by path (e.g., "/index.html", "/app.js", "/icons/heat.png")
+    // Get asset by path (e.g., "/index.html", "/app.js", "/uPlot.min.css")
     virtual WebAsset GetAsset(etl::string_view aPath) = 0;
     
     // Release asset data if it was dynamically allocated
@@ -157,13 +157,7 @@ dist/
 ├── app.js              # Bundled JavaScript
 ├── app.js.map          # Source map (optional serving)
 ├── uPlot.iife.min.js   # Charting library
-├── uPlot.min.css       # Chart styles
-├── PIDKiln_vars.json   # Config file
-└── icons/
-    ├── eyec.png
-    ├── eyeo.png
-    ├── heat.png
-    └── menu.png
+└── uPlot.min.css       # Chart styles
 ```
 
 ## Security Considerations

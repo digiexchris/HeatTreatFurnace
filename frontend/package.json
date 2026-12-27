@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "flatbuffers": "24.12.23",
+    "flatbuffers": "23.5.26",
     "multer": "^2.0.2"
   },
   "devDependencies": {

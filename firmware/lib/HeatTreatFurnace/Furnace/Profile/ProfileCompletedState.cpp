@@ -17,19 +17,19 @@ namespace HeatTreatFurnace::Furnace
         fsm.SendLog(Log::LogLevel::Info, *this, "Exiting COMPLETED state");
     }
 
-    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtModeOff const& anEvent)
+    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtModeOff const&)
     {
         return STATE_OFF;
     }
 
-    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtModeManual const& anEvent)
+    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtModeManual const&)
     {
         auto& fsm = get_fsm_context();
         fsm.SetProfileCompleted();
         return STATE_MANUAL;
     }
 
-    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtProfileStart const& anEvent)
+    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtProfileStart const&)
     {
         auto& fsm = get_fsm_context();
         fsm.SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileStart with a completed profile, restarting");
@@ -37,7 +37,7 @@ namespace HeatTreatFurnace::Furnace
         return STATE_PROFILE_RUNNING;
     }
 
-    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtProfileClear const& anEvent)
+    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtProfileClear const&)
     {
         auto& fsm = get_fsm_context();
         fsm.SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileClear");
@@ -48,35 +48,31 @@ namespace HeatTreatFurnace::Furnace
 
     etl::fsm_state_id_t ProfileCompletedState::on_event(EvtProfileLoad const& anEvent)
     {
-        etl::fsm_state_id_t result = No_State_Change;
-
         auto& fsm = get_fsm_context();
         fsm.SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileLoad");
-        Profile profile = anEvent.profile;
-        fsm.LoadProfile(profile);
+        fsm.LoadProfile(anEvent.profile);
         return STATE_PROFILE_LOADED;
     }
 
-    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtError const& anEvent)
+    etl::fsm_state_id_t ProfileCompletedState::on_event(EvtError const&)
     {
         return STATE_ERROR;
     }
 
     etl::fsm_state_id_t ProfileCompletedState::on_event_unknown(etl::imessage const& aMsg)
     {
-        etl::fsm_state_id_t result = No_State_Change;
-
         get_fsm_context().SendLog(Log::LogLevel::Warn, *this, "Received unknown event with ID: {}", static_cast<int>(aMsg.get_message_id()));
-        result = No_State_Change;
-
-        return result;
+        return No_State_Change;
     }
 
     etl::fsm_state_id_t ProfileCompletedState::on_event(EvtProfileSetNextSegment const& anEvent)
     {
         auto& fsm = get_fsm_context();
         fsm.SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileSetNextSegment");
-        fsm.SetCurrentProfileCurrentSegment(anEvent.segmentIndex, anEvent.segmentTime);
+        if (!fsm.SetCurrentProfileCurrentSegment(anEvent.segmentIndex, anEvent.segmentTime))
+        {
+            fsm.SendLog(Log::LogLevel::Warn, *this, "Segment {} is outside the profile, ignored", anEvent.segmentIndex);
+        }
         return STATE_PROFILE_LOADED;
     }
 

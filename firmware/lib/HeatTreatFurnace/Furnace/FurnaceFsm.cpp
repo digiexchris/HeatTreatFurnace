@@ -5,7 +5,6 @@ namespace HeatTreatFurnace::Furnace
     FurnaceFsm::FurnaceFsm(Log::LogService& aLogger, Heater::IHeaterController& aHeater)
         : etl::fsm(FURNACE_FSM_ROUTER), Log::Loggable(aLogger), // Router ID 0
           myQueueManager(aLogger),
-          myLogger(aLogger),
           myHeater(aHeater)
     {
     }
@@ -25,9 +24,9 @@ namespace HeatTreatFurnace::Furnace
         });
     }
 
-    StateId FurnaceFsm::GetCurrentState() const noexcept
+    StateId FurnaceFsm::GetCurrentState() const
     {
-        etl::fsm_state_id_t stateId = get_state_id();
+        const etl::fsm_state_id_t stateId = get_state_id();
         return static_cast<StateId>(stateId);
     }
 
@@ -36,9 +35,12 @@ namespace HeatTreatFurnace::Furnace
         return myQueueManager.GetOverflowCount();
     }
 
-    bool FurnaceFsm::SetHeaterTarget(float aTargetTemp)
+    void FurnaceFsm::SetHeaterTarget(float aTargetTemp)
     {
-        return myHeater.SetTargetTemp(aTargetTemp);
+        if (!myHeater.SetTargetTemp(aTargetTemp))
+        {
+            Log(Log::LogLevel::Error, "FurnaceFsm", "Heater refused target {}", aTargetTemp);
+        }
     }
 
     bool FurnaceFsm::IsHeaterOn() const
@@ -46,24 +48,25 @@ namespace HeatTreatFurnace::Furnace
         return myHeater.IsEnabled();
     }
 
-    bool FurnaceFsm::SetHeaterOff()
+    void FurnaceFsm::SetHeaterOff()
     {
-        return myHeater.Disable();
+        if (!myHeater.Disable())
+        {
+            Log(Log::LogLevel::Error, "FurnaceFsm", "Heater failed to switch off");
+        }
     }
 
-    bool FurnaceFsm::SetHeaterOn()
+    void FurnaceFsm::SetHeaterOn()
     {
-        return myHeater.Enable();
-    }
-
-    bool FurnaceFsm::ClearProgram()
-    {
-        return false;
+        if (!myHeater.Enable())
+        {
+            Log(Log::LogLevel::Error, "FurnaceFsm", "Heater failed to switch on");
+        }
     }
 
     FurnaceFsm::ProfileUpdateResult FurnaceFsm::UpdateNextProfileTempTarget()
     {
-        return FurnaceFsm::ProfileUpdateResult::ERROR;
+        return myCurrentProfile.runCompleted ? ProfileUpdateResult::END : ProfileUpdateResult::ERROR;
     }
 
     bool FurnaceFsm::SetCurrentProfileCurrentSegment(uint16_t aSegment, std::chrono::seconds aSegmentTimePosition)
@@ -74,7 +77,9 @@ namespace HeatTreatFurnace::Furnace
             return false;
         }
 
-        if (aSegmentTimePosition > (myCurrentProfile.segments[aSegment].rampTime + myCurrentProfile.segments[aSegment].dwellTime))
+        const ProfileSegment& segment = myCurrentProfile.segments[aSegment];
+        const std::chrono::seconds segmentLength = segment.rampTime + segment.dwellTime;
+        if (aSegmentTimePosition.count() > segmentLength.count())
         {
             //todo LOG
             return false;
@@ -82,6 +87,8 @@ namespace HeatTreatFurnace::Furnace
 
         myCurrentProfile.currentSegment = aSegment;
         myCurrentProfile.currentSegmentTime = aSegmentTimePosition;
+        myCurrentProfile.runCompleted = false;
+        Log(Log::LogLevel::Info, "FurnaceFsm", "Next start is at segment {}, target {}", aSegment, segment.target);
         return true;
     }
 } // namespace HeatTreatFurnace::FSM

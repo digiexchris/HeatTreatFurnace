@@ -19,47 +19,12 @@ namespace HeatTreatFurnace::Furnace
         get_fsm_context().SendLog(Log::LogLevel::Info, *this, "Exiting OFF state");
     }
 
-    // //ie resume stopped or loaded fresh profile
-    // etl::fsm_state_id_t OffState::on_event(EvtProfileStart const& anEvent)
-    // {
-    //     etl::fsm_state_id_t result = No_State_Change;
-    //
-    //     get_fsm_context().SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileStart");
-    //
-    //     //todo:
-    //     // if had a loaded program: transition to running
-    //     // else no_state_change and log it.
-    //     return STATE_PROFILE_RUNNING;
-    // }
-    //
-    // etl::fsm_state_id_t OffState::on_event(EvtProfileClear const& anEvent)
-    // {
-    //     etl::fsm_state_id_t result = No_State_Change;
-    //
-    //     get_fsm_context().SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileStart");
-    //
-    //     //todo:
-    //     // if had a loaded program: clear it
-    //     return No_State_Change;
-    // }
-    //
-    // etl::fsm_state_id_t OffState::on_event(EvtProfileLoad const& anEvent)
-    // {
-    //     etl::fsm_state_id_t result = No_State_Change;
-    //
-    //     get_fsm_context().SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileStart");
-    //
-    //     //todo:
-    //     // load the profile
-    //     return STATE_PROFILE_LOADED;
-    // }
-
-    etl::fsm_state_id_t OffState::on_event(EvtModeManual const& anEvent)
+    etl::fsm_state_id_t OffState::on_event(EvtModeManual const&)
     {
         return STATE_MANUAL;
     }
 
-    etl::fsm_state_id_t OffState::on_event(EvtModeProfile const& anEvent)
+    etl::fsm_state_id_t OffState::on_event(EvtModeProfile const&)
     {
         return STATE_PROFILE;
     }

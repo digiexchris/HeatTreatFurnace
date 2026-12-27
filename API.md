@@ -376,7 +376,7 @@ GET /api/preferences
   "LOG_Files_Limit": 40,
   "MIN_Temperature": 10,
   "MAX_Temperature": 1350,
-  "MAX_Housing_Temperature": 130,
+  "MAX_Housing_Temperature": 70,
   "Thermal_Runaway": 0,
   "Alarm_Timeout": 5,
   "MAX31855_Error_Grace_Count": 5,

@@ -26,17 +26,17 @@ namespace HeatTreatFurnace::Furnace
         return No_State_Change;
     }
 
-    etl::fsm_state_id_t ManualOnState::on_event(EvtManualSetOff const& anEvent)
+    etl::fsm_state_id_t ManualOnState::on_event(EvtManualSetOff const&)
     {
         return STATE_MANUAL_OFF;
     }
 
-    etl::fsm_state_id_t ManualOnState::on_event(EvtModeProfile const& anEvent)
+    etl::fsm_state_id_t ManualOnState::on_event(EvtModeProfile const&)
     {
         return STATE_PROFILE;
     }
 
-    etl::fsm_state_id_t ManualOnState::on_event(EvtModeOff const& anEvent)
+    etl::fsm_state_id_t ManualOnState::on_event(EvtModeOff const&)
     {
         auto& fsm = get_fsm_context();
         fsm.SetHeaterOff();

@@ -1,12 +1,11 @@
 #ifndef TEST_APP_LOGLEVEL_HPP
 #define TEST_APP_LOGLEVEL_HPP
 
-#include "etl/map.h"
 #include "etl/string.h"
 
 namespace HeatTreatFurnace::Log
 {
-    enum class LogLevel: std::uint16_t
+    enum class LogLevel: std::uint8_t
     {
         None, // No logging
         Error, // Error level
@@ -16,22 +15,39 @@ namespace HeatTreatFurnace::Log
         Verbose // Verbose level
     };
 
-    static constexpr size_t MAX_LOG_LEVEL_NAME_LENGTH = 16;
-    static constexpr size_t MAX_LOG_LEVELS = 6;
-
-    //MISRA 6.7.2 exception: This is just for lookup of strings for logging purposes.
-    inline const etl::map<LogLevel, etl::string<MAX_LOG_LEVEL_NAME_LENGTH>, 6>& logLevelStrings = {
-        {LogLevel::None, "None"},
-        {LogLevel::Error, "Error"},
-        {LogLevel::Warn, "Warn"},
-        {LogLevel::Info, "Info"},
-        {LogLevel::Debug, "Debug"},
-        {LogLevel::Verbose, "Verbose"}
-    };
+    inline constexpr size_t MAX_LOG_LEVEL_NAME_LENGTH = 16;
+    inline constexpr size_t MAX_LOG_LEVELS = 6;
 
     inline etl::string<MAX_LOG_LEVEL_NAME_LENGTH> ToString(LogLevel aLogLevel)
     {
-        return logLevelStrings.at(aLogLevel);
+        etl::string<MAX_LOG_LEVEL_NAME_LENGTH> name;
+
+        switch (aLogLevel)
+        {
+        case LogLevel::None:
+            name = "None";
+            break;
+        case LogLevel::Error:
+            name = "Error";
+            break;
+        case LogLevel::Warn:
+            name = "Warn";
+            break;
+        case LogLevel::Info:
+            name = "Info";
+            break;
+        case LogLevel::Debug:
+            name = "Debug";
+            break;
+        case LogLevel::Verbose:
+            name = "Verbose";
+            break;
+        default:
+            name = "Unknown";
+            break;
+        }
+
+        return name;
     }
 }
 

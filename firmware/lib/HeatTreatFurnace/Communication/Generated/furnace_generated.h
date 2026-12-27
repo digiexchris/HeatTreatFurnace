@@ -111,21 +111,21 @@ struct ClientEnvelopeBuilder;
 struct ServerEnvelope;
 struct ServerEnvelopeBuilder;
 
-enum FurnaceMode : int8_t {
-  FurnaceMode_Off = 0,
-  FurnaceMode_Error = 1,
-  FurnaceMode_Profile = 2,
-  FurnaceMode_Manual = 3,
-  FurnaceMode_MIN = FurnaceMode_Off,
-  FurnaceMode_MAX = FurnaceMode_Manual
+enum class FurnaceMode : int8_t {
+  Off = 0,
+  Error = 1,
+  Profile = 2,
+  Manual = 3,
+  MIN = Off,
+  MAX = Manual
 };
 
 inline const FurnaceMode (&EnumValuesFurnaceMode())[4] {
   static const FurnaceMode values[] = {
-    FurnaceMode_Off,
-    FurnaceMode_Error,
-    FurnaceMode_Profile,
-    FurnaceMode_Manual
+    FurnaceMode::Off,
+    FurnaceMode::Error,
+    FurnaceMode::Profile,
+    FurnaceMode::Manual
   };
   return values;
 }
@@ -142,28 +142,28 @@ inline const char * const *EnumNamesFurnaceMode() {
 }
 
 inline const char *EnumNameFurnaceMode(FurnaceMode e) {
-  if (::flatbuffers::IsOutRange(e, FurnaceMode_Off, FurnaceMode_Manual)) return "";
+  if (::flatbuffers::IsOutRange(e, FurnaceMode::Off, FurnaceMode::Manual)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesFurnaceMode()[index];
 }
 
-enum ProfileSubState : int8_t {
-  ProfileSubState_None = 0,
-  ProfileSubState_Loaded = 1,
-  ProfileSubState_Running = 2,
-  ProfileSubState_Stopped = 3,
-  ProfileSubState_Completed = 4,
-  ProfileSubState_MIN = ProfileSubState_None,
-  ProfileSubState_MAX = ProfileSubState_Completed
+enum class ProfileSubState : int8_t {
+  None = 0,
+  Loaded = 1,
+  Running = 2,
+  Stopped = 3,
+  Completed = 4,
+  MIN = None,
+  MAX = Completed
 };
 
 inline const ProfileSubState (&EnumValuesProfileSubState())[5] {
   static const ProfileSubState values[] = {
-    ProfileSubState_None,
-    ProfileSubState_Loaded,
-    ProfileSubState_Running,
-    ProfileSubState_Stopped,
-    ProfileSubState_Completed
+    ProfileSubState::None,
+    ProfileSubState::Loaded,
+    ProfileSubState::Running,
+    ProfileSubState::Stopped,
+    ProfileSubState::Completed
   };
   return values;
 }
@@ -181,22 +181,22 @@ inline const char * const *EnumNamesProfileSubState() {
 }
 
 inline const char *EnumNameProfileSubState(ProfileSubState e) {
-  if (::flatbuffers::IsOutRange(e, ProfileSubState_None, ProfileSubState_Completed)) return "";
+  if (::flatbuffers::IsOutRange(e, ProfileSubState::None, ProfileSubState::Completed)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesProfileSubState()[index];
 }
 
-enum ManualSubState : int8_t {
-  ManualSubState_Off = 0,
-  ManualSubState_On = 1,
-  ManualSubState_MIN = ManualSubState_Off,
-  ManualSubState_MAX = ManualSubState_On
+enum class ManualSubState : int8_t {
+  Off = 0,
+  On = 1,
+  MIN = Off,
+  MAX = On
 };
 
 inline const ManualSubState (&EnumValuesManualSubState())[2] {
   static const ManualSubState values[] = {
-    ManualSubState_Off,
-    ManualSubState_On
+    ManualSubState::Off,
+    ManualSubState::On
   };
   return values;
 }
@@ -211,28 +211,28 @@ inline const char * const *EnumNamesManualSubState() {
 }
 
 inline const char *EnumNameManualSubState(ManualSubState e) {
-  if (::flatbuffers::IsOutRange(e, ManualSubState_Off, ManualSubState_On)) return "";
+  if (::flatbuffers::IsOutRange(e, ManualSubState::Off, ManualSubState::On)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesManualSubState()[index];
 }
 
-enum MarkerType : int8_t {
-  MarkerType_Start = 0,
-  MarkerType_Stop = 1,
-  MarkerType_Finish = 2,
-  MarkerType_Target = 3,
-  MarkerType_Step = 4,
-  MarkerType_MIN = MarkerType_Start,
-  MarkerType_MAX = MarkerType_Step
+enum class MarkerType : int8_t {
+  Start = 0,
+  Stop = 1,
+  Finish = 2,
+  Target = 3,
+  Step = 4,
+  MIN = Start,
+  MAX = Step
 };
 
 inline const MarkerType (&EnumValuesMarkerType())[5] {
   static const MarkerType values[] = {
-    MarkerType_Start,
-    MarkerType_Stop,
-    MarkerType_Finish,
-    MarkerType_Target,
-    MarkerType_Step
+    MarkerType::Start,
+    MarkerType::Stop,
+    MarkerType::Finish,
+    MarkerType::Target,
+    MarkerType::Step
   };
   return values;
 }
@@ -250,54 +250,54 @@ inline const char * const *EnumNamesMarkerType() {
 }
 
 inline const char *EnumNameMarkerType(MarkerType e) {
-  if (::flatbuffers::IsOutRange(e, MarkerType_Start, MarkerType_Step)) return "";
+  if (::flatbuffers::IsOutRange(e, MarkerType::Start, MarkerType::Step)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesMarkerType()[index];
 }
 
-enum ClientMessage : uint8_t {
-  ClientMessage_NONE = 0,
-  ClientMessage_StartCommand = 1,
-  ClientMessage_StopCommand = 2,
-  ClientMessage_LoadCommand = 3,
-  ClientMessage_UnloadCommand = 4,
-  ClientMessage_SetTempCommand = 5,
-  ClientMessage_SetModeCommand = 6,
-  ClientMessage_SetTimeScaleCommand = 7,
-  ClientMessage_HistoryRequest = 8,
-  ClientMessage_ListProgramsRequest = 9,
-  ClientMessage_GetProgramRequest = 10,
-  ClientMessage_SaveProgramRequest = 11,
-  ClientMessage_DeleteProgramRequest = 12,
-  ClientMessage_GetPreferencesRequest = 13,
-  ClientMessage_SavePreferencesRequest = 14,
-  ClientMessage_GetDebugInfoRequest = 15,
-  ClientMessage_ListLogsRequest = 16,
-  ClientMessage_GetLogRequest = 17,
-  ClientMessage_MIN = ClientMessage_NONE,
-  ClientMessage_MAX = ClientMessage_GetLogRequest
+enum class ClientMessage : uint8_t {
+  NONE = 0,
+  StartCommand = 1,
+  StopCommand = 2,
+  LoadCommand = 3,
+  UnloadCommand = 4,
+  SetTempCommand = 5,
+  SetModeCommand = 6,
+  SetTimeScaleCommand = 7,
+  HistoryRequest = 8,
+  ListProgramsRequest = 9,
+  GetProgramRequest = 10,
+  SaveProgramRequest = 11,
+  DeleteProgramRequest = 12,
+  GetPreferencesRequest = 13,
+  SavePreferencesRequest = 14,
+  GetDebugInfoRequest = 15,
+  ListLogsRequest = 16,
+  GetLogRequest = 17,
+  MIN = NONE,
+  MAX = GetLogRequest
 };
 
 inline const ClientMessage (&EnumValuesClientMessage())[18] {
   static const ClientMessage values[] = {
-    ClientMessage_NONE,
-    ClientMessage_StartCommand,
-    ClientMessage_StopCommand,
-    ClientMessage_LoadCommand,
-    ClientMessage_UnloadCommand,
-    ClientMessage_SetTempCommand,
-    ClientMessage_SetModeCommand,
-    ClientMessage_SetTimeScaleCommand,
-    ClientMessage_HistoryRequest,
-    ClientMessage_ListProgramsRequest,
-    ClientMessage_GetProgramRequest,
-    ClientMessage_SaveProgramRequest,
-    ClientMessage_DeleteProgramRequest,
-    ClientMessage_GetPreferencesRequest,
-    ClientMessage_SavePreferencesRequest,
-    ClientMessage_GetDebugInfoRequest,
-    ClientMessage_ListLogsRequest,
-    ClientMessage_GetLogRequest
+    ClientMessage::NONE,
+    ClientMessage::StartCommand,
+    ClientMessage::StopCommand,
+    ClientMessage::LoadCommand,
+    ClientMessage::UnloadCommand,
+    ClientMessage::SetTempCommand,
+    ClientMessage::SetModeCommand,
+    ClientMessage::SetTimeScaleCommand,
+    ClientMessage::HistoryRequest,
+    ClientMessage::ListProgramsRequest,
+    ClientMessage::GetProgramRequest,
+    ClientMessage::SaveProgramRequest,
+    ClientMessage::DeleteProgramRequest,
+    ClientMessage::GetPreferencesRequest,
+    ClientMessage::SavePreferencesRequest,
+    ClientMessage::GetDebugInfoRequest,
+    ClientMessage::ListLogsRequest,
+    ClientMessage::GetLogRequest
   };
   return values;
 }
@@ -328,115 +328,115 @@ inline const char * const *EnumNamesClientMessage() {
 }
 
 inline const char *EnumNameClientMessage(ClientMessage e) {
-  if (::flatbuffers::IsOutRange(e, ClientMessage_NONE, ClientMessage_GetLogRequest)) return "";
+  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::GetLogRequest)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesClientMessage()[index];
 }
 
 template<typename T> struct ClientMessageTraits {
-  static const ClientMessage enum_value = ClientMessage_NONE;
+  static const ClientMessage enum_value = ClientMessage::NONE;
 };
 
 template<> struct ClientMessageTraits<Furnace::StartCommand> {
-  static const ClientMessage enum_value = ClientMessage_StartCommand;
+  static const ClientMessage enum_value = ClientMessage::StartCommand;
 };
 
 template<> struct ClientMessageTraits<Furnace::StopCommand> {
-  static const ClientMessage enum_value = ClientMessage_StopCommand;
+  static const ClientMessage enum_value = ClientMessage::StopCommand;
 };
 
 template<> struct ClientMessageTraits<Furnace::LoadCommand> {
-  static const ClientMessage enum_value = ClientMessage_LoadCommand;
+  static const ClientMessage enum_value = ClientMessage::LoadCommand;
 };
 
 template<> struct ClientMessageTraits<Furnace::UnloadCommand> {
-  static const ClientMessage enum_value = ClientMessage_UnloadCommand;
+  static const ClientMessage enum_value = ClientMessage::UnloadCommand;
 };
 
 template<> struct ClientMessageTraits<Furnace::SetTempCommand> {
-  static const ClientMessage enum_value = ClientMessage_SetTempCommand;
+  static const ClientMessage enum_value = ClientMessage::SetTempCommand;
 };
 
 template<> struct ClientMessageTraits<Furnace::SetModeCommand> {
-  static const ClientMessage enum_value = ClientMessage_SetModeCommand;
+  static const ClientMessage enum_value = ClientMessage::SetModeCommand;
 };
 
 template<> struct ClientMessageTraits<Furnace::SetTimeScaleCommand> {
-  static const ClientMessage enum_value = ClientMessage_SetTimeScaleCommand;
+  static const ClientMessage enum_value = ClientMessage::SetTimeScaleCommand;
 };
 
 template<> struct ClientMessageTraits<Furnace::HistoryRequest> {
-  static const ClientMessage enum_value = ClientMessage_HistoryRequest;
+  static const ClientMessage enum_value = ClientMessage::HistoryRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::ListProgramsRequest> {
-  static const ClientMessage enum_value = ClientMessage_ListProgramsRequest;
+  static const ClientMessage enum_value = ClientMessage::ListProgramsRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::GetProgramRequest> {
-  static const ClientMessage enum_value = ClientMessage_GetProgramRequest;
+  static const ClientMessage enum_value = ClientMessage::GetProgramRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::SaveProgramRequest> {
-  static const ClientMessage enum_value = ClientMessage_SaveProgramRequest;
+  static const ClientMessage enum_value = ClientMessage::SaveProgramRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::DeleteProgramRequest> {
-  static const ClientMessage enum_value = ClientMessage_DeleteProgramRequest;
+  static const ClientMessage enum_value = ClientMessage::DeleteProgramRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::GetPreferencesRequest> {
-  static const ClientMessage enum_value = ClientMessage_GetPreferencesRequest;
+  static const ClientMessage enum_value = ClientMessage::GetPreferencesRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::SavePreferencesRequest> {
-  static const ClientMessage enum_value = ClientMessage_SavePreferencesRequest;
+  static const ClientMessage enum_value = ClientMessage::SavePreferencesRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::GetDebugInfoRequest> {
-  static const ClientMessage enum_value = ClientMessage_GetDebugInfoRequest;
+  static const ClientMessage enum_value = ClientMessage::GetDebugInfoRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::ListLogsRequest> {
-  static const ClientMessage enum_value = ClientMessage_ListLogsRequest;
+  static const ClientMessage enum_value = ClientMessage::ListLogsRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::GetLogRequest> {
-  static const ClientMessage enum_value = ClientMessage_GetLogRequest;
+  static const ClientMessage enum_value = ClientMessage::GetLogRequest;
 };
 
 bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *obj, ClientMessage type);
-bool VerifyClientMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<uint8_t> *types);
+bool VerifyClientMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<ClientMessage> *types);
 
-enum ServerMessage : uint8_t {
-  ServerMessage_NONE = 0,
-  ServerMessage_State = 1,
-  ServerMessage_Ack = 2,
-  ServerMessage_HistoryResponse = 3,
-  ServerMessage_ProgramListResponse = 4,
-  ServerMessage_ProgramContentResponse = 5,
-  ServerMessage_PreferencesResponse = 6,
-  ServerMessage_DebugInfoResponse = 7,
-  ServerMessage_LogListResponse = 8,
-  ServerMessage_LogContentResponse = 9,
-  ServerMessage_Error = 10,
-  ServerMessage_MIN = ServerMessage_NONE,
-  ServerMessage_MAX = ServerMessage_Error
+enum class ServerMessage : uint8_t {
+  NONE = 0,
+  State = 1,
+  Ack = 2,
+  HistoryResponse = 3,
+  ProgramListResponse = 4,
+  ProgramContentResponse = 5,
+  PreferencesResponse = 6,
+  DebugInfoResponse = 7,
+  LogListResponse = 8,
+  LogContentResponse = 9,
+  Error = 10,
+  MIN = NONE,
+  MAX = Error
 };
 
 inline const ServerMessage (&EnumValuesServerMessage())[11] {
   static const ServerMessage values[] = {
-    ServerMessage_NONE,
-    ServerMessage_State,
-    ServerMessage_Ack,
-    ServerMessage_HistoryResponse,
-    ServerMessage_ProgramListResponse,
-    ServerMessage_ProgramContentResponse,
-    ServerMessage_PreferencesResponse,
-    ServerMessage_DebugInfoResponse,
-    ServerMessage_LogListResponse,
-    ServerMessage_LogContentResponse,
-    ServerMessage_Error
+    ServerMessage::NONE,
+    ServerMessage::State,
+    ServerMessage::Ack,
+    ServerMessage::HistoryResponse,
+    ServerMessage::ProgramListResponse,
+    ServerMessage::ProgramContentResponse,
+    ServerMessage::PreferencesResponse,
+    ServerMessage::DebugInfoResponse,
+    ServerMessage::LogListResponse,
+    ServerMessage::LogContentResponse,
+    ServerMessage::Error
   };
   return values;
 }
@@ -460,57 +460,57 @@ inline const char * const *EnumNamesServerMessage() {
 }
 
 inline const char *EnumNameServerMessage(ServerMessage e) {
-  if (::flatbuffers::IsOutRange(e, ServerMessage_NONE, ServerMessage_Error)) return "";
+  if (::flatbuffers::IsOutRange(e, ServerMessage::NONE, ServerMessage::Error)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesServerMessage()[index];
 }
 
 template<typename T> struct ServerMessageTraits {
-  static const ServerMessage enum_value = ServerMessage_NONE;
+  static const ServerMessage enum_value = ServerMessage::NONE;
 };
 
 template<> struct ServerMessageTraits<Furnace::State> {
-  static const ServerMessage enum_value = ServerMessage_State;
+  static const ServerMessage enum_value = ServerMessage::State;
 };
 
 template<> struct ServerMessageTraits<Furnace::Ack> {
-  static const ServerMessage enum_value = ServerMessage_Ack;
+  static const ServerMessage enum_value = ServerMessage::Ack;
 };
 
 template<> struct ServerMessageTraits<Furnace::HistoryResponse> {
-  static const ServerMessage enum_value = ServerMessage_HistoryResponse;
+  static const ServerMessage enum_value = ServerMessage::HistoryResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::ProgramListResponse> {
-  static const ServerMessage enum_value = ServerMessage_ProgramListResponse;
+  static const ServerMessage enum_value = ServerMessage::ProgramListResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::ProgramContentResponse> {
-  static const ServerMessage enum_value = ServerMessage_ProgramContentResponse;
+  static const ServerMessage enum_value = ServerMessage::ProgramContentResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::PreferencesResponse> {
-  static const ServerMessage enum_value = ServerMessage_PreferencesResponse;
+  static const ServerMessage enum_value = ServerMessage::PreferencesResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::DebugInfoResponse> {
-  static const ServerMessage enum_value = ServerMessage_DebugInfoResponse;
+  static const ServerMessage enum_value = ServerMessage::DebugInfoResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::LogListResponse> {
-  static const ServerMessage enum_value = ServerMessage_LogListResponse;
+  static const ServerMessage enum_value = ServerMessage::LogListResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::LogContentResponse> {
-  static const ServerMessage enum_value = ServerMessage_LogContentResponse;
+  static const ServerMessage enum_value = ServerMessage::LogContentResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::Error> {
-  static const ServerMessage enum_value = ServerMessage_Error;
+  static const ServerMessage enum_value = ServerMessage::Error;
 };
 
 bool VerifyServerMessage(::flatbuffers::Verifier &verifier, const void *obj, ServerMessage type);
-bool VerifyServerMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<uint8_t> *types);
+bool VerifyServerMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<ServerMessage> *types);
 
 struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef StateBuilder Builder;
@@ -678,9 +678,9 @@ struct StateBuilder {
 
 inline ::flatbuffers::Offset<State> CreateState(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    Furnace::FurnaceMode mode = Furnace::FurnaceMode_Off,
-    Furnace::ProfileSubState profile_state = Furnace::ProfileSubState_None,
-    Furnace::ManualSubState manual_state = Furnace::ManualSubState_Off,
+    Furnace::FurnaceMode mode = Furnace::FurnaceMode::Off,
+    Furnace::ProfileSubState profile_state = Furnace::ProfileSubState::None,
+    Furnace::ManualSubState manual_state = Furnace::ManualSubState::Off,
     ::flatbuffers::Offset<::flatbuffers::String> program_name = 0,
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
@@ -718,9 +718,9 @@ inline ::flatbuffers::Offset<State> CreateState(
 
 inline ::flatbuffers::Offset<State> CreateStateDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    Furnace::FurnaceMode mode = Furnace::FurnaceMode_Off,
-    Furnace::ProfileSubState profile_state = Furnace::ProfileSubState_None,
-    Furnace::ManualSubState manual_state = Furnace::ManualSubState_Off,
+    Furnace::FurnaceMode mode = Furnace::FurnaceMode::Off,
+    Furnace::ProfileSubState profile_state = Furnace::ProfileSubState::None,
+    Furnace::ManualSubState manual_state = Furnace::ManualSubState::Off,
     const char *program_name = nullptr,
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
@@ -1821,7 +1821,7 @@ struct SetModeCommandBuilder {
 
 inline ::flatbuffers::Offset<SetModeCommand> CreateSetModeCommand(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    Furnace::FurnaceMode mode = Furnace::FurnaceMode_Off) {
+    Furnace::FurnaceMode mode = Furnace::FurnaceMode::Off) {
   SetModeCommandBuilder builder_(_fbb);
   builder_.add_mode(mode);
   return builder_.Finish();
@@ -2328,55 +2328,55 @@ struct ClientEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   }
   template<typename T> const T *message_as() const;
   const Furnace::StartCommand *message_as_StartCommand() const {
-    return message_type() == Furnace::ClientMessage_StartCommand ? static_cast<const Furnace::StartCommand *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::StartCommand ? static_cast<const Furnace::StartCommand *>(message()) : nullptr;
   }
   const Furnace::StopCommand *message_as_StopCommand() const {
-    return message_type() == Furnace::ClientMessage_StopCommand ? static_cast<const Furnace::StopCommand *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::StopCommand ? static_cast<const Furnace::StopCommand *>(message()) : nullptr;
   }
   const Furnace::LoadCommand *message_as_LoadCommand() const {
-    return message_type() == Furnace::ClientMessage_LoadCommand ? static_cast<const Furnace::LoadCommand *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::LoadCommand ? static_cast<const Furnace::LoadCommand *>(message()) : nullptr;
   }
   const Furnace::UnloadCommand *message_as_UnloadCommand() const {
-    return message_type() == Furnace::ClientMessage_UnloadCommand ? static_cast<const Furnace::UnloadCommand *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::UnloadCommand ? static_cast<const Furnace::UnloadCommand *>(message()) : nullptr;
   }
   const Furnace::SetTempCommand *message_as_SetTempCommand() const {
-    return message_type() == Furnace::ClientMessage_SetTempCommand ? static_cast<const Furnace::SetTempCommand *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::SetTempCommand ? static_cast<const Furnace::SetTempCommand *>(message()) : nullptr;
   }
   const Furnace::SetModeCommand *message_as_SetModeCommand() const {
-    return message_type() == Furnace::ClientMessage_SetModeCommand ? static_cast<const Furnace::SetModeCommand *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::SetModeCommand ? static_cast<const Furnace::SetModeCommand *>(message()) : nullptr;
   }
   const Furnace::SetTimeScaleCommand *message_as_SetTimeScaleCommand() const {
-    return message_type() == Furnace::ClientMessage_SetTimeScaleCommand ? static_cast<const Furnace::SetTimeScaleCommand *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::SetTimeScaleCommand ? static_cast<const Furnace::SetTimeScaleCommand *>(message()) : nullptr;
   }
   const Furnace::HistoryRequest *message_as_HistoryRequest() const {
-    return message_type() == Furnace::ClientMessage_HistoryRequest ? static_cast<const Furnace::HistoryRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::HistoryRequest ? static_cast<const Furnace::HistoryRequest *>(message()) : nullptr;
   }
   const Furnace::ListProgramsRequest *message_as_ListProgramsRequest() const {
-    return message_type() == Furnace::ClientMessage_ListProgramsRequest ? static_cast<const Furnace::ListProgramsRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::ListProgramsRequest ? static_cast<const Furnace::ListProgramsRequest *>(message()) : nullptr;
   }
   const Furnace::GetProgramRequest *message_as_GetProgramRequest() const {
-    return message_type() == Furnace::ClientMessage_GetProgramRequest ? static_cast<const Furnace::GetProgramRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::GetProgramRequest ? static_cast<const Furnace::GetProgramRequest *>(message()) : nullptr;
   }
   const Furnace::SaveProgramRequest *message_as_SaveProgramRequest() const {
-    return message_type() == Furnace::ClientMessage_SaveProgramRequest ? static_cast<const Furnace::SaveProgramRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::SaveProgramRequest ? static_cast<const Furnace::SaveProgramRequest *>(message()) : nullptr;
   }
   const Furnace::DeleteProgramRequest *message_as_DeleteProgramRequest() const {
-    return message_type() == Furnace::ClientMessage_DeleteProgramRequest ? static_cast<const Furnace::DeleteProgramRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::DeleteProgramRequest ? static_cast<const Furnace::DeleteProgramRequest *>(message()) : nullptr;
   }
   const Furnace::GetPreferencesRequest *message_as_GetPreferencesRequest() const {
-    return message_type() == Furnace::ClientMessage_GetPreferencesRequest ? static_cast<const Furnace::GetPreferencesRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::GetPreferencesRequest ? static_cast<const Furnace::GetPreferencesRequest *>(message()) : nullptr;
   }
   const Furnace::SavePreferencesRequest *message_as_SavePreferencesRequest() const {
-    return message_type() == Furnace::ClientMessage_SavePreferencesRequest ? static_cast<const Furnace::SavePreferencesRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::SavePreferencesRequest ? static_cast<const Furnace::SavePreferencesRequest *>(message()) : nullptr;
   }
   const Furnace::GetDebugInfoRequest *message_as_GetDebugInfoRequest() const {
-    return message_type() == Furnace::ClientMessage_GetDebugInfoRequest ? static_cast<const Furnace::GetDebugInfoRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::GetDebugInfoRequest ? static_cast<const Furnace::GetDebugInfoRequest *>(message()) : nullptr;
   }
   const Furnace::ListLogsRequest *message_as_ListLogsRequest() const {
-    return message_type() == Furnace::ClientMessage_ListLogsRequest ? static_cast<const Furnace::ListLogsRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::ListLogsRequest ? static_cast<const Furnace::ListLogsRequest *>(message()) : nullptr;
   }
   const Furnace::GetLogRequest *message_as_GetLogRequest() const {
-    return message_type() == Furnace::ClientMessage_GetLogRequest ? static_cast<const Furnace::GetLogRequest *>(message()) : nullptr;
+    return message_type() == Furnace::ClientMessage::GetLogRequest ? static_cast<const Furnace::GetLogRequest *>(message()) : nullptr;
   }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -2483,7 +2483,7 @@ struct ClientEnvelopeBuilder {
 inline ::flatbuffers::Offset<ClientEnvelope> CreateClientEnvelope(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     uint32_t request_id = 0,
-    Furnace::ClientMessage message_type = Furnace::ClientMessage_NONE,
+    Furnace::ClientMessage message_type = Furnace::ClientMessage::NONE,
     ::flatbuffers::Offset<void> message = 0) {
   ClientEnvelopeBuilder builder_(_fbb);
   builder_.add_message(message);
@@ -2510,34 +2510,34 @@ struct ServerEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   }
   template<typename T> const T *message_as() const;
   const Furnace::State *message_as_State() const {
-    return message_type() == Furnace::ServerMessage_State ? static_cast<const Furnace::State *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::State ? static_cast<const Furnace::State *>(message()) : nullptr;
   }
   const Furnace::Ack *message_as_Ack() const {
-    return message_type() == Furnace::ServerMessage_Ack ? static_cast<const Furnace::Ack *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::Ack ? static_cast<const Furnace::Ack *>(message()) : nullptr;
   }
   const Furnace::HistoryResponse *message_as_HistoryResponse() const {
-    return message_type() == Furnace::ServerMessage_HistoryResponse ? static_cast<const Furnace::HistoryResponse *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::HistoryResponse ? static_cast<const Furnace::HistoryResponse *>(message()) : nullptr;
   }
   const Furnace::ProgramListResponse *message_as_ProgramListResponse() const {
-    return message_type() == Furnace::ServerMessage_ProgramListResponse ? static_cast<const Furnace::ProgramListResponse *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::ProgramListResponse ? static_cast<const Furnace::ProgramListResponse *>(message()) : nullptr;
   }
   const Furnace::ProgramContentResponse *message_as_ProgramContentResponse() const {
-    return message_type() == Furnace::ServerMessage_ProgramContentResponse ? static_cast<const Furnace::ProgramContentResponse *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::ProgramContentResponse ? static_cast<const Furnace::ProgramContentResponse *>(message()) : nullptr;
   }
   const Furnace::PreferencesResponse *message_as_PreferencesResponse() const {
-    return message_type() == Furnace::ServerMessage_PreferencesResponse ? static_cast<const Furnace::PreferencesResponse *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::PreferencesResponse ? static_cast<const Furnace::PreferencesResponse *>(message()) : nullptr;
   }
   const Furnace::DebugInfoResponse *message_as_DebugInfoResponse() const {
-    return message_type() == Furnace::ServerMessage_DebugInfoResponse ? static_cast<const Furnace::DebugInfoResponse *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::DebugInfoResponse ? static_cast<const Furnace::DebugInfoResponse *>(message()) : nullptr;
   }
   const Furnace::LogListResponse *message_as_LogListResponse() const {
-    return message_type() == Furnace::ServerMessage_LogListResponse ? static_cast<const Furnace::LogListResponse *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::LogListResponse ? static_cast<const Furnace::LogListResponse *>(message()) : nullptr;
   }
   const Furnace::LogContentResponse *message_as_LogContentResponse() const {
-    return message_type() == Furnace::ServerMessage_LogContentResponse ? static_cast<const Furnace::LogContentResponse *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::LogContentResponse ? static_cast<const Furnace::LogContentResponse *>(message()) : nullptr;
   }
   const Furnace::Error *message_as_Error() const {
-    return message_type() == Furnace::ServerMessage_Error ? static_cast<const Furnace::Error *>(message()) : nullptr;
+    return message_type() == Furnace::ServerMessage::Error ? static_cast<const Furnace::Error *>(message()) : nullptr;
   }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
@@ -2616,7 +2616,7 @@ struct ServerEnvelopeBuilder {
 inline ::flatbuffers::Offset<ServerEnvelope> CreateServerEnvelope(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     uint32_t request_id = 0,
-    Furnace::ServerMessage message_type = Furnace::ServerMessage_NONE,
+    Furnace::ServerMessage message_type = Furnace::ServerMessage::NONE,
     ::flatbuffers::Offset<void> message = 0) {
   ServerEnvelopeBuilder builder_(_fbb);
   builder_.add_message(message);
@@ -2627,74 +2627,74 @@ inline ::flatbuffers::Offset<ServerEnvelope> CreateServerEnvelope(
 
 inline bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *obj, ClientMessage type) {
   switch (type) {
-    case ClientMessage_NONE: {
+    case ClientMessage::NONE: {
       return true;
     }
-    case ClientMessage_StartCommand: {
+    case ClientMessage::StartCommand: {
       auto ptr = reinterpret_cast<const Furnace::StartCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_StopCommand: {
+    case ClientMessage::StopCommand: {
       auto ptr = reinterpret_cast<const Furnace::StopCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_LoadCommand: {
+    case ClientMessage::LoadCommand: {
       auto ptr = reinterpret_cast<const Furnace::LoadCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_UnloadCommand: {
+    case ClientMessage::UnloadCommand: {
       auto ptr = reinterpret_cast<const Furnace::UnloadCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_SetTempCommand: {
+    case ClientMessage::SetTempCommand: {
       auto ptr = reinterpret_cast<const Furnace::SetTempCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_SetModeCommand: {
+    case ClientMessage::SetModeCommand: {
       auto ptr = reinterpret_cast<const Furnace::SetModeCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_SetTimeScaleCommand: {
+    case ClientMessage::SetTimeScaleCommand: {
       auto ptr = reinterpret_cast<const Furnace::SetTimeScaleCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_HistoryRequest: {
+    case ClientMessage::HistoryRequest: {
       auto ptr = reinterpret_cast<const Furnace::HistoryRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_ListProgramsRequest: {
+    case ClientMessage::ListProgramsRequest: {
       auto ptr = reinterpret_cast<const Furnace::ListProgramsRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_GetProgramRequest: {
+    case ClientMessage::GetProgramRequest: {
       auto ptr = reinterpret_cast<const Furnace::GetProgramRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_SaveProgramRequest: {
+    case ClientMessage::SaveProgramRequest: {
       auto ptr = reinterpret_cast<const Furnace::SaveProgramRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_DeleteProgramRequest: {
+    case ClientMessage::DeleteProgramRequest: {
       auto ptr = reinterpret_cast<const Furnace::DeleteProgramRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_GetPreferencesRequest: {
+    case ClientMessage::GetPreferencesRequest: {
       auto ptr = reinterpret_cast<const Furnace::GetPreferencesRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_SavePreferencesRequest: {
+    case ClientMessage::SavePreferencesRequest: {
       auto ptr = reinterpret_cast<const Furnace::SavePreferencesRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_GetDebugInfoRequest: {
+    case ClientMessage::GetDebugInfoRequest: {
       auto ptr = reinterpret_cast<const Furnace::GetDebugInfoRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_ListLogsRequest: {
+    case ClientMessage::ListLogsRequest: {
       auto ptr = reinterpret_cast<const Furnace::ListLogsRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage_GetLogRequest: {
+    case ClientMessage::GetLogRequest: {
       auto ptr = reinterpret_cast<const Furnace::GetLogRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
@@ -2702,7 +2702,7 @@ inline bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *o
   }
 }
 
-inline bool VerifyClientMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<uint8_t> *types) {
+inline bool VerifyClientMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<ClientMessage> *types) {
   if (!values || !types) return !values && !types;
   if (values->size() != types->size()) return false;
   for (::flatbuffers::uoffset_t i = 0; i < values->size(); ++i) {
@@ -2716,46 +2716,46 @@ inline bool VerifyClientMessageVector(::flatbuffers::Verifier &verifier, const :
 
 inline bool VerifyServerMessage(::flatbuffers::Verifier &verifier, const void *obj, ServerMessage type) {
   switch (type) {
-    case ServerMessage_NONE: {
+    case ServerMessage::NONE: {
       return true;
     }
-    case ServerMessage_State: {
+    case ServerMessage::State: {
       auto ptr = reinterpret_cast<const Furnace::State *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_Ack: {
+    case ServerMessage::Ack: {
       auto ptr = reinterpret_cast<const Furnace::Ack *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_HistoryResponse: {
+    case ServerMessage::HistoryResponse: {
       auto ptr = reinterpret_cast<const Furnace::HistoryResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_ProgramListResponse: {
+    case ServerMessage::ProgramListResponse: {
       auto ptr = reinterpret_cast<const Furnace::ProgramListResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_ProgramContentResponse: {
+    case ServerMessage::ProgramContentResponse: {
       auto ptr = reinterpret_cast<const Furnace::ProgramContentResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_PreferencesResponse: {
+    case ServerMessage::PreferencesResponse: {
       auto ptr = reinterpret_cast<const Furnace::PreferencesResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_DebugInfoResponse: {
+    case ServerMessage::DebugInfoResponse: {
       auto ptr = reinterpret_cast<const Furnace::DebugInfoResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_LogListResponse: {
+    case ServerMessage::LogListResponse: {
       auto ptr = reinterpret_cast<const Furnace::LogListResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_LogContentResponse: {
+    case ServerMessage::LogContentResponse: {
       auto ptr = reinterpret_cast<const Furnace::LogContentResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage_Error: {
+    case ServerMessage::Error: {
       auto ptr = reinterpret_cast<const Furnace::Error *>(obj);
       return verifier.VerifyTable(ptr);
     }
@@ -2763,7 +2763,7 @@ inline bool VerifyServerMessage(::flatbuffers::Verifier &verifier, const void *o
   }
 }
 
-inline bool VerifyServerMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<uint8_t> *types) {
+inline bool VerifyServerMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<ServerMessage> *types) {
   if (!values || !types) return !values && !types;
   if (values->size() != types->size()) return false;
   for (::flatbuffers::uoffset_t i = 0; i < values->size(); ++i) {

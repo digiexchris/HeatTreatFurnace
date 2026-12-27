@@ -45,6 +45,9 @@ add_executable(test_app
         main/FSM/test_StoppedState.cpp
         main/FSM/test_RunningState.cpp
         main/FSM/test_Queue.cpp
+        main/Control/test_StateTable.cpp
+        main/Control/test_ControlLoop.cpp
+        main/Log/test_LogBackend.cpp
         main/Pid/test_PidController.cpp
         main/Heater/test_HeaterController.cpp
         main/Communication/test_MessageCodec.cpp
@@ -66,7 +69,4 @@ set_target_properties(test_app PROPERTIES
         CXX_STANDARD 23
         CXX_STANDARD_REQUIRED ON
 )
-# endif()
-
-
-
+add_test(NAME test_app COMMAND test_app)

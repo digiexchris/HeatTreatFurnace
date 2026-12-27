@@ -37,7 +37,7 @@ namespace Simulator
 
     float ThermalSimulator::Update(float aCurrentTemp)
     {
-        if (!myIsEnabled)
+        if (!IsEnabled())
         {
             myHeatOutput = 0.0f;
             return 0.0f;
@@ -74,7 +74,7 @@ namespace Simulator
 
         // Heat input from heater (scaled by output percentage)
         float heatInput = 0.0f;
-        if (myIsEnabled)
+        if (IsEnabled())
         {
             // Update PID to get heat output
             myHeatOutput = myPid.Compute(myTargetTemp, myKilnTemp);

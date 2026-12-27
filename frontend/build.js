@@ -16,22 +16,11 @@ const staticAssets = [
   'index.html',
   'uPlot.iife.min.js',
   'uPlot.min.css',
-  'HeatTreatFurnace_vars.json',
-];
-
-const staticDirs = [
-  'icons',
 ];
 
 for (const file of staticAssets) {
   if (existsSync(file)) {
     cpSync(file, join('dist', file));
-  }
-}
-
-for (const dir of staticDirs) {
-  if (existsSync(dir)) {
-    cpSync(dir, join('dist', dir), { recursive: true });
   }
 }
 

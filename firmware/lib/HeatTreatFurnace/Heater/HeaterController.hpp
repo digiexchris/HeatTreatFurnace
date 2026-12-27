@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_HEATER_HEATER_CONTROLLER_HPP
+#define HEATTREATFURNACE_HEATER_HEATER_CONTROLLER_HPP
 
 #include "Heater/IHeaterController.hpp"
 #include "Log/LogService.hpp"
@@ -29,3 +30,5 @@ namespace HeatTreatFurnace::Heater
         float myOutput = 0.0f;
     };
 }
+
+#endif // HEATTREATFURNACE_HEATER_HEATER_CONTROLLER_HPP

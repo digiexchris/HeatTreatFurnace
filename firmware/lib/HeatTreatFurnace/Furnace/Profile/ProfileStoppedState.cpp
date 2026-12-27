@@ -16,41 +16,34 @@ namespace HeatTreatFurnace::Furnace
         get_fsm_context().SendLog(Log::LogLevel::Info, *this, "Exiting STOPPED state");
     }
 
-    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtModeOff const& anEvent)
+    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtModeOff const&)
     {
         return STATE_OFF;
     }
 
-    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtModeManual const& anEvent)
+    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtModeManual const&)
     {
         return STATE_MANUAL;
     }
 
-    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtProfileStart const& anEvent)
+    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtProfileStart const&)
     {
         return STATE_PROFILE_RUNNING;
     }
 
     etl::fsm_state_id_t ProfileStoppedState::on_event(EvtProfileLoad const& anEvent)
     {
-        etl::fsm_state_id_t result = No_State_Change;
-
         auto& fsm = get_fsm_context();
         fsm.SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileLoad");
 
-        Profile profile = anEvent.profile;
-        fsm.LoadProfile(profile);
+        fsm.LoadProfile(anEvent.profile);
 
         get_fsm_context().SendLog(Log::LogLevel::Info, *this, "Profile loaded, transitioning to PROFILE");
-        result = static_cast<etl::fsm_state_id_t>(StateId::PROFILE);
-
-        return result;
+        return STATE_PROFILE;
     }
 
-    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtProfileClear const& anEvent)
+    etl::fsm_state_id_t ProfileStoppedState::on_event(EvtProfileClear const&)
     {
-        etl::fsm_state_id_t result = No_State_Change;
-
         auto& fsm = get_fsm_context();
         fsm.SendLog(Log::LogLevel::Debug, *this, "Received EvtProfileClear");
 
@@ -62,23 +55,15 @@ namespace HeatTreatFurnace::Furnace
 
     etl::fsm_state_id_t ProfileStoppedState::on_event(EvtError const& anEvent)
     {
-        etl::fsm_state_id_t result = No_State_Change;
-
         get_fsm_context().SendLog(Log::LogLevel::Error, *this, "Received EvtError: {}", anEvent.msg);
 
-        result = static_cast<etl::fsm_state_id_t>(StateId::ERROR);
-
-        return result;
+        return STATE_ERROR;
     }
 
     etl::fsm_state_id_t ProfileStoppedState::on_event_unknown(etl::imessage const& aMsg)
     {
-        etl::fsm_state_id_t result = No_State_Change;
-
         get_fsm_context().SendLog(Log::LogLevel::Warn, *this, "Received unknown event with ID: {}", static_cast<int>(aMsg.get_message_id()));
-        result = No_State_Change;
-
-        return result;
+        return No_State_Change;
     }
 
     StateName ProfileStoppedState::Name() const

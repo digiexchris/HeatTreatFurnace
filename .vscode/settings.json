@@ -65,11 +65,12 @@
         "span": "cpp",
         "variant": "cpp"
     },
-    "idf.espIdfPath": "/home/chris/esp/v5.5.1/esp-idf",
-    "idf.toolsPath": "/home/chris/.espressif",
+    "idf.espIdfPath": "/opt/esp/idf",
+    "idf.toolsPath": "/opt/esp",
     "idf.pythonInstallPath": "/usr/bin/python3",
-    "cmake.sourceDirectory": "/home/chris/repos/HeatTreatFurnace",
+    "cmake.sourceDirectory": "${workspaceFolder}",
     "C_Cpp.default.cppStandard": "gnu++23",
     "C_Cpp.default.cStandard": "gnu23",
-    "C_Cpp.doxygen.generatedStyle": "/**"
+    "C_Cpp.doxygen.generatedStyle": "/**",
+    "idf.currentSetup": "/opt/esp/idf"
 }

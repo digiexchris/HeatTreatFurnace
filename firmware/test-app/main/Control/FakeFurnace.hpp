@@ -1,0 +1,229 @@
+#ifndef HEATTREATFURNACE_TEST_FAKE_FURNACE_HPP
+#define HEATTREATFURNACE_TEST_FAKE_FURNACE_HPP
+
+#include "Control/ControlLoop.hpp"
+
+#include <vector>
+
+namespace HeatTreatFurnace::Test
+{
+    using namespace Control;
+
+    /// Simple kiln with contactors, an SSR, and faults that can be switched on
+    class FakeFurnace : public IFurnaceIo
+    {
+    public:
+        Readings readings;
+        bool ssr = false;
+        bool k1 = false;
+        bool k2Hold = false;
+        bool ssrStuckOn = false;
+        bool k1Welded = false;
+        bool k1StuckOpen = false;
+        bool elementFailed = false;
+        bool k1MovedUnderLoad = false;
+        int k1Closures = 0;
+        int watchdogPulses = 0;
+        Millis k1Delay{100}; ///< Time K1 takes to move
+        Millis currentDecay{0}; ///< Time current takes to stop
+        float heatRate = 0.5F; ///< °C per second at full power
+
+        FakeFurnace()
+        {
+            readings.kilnTemp = 20.0F;
+            readings.caseTemp = 20.0F;
+            readings.isKilnValid = true;
+            readings.isCaseValid = true;
+        }
+
+        Readings Read() override
+        {
+            return readings;
+        }
+
+        void SetSsr(bool anIsOn) override
+        {
+            ssr = anIsOn;
+        }
+
+        void SetK1(bool anIsClosed) override
+        {
+            if (anIsClosed != k1)
+            {
+                k1MovedUnderLoad = k1MovedUnderLoad || (readings.current > 0.0F && k2Hold);
+                k1Closures += anIsClosed ? 1 : 0;
+                k1 = anIsClosed;
+                k1Time = Millis{0};
+            }
+        }
+
+        void SetK2Hold(bool anIsHeld) override
+        {
+            k2Hold = anIsHeld;
+            readings.isK2Closed = readings.isK2Closed && anIsHeld;
+        }
+
+        void PulseWatchdog() override
+        {
+            ++watchdogPulses;
+        }
+
+        void PressOn()
+        {
+            readings.isK2Closed = k2Hold;
+        }
+
+        [[nodiscard]] bool IsPowered() const
+        {
+            return readings.isK2Closed && readings.isK1Closed && (ssr || ssrStuckOn) && !elementFailed;
+        }
+
+        void Advance(Millis anElapsed)
+        {
+            k1Time += anElapsed;
+            if (k1Time >= k1Delay)
+            {
+                readings.isK1Closed = (k1 || k1Welded) && !k1StuckOpen;
+            }
+            offTime = IsPowered() ? Millis{0} : offTime + anElapsed;
+            readings.current = (IsPowered() || (offTime <= currentDecay && offTime < Millis{10000})) ? 20.0F : 0.0F;
+            const float seconds = static_cast<float>(anElapsed.count()) / 1000.0F;
+            readings.kilnTemp += (IsPowered() ? heatRate * seconds : 0.0F) - ((readings.kilnTemp - 20.0F) * 0.00005F * seconds);
+        }
+
+    private:
+        Millis k1Time{0};
+        Millis offTime{20000};
+    };
+
+    struct ControlFixture
+    {
+        static constexpr Millis CYCLE{100};
+
+        ControlConfig config;
+        FakeFurnace furnace;
+        Mailbox mailbox;
+        ControlLoop loop;
+        std::uint32_t nextTicket = 1U;
+
+        explicit ControlFixture(ControlConfig aConfig = {})
+            : config(aConfig), loop(furnace, mailbox, config, MakePid())
+        {
+            Run(CYCLE);
+            furnace.PressOn();
+            Run(CYCLE);
+        }
+
+        static Pid::PidConfig MakePid()
+        {
+            Pid::PidConfig pid;
+            pid.kp = 20.0F;
+            pid.ki = 0.2F;
+            pid.kd = 0.1F;
+            pid.integralMin = -500.0F;
+            pid.integralMax = 500.0F;
+            return pid;
+        }
+
+        void Run(Millis aTime)
+        {
+            for (Millis time{0}; time < aTime; time += CYCLE)
+            {
+                loop.Cycle(CYCLE);
+                furnace.Advance(CYCLE);
+            }
+        }
+
+        /// Runs until the state is reached. Returns false after the limit
+        bool RunUntil(State aState, Millis aLimit)
+        {
+            for (Millis time{0}; time < aLimit && Get().state != aState; time += CYCLE)
+            {
+                Run(CYCLE);
+            }
+            return Get().state == aState;
+        }
+
+        [[nodiscard]] Snapshot Get() const
+        {
+            return mailbox.GetSnapshot();
+        }
+
+        Result Send(Command aCommand)
+        {
+            aCommand.ticket = nextTicket++;
+            REQUIRE(mailbox.Submit(aCommand));
+            return PrivTakeReply(aCommand.ticket);
+        }
+
+        Result Send(CommandId anId)
+        {
+            Command command;
+            command.id = anId;
+            return Send(command);
+        }
+
+        Result SetTemp(float aTemp)
+        {
+            Command command;
+            command.id = CommandId::SetTemp;
+            command.targetTemp = aTemp;
+            return Send(command);
+        }
+
+        Result Start(std::uint16_t aSegment = 0U, std::uint16_t aMinute = 0U)
+        {
+            Command command;
+            command.id = CommandId::Start;
+            command.segment = aSegment;
+            command.minute = aMinute;
+            return Send(command);
+        }
+
+        Result Load(const Furnace::Profile& aProfile)
+        {
+            const std::uint32_t ticket = nextTicket++;
+            REQUIRE(mailbox.SubmitLoad(ticket, aProfile));
+            return PrivTakeReply(ticket);
+        }
+
+        struct Segment
+        {
+            float target;
+            int rampSeconds;
+            int dwellSeconds;
+        };
+
+        static Furnace::Profile MakeProfile(const std::vector<Segment>& someSegments)
+        {
+            Furnace::Profile profile;
+            profile.name = "test";
+            for (const Segment& segment : someSegments)
+            {
+                Furnace::ProfileSegment item;
+                item.target = segment.target;
+                item.rampTime = std::chrono::seconds(segment.rampSeconds);
+                item.dwellTime = std::chrono::seconds(segment.dwellSeconds);
+                profile.segments.push_back(item);
+            }
+            return profile;
+        }
+
+        static Furnace::Profile TwoSegments()
+        {
+            return MakeProfile({{100.0F, 600, 300}, {150.0F, 600, 300}});
+        }
+
+    private:
+        Result PrivTakeReply(std::uint32_t aTicket)
+        {
+            Run(CYCLE);
+            Reply reply;
+            REQUIRE(mailbox.TakeReply(reply));
+            REQUIRE(reply.ticket == aTicket);
+            return reply.result;
+        }
+    };
+}
+
+#endif

@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_COMMUNICATION_IWEB_ASSET_PROVIDER_HPP
+#define HEATTREATFURNACE_COMMUNICATION_IWEB_ASSET_PROVIDER_HPP
 
 #include <cstdint>
 #include <cstddef>
@@ -29,6 +30,10 @@ namespace HeatTreatFurnace::Communication
     {
     public:
         virtual ~IWebAssetProvider() = default;
+        IWebAssetProvider(const IWebAssetProvider&) = delete;
+        IWebAssetProvider& operator=(const IWebAssetProvider&) = delete;
+        IWebAssetProvider(IWebAssetProvider&&) = delete;
+        IWebAssetProvider& operator=(IWebAssetProvider&&) = delete;
 
         /**
          * @brief Get asset by URL path
@@ -48,6 +53,9 @@ namespace HeatTreatFurnace::Communication
          * Safe to call on assets that don't need releasing.
          */
         virtual void ReleaseAsset(WebAsset& aAsset) = 0;
+
+    protected:
+        IWebAssetProvider() = default;
     };
 
     /**
@@ -109,3 +117,5 @@ namespace HeatTreatFurnace::Communication
         return "application/octet-stream";
     }
 } // namespace HeatTreatFurnace::Communication
+
+#endif // HEATTREATFURNACE_COMMUNICATION_IWEB_ASSET_PROVIDER_HPP

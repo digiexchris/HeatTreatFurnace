@@ -148,9 +148,11 @@ The communication protocol is defined in `proto/furnace.fbs`. When you modify th
 # Regenerate frontend types
 docker-compose exec sim sh -c "cd /app/frontend && npm run generate"
 
-# Regenerate simulator types
-docker-compose exec sim sh -c "cd /app/simulator && npm run generate"
+# Regenerate the C++ header, in the dev container from the repository root
+flatc --cpp --scoped-enums -o firmware/lib/HeatTreatFurnace/Communication/Generated proto/furnace.fbs
 ```
+
+Keep `--scoped-enums`: the MISRA check relies on it, and CI fails if the header doesn't match the schema.
 
 The `generate` script:
 1. Runs `flatc` to generate TypeScript from the schema
@@ -160,7 +162,7 @@ The `generate` script:
 
 - **Schema file**: `proto/furnace.fbs`
 - **Generated frontend types**: `frontend/src/generated/furnace/`
-- **Generated simulator types**: `simulator/src/generated/furnace/`
+- **Generated C++ header**: `firmware/lib/HeatTreatFurnace/Communication/Generated/furnace_generated.h`
 
 ---
 

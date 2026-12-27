@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_LOG_LOG_BACKEND_HPP
+#define HEATTREATFURNACE_LOG_LOG_BACKEND_HPP
 
 #include "LogLevel.hpp"
 
@@ -7,12 +8,16 @@ namespace HeatTreatFurnace::Log
     class LogBackend
     {
     public:
-        LogBackend(LogLevel aMinLogLevel) :
+        explicit LogBackend(LogLevel aMinLogLevel) :
             myMinLogLevel(aMinLogLevel)
         {
         }
 
         virtual ~LogBackend() = default;
+        LogBackend(const LogBackend&) = delete;
+        LogBackend& operator=(const LogBackend&) = delete;
+        LogBackend(LogBackend&&) = delete;
+        LogBackend& operator=(LogBackend&&) = delete;
 
         virtual void WriteLog(LogLevel aLevel, etl::string_view aDomain, etl::string_view aMessage) = 0;
 
@@ -23,7 +28,7 @@ namespace HeatTreatFurnace::Log
 
         [[nodiscard]] virtual LogLevel GetMinLevel() const
         {
-            return LogLevel::None;
+            return myMinLogLevel;
         }
 
     protected:
@@ -31,28 +36,31 @@ namespace HeatTreatFurnace::Log
         // None=0, Error=1, Warn=2, Info=3, Debug=4, Verbose=5
         [[nodiscard]] virtual bool ShouldLog(LogLevel aLevel) const
         {
-            bool shouldLog = true;
-
-            if (aLevel == LogLevel::None || aLevel <= myMinLogLevel)
-            {
-                shouldLog = false;
-            }
-            return shouldLog;
+            return (aLevel != LogLevel::None) && (aLevel <= myMinLogLevel);
         }
 
+    private:
         LogLevel myMinLogLevel;
     };
 
     class NullLogBackend : public LogBackend
     {
     public:
-        NullLogBackend(LogLevel aMinLogLevel = LogLevel::None) :
+        explicit NullLogBackend(LogLevel aMinLogLevel = LogLevel::None) :
             LogBackend(aMinLogLevel)
         {
-        };
-        void WriteLog(LogLevel aLevel, etl::string_view aDomain, etl::string_view aMessage) override;
+        }
+
+        void WriteLog(LogLevel, etl::string_view, etl::string_view) override
+        {
+        }
 
     protected:
-        [[nodiscard]] bool ShouldLog(LogLevel aLevel) const override;
+        [[nodiscard]] bool ShouldLog(LogLevel) const override
+        {
+            return false;
+        }
     };
 } // namespace log
+
+#endif // HEATTREATFURNACE_LOG_LOG_BACKEND_HPP

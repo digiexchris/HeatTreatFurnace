@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_COMMUNICATION_ITRANSPORT_HPP
+#define HEATTREATFURNACE_COMMUNICATION_ITRANSPORT_HPP
 
 #include <cstdint>
 #include <cstddef>
@@ -19,6 +20,10 @@ namespace HeatTreatFurnace::Communication
     {
     public:
         virtual ~ITransport() = default;
+        ITransport(const ITransport&) = delete;
+        ITransport& operator=(const ITransport&) = delete;
+        ITransport(ITransport&&) = delete;
+        ITransport& operator=(ITransport&&) = delete;
 
         /**
          * @brief Send binary data to a specific client
@@ -40,5 +45,10 @@ namespace HeatTreatFurnace::Communication
          * @param aHandler Pointer to message handler (null to unregister)
          */
         virtual void SetMessageHandler(IMessageHandler* aHandler) = 0;
+
+    protected:
+        ITransport() = default;
     };
 } // namespace HeatTreatFurnace::Communication
+
+#endif // HEATTREATFURNACE_COMMUNICATION_ITRANSPORT_HPP

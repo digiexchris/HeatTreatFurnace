@@ -9,14 +9,15 @@
  * These types are used for error handling, logging, and event routing.
  */
 
-#pragma once
+#ifndef HEATTREATFURNACE_FURNACE_TYPES_HPP
+#define HEATTREATFURNACE_FURNACE_TYPES_HPP
 
 #include <cstdint>
 
 namespace HeatTreatFurnace::Furnace
 {
     /// Maximum size in bytes for any event message stored in the queue
-    constexpr std::size_t MaxMessageSize = 128U;
+    inline constexpr std::size_t MaxMessageSize = 128U;
 
     /**
      * @brief Error codes for FSM error handling
@@ -47,3 +48,4 @@ namespace HeatTreatFurnace::Furnace
     };
 } // namespace HeatTreatFurnace::FSM
 
+#endif // HEATTREATFURNACE_FURNACE_TYPES_HPP

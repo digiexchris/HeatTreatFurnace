@@ -1,0 +1,25 @@
+# Supports the MISRA C++:2023 checks, which CodeQL runs. See firmware/docs/misra-deviations.md
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  cert-*,
+  clang-analyzer-*,
+  cppcoreguidelines-init-variables,
+  cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  cppcoreguidelines-pro-bounds-constant-array-index,
+  cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  cppcoreguidelines-pro-type-*,
+  cppcoreguidelines-slicing,
+  cppcoreguidelines-special-member-functions,
+  cppcoreguidelines-virtual-class-destructor,
+  concurrency-*,
+  misc-const-correctness,
+  misc-unused-parameters,
+  performance-*,
+  modernize-use-override,
+  modernize-use-nullptr,
+  readability-implicit-bool-conversion
+HeaderFilterRegex: 'firmware/lib/HeatTreatFurnace/(Communication/[^/]*\.hpp|Furnace|Heater|Log|Pid)'
+# Not an error: clang-tidy wants lock guards const, but CodeQL then reports them as unused objects (rule 0.1.1)
+WarningsAsErrors: '*,-misc-const-correctness'

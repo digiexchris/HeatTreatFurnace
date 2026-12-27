@@ -1,0 +1,182 @@
+#include <doctest/doctest.h>
+#include "FakeFurnace.hpp"
+
+#include <cmath>
+
+namespace HeatTreatFurnace::Test
+{
+    namespace
+    {
+        constexpr Result OK = Result::Accepted;
+        constexpr Result NO = Result::NotAllowedNow;
+
+        /// Reaches a state through commands alone
+        void GoTo(ModeController& aMode, const Furnace::Profile& aProfile, State aState)
+        {
+            const auto send = [&](CommandId anId)
+            {
+                Command command;
+                command.id = anId;
+                command.targetTemp = 100.0F;
+                REQUIRE(aMode.Apply(command, &aProfile, true) == OK);
+            };
+
+            switch (aState)
+            {
+            case State::Off:
+                break;
+            case State::ProfileEmpty:
+                send(CommandId::SelectProfile);
+                break;
+            case State::ProfileReady:
+                send(CommandId::Load);
+                break;
+            case State::ProfileChecking:
+                send(CommandId::Load);
+                send(CommandId::Start);
+                break;
+            case State::ProfileRunning:
+                GoTo(aMode, aProfile, State::ProfileChecking);
+                aMode.OnCheckPassed(20.0F);
+                break;
+            case State::ProfileStopped:
+                GoTo(aMode, aProfile, State::ProfileRunning);
+                send(CommandId::Stop);
+                break;
+            case State::ProfileCompleted:
+                GoTo(aMode, aProfile, State::ProfileRunning);
+                aMode.Update(std::chrono::hours(10));
+                aMode.Update(std::chrono::hours(10));
+                break;
+            case State::ManualIdle:
+                send(CommandId::SelectManual);
+                break;
+            case State::ManualChecking:
+                send(CommandId::SelectManual);
+                send(CommandId::SetTemp);
+                break;
+            case State::ManualHolding:
+                GoTo(aMode, aProfile, State::ManualChecking);
+                aMode.OnCheckPassed(20.0F);
+                break;
+            case State::Fault:
+                aMode.OnFault();
+                break;
+            }
+            REQUIRE(aMode.GetState() == aState);
+        }
+
+        struct Row
+        {
+            State from;
+            State load;
+            State clear;
+            State start;
+            State setTemp;
+            State stop;
+            State off;
+            State profile;
+            State manual;
+        };
+
+        /// Not a state the table can reach: marks a refused command
+        constexpr State X = static_cast<State>(255);
+    }
+
+    TEST_SUITE("Control state table")
+    {
+        TEST_CASE("Every state and command gives the agreed result")
+        {
+            using enum State;
+            const Row rows[] = {
+                // from            load          clear         start            setTemp         stop              off    profile           manual
+                {Off, ProfileReady, X, X, X, Off, Off, ProfileEmpty, ManualIdle},
+                {ProfileEmpty, ProfileReady, X, X, X, ProfileEmpty, Off, ProfileEmpty, ManualIdle},
+                {ProfileReady, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileReady, Off, ProfileReady, ManualIdle},
+                {ProfileChecking, X, X, X, X, ProfileReady, Off, ProfileChecking, ManualIdle},
+                {ProfileRunning, X, X, X, X, ProfileStopped, Off, ProfileRunning, ManualIdle},
+                {ProfileStopped, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileStopped, Off, ProfileStopped, ManualIdle},
+                {ProfileCompleted, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileCompleted, Off, ProfileCompleted, ManualIdle},
+                {ManualIdle, ProfileReady, X, X, ManualChecking, ManualIdle, Off, ProfileEmpty, ManualIdle},
+                {ManualChecking, X, X, X, ManualChecking, ManualIdle, Off, ProfileEmpty, ManualChecking},
+                {ManualHolding, X, X, X, ManualHolding, ManualIdle, Off, ProfileEmpty, ManualHolding},
+                {Fault, X, X, X, X, Fault, Fault, X, X},
+            };
+            const Furnace::Profile profile = ControlFixture::TwoSegments();
+
+            for (const Row& row : rows)
+            {
+                const std::pair<CommandId, State> cases[] = {
+                    {CommandId::Load, row.load}, {CommandId::Clear, row.clear}, {CommandId::Start, row.start},
+                    {CommandId::SetTemp, row.setTemp}, {CommandId::Stop, row.stop}, {CommandId::Off, row.off},
+                    {CommandId::SelectProfile, row.profile}, {CommandId::SelectManual, row.manual}};
+
+                for (const auto& [id, expected] : cases)
+                {
+                    CAPTURE(static_cast<int>(row.from));
+                    CAPTURE(static_cast<int>(id));
+                    ModeController mode{ControlConfig{}};
+                    GoTo(mode, profile, row.from);
+                    Command command;
+                    command.id = id;
+                    command.targetTemp = 100.0F;
+                    const bool offered = (ModeController::GetAllowed(row.from) & ToBit(id)) != 0U;
+                    const Result result = mode.Apply(command, &profile, true);
+
+                    if (expected == X)
+                    {
+                        CHECK(result == (row.from == Fault ? Result::FaultActive : NO));
+                        CHECK(mode.GetState() == row.from);
+                        CHECK_FALSE(offered);
+                    }
+                    else
+                    {
+                        CHECK(result == OK);
+                        CHECK(mode.GetState() == expected);
+                        CHECK(offered);
+                    }
+                }
+            }
+        }
+
+        TEST_CASE("Starting needs the furnace switched on, but nothing else does")
+        {
+            const Furnace::Profile profile = ControlFixture::TwoSegments();
+            ModeController mode{ControlConfig{}};
+            Command command;
+            command.id = CommandId::Load;
+            CHECK(mode.Apply(command, &profile, false) == OK);
+            command.id = CommandId::Start;
+            CHECK(mode.Apply(command, nullptr, false) == Result::SwitchedOffAtFurnace);
+            CHECK(mode.GetState() == State::ProfileReady);
+        }
+
+        TEST_CASE("Stopping a check goes back to where it started")
+        {
+            const Furnace::Profile profile = ControlFixture::TwoSegments();
+            for (const State state : {State::ProfileStopped, State::ProfileCompleted})
+            {
+                ModeController mode{ControlConfig{}};
+                GoTo(mode, profile, state);
+                Command command;
+                command.id = CommandId::Start;
+                REQUIRE(mode.Apply(command, nullptr, true) == OK);
+                mode.Stop();
+                CHECK(mode.GetState() == state);
+            }
+        }
+
+        TEST_CASE("Invalid programs and temperatures are refused")
+        {
+            ControlFixture fixture;
+            CHECK(fixture.Load(Furnace::Profile{}) == Result::InvalidProgram);
+            CHECK(fixture.Load(ControlFixture::MakeProfile({{1201.0F, 0, 0}})) == Result::InvalidProgram);
+            CHECK(fixture.Load(ControlFixture::MakeProfile({{500.0F, -1, 0}})) == Result::InvalidProgram);
+            CHECK(fixture.Get().state == State::Off);
+            CHECK(fixture.Send(CommandId::SelectManual) == OK);
+            CHECK(fixture.SetTemp(1200.5F) == Result::TargetOutOfRange);
+            CHECK(fixture.SetTemp(NAN) == Result::TargetOutOfRange);
+            CHECK(fixture.Get().state == State::ManualIdle);
+        }
+    }
+}

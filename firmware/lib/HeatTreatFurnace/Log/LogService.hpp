@@ -1,4 +1,5 @@
-#pragma once
+#ifndef HEATTREATFURNACE_LOG_LOG_SERVICE_HPP
+#define HEATTREATFURNACE_LOG_LOG_SERVICE_HPP
 
 #include "LogBackend.hpp"
 #include <etl/vector.h>
@@ -7,15 +8,14 @@
 
 namespace HeatTreatFurnace::Log
 {
-    constexpr uint16_t MAX_LOG_BACKENDS = 4;
-    static constexpr size_t MAX_MESSAGE_LENGTH = 256;
+    inline constexpr uint16_t MAX_LOG_BACKENDS = 4;
+    inline constexpr size_t MAX_MESSAGE_LENGTH = 256;
     using LogMessage = etl::string<MAX_MESSAGE_LENGTH>;
     using LogDomain = etl::string<24>;
 
     class LogService
     {
     public:
-        // using LogBackendPtr = std::unique_ptr<LogBackend>;
         using LogBackendVec = etl::vector<LogBackend*, MAX_LOG_BACKENDS>;
 
         template <typename... Args>
@@ -51,8 +51,12 @@ namespace HeatTreatFurnace::Log
             myLogService(aLogService)
         {
         }
-        ;
+
         virtual ~Loggable() = default;
+        Loggable(const Loggable&) = delete;
+        Loggable& operator=(const Loggable&) = delete;
+        Loggable(Loggable&&) = delete;
+        Loggable& operator=(Loggable&&) = delete;
 
     protected:
         template <typename... Args>
@@ -61,6 +65,9 @@ namespace HeatTreatFurnace::Log
             myLogService.Log(aLevel, aDomain, aFormat, std::forward<Args>(aArgs)...);
         }
 
+    private:
         LogService& myLogService;
     };
 } //namespace Log
+
+#endif // HEATTREATFURNACE_LOG_LOG_SERVICE_HPP
