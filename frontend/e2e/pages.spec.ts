@@ -92,7 +92,7 @@ test(scenario('editor', "A profile that's too hot can be saved but not loaded"),
   await operator.button('Save').click();
   await operator.row('profilesTableBody', PROFILE).getByText('Load', { exact: true }).click();
   await expect(operator.commandError).not.toBeEmpty();
-  await expect(operator.badge).toHaveText('OFF');
+  await expect(operator.badge).toHaveText('Off');
 });
 
 test(scenario('editor', 'Cancel editing without changes'), async ({ operator }) => {
@@ -169,5 +169,5 @@ test(scenario('preferences', "Control settings can't change while heating"), asy
   await operator.text('pref_PID_Kp').fill('25');
   await operator.button('Save Preferences').click();
   await expect.poll(() => operator.dialogs.at(-1)).toContain('Error');
-  await expect(operator.badge).toHaveText('PROFILE: RUNNING');
+  await expect(operator.badge).toHaveText('Running');
 });

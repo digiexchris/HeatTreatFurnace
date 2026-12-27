@@ -85,6 +85,7 @@ export class Operator {
 
   async expectLive() {
     await expect(this.connection).toHaveText('Connected');
+    await expect(this.badge).not.toHaveText(/reading|Connecting/);
     await expect(this.text('statusKiln')).toHaveText(/^-?\d+\.\d°C$/);
   }
 
@@ -135,12 +136,13 @@ export class Operator {
   async load(name = 'test-profile.json') {
     await this.page.selectOption('#profileSelect', name);
     await this.page.click('#sidebarLoadBtn');
-    await expect(this.badge).toHaveText('PROFILE: LOADED');
+    await expect(this.badge).toHaveText('Ready');
+    await expect(this.modeButton('profile')).toHaveAttribute('aria-pressed', 'true');
   }
 
   async start() {
     await this.page.click('#startBtn');
-    await expect(this.badge).toHaveText('PROFILE: RUNNING');
+    await expect(this.badge).toHaveText('Running');
   }
 
   async run() {
@@ -149,20 +151,25 @@ export class Operator {
     await this.start();
   }
 
+  modeButton(mode: 'off' | 'profile' | 'manual') {
+    return this.text(`mode${mode[0].toUpperCase()}${mode.slice(1)}`);
+  }
+
   async setMode(mode: 'off' | 'profile' | 'manual') {
-    await this.page.selectOption('#modeSelect', mode);
-    await this.page.click('#modeSetBtn');
+    const button = this.modeButton(mode);
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
   }
 
   async hold(target: number) {
     await this.setMode('manual');
     await this.text('tempInput').fill(String(target));
     await this.text('tempSetBtn').click();
-    await expect(this.badge).toHaveText('MANUAL: ON');
+    await expect(this.badge).toHaveText('Holding');
   }
 
   async expectFault(code: number, timeout = 8000) {
-    await expect(this.badge).toHaveText('FAULT', { timeout });
+    await expect(this.badge).toHaveText(/^Fault \d{3}$/, { timeout });
     await expect(this.text('errorMessage')).toContainText(String(code));
     await expect(this.text('dashHeat')).toHaveText('0%');
   }

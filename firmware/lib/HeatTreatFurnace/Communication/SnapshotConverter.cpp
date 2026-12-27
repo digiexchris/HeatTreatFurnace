@@ -137,6 +137,7 @@ namespace HeatTreatFurnace::Communication
         aState.placeSeconds = ToSeconds(aSnapshot.profileElapsed);
         aState.profileLengthSeconds = ToSeconds(aSnapshot.profileLength);
         aState.placeSegment = static_cast<uint8_t>(aSnapshot.placeSegment);
+        aState.isLidSwitchFitted = aSnapshot.isLidSwitchFitted;
         aState.isLidOpen = !aSnapshot.isLidClosed;
         aState.pauseLeftSeconds = ToSeconds(aSnapshot.pauseTimeLeft);
         aState.hasLidTimedOut = aSnapshot.hasLidTimedOut;

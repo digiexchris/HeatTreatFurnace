@@ -13,7 +13,7 @@ Feature: Profile Control
     When I select "test-profile.json" from the profile dropdown in the sidebar
     And I click the "Load" button in the sidebar
     Then the dashboard should show "test-profile.json" as the loaded profile
-    And the status badge should show "PROFILE: LOADED"
+    And the status badge should show "Ready"
     And the chart should display the profile line
 
   @profile @load @profiles-page
@@ -21,7 +21,7 @@ Feature: Profile Control
     Given I am on the Profiles view
     When I click the "Load" button for "test-profile.json"
     Then the dashboard should show "test-profile.json" as the loaded profile
-    And the status badge should show "PROFILE: LOADED"
+    And the status badge should show "Ready"
 
   @profile @load @disabled-while-running
   Scenario: Cannot load profile while running
@@ -37,7 +37,7 @@ Feature: Profile Control
     And I have pressed ON at the furnace
     When I click the "Start" button
     Then the power self-test should run
-    And the status badge should show "PROFILE: RUNNING"
+    And the status badge should show "Running"
     And the Start button should become disabled
     And the Start button should change to normal button color
     And the Stop button should be enabled
@@ -52,7 +52,7 @@ Feature: Profile Control
   Scenario: Stop a running profile
     Given a profile is currently running
     When I click the "Stop" button
-    Then the status badge should show "PROFILE: STOPPED"
+    Then the status badge should show "Stopped"
     And no target temperature should be shown
     And the Start button should be re-enabled
     And the Start button should return to green styling
@@ -75,7 +75,7 @@ Feature: Profile Control
   Scenario: Switching the furnace off at its OFF button stops the run
     Given a profile is currently running
     When someone presses OFF at the furnace
-    Then the status badge should show "PROFILE: STOPPED"
+    Then the status badge should show "Stopped"
     And it should not be a fault
     And the UI should say to press ON at the furnace
 
@@ -85,13 +85,13 @@ Feature: Profile Control
     When I set the mode to "Off"
     Then the heater should switch off
     When I set the mode to "Profile"
-    Then the status badge should show "PROFILE: STOPPED"
+    Then the status badge should show "Stopped"
 
   @profile @load @mode
   Scenario: Loading a profile switches to Profile mode
     Given the mode is "Manual" and nothing is heating
     When I load a profile
-    Then the status badge should show "PROFILE: LOADED"
+    Then the status badge should show "Ready"
     And nothing should start heating
 
   @profile @load @manual-temp
@@ -105,7 +105,7 @@ Feature: Profile Control
     And nobody has pressed ON at the furnace
     Then the UI should say to press ON at the furnace
     And the "Start" button should be disabled
-    And in Manual mode the "Set" button should be disabled
+    And in Manual mode the "Hold Temperature" button should be disabled
     When someone presses ON at the furnace
     Then the "Start" button should be enabled
 
@@ -132,7 +132,7 @@ Feature: Profile Control
     And I have pressed ON at the furnace
     When I set the mode to "Manual"
     And I enter "500" in the temperature input
-    And I click the "Set" button
+    And I click the "Hold Temperature" button
     Then the target temperature should be set to 500°C
     And the kiln should begin heating toward 500°C
 
@@ -153,13 +153,13 @@ Feature: Profile Control
     And the interpolation should be linear over the ramp duration
 
   @profile @execution @ramp @first-segment
-  Scenario: First segment ramps from current kiln temperature
+  Scenario: First segment ramps from the profile's start temperature
     Given the kiln is at 50°C
-    And a profile is loaded with a first segment that has a ramp time
+    And a profile is loaded with a start temperature of 20°C and a first segment that has a ramp time
     When I start the profile
-    Then the target temperature should start at 50°C
-    And the target should ramp linearly to the first segment's target
-    And the profile line on the chart should also start at 50°C
+    Then the furnace should first go to within the wait setting of 20°C
+    And the target should ramp linearly from 20°C to the first segment's target
+    And the profile line on the chart should also start at 20°C
 
   @profile @execution @ramp @first-segment-instant
   Scenario: First segment with zero ramp time jumps to target
@@ -180,7 +180,7 @@ Feature: Profile Control
   Scenario: Profile completes when all segments finish
     Given a profile is running
     When all segments have completed
-    Then the status badge should show "PROFILE: COMPLETED"
+    Then the status badge should show "Finished"
     And no target temperature should be shown
     And the kiln should begin cooling toward ambient temperature
 

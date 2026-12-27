@@ -54,6 +54,8 @@ export interface FurnaceState {
   lid_open: boolean;
   pause_left_s: number;
   lid_timed_out: boolean;
+  lid_switch_fitted: boolean;
+  fault_code: number;
 }
 
 // Bits of allowed_commands
@@ -96,12 +98,20 @@ export interface ChartMarker {
   value?: string | number;
 }
 
+/** Times in seconds */
+export interface CurveSegment {
+  target: number;
+  ramp: number;
+  dwell: number;
+}
+
 export interface ProfileCurve {
   name: string;
   startTime: number | null;
   durationMinutes: number;
   times: number[];
   temps: number[];
+  segments: CurveSegment[];
 }
 
 export interface ChartData {
@@ -127,53 +137,32 @@ export interface GenericMessage {
 
 export type IncomingMessage = StateMessage | GenericMessage;
 
-export const MODE_NAMES: Record<number, string> = {
-  0: 'OFF',
-  1: 'FAULT',
-  2: 'PROFILE',
-  3: 'MANUAL',
-};
-
-export const PROFILE_STATE_NAMES: Record<number, string> = {
-  0: 'NONE',
-  1: 'LOADED',
-  2: 'RUNNING',
-  3: 'STOPPED',
-  4: 'COMPLETED',
-  5: 'CHECKING',
-  6: 'PAUSED',
-};
-
-export const MANUAL_STATE_NAMES: Record<number, string> = {
-  0: 'OFF',
-  1: 'ON',
-  2: 'CHECKING',
-  3: 'PAUSED',
-};
-
-export function formatModeStatus(state: FurnaceState): string {
-  switch (state.mode) {
-    case 0:
-      return 'OFF';
-    case 1:
-      return 'FAULT';
-    case 2:
-      return `PROFILE: ${PROFILE_STATE_NAMES[state.profile_state] || 'UNKNOWN'}`;
-    case 3:
-      return `MANUAL: ${MANUAL_STATE_NAMES[state.manual_state] || 'UNKNOWN'}`;
-    default:
-      return 'UNKNOWN';
-  }
-}
+const PROFILE_STATE_NAMES = ['No profile', 'Ready', 'Running', 'Stopped', 'Finished', 'Self-test', 'Paused'];
+const MANUAL_STATE_NAMES = ['Ready', 'Holding', 'Self-test', 'Paused'];
 
 export function isPaused(state: FurnaceState): boolean {
   return (state.mode === 2 && state.profile_state === 6) || (state.mode === 3 && state.manual_state === 3);
 }
 
-export function statusClass(state: FurnaceState): string {
-  if (state.mode === 1) return 'error';
-  if (isPaused(state)) return 'paused';
-  if (state.mode === 2 && state.profile_state === 2) return 'running';
-  return '';
+/** Heating, testing before it, or paused in the middle of it */
+export function isActive(state: FurnaceState): boolean {
+  return (state.mode === 2 && [2, 5, 6].includes(state.profile_state)) || (state.mode === 3 && state.manual_state !== 0);
 }
 
+export function formatModeStatus(state: FurnaceState): string {
+  switch (state.mode) {
+    case 0: return 'Off';
+    case 1: return state.fault_code ? `Fault ${state.fault_code}` : 'Fault';
+    case 2: return PROFILE_STATE_NAMES[state.profile_state] ?? '--';
+    case 3: return MANUAL_STATE_NAMES[state.manual_state] ?? '--';
+    default: return '--';
+  }
+}
+
+export function statusIcon(state: FurnaceState): string {
+  if (state.mode === 1) return 'warn';
+  if (isPaused(state)) return 'pause';
+  if (isActive(state)) return 'heat';
+  if (state.mode === 2 && state.profile_state === 3) return 'pause';
+  return state.mode === 0 ? 'off' : 'ok';
+}

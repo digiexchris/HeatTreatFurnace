@@ -102,6 +102,7 @@ table State {
   lid_open: bool;  // Start and set temp are refused while it's open
   pause_left_s: uint;  // While paused, the time until closing the lid no longer resumes heating
   lid_timed_out: bool;  // The last run or hold stopped because the lid was open for too long
+  lid_switch_fitted: bool;  // If not, lid_open is always false
 }
 
 table Ack {

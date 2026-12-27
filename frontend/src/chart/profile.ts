@@ -5,7 +5,8 @@ import {
   profileCurve, setProfileCurve,
   profileCurveLocked, setProfileCurveLocked,
 } from '../state.js';
-import { getErrorMessage, buildCurve, DEFAULT_START_TEMP } from '../utils.js';
+import { getErrorMessage, buildCurve, timeToSeconds, DEFAULT_START_TEMP } from '../utils.js';
+import type { Segment } from '../utils.js';
 import { updateChartData, getNowSeconds } from './dashboard.js';
 import {
   encodeGetProfileRequest,
@@ -46,6 +47,11 @@ export async function loadProfileCurve(profileName: string | null) {
       durationMinutes,
       times,
       temps,
+      segments: segments.map((segment: Segment) => ({
+        target: segment.target ?? 0,
+        ramp: timeToSeconds(segment.ramp_time),
+        dwell: timeToSeconds(segment.dwell_time),
+      })),
     });
 
     console.log('Loaded profile line:', profileName, 'duration:', durationMinutes, 'min', 'points:', times.length);

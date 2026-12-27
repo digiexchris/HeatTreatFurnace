@@ -1,72 +1,109 @@
 // Status bar and UI updates
 
-import { state, isLoadAllowed, setIsLoadAllowed, isOnline, manualDisconnect, stopPressedAt } from '../state.js';
-import { Allowed, formatModeStatus, isPaused, statusClass } from '../types/state.js';
+import { state, isLoadAllowed, setIsLoadAllowed, isOnline, manualDisconnect, profileCurve, stopPressedAt } from '../state.js';
+import { Allowed, formatModeStatus, isActive, isPaused, statusIcon } from '../types/state.js';
 import type { FurnaceState } from '../types/state.js';
-import { formatTemp } from '../utils.js';
+import { formatDuration, formatTemp } from '../utils.js';
 import { getSavedAddress } from '../address.js';
+
+function icon(name: string): string {
+  return `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
+}
 
 export function updateUI() {
   const s = state;
-
-  // Status bar
-  const statusKiln = document.getElementById('statusKiln');
-  const statusTarget = document.getElementById('statusTarget');
-  const statusEnv = document.getElementById('statusEnv');
-  const statusHeat = document.getElementById('statusHeat');
-  if (statusKiln) statusKiln.textContent = formatTemp(s.kiln_temp);
   const target = s.set_temp > 0 ? formatTemp(s.set_temp) : '--';
-  if (statusTarget) statusTarget.textContent = target;
-  if (statusEnv) statusEnv.textContent = formatTemp(s.env_temp);
-  if (statusHeat) statusHeat.textContent = `${s.heat_percent || 0}%`;
 
-  const badge = document.getElementById('statusBadge');
-  if (badge) {
-    badge.textContent = formatModeStatus(s);
-    badge.className = 'profile-status ' + statusClass(s);
-  }
+  setText('statusKiln', formatTemp(s.kiln_temp));
+  setText('statusTarget', target);
+  setHidden('statusTargetGroup', target === '--');
+  showStatus(statusIcon(s), formatModeStatus(s));
 
-  // Dashboard
-  const dashKiln = document.getElementById('dashKiln');
-  const dashTarget = document.getElementById('dashTarget');
-  const dashEnv = document.getElementById('dashEnv');
-  const dashCase = document.getElementById('dashCase');
-  const dashStatus = document.getElementById('dashStatus');
-  const dashProfile = document.getElementById('dashProfile');
-  const dashStep = document.getElementById('dashStep');
-  const dashHeat = document.getElementById('dashHeat');
-  const dashStart = document.getElementById('dashStart');
-  const dashEnd = document.getElementById('dashEnd');
-  const dashTime = document.getElementById('dashTime');
-  const dashCurrent = document.getElementById('dashCurrent');
-  const dashChange = document.getElementById('dashChange');
+  setText('dashHeat', `${s.heat_percent || 0}%`);
+  setText('dashCase', formatTemp(s.case_temp));
+  setText('dashEnergyTitle', s.mode === 3 ? 'Energy, This Hold' : 'Energy, This Profile');
+  setText('dashEnergy', `${(s.energy_kwh || 0).toFixed(2)} kWh`);
+  updateProgress(s);
 
-  if (dashKiln) dashKiln.textContent = formatTemp(s.kiln_temp);
-  if (dashTarget) dashTarget.textContent = target;
-  if (dashEnv) dashEnv.textContent = formatTemp(s.env_temp);
-  if (dashCase) dashCase.textContent = formatTemp(s.case_temp);
-  if (dashStatus) dashStatus.textContent = formatModeStatus(s) || '--';
-  if (dashProfile) dashProfile.textContent = s.profile_name || '--';
-  if (dashStep) dashStep.textContent = s.step || '--';
-  if (dashHeat) dashHeat.textContent = `${s.heat_percent || 0}%`;
-  if (dashCurrent) dashCurrent.textContent = `${(s.element_current || 0).toFixed(1)} A`;
-  const dashEnergy = document.getElementById('dashEnergy');
-  if (dashEnergy) dashEnergy.textContent = `${(s.energy_kwh || 0).toFixed(2)} kWh`;
-  if (dashStart) dashStart.textContent = formatTime(s.prog_start);
-  if (dashEnd) dashEnd.textContent = formatTime(s.prog_end);
-  if (dashTime) dashTime.textContent = formatTime(s.curr_time);
-  if (dashChange) dashChange.textContent = `${(s.temp_change || 0).toFixed(1)}°C/h`;
+  setText('dashCurrent', `${(s.element_current || 0).toFixed(1)} A`);
+  setText('debugCurrent', `${(s.element_current || 0).toFixed(1)} A`);
+  setText('debugEnv', formatTemp(s.env_temp));
+  setText('debugChange', `${(s.temp_change || 0).toFixed(1)}°C/h`);
+  setText('debugK1', s.heater_contactor_closed ? 'Closed' : 'Open');
+  setText('debugK2', s.main_contactor_closed ? 'Closed' : 'Open');
+  setText('debugTime', formatTime(s.curr_time));
 
   document.body.classList.remove('offline');
   setHidden('connectionBanner', true);
   updateFaultBanner(s);
   updateControls(s);
-  updateModeSelector(s.mode);
+}
+
+function showStatus(iconName: string, text: string) {
+  const badge = document.getElementById('statusBadge');
+  const label = document.getElementById('statusText');
+  if (!badge || !label) return;
+  // Only on a change, or a screen reader would read it out twice a second
+  if (badge.dataset.icon !== iconName) {
+    badge.dataset.icon = iconName;
+    const image = document.getElementById('statusIcon');
+    if (image) image.innerHTML = icon(iconName);
+  }
+  if (label.textContent !== text) label.textContent = text;
+}
+
+interface StepPlace { index: number; count: number; isDwell: boolean; target: number; from: number; left: number }
+
+function findStep(place: number): StepPlace | null {
+  const segments = profileCurve?.segments ?? [];
+  let start = 0;
+  let from = profileCurve?.temps[0] ?? 0;
+  for (const [index, segment] of segments.entries()) {
+    const rampEnd = start + segment.ramp;
+    const end = rampEnd + segment.dwell;
+    if (place < end || index === segments.length - 1) {
+      const isDwell = place >= rampEnd;
+      return { index, count: segments.length, isDwell, target: segment.target, from, left: Math.max(0, (isDwell ? end : rampEnd) - place) };
+    }
+    start = end;
+    from = segment.target;
+  }
+  return null;
+}
+
+function updateProgress(s: FurnaceState) {
+  const isRunning = s.mode === 2 && s.profile_state === 2;
+  const isLoaded = !!s.profile_name && s.profile_length_s > 0;
+  const isStarted = isActive(s) || s.profile_state === 3 || s.place_s > 0;
+  setHidden('progress', !(s.mode === 2 && isLoaded && isStarted));
+
+  setText('dashPlace', isLoaded ? formatDuration(s.place_s) : '--');
+  setText('dashPlaceTotal', isLoaded ? `of ${formatDuration(s.profile_length_s)}` : '');
+  setText('dashProfile', s.profile_name || '--');
+
+  const percent = isLoaded ? Math.round(s.place_s / s.profile_length_s * 100) : 0;
+  const bar = document.getElementById('progressBar');
+  if (bar) {
+    bar.setAttribute('aria-valuenow', String(percent));
+    (bar.firstElementChild as HTMLElement).style.width = `${percent}%`;
+  }
+
+  const step = isLoaded ? findStep(s.place_s) : null;
+  setText('dashStep', step ? `${step.index + 1} of ${step.count}` : s.step || '--');
+  let now = '--';
+  if (step) now = step.isDwell ? 'Holding' : step.target < step.from ? 'Cooling' : 'Heating';
+  if (step) now += step.isDwell ? ` ${formatTemp(step.target)}` : ` to ${formatTemp(step.target)}`;
+  setText('dashNow', isRunning || !step ? now : isPaused(s) ? 'Paused' : 'Not running');
+  setText('dashStepLeftTitle', step?.isDwell ? 'Left in this dwell' : 'Left in this ramp');
+  setText('dashStepLeft', step ? formatDuration(step.left) : '--');
+  setText('dashEndTitle', isRunning ? 'Finishes' : 'Time left');
+  setText('dashEnd', isRunning ? `about ${formatTime(s.prog_end)}` : formatDuration(Math.max(0, s.profile_length_s - s.place_s) || 0));
+  setText('dashEndNote', isRunning && s.waiting_for_temperature ? 'Later while it waits' : '');
 }
 
 function setText(id: string, text: string) {
   const el = document.getElementById(id);
-  if (el) el.textContent = text;
+  if (el && el.textContent !== text) el.textContent = text;
 }
 
 function setHidden(id: string, isHidden: boolean) {
@@ -97,12 +134,7 @@ export function dismissStopSent() {
 // The last readings stay, greyed, because they're still useful after a power cut
 export function showOffline(lastReading: Date | null) {
   document.body.classList.add('offline');
-  for (const id of ['statusKiln', 'statusTarget', 'statusEnv', 'statusHeat']) setText(id, 'N/A');
-  const badge = document.getElementById('statusBadge');
-  if (badge) {
-    badge.textContent = 'OFFLINE';
-    badge.className = 'profile-status error';
-  }
+  showStatus('cut', lastReading ? `Last reading ${clockTime(lastReading)}` : 'No reading');
 
   const last = lastReading ? ` Last reading ${clockTime(lastReading)}.` : '';
   setText('connectionTitle', manualDisconnect ? 'Disconnected' : 'Connection lost');
@@ -118,7 +150,9 @@ export function showOffline(lastReading: Date | null) {
 
 function formatTime(time: string | null): string {
   if (!time) return '--';
-  return new Date(time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const date = new Date(time);
+  const isToday = date.toDateString() === new Date(state.curr_time).toDateString();
+  return isToday ? clockTime(date) : date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function setEnabled(id: string, isEnabled: boolean) {
@@ -141,17 +175,51 @@ function updateControls(s: FurnaceState) {
   setEnabled('stopBtn', !isOnline || can(Allowed.Stop));
   setEnabled('clampCurrent', can(Allowed.CalibrateCurrent));
   setEnabled('calibrateBtn', can(Allowed.CalibrateCurrent));
-  const calibration = document.getElementById('calibrationStatus');
-  if (calibration) calibration.textContent = s.current_calibrated ? '' : '(uncalibrated)';
+  setText('calibrationStatus', s.current_calibrated ? 'Calibrated' : 'Not calibrated yet');
   setEnabled('tempInput', can(Allowed.SetTemp));
   setEnabled('tempSetBtn', can(Allowed.SetTemp));
-  setEnabled('modeSelect', can(Allowed.ModeOff | Allowed.ModeProfile | Allowed.ModeManual));
-  setEnabled('modeSetBtn', can(Allowed.ModeOff | Allowed.ModeProfile | Allowed.ModeManual));
+  for (const [id, mode, command] of [['modeOff', 0, Allowed.ModeOff], ['modeProfile', 2, Allowed.ModeProfile], ['modeManual', 3, Allowed.ModeManual]] as const) {
+    setEnabled(id, can(command) && s.mode !== 1);
+    document.getElementById(id)?.setAttribute('aria-pressed', String(s.mode === mode));
+  }
+
+  // Only what the current mode can use
+  const canChoose = s.mode === 0 || (s.mode === 2 && !isActive(s));
+  setHidden('loadControls', !canChoose);
+  setHidden('startControls', !(s.mode === 2 && canChoose && !!s.profile_name));
+  setHidden('manualControls', s.mode !== 3);
+
+  let blocked = '';
+  if (isOnline && s.lid_open) blocked = 'The lid is open. Close it first.';
+  if (isOnline && !s.main_contactor_closed) blocked = 'The main power is off. Turn on the main contactor: press ON at the furnace.';
+  explain('startBtn', 'startNote', blocked);
+  explain('tempSetBtn', 'tempSetNote', s.manual_state === 0 ? blocked : '');
+  setHidden('mainPowerOff', !isOnline || s.main_contactor_closed);
+
+  const lid = document.getElementById('lidPanel');
+  if (lid) {
+    const status = !isOnline ? 'unknown' : s.lid_open ? 'open' : 'closed';
+    lid.hidden = !s.lid_switch_fitted;
+    if (lid.dataset.status !== status) {
+      lid.dataset.status = status;
+      lid.innerHTML = `${icon(status === 'open' ? 'lid-open' : 'lid-closed')}<span>Lid ${status}</span>`;
+    }
+  }
 
   document.querySelectorAll<HTMLButtonElement | HTMLInputElement>('#simulatorControls button, #simulatorControls input')
     .forEach(el => { el.disabled = !isOnline; });
 
-  setText('controlHint', isOnline ? getHint(s) : '');
+  setText('controlHint', isOnline ? getHint(s) : 'Controls work again once connected. Stop is sent as soon as it reconnects.');
+}
+
+// A disabled button can't be focused or tapped, so the box around it is, to show why
+function explain(buttonId: string, noteId: string, reason: string) {
+  setText(noteId, reason);
+  const box = document.getElementById(buttonId)?.parentElement;
+  if (!box) return;
+  box.classList.toggle('blocked', reason !== '');
+  if (reason) box.setAttribute('tabindex', '0');
+  else box.removeAttribute('tabindex');
 }
 
 // What to do next, naming the buttons in the order to press them
@@ -163,7 +231,7 @@ function getHint(s: FurnaceState): string {
 
   if (s.mode === 1) return 'Fix the fault shown at the top of the page, then press Clear Fault.';
   if (s.is_restored) {
-    const mode = s.mode === 2 ? '' : 'set the mode to Profile and ';
+    const mode = s.mode === 2 ? '' : 'choose Profile and ';
     return `Previous run interrupted${step}. ${capital(`${on}${mode}press Start to resume.`)} `
       + `The kiln was ${formatTemp(s.restored_kiln_temp)} and is now ${formatTemp(s.kiln_temp)}.`;
   }
@@ -173,26 +241,26 @@ function getHint(s: FurnaceState): string {
     return `Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the ${s.mode === 2 ? 'run' : 'hold'} stops in ${left}.`;
   }
   if (s.lid_timed_out) {
-    const next = s.mode === 2 ? 'press Start to resume' : 'enter a temperature and press Set';
+    const next = s.mode === 2 ? 'press Start to resume' : 'enter a temperature and press Hold Temperature';
     return `Stopped because the lid was open for too long. ${capital(`${on}${next}.`)}`;
   }
   if (s.mode === 0) {
-    return s.profile_name ? `${s.profile_name} is loaded. Set the mode to Profile to use it.`
-      : 'Load a profile, or set the mode to Manual to hold a temperature.';
+    return s.profile_name ? `${s.profile_name} is loaded. Choose Profile to use it.`
+      : 'Load a profile, or choose Manual to hold a temperature.';
   }
   if ((s.mode === 2 && s.profile_state === 5) || (s.mode === 3 && s.manual_state === 2)) {
     return `Testing the contactor and SSR${s.self_test_step ? `, step ${s.self_test_step} of 4` : ''}. Heating starts if they pass.`;
   }
   if (s.mode === 3) {
     return s.manual_state === 1 ? 'Holding the temperature. Press Stop to switch the heat off.'
-      : capital(`${on}enter a temperature and press Set.`);
+      : capital(`${on}enter a temperature and press Hold Temperature.`);
   }
   switch (s.profile_state) {
     case 1: return capital(`${on}press Start to run the profile.`);
     case 2: return s.waiting_for_temperature ? 'Waiting for the kiln to get close to its target. The profile continues by itself.' : '';
     case 3: return `Run stopped${step}. ${capital(`${on}press Start to resume.`)}`;
     case 4: return `Profile finished. ${capital(`${on}press Start to run it again, or load another.`)}`;
-    default: return 'Load a profile to begin.';
+    default: return 'Choose a profile, then press Load Profile.';
   }
 }
 
@@ -211,15 +279,4 @@ export function applyProfileLoadButtons() {
     btn.disabled = !isLoadAllowed;
     btn.classList.toggle('primary', isLoadAllowed);
   });
-}
-
-let shownMode: number | null = null;
-
-// Only follow the furnace when its mode changes, so a choice isn't undone before Set Mode is pressed
-function updateModeSelector(mode: number) {
-  const select = document.getElementById('modeSelect') as HTMLSelectElement | null;
-  if (!select || mode === shownMode) return;
-  shownMode = mode;
-  const valueMap: Record<number, string> = { 0: 'off', 2: 'profile', 3: 'manual' };
-  select.value = valueMap[mode] || '';
 }

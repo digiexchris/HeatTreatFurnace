@@ -1,5 +1,13 @@
 // Utility functions
 
+/** For example "1 h 5 min" */
+export function formatDuration(seconds: number): string {
+  if (seconds > 0 && seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return [hours ? `${hours} h` : '', minutes % 60 || !hours ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
+}
+
 export function formatTemp(val: number | undefined): string {
   return val !== undefined ? `${val.toFixed(1)}°C` : '--';
 }
@@ -48,7 +56,7 @@ export function cssEscape(value: string): string {
 /** °C, for a profile that doesn't say. The firmware uses the same */
 export const DEFAULT_START_TEMP = 20;
 
-interface Segment { target?: number; ramp_time?: Parameters<typeof timeToSeconds>[0]; dwell_time?: Parameters<typeof timeToSeconds>[0] }
+export interface Segment { target?: number; ramp_time?: Parameters<typeof timeToSeconds>[0]; dwell_time?: Parameters<typeof timeToSeconds>[0] }
 
 /** The planned temperature line, in minutes from the start and °C */
 export function buildCurve(segments: Segment[], startTemp: number): { minutes: number[]; temps: number[] } {

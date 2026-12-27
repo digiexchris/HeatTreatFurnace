@@ -44,6 +44,7 @@ namespace HeatTreatFurnace::Control
         bool isValid = false; ///< False until the first control cycle
         bool hasTarget = false;
         bool isWaitingForTemperature = false;
+        bool isLidSwitchFitted = true;
         bool isLidClosed = true;
         bool hasLidTimedOut = false; ///< The last run or hold was stopped because of it
     };

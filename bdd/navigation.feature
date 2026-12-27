@@ -54,7 +54,7 @@ Feature: Navigation
     And the status bar should show the same temperature values
 
   @navigation @controls-persistent
-  Scenario: Sidebar controls persist across navigation
+  Scenario: Header controls persist across navigation
     Given I am on the Dashboard view
     When I navigate to the Preferences view
     Then the sidebar control buttons should still be visible

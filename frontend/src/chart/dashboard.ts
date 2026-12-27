@@ -349,7 +349,8 @@ export function updateChartData() {
   const now = getNowSeconds();
   let timestamps = [...chartData.timestamps];
   let kilnTemps = [...chartData.kilnTemps];
-  let setTemps = [...chartData.setTemps];
+  // 0 means that there's no target
+  let setTemps: (number | null)[] = chartData.setTemps.map(temp => (temp > 0 ? temp : null));
   let envTemps = [...chartData.envTemps];
   let caseTemps = [...chartData.caseTemps];
 

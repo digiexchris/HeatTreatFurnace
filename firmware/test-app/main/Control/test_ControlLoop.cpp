@@ -357,6 +357,7 @@ namespace HeatTreatFurnace::Test
             // The simulated contact in K1's coil would still open it
             fixture.furnace.k1Welded = false;
             CHECK(fixture.Get().isLidClosed);
+            CHECK_FALSE(fixture.Get().isLidSwitchFitted);
             CHECK(fixture.Start() == Result::Accepted);
             CHECK(fixture.Get().state == State::ProfileChecking);
         }

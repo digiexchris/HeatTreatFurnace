@@ -123,6 +123,8 @@ export interface DecodedState {
   lidOpen: boolean;
   pauseLeftS: number;
   lidTimedOut: boolean;
+  lidSwitchFitted: boolean;
+  faultCode: number;
   // Simulator-specific fields
   isSimulator: boolean;
   timeScale: number;
@@ -515,6 +517,8 @@ function decodeState(state: State): DecodedState {
     lidOpen: state.lidOpen(),
     pauseLeftS: state.pauseLeftS(),
     lidTimedOut: state.lidTimedOut(),
+    lidSwitchFitted: state.lidSwitchFitted(),
+    faultCode: state.faultCode(),
     isSimulator: state.isSimulator(),
     timeScale: state.timeScale(),
   };

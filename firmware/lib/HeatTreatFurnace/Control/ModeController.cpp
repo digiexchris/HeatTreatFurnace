@@ -217,6 +217,11 @@ namespace HeatTreatFurnace::Control
         }
     }
 
+    bool ModeController::IsLidSwitchFitted() const
+    {
+        return myConfig.isLidSwitchFitted;
+    }
+
     bool ModeController::IsLidClosed() const
     {
         return myIsLidClosed;

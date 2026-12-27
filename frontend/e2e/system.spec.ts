@@ -14,7 +14,7 @@ test(scenario('system-controls', 'Stop over HTTP'), async ({ operator, sim }) =>
   const reply = await sim.post('/api/stop');
   expect(reply.status).toBe(200);
   expect(await reply.json()).toEqual({ success: true });
-  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.badge).toHaveText('Stopped');
   expect((await sim.post('/api/other')).status).toBe(404);
 });
 
@@ -30,7 +30,7 @@ test(scenario('system-controls', "Other websites can't control the furnace"), as
     await other.evaluate(url => fetch(url, { method: 'POST', mode: 'no-cors' }).catch(() => null), sim.url + path);
   }
   await page.waitForTimeout(1500);
-  await expect(operator.badge).toHaveText('PROFILE: RUNNING');
+  await expect(operator.badge).toHaveText('Running');
 });
 
 test(scenario('debug', 'Upload firmware'), async ({ operator }, info) => {
@@ -63,7 +63,9 @@ test(scenario('debug', 'Refuse an unsuitable firmware upload'), async ({ operato
   await expect(operator.text('firmwareStatus')).toContainText("isn't an ESP32 firmware file");
   await upload(firmware(info, 0xE9, 3_000_000));
   await expect(operator.text('firmwareStatus')).toContainText('too large');
+  await operator.go('#/');
   await operator.load();
+  await operator.go('#/debug');
   await upload(firmware(info, 0xE9));
   await expect(operator.text('firmwareStatus')).toContainText('Set the mode to Off');
   await expect(operator.connection).toHaveText('Connected');

@@ -306,6 +306,8 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         lid_open: s.lidOpen,
         pause_left_s: s.pauseLeftS,
         lid_timed_out: s.lidTimedOut,
+        lid_switch_fitted: s.lidSwitchFitted,
+        fault_code: s.faultCode,
       };
       // Before the rest of the page, which uses the simulated time
       setIsSimulator(s.isSimulator);

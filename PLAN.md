@@ -263,14 +263,14 @@ Recommendations from looking at every page and state in a browser, at desktop an
 
 **B. Rearrange the Dashboard, and add the profile editor, start points, lid, and System page**
 
-- [ ] **Put the hint, Start, and Stop together at the top of the Dashboard,** with the state in large type. The hint is the most useful text on the page, but it's small, grey, and squeezed against the mode box in the corner
+- [x] **Put the hint, Start, and Stop together at the top of the Dashboard,** with the state in large type. The hint is the most useful text on the page, but it's small, grey, and squeezed against the mode box in the corner
   - **DECIDED:** no hint during a normal run, because the progress summary already says it. Show one only when it adds something, such as waiting for the furnace to catch up
-- [ ] **Show only the controls for the current mode:** profile choice, Start, and Clear in Profile; temperature and Set in Manual. At present all of them always show, and half are disabled
-- [ ] **Replace the mode list and Set Mode button with three buttons:** Off, Profile, Manual. The current one is highlighted. One click instead of three, and the list can no longer show a mode the furnace isn't in. In a fault the list goes blank
-- [ ] **Keep Stop visible on every page,** always enabled, in the same place. **DECIDED: it works during a lost connection too.** The page remembers it and sends it as soon as it reconnects. Until the furnace confirms it, the page says "The furnace has NOT stopped yet", with Cancel Stop and a reminder to press OFF at the furnace to stop now. This part is built; the page must stay open
-- [ ] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
+- [x] **Show only the controls for the current mode:** profile choice, Start, and Clear in Profile; temperature and Set in Manual. At present all of them always show, and half are disabled
+- [x] **Replace the mode list and Set Mode button with three buttons:** Off, Profile, Manual. The current one is highlighted. One click instead of three, and the list can no longer show a mode the furnace isn't in. In a fault the list goes blank
+- [x] **Keep Stop visible on every page,** always enabled, in the same place. **DECIDED: it works during a lost connection too.** The page remembers it and sends it as soon as it reconnects. Until the furnace confirms it, the page says "The furnace has NOT stopped yet", with Cancel Stop and a reminder to press OFF at the furnace to stop now. This part is built; the page must stay open
+- [x] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
 - [ ] **DECIDED: the chart keeps showing the temperature history in every state,** including Off and Manual with nothing set. Changing mode never clears it; only the profile line goes away
-- [ ] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the profile waits for the kiln
+- [x] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the profile waits for the kiln
 - [ ] **DECIDED: replace the text editor with a form and a graph.** See the mockup. Both edit the same profile, so a change in one shows in the other
   - *Form:* name, description, and for each step its target, ramp time, and dwell time. Add and remove steps, and move them up and down
   - *Graph:* drag a point up or down to change its temperature, and left or right to change its time. Arrow keys do the same. The graph can't add or remove points; the form does that
@@ -302,16 +302,17 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - *Firmware (built):* one Jump command sets the place in Ready, Stopped, Completed, and Running, in seconds, not whole minutes. While Running it needs no new self-test and doesn't cycle K1. The furnace keeps the place, so every browser shows the same one and it survives a restart. Start then needs no position of its own
   - *Firmware bug, fixed:* part way into step 1, the ramp was worked out as if it had begun at the furnace's current temperature, so the target jumped too high. It now comes from the profile's start temperature
   - The run log records each jump. Test jumps both ways, into a dwell, across a dwell, and to a point far hotter and far colder than the furnace
-- [ ] **DECIDED: show "MAIN POWER IS OFF" beside the state** in the large temperature row, on every page, whenever K2 is open. Not while the connection is lost, when it isn't known
+- [x] **DECIDED: show "MAIN POWER IS OFF" beside the state** in the large temperature row, on every page, whenever K2 is open. Not while the connection is lost, when it isn't known
   - Start and Hold Temperature are disabled then. Hovering, tapping, or moving the keyboard to them shows "The main power is off. Turn on the main contactor: press ON at the furnace."
-- [ ] **DECIDED: pause while the lid is open, and carry on when it closes.** The rules are under "Lid switch" in [control-architecture.md](firmware/docs/control-architecture.md). They cover profiles and manual holds
+- [x] **DECIDED: pause while the lid is open, and carry on when it closes.** The rules are under "Lid switch" in [control-architecture.md](firmware/docs/control-architecture.md). They cover profiles and manual holds
   - **DECIDED:** a lid panel beside Stop on every page: green with "Lid closed", orange with "Lid open", each with its own icon, so it doesn't rely on colour. Grey with "Lid unknown" while the connection is lost
   - While a run or manual hold is paused, the state beside the temperature changes to "Paused" with a pause icon. The hint says "Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the run stops in 12 min.", counting down
   - Start and Hold Temperature are disabled while it's open, with "The lid is open. Close it first." Stop, Off, and Jump still work
-  - *Built:* the lid in the firmware library, message format, simulator controls, and run log, and the Paused state and hints on the page. Still to do: the lid panel, and the lid in the history. Tested: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
+  - *Built:* the lid in the firmware library, message format, simulator controls, and run log, and the Paused state and hints on the page. The lid panel is built too. Still to do: the lid in the history, with the chart changes. Tested: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
   - **Proposed:** a "Lid switch fitted" preference, on by default and only changeable in Off, for equipment without one
   - **DECIDED: after 15 minutes open, the run ends as if Stop had been pressed:** Stopped for a profile, Ready for a manual hold. K1 and the SSR are already off from the moment the lid opened; this only cancels the automatic restart. "Minutes the lid can stay open during a run" in Preferences, from 1 to 120 (`Lid_Open_Limit`). It can't be disabled, or closing the lid days later could start heating. The hint then says why it stopped and how to carry on
 - [ ] **DECIDED: change the dashboard chart and cards**
+  - *Built so far:* the Power (percentage only), Case, Profile Time, and Energy cards. Still to do: kW, Time Held, Run Time, Last Run, the "since" line, and everything about the chart. Until the System page exists, element current, Board Temp, K1, and K2 are on the Debug page
   - Case temperature gets its own scale on the right, up to double its highest reading, rounded up to an even number. It has a dotted line, so it doesn't rely on colour
   - **DECIDED:** no names beside the lines. A legend under the chart shows each line's colour and style, and each scale has a title: "Furnace °C" on the left, "Case °C" on the right. The run log chart does the same. The case entry just says "Case"; the title on the right shows which scale it uses
   - A thin strip under the temperatures shows average heating power. The SSR switches every few seconds, so on a chart hours long its pulses would merge into a solid block
@@ -344,13 +345,13 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [ ] **DECIDED: "Element Current", on the System page, shows the last reading taken while the SSR was on,** for as long as a profile or manual hold is running, even while the power is at 0%. The page shows the instant reading now, so it would flicker between about 30 A and 0 as the SSR switches
   - When nothing is running, show the sensor's own reading. That's 0 A, unless current is flowing when it shouldn't, such as fault 301. Don't hide that behind a fixed zero
   - **DECIDED:** show ageing beside the calibration in Preferences, for example "3% lower than when calibrated"
-- [ ] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
-- [ ] **Move the simulator controls to their own strip** below the header. They squeeze the header and push the status off the edge of the screen
+- [x] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
+- [x] **Move the simulator controls to their own strip** below the header. They squeeze the header and push the status off the edge of the screen
 - [x] **Move Connect and Disconnect out of the main controls,** into the connection indicator. It reconnects by itself, so they're rarely needed
 - [x] **DECIDED: the furnace's name or IP address can be entered in the connection indicator,** and is saved in that browser. Without one, the page connects to the furnace it came from
   - Changing it clears the old furnace's readings and chart, and is refused while a Stop is waiting to be sent, so the Stop can't reach the wrong furnace
   - Firmware can only be updated from the furnace's own page
-- [ ] Fix overlaps: Set Mode runs over the page content, long profile names spill out of their card. The preview's legend covering the next row is fixed
+- [x] Fix overlaps: Set Mode runs over the page content, long profile names spill out of their card. The preview's legend covering the next row is fixed
 
 **C. Reword messages, and add equipment type, units, and plain preferences**
 

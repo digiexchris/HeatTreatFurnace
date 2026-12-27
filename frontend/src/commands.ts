@@ -25,7 +25,7 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
   }
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     log('error', 'Not connected');
-    showCommandError('Not connected');
+    showCommandError('Not connected to the furnace. Wait for it to reconnect, or press Connect.');
     return;
   }
   
@@ -82,7 +82,7 @@ export function loadProfile() {
   }
   const profile = select.value;
   if (!profile) {
-    log('error', 'Select a profile first');
+    showCommandError('Choose a profile first.');
     return;
   }
   sendCommand('load', { profile });
@@ -98,7 +98,7 @@ export function setTemperature() {
   const input = document.getElementById('tempInput') as HTMLInputElement | null;
   const temp = input ? parseFloat(input.value) : NaN;
   if (Number.isNaN(temp)) {
-    log('error', 'Invalid temperature');
+    showCommandError('Enter a temperature first.');
     return;
   }
   sendCommand('set_temp', { temperature: temp });
@@ -108,7 +108,7 @@ export function calibrateCurrent() {
   const input = document.getElementById('clampCurrent') as HTMLInputElement | null;
   const current = input ? parseFloat(input.value) : NaN;
   if (Number.isNaN(current)) {
-    showCommandError('Enter the clamp meter reading in amps');
+    showCommandError('Enter the clamp meter reading in amps first.');
     return;
   }
   sendCommand('calibrate_current', { current });
@@ -127,19 +127,6 @@ export function initSimulatedFaults() {
   });
 }
 
-export function setMode() {
-  const select = document.getElementById('modeSelect') as HTMLSelectElement | null;
-  if (!select) {
-    log('error', 'Mode select not found');
-    return;
-  }
-  const value = select.value;
-  const modeMap: Record<string, number> = { off: 0, profile: 2, manual: 3 };
-  const mode = modeMap[value];
-  if (mode === undefined) {
-    log('error', `Unknown mode: ${value}`);
-    return;
-  }
+export function setMode(mode: number) {
   sendCommand('set_mode', { mode });
 }
-

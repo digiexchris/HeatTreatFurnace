@@ -11,19 +11,14 @@ Feature: Dashboard View
   @dashboard @status-bar
   Scenario: Status bar displays current state
     Then the status bar should display:
-      | field       | format          |
-      | Kiln temp   | XXX.X°C         |
-      | Target temp | XXX.X°C         |
-      | Env temp    | XX.X°C          |
-      | Heat        | XX%             |
-    And the profile status badge should be visible
+      | field       | format                      |
+      | Kiln temp   | XXX.X°C, in large type      |
+      | Target temp | XXX.X°C, only if there is one |
+      | State       | such as "Off" or "Running"  |
 
   @dashboard @stats-cards
   Scenario: Dashboard shows statistics cards
-    Then I should see a "Kiln Temperature" card with the current temperature
-    And I should see a "Target Temperature" card with the set temperature
-    And I should see a "Environment" card with the ambient temperature
-    And I should see a "Heater Power" card with the heat percentage
+    Then I should see cards for power, case temperature, profile time, and energy
 
   @dashboard @chart
   Scenario: Temperature chart displays history
@@ -90,12 +85,12 @@ Feature: Dashboard View
     And the profile should NOT drift to the left as time passes
 
   @dashboard @chart @profile-line @start-temp
-  Scenario: Profile line starts at current kiln temperature
+  Scenario: Profile line starts at the profile's start temperature
     Given the kiln is currently at 75°C
-    When I load a profile
-    Then the profile line should start at 75°C on the chart
-    And if the first segment has a ramp time, the profile should slope from 75°C to the first target
-    And if the first segment has zero ramp time, the profile should show a vertical jump from 75°C
+    When I load a profile with a start temperature of 20°C
+    Then the profile line should start at 20°C on the chart
+    And if the first segment has a ramp time, the profile should slope from 20°C to the first target
+    And if the first segment has zero ramp time, the profile should show a vertical jump from 20°C
 
   @dashboard @chart @profile-line
   Scenario: Profile line anchors when started
@@ -187,3 +182,34 @@ Feature: Dashboard View
     When I enter a clamp meter reading and click "Calibrate"
     Then the element current should match the clamp meter
     And it should no longer be marked as uncalibrated
+
+  @dashboard @controls
+  Scenario: Only the controls for the current mode are shown
+    Then Off and Profile mode should offer a profile to load
+    And Profile mode should offer Start and Clear Profile once one is loaded
+    And Manual mode should offer a temperature and Hold Temperature
+    And none of these should show while a profile runs
+
+  @dashboard @controls @lid
+  Scenario: Stop, the lid, and main power are shown on every page
+    Given a profile is loaded
+    When I open each page
+    Then Stop should be there and enabled
+    And the lid should be green with "Lid closed", or orange with "Lid open"
+    And "MAIN POWER IS OFF" should show until ON is pressed at the furnace
+    And the disabled Start button should say why
+    But the lid should be "Lid unknown" while the connection is lost
+
+  @dashboard @progress
+  Scenario: Progress through a run
+    Given a profile is running
+    Then I should see its step, whether it is heating, cooling, or holding, and the time left in that part
+    And I should see when it finishes
+    When I stop it
+    Then I should see the time left instead
+
+  @dashboard @layout
+  Scenario: The page fits common screen sizes
+    Given a phone, tablet, or desktop screen, upright or sideways
+    Then every page should fit its width
+    And the temperature, state, lid, and Stop should always be in view

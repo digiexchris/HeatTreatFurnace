@@ -699,7 +699,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_PLACE_SEGMENT = 66,
     VT_LID_OPEN = 68,
     VT_PAUSE_LEFT_S = 70,
-    VT_LID_TIMED_OUT = 72
+    VT_LID_TIMED_OUT = 72,
+    VT_LID_SWITCH_FITTED = 74
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -806,6 +807,9 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   bool lid_timed_out() const {
     return GetField<uint8_t>(VT_LID_TIMED_OUT, 0) != 0;
   }
+  bool lid_switch_fitted() const {
+    return GetField<uint8_t>(VT_LID_SWITCH_FITTED, 0) != 0;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -846,6 +850,7 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<uint8_t>(verifier, VT_LID_OPEN, 1) &&
            VerifyField<uint32_t>(verifier, VT_PAUSE_LEFT_S, 4) &&
            VerifyField<uint8_t>(verifier, VT_LID_TIMED_OUT, 1) &&
+           VerifyField<uint8_t>(verifier, VT_LID_SWITCH_FITTED, 1) &&
            verifier.EndTable();
   }
 };
@@ -959,6 +964,9 @@ struct StateBuilder {
   void add_lid_timed_out(bool lid_timed_out) {
     fbb_.AddElement<uint8_t>(State::VT_LID_TIMED_OUT, static_cast<uint8_t>(lid_timed_out), 0);
   }
+  void add_lid_switch_fitted(bool lid_switch_fitted) {
+    fbb_.AddElement<uint8_t>(State::VT_LID_SWITCH_FITTED, static_cast<uint8_t>(lid_switch_fitted), 0);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1006,7 +1014,8 @@ inline ::flatbuffers::Offset<State> CreateState(
     uint8_t place_segment = 0,
     bool lid_open = false,
     uint32_t pause_left_s = 0,
-    bool lid_timed_out = false) {
+    bool lid_timed_out = false,
+    bool lid_switch_fitted = false) {
   StateBuilder builder_(_fbb);
   builder_.add_curr_time_ms(curr_time_ms);
   builder_.add_prog_end_ms(prog_end_ms);
@@ -1029,6 +1038,7 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_kiln_temp(kiln_temp);
   builder_.add_profile_name(profile_name);
   builder_.add_fault_code(fault_code);
+  builder_.add_lid_switch_fitted(lid_switch_fitted);
   builder_.add_lid_timed_out(lid_timed_out);
   builder_.add_lid_open(lid_open);
   builder_.add_place_segment(place_segment);
@@ -1082,7 +1092,8 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     uint8_t place_segment = 0,
     bool lid_open = false,
     uint32_t pause_left_s = 0,
-    bool lid_timed_out = false) {
+    bool lid_timed_out = false,
+    bool lid_switch_fitted = false) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -1122,7 +1133,8 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       place_segment,
       lid_open,
       pause_left_s,
-      lid_timed_out);
+      lid_timed_out,
+      lid_switch_fitted);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {

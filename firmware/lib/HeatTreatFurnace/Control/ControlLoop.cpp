@@ -278,6 +278,7 @@ namespace HeatTreatFurnace::Control
         snapshot.hasTarget = myTarget.has_value();
         snapshot.power = myPower;
         snapshot.allowed = ModeController::GetAvailable(state, aReadings.isK2Closed, myMode.IsLidClosed());
+        snapshot.isLidSwitchFitted = myMode.IsLidSwitchFitted();
         snapshot.isLidClosed = myMode.IsLidClosed();
         snapshot.pauseTimeLeft = myMode.GetPauseTimeLeft();
         snapshot.hasLidTimedOut = myMode.HasLidTimedOut();

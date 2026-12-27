@@ -9,7 +9,7 @@ test(scenario('profile-control', 'Load a profile from sidebar'), async ({ operat
 test(scenario('profile-control', 'Load a profile from Profiles page'), async ({ operator }) => {
   await operator.open('#/profiles');
   await operator.row('profilesTableBody', 'test-profile.json').getByText('Load', { exact: true }).click();
-  await expect(operator.badge).toHaveText('PROFILE: LOADED');
+  await expect(operator.badge).toHaveText('Ready');
 });
 
 test(scenario('profile-control', 'Cannot start while the main contactor is open'), async ({ operator }) => {
@@ -18,7 +18,7 @@ test(scenario('profile-control', 'Cannot start while the main contactor is open'
   await expect(operator.hint).toContainText('Press ON at the furnace');
   await expect(operator.text('startBtn')).toBeDisabled();
   await operator.setMode('manual');
-  await expect(operator.badge).toHaveText('MANUAL: OFF');
+  await expect(operator.badge).toHaveText('Ready');
   await expect(operator.text('tempSetBtn')).toBeDisabled();
   await operator.pressOn();
   await expect(operator.text('tempSetBtn')).toBeEnabled();
@@ -34,7 +34,7 @@ test(scenario('profile-control', 'Start a loaded profile'), async ({ operator })
   await operator.load();
   await operator.text('startBtn').click();
   await expect(operator.hint).toContainText('Testing the contactor and SSR');
-  await expect(operator.badge).toHaveText('PROFILE: RUNNING');
+  await expect(operator.badge).toHaveText('Running');
   await expect(operator.text('stopBtn')).toBeEnabled();
 });
 
@@ -57,8 +57,8 @@ test(scenario('profile-control', 'Stop a running profile'), async ({ operator })
   await operator.open();
   await operator.run();
   await operator.text('stopBtn').click();
-  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
-  await expect(operator.text('dashTarget')).toHaveText('--');
+  await expect(operator.badge).toHaveText('Stopped');
+  await expect(operator.text('statusTarget')).toHaveText('--');
   await expect(operator.text('dashHeat')).toHaveText('0%');
   await expect(operator.text('startBtn')).toBeEnabled();
   await expect(operator.text('sidebarLoadBtn')).toBeEnabled();
@@ -78,10 +78,10 @@ test(scenario('profile-control', 'Set manual target temperature'), async ({ oper
   await operator.setMode('manual');
   await operator.text('tempInput').fill('500');
   await operator.text('tempSetBtn').click();
-  await expect(operator.badge).toHaveText('MANUAL: ON');
-  await expect(operator.text('dashTarget')).toHaveText('500.0°C');
+  await expect(operator.badge).toHaveText('Holding');
+  await expect(operator.text('statusTarget')).toHaveText('500.0°C');
   await operator.setSpeed(20);
-  await expect.poll(async () => parseFloat(await operator.text('dashKiln').innerText())).toBeGreaterThan(30);
+  await expect.poll(async () => parseFloat(await operator.text('statusKiln').innerText())).toBeGreaterThan(30);
 });
 
 test(scenario('profile-control', 'Resume a stopped profile'), async ({ operator }) => {
@@ -90,7 +90,7 @@ test(scenario('profile-control', 'Resume a stopped profile'), async ({ operator 
   await operator.setSpeed(100);
   await expect(operator.text('dashStep')).toHaveText(/^2 of 2/, { timeout: 20000 });
   await operator.text('stopBtn').click();
-  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.badge).toHaveText('Stopped');
   await operator.setSpeed(1);
   await operator.start();
   await expect(operator.text('dashStep')).toHaveText(/^2 of 2/);
@@ -100,8 +100,8 @@ test(scenario('profile-control', 'Profile completes when all segments finish'), 
   await operator.open();
   await operator.run();
   await operator.setSpeed(100);
-  await expect(operator.badge).toHaveText('PROFILE: COMPLETED', { timeout: 25000 });
-  await expect(operator.text('dashTarget')).toHaveText('--');
+  await expect(operator.badge).toHaveText('Finished', { timeout: 25000 });
+  await expect(operator.text('statusTarget')).toHaveText('--');
   expect(parseFloat(await operator.text('dashEnergy').innerText())).toBeGreaterThan(0.1);
 
   await operator.go('#/logs');
@@ -121,7 +121,7 @@ test(scenario('profile-control', 'A stopped profile keeps its place through a ma
   await operator.setSpeed(1);
   await operator.hold(80);
   await operator.setMode('profile');
-  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.badge).toHaveText('Stopped');
   await operator.start();
   await expect(operator.text('dashStep')).toHaveText(/^2 of 2/);
 });
@@ -130,7 +130,7 @@ test(scenario('profile-control', 'Switching the furnace off at its OFF button st
   await operator.open();
   await operator.run();
   await operator.pressOff();
-  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.badge).toHaveText('Stopped');
   await expect(operator.faultBanner).toBeHidden();
   await expect(operator.hint).toContainText('Press ON at the furnace');
 });
@@ -139,21 +139,23 @@ test(scenario('profile-control', 'Changing mode stops heating and keeps the prof
   await operator.open();
   await operator.run();
   await operator.setMode('off');
-  await expect(operator.badge).toHaveText('OFF');
+  await expect(operator.badge).toHaveText('Off');
   await expect(operator.text('dashHeat')).toHaveText('0%');
   await expect(operator.text('dashCurrent')).toHaveText('0.0 A');
   await operator.setMode('profile');
-  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.badge).toHaveText('Stopped');
 });
 
 test(scenario('profile-control', 'Loading a profile switches to Profile mode'), async ({ operator }) => {
   await operator.open();
   await operator.pressOn();
   await operator.setMode('manual');
-  await expect(operator.badge).toHaveText('MANUAL: OFF');
-  await operator.load();
+  await expect(operator.badge).toHaveText('Ready');
+  await operator.go('#/profiles');
+  await operator.row('profilesTableBody', 'test-profile.json').getByText('Load', { exact: true }).click();
+  await expect(operator.modeButton('profile')).toHaveAttribute('aria-pressed', 'true');
   await operator.page.waitForTimeout(1000);
-  await expect(operator.badge).toHaveText('PROFILE: LOADED');
+  await expect(operator.badge).toHaveText('Ready');
   await expect(operator.text('dashHeat')).toHaveText('0%');
 });
 
@@ -173,14 +175,14 @@ test(scenario('profile-control', 'Power is limited while the kiln is cold'), asy
   await expect.poll(async () => {
     const heat = await operator.number('dashHeat');
     // Read last, so the kiln can only be hotter than when the power was read
-    if (await operator.number('dashKiln') < 250) {
+    if (await operator.number('statusKiln') < 250) {
       cold++;
       expect(heat).toBeLessThanOrEqual(50);
     }
     return heat;
   }, { intervals: [100], timeout: 25000 }).toBe(100);
   expect(cold).toBeGreaterThan(5);
-  expect(await operator.number('dashKiln')).toBeGreaterThanOrEqual(250);
+  expect(await operator.number('statusKiln')).toBeGreaterThanOrEqual(250);
 });
 
 test(scenario('profile-control', 'The profile clock waits for the kiln'), async ({ operator }) => {

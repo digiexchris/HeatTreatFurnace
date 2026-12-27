@@ -45,6 +45,7 @@ namespace HeatTreatFurnace::Communication
         uint8_t selfTestStep = 0U;
         bool isRestored = false;
         uint8_t placeSegment = 0U;
+        bool isLidSwitchFitted = false;
         bool isLidOpen = false;
         bool hasLidTimedOut = false;
     };

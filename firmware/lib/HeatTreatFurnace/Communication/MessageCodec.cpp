@@ -159,6 +159,7 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_lid_open(aState.isLidOpen);
         stateBuilder.add_pause_left_s(aState.pauseLeftSeconds);
         stateBuilder.add_lid_timed_out(aState.hasLidTimedOut);
+        stateBuilder.add_lid_switch_fitted(aState.isLidSwitchFitted);
         auto state = stateBuilder.Finish();
 
         auto envelope = ::Furnace::CreateServerEnvelope(

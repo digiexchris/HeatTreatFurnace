@@ -36,6 +36,7 @@ namespace HeatTreatFurnace::Control
         /// Call every cycle, before Apply. An open lid pauses heating at once; closing it checks the power again and carries on
         void UpdateLid(bool anIsClosed, Millis anElapsed);
         /// False only while a lid switch is fitted and says it's open
+        [[nodiscard]] bool IsLidSwitchFitted() const;
         [[nodiscard]] bool IsLidClosed() const;
         [[nodiscard]] bool IsPaused() const;
         /// Time left before a pause turns into a stop

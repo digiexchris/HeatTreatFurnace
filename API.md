@@ -83,6 +83,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `lid_open` | bool | The lid is open, so Start and Set temp are refused |
 | `pause_left_s` | uint | While paused, seconds until the run or hold stops for good |
 | `lid_timed_out` | bool | The last run or hold stopped because the lid was open for too long |
+| `lid_switch_fitted` | bool | From the `Lid_Switch_Fitted` preference. If false, `lid_open` is always false |
 | `is_simulator` | bool | True if connected to the simulator |
 | `time_scale` | float | Current time scale (simulator only, 1.0-100.0) |
 | `simulated_faults` | uint | Simulated faults switched on (simulator only), one bit for each `SimulatedFault` |

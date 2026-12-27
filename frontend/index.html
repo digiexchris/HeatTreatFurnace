@@ -15,13 +15,14 @@
       --accent: #ff6b4a;
       --accent-dim: #cc5540;
       --text: #eaeaea;
-      --text-muted: #888;
+      --text-muted: #9a9aa3;
+      --text-soft: #b1abb0;
+      --border: #3a3743;
+      --line: #55515f;
       --success: #4ade80;
       --warning: #fbbf24;
       --error: #f87171;
       --info: #60a5fa;
-      --nav-width: 200px;
-      --status-height: 48px;
     }
     
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -30,40 +31,48 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+      line-height: 1.45;
     }
     
-    /* Status Bar */
-    .status-bar {
-      height: var(--status-height);
-      background: var(--surface);
-      border-bottom: 1px solid var(--primary);
-      display: flex;
-      align-items: center;
-      padding: 0 1rem;
-      gap: 1.5rem;
-      flex-shrink: 0;
+    button, input, select { font: inherit; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+    .icon { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+    /* Phone: status on top, pages along the bottom */
+    .app { height: 100dvh; display: grid; grid-template: "top" auto "main" minmax(0, 1fr) "nav" auto / minmax(0, 1fr); }
+
+    .nav { grid-area: nav; display: flex; background: var(--surface); border-top: 1px solid var(--primary); }
+    .nav .logo { display: none; }
+    .nav-item {
+      flex: 1 1 0; min-width: 0; min-height: 56px; padding: 4px 1px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      color: var(--text-soft); text-decoration: none; font-size: 0.68rem;
     }
-    
-    .status-bar .logo {
-      font-weight: 700;
-      font-size: 1.1rem;
-      color: var(--accent);
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
+    .nav-item:hover { background: var(--primary); }
+    .nav-item.active { color: var(--accent); box-shadow: inset 0 3px var(--accent); }
+
+    .top { grid-area: top; display: flex; align-items: center; gap: 0.5rem 1rem; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--primary); }
+    .info { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 1.75rem; }
+    .temps { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; font-variant-numeric: tabular-nums; }
+    .temps b { font-size: 2.1rem; line-height: 1.1; }
+    .temps span { color: var(--text-soft); }
+    .temps i { font-style: normal; font-size: 1.25rem; font-weight: 650; color: #6fd0ee; }
+    .state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-weight: 700; }
+    .state-now, .state-now span, .power-off, .lid { display: flex; align-items: center; gap: 0.4rem; }
+    .power-off { padding: 2px 10px; border: 2px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 0.9rem; }
+    .actions { display: flex; flex-direction: column; gap: 6px; }
+    .stop {
+      display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 104px; min-height: 52px;
+      border: 0; border-radius: 8px; background: #c1272d; color: #fff; font-size: 1.1rem; font-weight: 700; cursor: pointer;
     }
-    
-    .status-bar .connection {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-    
+    .stop:hover { background: #a51f25; }
+    .stop .icon { fill: currentColor; }
+    .lid { justify-content: center; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 0.9rem; white-space: nowrap; background: #1b7a3d; color: #fff; }
+    .lid[data-status=open] { background: #ff9f1a; color: #1d1a19; }
+    .lid[data-status=unknown] { background: var(--primary); color: var(--text-soft); }
+
     .menu { position: relative; }
     .menu summary { cursor: pointer; list-style: none; }
     .menu-panel {
@@ -88,64 +97,100 @@
     .menu-error { color: var(--warning); }
     .menu-error:empty { display: none; }
 
-    .status-bar .connection .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--error);
+    .connection { display: flex; align-items: center; gap: 0.4rem; min-height: 28px; font-size: 0.8rem; color: var(--text-soft); }
+    .connection .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--error); }
+    .connection.connected .dot { background: var(--success); }
+
+    /* Dashboard */
+    .dashboard-grid { display: grid; gap: 0.9rem; grid-template: "act" "progress" "chart" "cards" / minmax(0, 1fr); }
+    .act { grid-area: act; display: grid; gap: 0.75rem; align-content: start; }
+    .act p:empty { display: none; }
+    .progress { grid-area: progress; }
+    .chart-card { grid-area: chart; }
+    .cards { grid-area: cards; }
+    .modes { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .modes button { min-height: 44px; border: 0; background: none; color: var(--text); font-weight: 600; cursor: pointer; }
+    .modes button + button { border-left: 1px solid var(--line); }
+    .modes button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+    .modes button:disabled { color: #8d8d96; background: #2a2a31; cursor: not-allowed; }
+    .control { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+    .control > * { flex: 1 1 130px; min-width: 0; }
+    .control label { display: grid; gap: 4px; font-weight: 600; }
+    .big { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); }
+    button.big { font-weight: 600; cursor: pointer; }
+    .big.go { background: #1b7a3d; border-color: #1b7a3d; color: #fff; }
+    .big.accent { background: var(--accent); border-color: var(--accent); color: #1c1b22; }
+    button.big:disabled { background: #2a2a31; border-color: #2a2a31; color: #8d8d96; cursor: not-allowed; }
+    .noted { position: relative; display: block; border-radius: 8px; }
+    .note { position: absolute; z-index: 5; left: 0; top: calc(100% + 6px); width: max(100%, 220px); padding: 8px 12px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 0.875rem; visibility: hidden; }
+    .noted.blocked:hover .note, .noted.blocked:focus .note { visibility: visible; }
+
+    .progress h2 { font-size: 1rem; overflow-wrap: anywhere; }
+    .bar { height: 12px; margin: 10px 0; border-radius: 6px; background: var(--primary); overflow: hidden; }
+    .bar div { height: 100%; width: 0; background: var(--accent); }
+    .progress dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    dt { color: var(--text-soft); font-size: 0.875rem; }
+    dd { font-weight: 650; font-variant-numeric: tabular-nums; }
+    .caption { font-size: 0.875rem; font-weight: 400; color: var(--text-soft); }
+    .cards { display: grid; gap: 0.6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+    .cards > div { padding: 12px 14px; border-radius: 8px; background: var(--surface); }
+    .cards dd:not(.caption) { font-size: 1.25rem; }
+    .chart-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+    #chartLegend { flex: 1 1 14rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.8rem; }
+
+    /* Tablet: pages down the side */
+    @media (min-width: 700px) {
+      .app { grid-template: "nav top" auto "nav main" minmax(0, 1fr) / 96px minmax(0, 1fr); }
+      .nav { flex-direction: column; border-top: 0; border-right: 1px solid var(--primary); padding-top: 8px; }
+      .nav-item { flex: none; min-height: 62px; font-size: 0.8rem; }
+      .nav-item.active { box-shadow: inset 4px 0 var(--accent); }
+      .top { padding: 0.8rem 1.25rem; }
+      .temps b { font-size: 3rem; }
+      .actions { flex-direction: row-reverse; gap: 12px; }
+      .lid { font-size: 1.05rem; padding: 4px 18px; }
+      .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .dashboard-grid { grid-template: "act progress" "chart chart" "cards cards" / minmax(0, 1fr) minmax(0, 1fr); }
+      .dashboard-grid:has(.progress[hidden]) { grid-template: "act" "chart" "cards" / minmax(0, 1fr); }
     }
-    
-    .status-bar .connection.connected .dot {
-      background: var(--success);
+
+    /* Sideways tablet and desktop: controls beside the chart */
+    @media (min-width: 1000px) {
+      .dashboard-grid { grid-template: "chart act" auto "chart progress" auto "cards progress" 1fr / minmax(0, 1fr) 320px; }
+      .dashboard-grid:has(.progress[hidden]) { grid-template: "chart act" auto "cards act" 1fr / minmax(0, 1fr) 320px; }
+      .act, .progress { align-self: start; }
     }
-    
-    .status-bar .temps {
-      display: flex;
-      gap: 1.5rem;
-      font-size: 0.85rem;
+
+    @media (min-width: 1200px) {
+      .app { grid-template-columns: 200px minmax(0, 1fr); }
+      .nav .logo { display: block; padding: 12px 20px 18px; font-size: 1.1rem; font-weight: 750; color: var(--accent); }
+      .nav-item { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 20px; font-size: 0.95rem; }
+      .temps b { font-size: 3.5rem; }
+      .temps i { font-size: 1.7rem; }
+      .stop { min-width: 160px; min-height: 64px; }
     }
-    
-    .status-bar .temp-item {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
+
+    /* Phone held sideways: status down the side */
+    @media (orientation: landscape) and (max-height: 500px) {
+      .app { grid-template: "nav main top" minmax(0, 1fr) / 84px minmax(0, 1fr) 176px; }
+      .nav { flex-direction: column; border-top: 0; border-right: 1px solid var(--primary); padding: 0; }
+      .nav-item { flex: 1 1 0; min-height: 0; flex-direction: column; justify-content: center; gap: 0; padding: 0; font-size: 0.68rem; }
+      .nav .logo { display: none; }
+      .top { flex-direction: column; align-items: stretch; border-bottom: 0; border-left: 1px solid var(--primary); padding: 10px; }
+      .info { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }
+      .temps b { font-size: 2.2rem; }
+      .actions { flex-direction: column-reverse; }
+      .stop { min-height: 52px; min-width: 0; }
+      .menu-panel { left: auto; right: 0; }
+      .dashboard-grid, .dashboard-grid:has(.progress[hidden]) { grid-template: "chart" "act" "progress" "cards" / minmax(0, 1fr); }
     }
-    
-    .status-bar .temp-label {
-      color: var(--text-muted);
-    }
-    
-    .status-bar .temp-value {
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    
-    .status-bar .temp-value.highlight {
-      color: var(--accent);
-      font-size: 1rem;
-    }
-    
-    .status-bar .profile-status {
-      margin-left: auto;
-      padding: 0.25rem 0.75rem;
-      border-radius: 4px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      background: var(--primary);
-    }
-    
-    .status-bar .profile-status.running { background: var(--success); color: #000; }
-    .status-bar .profile-status.paused { background: var(--warning); color: #000; }
-    .status-bar .profile-status.error { background: var(--error); }
-    
+
     /* Simulator Controls */
     .simulator-controls {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 0.5rem;
-      margin-left: 1rem;
+      margin-bottom: 0.75rem;
       padding: 0.25rem 0.5rem;
       background: rgba(34, 211, 238, 0.15);
       border-radius: 4px;
@@ -160,7 +205,8 @@
     }
     
     .simulator-controls input[type="range"] {
-      width: 240px;
+      flex: 1 1 100px;
+      max-width: 240px;
       height: 4px;
       -webkit-appearance: none;
       appearance: none;
@@ -196,134 +242,11 @@
       text-align: right;
     }
     
-    /* Main Layout */
-    .main-layout {
-      display: flex;
-      flex: 1;
-      overflow: hidden;
-    }
-    
-    /* Navigation Sidebar */
-    .nav-sidebar {
-      width: var(--nav-width);
-      background: var(--surface);
-      border-right: 1px solid var(--primary);
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-    }
-    
-    .nav-section {
-      padding: 0.75rem;
-    }
-    
-    .nav-section-title {
-      font-size: 0.65rem;
-      text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: var(--text-muted);
-      padding: 0.5rem 0.75rem;
-    }
-    
-    .nav-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.6rem 0.75rem;
-      border-radius: 6px;
-      color: var(--text-muted);
-      text-decoration: none;
-      font-size: 0.875rem;
-      transition: all 0.15s;
-      cursor: pointer;
-    }
-    
-    .nav-item:hover {
-      background: var(--primary);
-      color: var(--text);
-    }
-    
-    .nav-item.active {
-      background: var(--accent-dim);
-      color: white;
-    }
-    
-    .nav-item .icon {
-      width: 18px;
-      text-align: center;
-    }
-    
-    .nav-divider {
-      height: 1px;
-      background: var(--primary);
-      margin: 0.5rem 0.75rem;
-    }
-    
-    /* Controls Section in Sidebar */
-    .controls-section {
-      margin-top: auto;
-      padding: 0.75rem;
-      border-top: 1px solid var(--primary);
-    }
-    
-    .control-btn {
-      width: 100%;
-      padding: 0.5rem;
-      margin-bottom: 0.4rem;
-      border: none;
-      border-radius: 4px;
-      font-family: inherit;
-      font-size: 0.8rem;
-      font-weight: 500;
-      cursor: pointer;
-      background: var(--primary);
-      color: var(--text);
-      transition: background 0.15s;
-    }
-    
-    .control-btn:hover { background: var(--surface-2); }
-    .control-btn.primary { background: var(--success); color: #000; }
-    .control-btn.primary:hover { background: #22c55e; }
-    .control-btn.danger { background: var(--error); }
-    .control-btn.danger:hover { background: #dc2626; }
-    .control-row {
-      display: flex;
-      gap: 0.4rem;
-      margin-bottom: 0.4rem;
-    }
-    
-    .control-row .control-btn { margin-bottom: 0; }
-    
-    .control-input-group {
-      display: flex;
-      gap: 0.4rem;
-      margin-bottom: 0.4rem;
-    }
-    
-    .control-input-group input,
-    .control-input-group select {
-      flex: 1;
-      padding: 0.4rem 0.5rem;
-      border: 1px solid var(--primary);
-      border-radius: 4px;
-      background: var(--bg);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 0.8rem;
-    }
-    
-    .control-input-group button {
-      padding: 0.4rem 0.6rem;
-      flex-shrink: 0;
-      width: auto;
-      min-width: 64px;
-    }
-    
     /* Content Area */
     .content {
-      flex: 1;
+      grid-area: main;
       overflow: auto;
-      padding: 1.5rem;
+      padding: 1rem;
     }
     
     .view {
@@ -350,14 +273,6 @@
       font-size: 0.875rem;
     }
     
-    /* Dashboard View */
-    .dashboard-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-    }
-    
     .card {
       background: var(--surface);
       border-radius: 8px;
@@ -372,31 +287,6 @@
       margin-bottom: 0.75rem;
     }
     
-    .stat-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 0.75rem;
-    }
-    
-    .stat-item {
-      display: flex;
-      flex-direction: column;
-      gap: 0.2rem;
-    }
-    
-    .stat-label {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-    }
-    
-    .stat-value {
-      font-size: 1.1rem;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-    
-    .stat-value.accent { color: var(--accent); }
     
     /* Message Log */
     .log-container {
@@ -539,7 +429,7 @@
     .btn-small.danger { background: var(--error); }
 
     /* After every button colour, so that no disabled button looks usable */
-    button.control-btn:disabled, button.btn-small:disabled, button.control-btn:disabled:hover, button.btn-small:disabled:hover {
+    button.btn-small:disabled, button.btn-small:disabled:hover {
       background: #2a2a31;
       color: #8d8d96;
       opacity: 1;
@@ -554,16 +444,19 @@
       gap: 0.25rem 1rem;
       padding: 0.6rem 1rem;
       background: #451a1a;
-      border-bottom: 2px solid var(--error);
-      font-size: 0.875rem;
+      margin-bottom: 0.75rem;
+      border: 1px solid var(--error);
+      border-radius: 8px;
+      font-size: 0.95rem;
     }
+    .banner:empty { display: none; }
     .banner.info { background: #17304d; border-color: var(--info); }
     .banner[hidden], .banner-text[hidden] { display: none; }
     .banner-title { font-size: 1rem; font-weight: 700; }
     .banner-text { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 0.15rem; }
 
     /* Old readings must not look live */
-    .offline .temps, .offline .dashboard-grid { filter: grayscale(1); opacity: 0.45; }
+    .offline .temps, .offline .cards, .offline .chart-card, .offline .progress { filter: grayscale(1); opacity: 0.65; }
     
     /* Preferences View */
     .prefs-section {
@@ -786,20 +679,49 @@
     }
     
     /* Responsive */
-    @media (max-width: 768px) {
-      .status-bar .temps { display: none; }
-      .nav-sidebar { width: 60px; }
-      .nav-item span { display: none; }
-      .nav-section-title { display: none; }
-      .controls-section { padding: 0.5rem; }
-      .control-btn { font-size: 0.7rem; padding: 0.4rem; }
-    }
   </style>
 </head>
 <body>
   <!-- Status Bar -->
-  <header class="status-bar">
-    <div class="logo">🔥 Furnace</div>
+
+  <svg hidden>
+    <symbol id="icon-lid-open" viewBox="0 0 24 24"><path d="M4 12h16v8H4zM4 12 19 4"/></symbol>
+    <symbol id="icon-lid-closed" viewBox="0 0 24 24"><path d="M4 12h16v8H4zM3 8h18v4H3z"/></symbol>
+    <symbol id="icon-dashboard" viewBox="0 0 24 24"><path d="M4 19a9 9 0 1 1 16 0M12 14l4-5"/></symbol>
+    <symbol id="icon-profiles" viewBox="0 0 24 24"><path d="M3 20 9 8h6l3 6h3"/></symbol>
+    <symbol id="icon-logs" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></symbol>
+    <symbol id="icon-preferences" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
+    <symbol id="icon-debug" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 10l3 2-3 2M13 15h4"/></symbol>
+    <symbol id="icon-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></symbol>
+    <symbol id="icon-heat" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 1 2 1 3 2-2 2-5 2-8z"/></symbol>
+    <symbol id="icon-off" viewBox="0 0 24 24"><path d="M12 3v9M7 6a8 8 0 1 0 10 0"/></symbol>
+    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="icon-ok" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
+    <symbol id="icon-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.5"/></symbol>
+    <symbol id="icon-cut" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M6 13a9 9 0 0 1 12 0M12 18v.5M4 3l16 18"/></symbol>
+  </svg>
+
+  <div class="app">
+  <nav class="nav" aria-label="Pages">
+    <div class="logo">Furnace</div>
+    <a class="nav-item active" href="#/" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"/></svg><span>Dashboard</span></a>
+    <a class="nav-item" href="#/profiles" data-view="profiles"><svg class="icon" aria-hidden="true"><use href="#icon-profiles"/></svg><span>Profiles</span></a>
+    <a class="nav-item" href="#/logs" data-view="logs"><svg class="icon" aria-hidden="true"><use href="#icon-logs"/></svg><span>Logs</span></a>
+    <a class="nav-item" href="#/preferences" data-view="preferences"><svg class="icon" aria-hidden="true"><use href="#icon-preferences"/></svg><span>Preferences</span></a>
+    <a class="nav-item" href="#/debug" data-view="debug"><svg class="icon" aria-hidden="true"><use href="#icon-debug"/></svg><span>Debug</span></a>
+    <a class="nav-item" href="#/about" data-view="about"><svg class="icon" aria-hidden="true"><use href="#icon-about"/></svg><span>About</span></a>
+  </nav>
+
+  <header class="top">
+    <div class="info">
+      <div class="temps">
+        <b id="statusKiln">--</b>
+        <span id="statusTargetGroup" hidden>Target <i id="statusTarget">--</i></span>
+      </div>
+      <div class="state">
+        <span class="state-now" id="statusBadge" role="status"><span id="statusIcon"></span><span id="statusText">Connecting</span></span>
+        <span class="power-off" id="mainPowerOff" hidden><svg class="icon" aria-hidden="true"><use href="#icon-off"/></svg>MAIN POWER IS OFF</span>
+      </div>
     <details class="menu" id="connectionMenu" ontoggle="showAddress()">
       <summary class="connection" id="connection" title="Connection settings">
         <div class="dot"></div>
@@ -820,24 +742,14 @@
         </div>
       </form>
     </details>
-    <div class="temps">
-      <div class="temp-item">
-        <span class="temp-label">Kiln</span>
-        <span class="temp-value highlight" id="statusKiln">--</span>
-      </div>
-      <div class="temp-item">
-        <span class="temp-label">→</span>
-        <span class="temp-value" id="statusTarget">--</span>
-      </div>
-      <div class="temp-item">
-        <span class="temp-label">Env</span>
-        <span class="temp-value" id="statusEnv">--</span>
-      </div>
-      <div class="temp-item">
-        <span class="temp-label">Heat</span>
-        <span class="temp-value" id="statusHeat">--%</span>
-      </div>
     </div>
+    <div class="actions">
+      <button class="stop" id="stopBtn" onclick="sendCommand('stop')"><svg class="icon" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop</button>
+      <div class="lid" id="lidPanel" role="status" hidden></div>
+    </div>
+  </header>
+
+  <main class="content">
     <div id="simulatorControls" class="simulator-controls" style="display: none;">
       <span id="simulatorBadge" class="simulator-badge">SIMULATED</span>
       <input type="range" id="timeScaleSlider" min="1" max="100" step="1" value="1">
@@ -850,9 +762,6 @@
         <div id="simulatedFaults" style="position: absolute; right: 0; top: 2rem; z-index: 200; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem; white-space: nowrap; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;"></div>
       </details>
     </div>
-    <div class="profile-status" id="statusBadge">OFF</div>
-  </header>
-
   <div class="banner" id="connectionBanner" role="alert" hidden>
     <span class="banner-title">⚠️ <span id="connectionTitle"></span></span>
     <span id="connectionMessage"></span>
@@ -876,177 +785,65 @@
     </span>
     <button class="btn-small danger" id="clearFaultBtn" onclick="sendCommand('clear_fault')">Clear Fault</button>
   </div>
+  <div class="banner" id="commandError" role="alert"></div>
 
-  <div class="main-layout">
-    <!-- Navigation Sidebar -->
-    <nav class="nav-sidebar">
-      <div class="nav-section">
-        <div class="nav-section-title">Navigation</div>
-        <a class="nav-item active" href="#/" data-view="dashboard">
-          <span class="icon">📊</span>
-          <span>Dashboard</span>
-        </a>
-        <a class="nav-item" href="#/profiles" data-view="profiles">
-          <span class="icon">📄</span>
-          <span>Profiles</span>
-        </a>
-        <a class="nav-item" href="#/logs" data-view="logs">
-          <span class="icon">📋</span>
-          <span>Logs</span>
-        </a>
-        <a class="nav-item" href="#/preferences" data-view="preferences">
-          <span class="icon">⚙️</span>
-          <span>Preferences</span>
-        </a>
-        <div class="nav-divider"></div>
-        <a class="nav-item" href="#/debug" data-view="debug">
-          <span class="icon">🔧</span>
-          <span>Debug</span>
-        </a>
-        <a class="nav-item" href="#/about" data-view="about">
-          <span class="icon">ℹ️</span>
-          <span>About</span>
-        </a>
-      </div>
-      
-      <!-- Controls Section -->
-      <div class="controls-section">
-        <div class="nav-section-title">Controls</div>
-        <div id="controlHint" role="status" style="font-size: 0.8rem; color: var(--text-muted);"></div>
-        <div id="commandError" role="alert" style="font-size: 0.8rem; color: var(--error);"></div>
-        <div class="control-input-group">
-          <select id="modeSelect">
-            <option value="off">Mode: Off</option>
-            <option value="profile">Mode: Profile</option>
-            <option value="manual">Mode: Manual</option>
-          </select>
-          <button class="control-btn" id="modeSetBtn" onclick="setMode()">Set Mode</button>
-        </div>
-        <div class="control-row">
-          <button class="control-btn primary" id="startBtn" onclick="sendCommand('start')">▶ Start</button>
-        </div>
-        <div class="control-row">
-          <button class="control-btn danger" id="stopBtn" onclick="sendCommand('stop')">⛔ Stop</button>
-        </div>
-        <div class="nav-divider"></div>
-        <div class="control-input-group">
-          <select id="profileSelect">
-            <option value="">Load profile...</option>
-          </select>
-        </div>
-        <div class="control-input-group">
-          <button class="control-btn load-btn" id="sidebarLoadBtn" onclick="loadProfile()">Load</button>
-          <button class="control-btn" id="sidebarClearBtn" onclick="clearProfile()">Clear Profile</button>
-        </div>
-        <div class="control-input-group">
-          <input type="number" id="tempInput" placeholder="Temp °C" min="20" max="1200">
-          <button class="control-btn" id="tempSetBtn" onclick="setTemperature()">Set</button>
-        </div>
-      </div>
-    </nav>
-
-    <!-- Content Area -->
-    <main class="content">
       <!-- Dashboard View -->
       <div class="view active" id="view-dashboard">
-        <div class="view-header">
-          <h1>Dashboard</h1>
-          <p>Real-time kiln status</p>
-        </div>
-        
+        <h1 class="sr-only">Dashboard</h1>
         <div class="dashboard-grid">
-          <div class="card">
-            <div class="card-title">Temperatures</div>
-            <div class="stat-grid">
-              <div class="stat-item">
-                <span class="stat-label">Kiln</span>
-                <span class="stat-value accent" id="dashKiln">--°C</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Target</span>
-                <span class="stat-value" id="dashTarget">--°C</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Environment</span>
-                <span class="stat-value" id="dashEnv">--°C</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Housing</span>
-                <span class="stat-value" id="dashCase">--°C</span>
-              </div>
+          <section class="card act" aria-label="Controls">
+            <p id="controlHint" role="status"></p>
+            <div class="modes" role="group" aria-label="Mode">
+              <button id="modeOff" aria-pressed="true" onclick="setMode(0)">Off</button>
+              <button id="modeProfile" aria-pressed="false" onclick="setMode(2)">Profile</button>
+              <button id="modeManual" aria-pressed="false" onclick="setMode(3)">Manual</button>
             </div>
-          </div>
-          
-          <div class="card">
-            <div class="card-title">Profile Status</div>
-            <div class="stat-grid">
-              <div class="stat-item">
-                <span class="stat-label">Status</span>
-                <span class="stat-value" id="dashStatus">--</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Profile</span>
-                <span class="stat-value" id="dashProfile">--</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Step</span>
-                <span class="stat-value" id="dashStep">--</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Heat</span>
-                <span class="stat-value" id="dashHeat">--%</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Element Current <span id="calibrationStatus"></span></span>
-                <span class="stat-value" id="dashCurrent">-- A</span>
-                <span style="display: flex; gap: 0.25rem;" title="While heating, measure the element current with a clamp meter while the SSR is on, and enter it here">
-                  <input type="number" id="clampCurrent" placeholder="Clamp A" min="0" step="0.1" style="width: 6rem;" disabled>
-                  <button class="btn-small" id="calibrateBtn" onclick="calibrateCurrent()" disabled>Calibrate</button>
-                </span>
-              </div>
+            <div class="control" id="startControls" hidden>
+              <span class="noted"><button class="big go" id="startBtn" onclick="sendCommand('start')" aria-describedby="startNote">Start</button><span class="note" id="startNote" role="tooltip"></span></span>
+              <button class="big" id="sidebarClearBtn" onclick="clearProfile()">Clear Profile</button>
             </div>
-          </div>
-          
-          <div class="card">
-            <div class="card-title">Timing</div>
-            <div class="stat-grid">
-              <div class="stat-item">
-                <span class="stat-label">Started</span>
-                <span class="stat-value" id="dashStart">--</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">ETA</span>
-                <span class="stat-value" id="dashEnd">--</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Current Time</span>
-                <span class="stat-value" id="dashTime">--</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">Temp Change</span>
-                <span class="stat-value" id="dashChange">--°C/h</span>
-              </div>
-              <div class="stat-item" title="Estimated from the element current and the Supply_Voltage preference, for the current or last run or manual hold">
-                <span class="stat-label">Energy</span>
-                <span class="stat-value" id="dashEnergy">-- kWh</span>
-              </div>
+            <div class="control" id="loadControls">
+              <select class="big" id="profileSelect" aria-label="Profile">
+                <option value="">Choose a profile...</option>
+              </select>
+              <button class="big" id="sidebarLoadBtn" onclick="loadProfile()">Load Profile</button>
             </div>
-          </div>
-        </div>
-        
-        <div class="card" style="margin-top: 1rem;">
-          <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
-            <span>Temperature History</span>
-            <div style="display: flex; gap: 0.5rem;">
+            <div class="control" id="manualControls" hidden>
+              <label>Temperature, °C
+                <input class="big" type="number" id="tempInput" min="20" max="1200">
+              </label>
+              <span class="noted"><button class="big accent" id="tempSetBtn" onclick="setTemperature()" aria-describedby="tempSetNote">Hold Temperature</button><span class="note" id="tempSetNote" role="tooltip"></span></span>
+            </div>
+          </section>
+
+          <section class="card progress" id="progress" aria-label="Progress" hidden>
+            <h2><span id="dashProfile">--</span>, step <span id="dashStep">--</span></h2>
+            <div class="bar" id="progressBar" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+            <dl>
+              <div><dt>Now</dt><dd id="dashNow">--</dd></div>
+              <div><dt id="dashStepLeftTitle">Left in this ramp</dt><dd id="dashStepLeft">--</dd></div>
+              <div><dt id="dashEndTitle">Finishes</dt><dd id="dashEnd">--</dd><dd class="caption" id="dashEndNote"></dd></div>
+            </dl>
+          </section>
+
+          <section class="card chart-card" aria-label="Temperature history">
+            <div class="chart-head">
+              <div id="chartLegend"></div>
               <button class="btn-small" id="autoScrollBtn" onclick="toggleAutoScroll()">⏸ Auto Scroll</button>
               <button class="btn-small" onclick="resetZoom()">⟲ Reset Zoom</button>
             </div>
-          </div>
-          <div id="chartLegend" style="display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; padding: 0.5rem 0; font-size: 0.75rem;"></div>
-          <div id="chartWrapper" style="width: 100%; position: relative;">
-            <div id="chartContainer" style="width: 100%; height: 300px;"></div>
-          </div>
-          <div id="chartOverview" style="width: 100%; height: 40px; margin-top: 8px;"></div>
+            <div id="chartWrapper" style="width: 100%; position: relative;">
+              <div id="chartContainer" style="width: 100%; height: 300px;"></div>
+            </div>
+            <div id="chartOverview" style="width: 100%; height: 40px; margin-top: 8px;"></div>
+          </section>
+
+          <dl class="cards">
+            <div><dt>Power</dt><dd id="dashHeat">--</dd></div>
+            <div><dt>Case</dt><dd id="dashCase">--</dd></div>
+            <div><dt>Profile Time</dt><dd id="dashPlace">--</dd><dd class="caption" id="dashPlaceTotal"></dd></div>
+            <div><dt id="dashEnergyTitle">Energy, This Profile</dt><dd id="dashEnergy">--</dd></div>
+          </dl>
         </div>
       </div>
 
@@ -1112,6 +909,15 @@
           <p style="color: var(--text-muted)">Loading preferences...</p>
         </div>
         
+        <div class="card" style="margin-top: 1rem;">
+          <div class="card-title">Current sensor: <span id="calibrationStatus">--</span></div>
+          <p class="caption">While heating, measure the element current with a clamp meter while the SSR is on, and enter it here. The sensor now reads <strong id="dashCurrent">-- A</strong>.</p>
+          <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+            <input type="number" id="clampCurrent" aria-label="Clamp meter reading in amps" placeholder="Amps" min="0" step="0.1" style="width: 7rem;" disabled>
+            <button class="btn-small" id="calibrateBtn" onclick="calibrateCurrent()" disabled>Calibrate</button>
+          </div>
+        </div>
+
         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
           <button class="btn-small primary" onclick="savePreferences()">Save Preferences</button>
           <button class="btn-small" onclick="loadPreferences()">↻ Reload</button>
@@ -1130,6 +936,17 @@
           <button class="btn-small" onclick="loadDebugInfo()">↻ Refresh</button>
         </div>
         
+        <table class="debug-table" style="margin-bottom: 1rem;">
+          <tbody>
+            <tr><td>Main contactor (K2)</td><td id="debugK2">--</td></tr>
+            <tr><td>Heater contactor (K1)</td><td id="debugK1">--</td></tr>
+            <tr><td>Element current now</td><td id="debugCurrent">--</td></tr>
+            <tr><td>Board Temp</td><td id="debugEnv">--</td></tr>
+            <tr><td>Temperature change</td><td id="debugChange">--</td></tr>
+            <tr><td>Furnace time</td><td id="debugTime">--</td></tr>
+          </tbody>
+        </table>
+
         <table class="debug-table" id="debugTable">
           <tbody>
             <tr><td colspan="2" style="color: var(--text-muted)">Loading...</td></tr>
@@ -1209,7 +1026,7 @@
           </div>
         </div>
       </div>
-    </main>
+  </main>
   </div>
 
   <script src="/uPlot.iife.min.js"></script>

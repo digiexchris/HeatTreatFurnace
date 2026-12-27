@@ -20,8 +20,8 @@ Feature: WebSocket Connection Management
     Given the WebSocket is connected
     When I click the Disconnect button
     Then the connection indicator should show "Disconnected"
-    And the status bar should show "N/A" for all temperatures
-    And the status badge should show "OFFLINE"
+    And the last temperatures should be greyed out
+    And the state should be "Last reading", with its time
     And the Connect button should be enabled
     And the Disconnect button should be disabled
     And a banner on every page should say so, with the time of the last reading
@@ -40,7 +40,7 @@ Feature: WebSocket Connection Management
     Given the WebSocket is connected
     When the server closes the connection unexpectedly
     Then the connection indicator should show "Reconnecting..."
-    And the status bar should show "N/A" for all temperatures
+    And the last temperatures should be greyed out
     And a banner on every page should say so, with the time of the last reading
     And the Disconnect button should be enabled
     And the Connect button should be disabled
@@ -57,7 +57,7 @@ Feature: WebSocket Connection Management
     Given the WebSocket is connected
     When nothing arrives from the server for 10 seconds
     Then the connection indicator should show "Reconnecting..."
-    And the status bar should show "N/A" for all temperatures
+    And the last temperatures should be greyed out
 
   @connection @safety
   Scenario: Old readings never look live

@@ -22,7 +22,7 @@ export async function loadProfileSelect() {
     const resp = await sendRequest(ws, encodeListProfilesRequest()) as DecodedProfileListResponse;
     const select = document.getElementById('profileSelect') as HTMLSelectElement | null;
     if (!select) return;
-    select.innerHTML = '<option value="">Load profile...</option>';
+    select.innerHTML = '<option value="">Choose a profile...</option>';
     resp.profiles.forEach((f) => {
       const opt = document.createElement('option');
       opt.value = f.name;
