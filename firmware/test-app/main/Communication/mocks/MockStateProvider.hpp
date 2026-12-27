@@ -42,7 +42,7 @@ namespace HeatTreatFurnace::Test
             myState.manualState = ::Furnace::ManualSubState::Off;
             myState.kilnTemp = 25.0f;
             myState.setTemp = 0.0f;
-            myState.envTemp = 22.0f;
+            myState.boardTemp = 22.0f;
             myState.caseTemp = 24.0f;
             myState.heatPercent = 0;
             myState.tempChange = 0.0f;

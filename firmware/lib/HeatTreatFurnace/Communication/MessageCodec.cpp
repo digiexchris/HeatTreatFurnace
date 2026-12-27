@@ -137,7 +137,7 @@ namespace HeatTreatFurnace::Communication
         }
         stateBuilder.add_kiln_temp(aState.kilnTemp);
         stateBuilder.add_set_temp(aState.setTemp);
-        stateBuilder.add_env_temp(aState.envTemp);
+        stateBuilder.add_board_temp(aState.boardTemp);
         stateBuilder.add_case_temp(aState.caseTemp);
         stateBuilder.add_heat_percent(aState.heatPercent);
         stateBuilder.add_temp_change(aState.tempChange);
@@ -182,6 +182,7 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_run_ended(aState.isRunEnded);
         stateBuilder.add_voltage_known(aState.isVoltageKnown);
         stateBuilder.add_power_kw(aState.powerKw);
+        stateBuilder.add_last_fault_code(aState.lastFaultCode);
         stateBuilder.add_ssr_report_number(aState.ssrReportNumber);
         stateBuilder.add_ssr_report_ms(aState.ssrReportMs);
         stateBuilder.add_ssr_on_ms(aState.ssrOnMs);

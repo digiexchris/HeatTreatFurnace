@@ -18,6 +18,9 @@ namespace HeatTreatFurnace::Communication
         /// Write a JSON object. API.md lists the names that the page shows
         virtual void WriteJson(etl::istring& aJson) = 0;
 
+        /// The running firmware's. Must stay valid
+        [[nodiscard]] virtual const char* GetVersion() const = 0;
+
     protected:
         ISystemInfo() = default;
     };

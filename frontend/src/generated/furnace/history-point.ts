@@ -44,55 +44,50 @@ heatPercent():number {
   return offset ? this.bb!.readUint8(this.bb_pos + offset) : 0;
 }
 
-envTemp():number {
+caseTemp():number {
   const offset = this.bb!.__offset(this.bb_pos, 12);
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
 
-caseTemp():number {
-  const offset = this.bb!.__offset(this.bb_pos, 14);
-  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
-}
-
 markerType():MarkerType|null {
-  const offset = this.bb!.__offset(this.bb_pos, 16);
+  const offset = this.bb!.__offset(this.bb_pos, 14);
   return offset ? this.bb!.readInt8(this.bb_pos + offset) : null;
 }
 
 markerValue():string|null
 markerValue(optionalEncoding:flatbuffers.Encoding):string|Uint8Array|null
 markerValue(optionalEncoding?:any):string|Uint8Array|null {
-  const offset = this.bb!.__offset(this.bb_pos, 18);
+  const offset = this.bb!.__offset(this.bb_pos, 16);
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
 elementCurrent():number {
-  const offset = this.bb!.__offset(this.bb_pos, 20);
+  const offset = this.bb!.__offset(this.bb_pos, 18);
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
 
 placeS():number {
-  const offset = this.bb!.__offset(this.bb_pos, 22);
+  const offset = this.bb!.__offset(this.bb_pos, 20);
   return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
 }
 
 hasPlace():boolean {
-  const offset = this.bb!.__offset(this.bb_pos, 24);
+  const offset = this.bb!.__offset(this.bb_pos, 22);
   return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
 }
 
 waiting():boolean {
-  const offset = this.bb!.__offset(this.bb_pos, 26);
+  const offset = this.bb!.__offset(this.bb_pos, 24);
   return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
 }
 
 lidOpen():boolean {
-  const offset = this.bb!.__offset(this.bb_pos, 28);
+  const offset = this.bb!.__offset(this.bb_pos, 26);
   return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
 }
 
 static startHistoryPoint(builder:flatbuffers.Builder) {
-  builder.startObject(13);
+  builder.startObject(12);
 }
 
 static addTimestampMs(builder:flatbuffers.Builder, timestampMs:bigint) {
@@ -111,40 +106,36 @@ static addHeatPercent(builder:flatbuffers.Builder, heatPercent:number) {
   builder.addFieldInt8(3, heatPercent, 0);
 }
 
-static addEnvTemp(builder:flatbuffers.Builder, envTemp:number) {
-  builder.addFieldFloat32(4, envTemp, 0.0);
-}
-
 static addCaseTemp(builder:flatbuffers.Builder, caseTemp:number) {
-  builder.addFieldFloat32(5, caseTemp, 0.0);
+  builder.addFieldFloat32(4, caseTemp, 0.0);
 }
 
 static addMarkerType(builder:flatbuffers.Builder, markerType:MarkerType) {
-  builder.addFieldInt8(6, markerType, 0);
+  builder.addFieldInt8(5, markerType, 0);
 }
 
 static addMarkerValue(builder:flatbuffers.Builder, markerValueOffset:flatbuffers.Offset) {
-  builder.addFieldOffset(7, markerValueOffset, 0);
+  builder.addFieldOffset(6, markerValueOffset, 0);
 }
 
 static addElementCurrent(builder:flatbuffers.Builder, elementCurrent:number) {
-  builder.addFieldFloat32(8, elementCurrent, 0.0);
+  builder.addFieldFloat32(7, elementCurrent, 0.0);
 }
 
 static addPlaceS(builder:flatbuffers.Builder, placeS:number) {
-  builder.addFieldInt32(9, placeS, 0);
+  builder.addFieldInt32(8, placeS, 0);
 }
 
 static addHasPlace(builder:flatbuffers.Builder, hasPlace:boolean) {
-  builder.addFieldInt8(10, +hasPlace, +false);
+  builder.addFieldInt8(9, +hasPlace, +false);
 }
 
 static addWaiting(builder:flatbuffers.Builder, waiting:boolean) {
-  builder.addFieldInt8(11, +waiting, +false);
+  builder.addFieldInt8(10, +waiting, +false);
 }
 
 static addLidOpen(builder:flatbuffers.Builder, lidOpen:boolean) {
-  builder.addFieldInt8(12, +lidOpen, +false);
+  builder.addFieldInt8(11, +lidOpen, +false);
 }
 
 static endHistoryPoint(builder:flatbuffers.Builder):flatbuffers.Offset {
@@ -152,13 +143,12 @@ static endHistoryPoint(builder:flatbuffers.Builder):flatbuffers.Offset {
   return offset;
 }
 
-static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnTemp:number, setTemp:number, heatPercent:number, envTemp:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset, elementCurrent:number, placeS:number, hasPlace:boolean, waiting:boolean, lidOpen:boolean):flatbuffers.Offset {
+static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnTemp:number, setTemp:number, heatPercent:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset, elementCurrent:number, placeS:number, hasPlace:boolean, waiting:boolean, lidOpen:boolean):flatbuffers.Offset {
   HistoryPoint.startHistoryPoint(builder);
   HistoryPoint.addTimestampMs(builder, timestampMs);
   HistoryPoint.addKilnTemp(builder, kilnTemp);
   HistoryPoint.addSetTemp(builder, setTemp);
   HistoryPoint.addHeatPercent(builder, heatPercent);
-  HistoryPoint.addEnvTemp(builder, envTemp);
   HistoryPoint.addCaseTemp(builder, caseTemp);
   if (markerType !== null)
     HistoryPoint.addMarkerType(builder, markerType);
@@ -177,7 +167,6 @@ unpack(): HistoryPointT {
     this.kilnTemp(),
     this.setTemp(),
     this.heatPercent(),
-    this.envTemp(),
     this.caseTemp(),
     this.markerType(),
     this.markerValue(),
@@ -195,7 +184,6 @@ unpackTo(_o: HistoryPointT): void {
   _o.kilnTemp = this.kilnTemp();
   _o.setTemp = this.setTemp();
   _o.heatPercent = this.heatPercent();
-  _o.envTemp = this.envTemp();
   _o.caseTemp = this.caseTemp();
   _o.markerType = this.markerType();
   _o.markerValue = this.markerValue();
@@ -213,7 +201,6 @@ constructor(
   public kilnTemp: number = 0.0,
   public setTemp: number = 0.0,
   public heatPercent: number = 0,
-  public envTemp: number = 0.0,
   public caseTemp: number = 0.0,
   public markerType: MarkerType|null = null,
   public markerValue: string|Uint8Array|null = null,
@@ -233,7 +220,6 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.kilnTemp,
     this.setTemp,
     this.heatPercent,
-    this.envTemp,
     this.caseTemp,
     this.markerType,
     markerValue,

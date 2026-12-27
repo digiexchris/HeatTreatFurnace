@@ -10,6 +10,7 @@ namespace HeatTreatFurnace::App
         : Communication::IStateProvider(),
           mySimulator(aPlatform.simulator),
           myLogger(aPlatform.logger),
+          mySystemInfo(aPlatform.systemInfo),
           myLastRuns(aPlatform.files, aPlatform.logger),
           myProfiles(aPlatform.files, myLastRuns),
           myPreferences(aPlatform.files, aPlatform.logger),
@@ -140,6 +141,7 @@ namespace HeatTreatFurnace::App
         options.saveInterval = std::chrono::seconds(std::lround(preferences.GetNumber("Run_Save_Interval")));
         options.rowInterval = std::chrono::seconds(std::lround(preferences.GetNumber("LOG_Window")));
         options.voltage = preferences.GetNumber("Supply_Voltage");
+        options.version = mySystemInfo.GetVersion();
         myRunRecorder.SetOptions(options);
         myLogs.SetLimit(static_cast<std::uint32_t>(std::lround(preferences.GetNumber("LOG_Files_Limit"))));
     }

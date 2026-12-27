@@ -169,7 +169,7 @@ namespace HeatTreatFurnace::Test
             state.profileName = "TestProfile";
             state.kilnTemp = 750.5f;
             state.setTemp = 800.0f;
-            state.envTemp = 25.0f;
+            state.boardTemp = 25.0f;
             state.caseTemp = 35.0f;
             state.heatPercent = 75;
             state.tempChange = 2.5f;

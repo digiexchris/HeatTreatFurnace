@@ -141,6 +141,7 @@ namespace HeatTreatFurnace::Control
         Millis caseAge{0};
         float kilnTemp = 0.0F; ///< The last good reading. Drivers must not replace it with a bad one
         float caseTemp = 0.0F;
+        float boardTemp = 0.0F; ///< The circuit board's, from the kiln thermocouple chip's own sensor. Only shown
         float current = 0.0F; ///< Amps over the last 2 mains cycles. Drivers give it uncalibrated; ControlLoop calibrates it
         float peakCurrent = 0.0F; ///< The same, but the highest since the last Read
         Micros mainsCycle{0}; ///< Measured from the current, or 0 if none has flowed yet

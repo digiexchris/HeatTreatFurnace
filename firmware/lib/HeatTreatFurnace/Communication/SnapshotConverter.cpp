@@ -120,6 +120,8 @@ namespace HeatTreatFurnace::Communication
 
         aState.kilnTemp = aSnapshot.readings.kilnTemp;
         aState.caseTemp = aSnapshot.readings.caseTemp;
+        aState.boardTemp = aSnapshot.readings.boardTemp;
+        aState.lastFaultCode = static_cast<uint16_t>(aSnapshot.faultRecord.code);
         aState.elementCurrent = aSnapshot.elementCurrent;
         aState.ssrReportNumber = aSnapshot.ssrReport.number;
         aState.ssrReportMs = static_cast<uint32_t>(std::chrono::duration_cast<Control::Millis>(aSnapshot.ssrReport.time).count());

@@ -1,7 +1,7 @@
 // Command sending functions
 
 import { ws } from './state.js';
-import { log } from './views/debug.js';
+import { log } from './views/system.js';
 import { showCommandError } from './ui/statusbar.js';
 import { sendStop } from './websocket.js';
 import { SIMULATED_FAULTS } from './types/state.js';

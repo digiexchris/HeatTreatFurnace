@@ -313,7 +313,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - **DECIDED:** a "Lid switch fitted" preference, on by default, for equipment without one. Like every preference that affects control, it can't be changed while heating, testing, or paused. *Built* (`Lid_Switch_Fitted`); its plain name comes with section C
   - **DECIDED: after 15 minutes open, the run ends as if Stop had been pressed:** Stopped for a profile, Ready for a manual hold. K1 and the SSR are already off from the moment the lid opened; this only cancels the automatic restart. "Minutes the lid can stay open during a run" in Preferences, from 1 to 120 (`Lid_Open_Limit`). It can't be disabled, or closing the lid days later could start heating. The hint then says why it stopped and how to carry on
 - [ ] **DECIDED: change the dashboard chart and cards**
-  - *Built:* all the cards. Until the System page exists, element current, Board Temp, K1, and K2 are on the Debug page
+  - *Built:* all the cards
   - Case temperature gets its own scale on the right, up to double its highest reading, rounded up to an even number. It has a dotted line, so it doesn't rely on colour
   - **DECIDED:** no names beside the lines. A legend under the chart shows each line's colour and style, and each scale has a title: "Furnace °C" on the left, "Case °C" on the right. The run log chart does the same. The case entry just says "Case"; the title on the right shows which scale it uses
   - *Chart, built:* everything below for the dashboard. The run log chart is in section E
@@ -342,13 +342,13 @@ Recommendations from looking at every page and state in a browser, at desktop an
     - Save the figures separately from the profile and its logs, so they aren't in downloads and survive deleting a log. Saving changes to a profile keeps them, marked "before the last edit". Deleting the profile deletes them
     - Without a line voltage or a calibrated current sensor, show the time alone
   - **DECIDED:** moving around the profile keeps the same run, its log, and its totals, both while running and after Stop
-- [ ] **DECIDED: a System page, replacing Debug**
+- [x] **DECIDED: a System page, replacing Debug.** Wi-Fi, IP address, clock source, watchdog, and memory appear once the ESP32 reports them, in Phase 5
   - Status, each with an icon and words: K1, K2, SSR, lid, both thermocouples, current sensor, watchdog, last fault, Wi-Fi, IP address, clock source, firmware version, time since startup, and free storage and memory
   - Graphs: element current as on and off pulses over the last minute, temperature over the last hour, energy used per minute, and Board Temp
   - Firmware update and the message log stay here, as tools
-  - **Firmware version: not implemented yet.** The page can show one, but the simulator just reports "Simulator" and the ESP32 app has none. Set it once, at build time, from the git tag and commit, and use it in the library, simulator, and ESP32 app. Show it here and on the About page, write it in each run log, and show the old and new versions after an update
+  - **Firmware version:** built, except in the ESP32 app. Set once, at build time, from the git tag and commit, and use it in the library, simulator, and ESP32 app. Show it here and on the About page, write it in each run log, and show the old and new versions after an update
   - *Firmware:* the page gets a status message every 0.5 s, too slow to draw short pulses. Report the SSR's on time and its current while on for each `PID_Window` instead, or each second if that's longer
-- [ ] **DECIDED: "Element Current", on the System page, shows the last reading taken while the SSR was on,** for as long as a profile or manual hold is running, even while the power is at 0%. The page shows the instant reading now, so it would flicker between about 30 A and 0 as the SSR switches
+- [x] **DECIDED: "Element Current", on the System page, shows the last reading taken while the SSR was on,** for as long as a profile or manual hold is running, even while the power is at 0%. The page shows the instant reading now, so it would flicker between about 30 A and 0 as the SSR switches
   - When nothing is running, show the sensor's own reading. That's 0 A, unless current is flowing when it shouldn't, such as fault 301. Don't hide that behind a fixed zero
   - **DECIDED:** show ageing beside the calibration in Preferences, for example "3% lower than when calibrated"
 - [x] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
@@ -497,7 +497,7 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
   - It can be dismissed, and comes back only at the next 10% step: 20%, then 30%. It never stops a run. A preference turns it off for good
   - The 30% current limits, which are safety checks, stay on whatever that preference says. They compare against the reference
 - [ ] Mark changed preferences, and keep Save visible without scrolling through all 50
-- [ ] Hide empty sections on the System page
+- [x] Hide empty sections on the System page
 - [ ] Put the kiln temperature and state in the browser tab's title, for example "512°C RUNNING"
 
 **F. Keep history and logs in order without a clock or the internet**
@@ -528,7 +528,7 @@ Each item needs a control in the simulator's strip on the page, a unit test, and
 - [ ] **SSR pulses** reported for each PID window, at window lengths of 0.05, 0.1, 2, 60, and 600 seconds, with a stuck SSR and a failed element at each. Include the delay to the next zero crossing, the current sensor's settling time, and pulses too short to check
 - [ ] **Switching times:** the simulated SSR, K1, and K2 take a set time to switch, separate from the preferences. Test just inside and just outside the limit for each
 - [ ] **Falling behind:** a furnace too weak for its ramp, so the profile waits. Check the solid purple line, Run Time, the log, and the last run, including a run started part way and stopped early
-- [ ] **Firmware version:** report a real one, and a different one after a simulated update
+- [x] **Firmware version:** report a real one, and a different one after a simulated update
 - [ ] **Lighter and heavier furnaces,** so the PID window, the PID gains, and later the auto-tuner can be tried on both
 - [ ] Update `bdd/simulator.feature`, the simulator README, and the hardware simulator in Phase 4.6 to match
 

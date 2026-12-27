@@ -6,7 +6,7 @@ const PROFILE = 'test-profile.json';
 test(scenario('navigation', 'Navigate via hash routes'), async ({ operator }) => {
   await operator.open('');
   await expect(operator.page).toHaveURL(/#\/$/);
-  for (const view of ['profiles', 'logs', 'preferences', 'debug', 'about', 'editor', 'dashboard']) {
+  for (const view of ['profiles', 'logs', 'preferences', 'system', 'about', 'editor', 'dashboard']) {
     await operator.go(view === 'dashboard' ? '#/' : `#/${view}`);
     await expect(operator.text(`view-${view}`)).toBeVisible();
     await expect(operator.page.locator('.view.active')).toHaveCount(1);

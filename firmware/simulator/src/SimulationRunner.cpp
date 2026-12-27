@@ -68,7 +68,6 @@ namespace Simulator
 
     void SimulationRunner::AddState(HeatTreatFurnace::Communication::FurnaceStateData& aState) const
     {
-        aState.envTemp = Config::AMBIENT_TEMP;
         aState.isSimulator = true;
         aState.simulatedFaults = myFurnace.GetFaults();
         aState.timeScale = myTimeScale;

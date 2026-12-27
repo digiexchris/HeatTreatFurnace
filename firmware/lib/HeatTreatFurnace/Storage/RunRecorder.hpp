@@ -25,6 +25,7 @@ namespace HeatTreatFurnace::Storage
         {
             Control::Millis saveInterval{std::chrono::minutes(1)};
             Control::Millis rowInterval{std::chrono::seconds(10)}; ///< 0 turns the logs off
+            etl::string<48> version; ///< The firmware's, written when a run starts or resumes
             float voltage = 0.0F; ///< 0 if it isn't known, which leaves out the energy
         };
 

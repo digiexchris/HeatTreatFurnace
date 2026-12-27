@@ -17,6 +17,8 @@ namespace Simulator::Config
     constexpr float AMBIENT_TEMP = 20.0f; // degC
     constexpr float CASE_TEMP_FACTOR = 0.03f; // Case temp is this fraction of kiln temp above ambient
     constexpr float ELEMENT_CURRENT = 30.0f; // Amps
+    constexpr float BOARD_WARMTH = 5.0f; // degC above ambient, from its own electronics
+    constexpr float BOARD_TEMP_FACTOR = 0.6f; // The board is near the case, and gets this share of its temperature above ambient
     constexpr std::chrono::nanoseconds HALF_MAINS_CYCLE{8333333}; // 60 Hz
     constexpr float OVERHEATED_CASE_TEMP = 90.0f; // degC, for the simulated fault
     constexpr float THERMOCOUPLE_TIME = 10.0f; // Seconds to settle after being moved

@@ -290,7 +290,7 @@ test(scenario('dashboard', 'Fault banner persists on page reload'), async ({ ope
 test(scenario('dashboard', 'A fault is explained on every page'), async ({ operator }) => {
   await operator.open();
   await operator.setFault(SENSOR, true);
-  for (const page of ['profiles', 'logs', 'preferences', 'debug', 'about']) {
+  for (const page of ['profiles', 'logs', 'preferences', 'system', 'about']) {
     await operator.go(`#/${page}`);
     await expect(operator.text('errorMessage')).toHaveText(/\d{3}/);
     await expect(operator.text('clearFaultBtn')).toBeVisible();
@@ -432,7 +432,7 @@ test(scenario('dashboard', 'Only the controls for the current mode are shown'), 
 test(scenario('dashboard', 'Stop, the lid, and main power are shown on every page'), async ({ operator }) => {
   await operator.open();
   await operator.load();
-  for (const page of ['profiles', 'logs', 'preferences', 'debug', 'about', '']) {
+  for (const page of ['profiles', 'logs', 'preferences', 'system', 'about', '']) {
     await operator.go(`#/${page}`);
     await expect(operator.text('stopBtn')).toBeEnabled();
     await expect(operator.text('mainPowerOff')).toBeVisible();
@@ -481,7 +481,7 @@ for (const [name, width, height] of [['phone', 360, 640], ['phone sideways', 844
     await operator.run();
     await operator.setLid(true);
     await expect(operator.badge).toHaveText('Paused');
-    for (const page of ['', 'profiles', 'logs', 'preferences', 'debug', 'about', 'editor']) {
+    for (const page of ['', 'profiles', 'logs', 'preferences', 'system', 'about', 'editor']) {
       await operator.go(`#/${page}`);
       await expect(operator.text(`view-${page || 'dashboard'}`)).toBeVisible();
       for (const id of ['stopBtn', 'statusKiln', 'statusBadge', 'lidPanel']) await expect(operator.text(id)).toBeInViewport({ ratio: 1 });

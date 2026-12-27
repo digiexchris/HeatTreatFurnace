@@ -27,7 +27,7 @@ const curve = {
   segments: TWO_PEAKS.map(([target, ramp, dwell]) => step(target, ramp, dwell)),
 };
 const point = (time: number, place: number | null, more: Partial<ChartPoint> = {}): ChartPoint =>
-  ({ time, kiln: 100, target: 100, case: 25, power: 50, place, isWaiting: false, isLidOpen: false, ...more });
+  ({ time, kiln: 100, target: 100, case: 25, power: 50, current: 15, place, isWaiting: false, isLidOpen: false, ...more });
 /** Points every 30 s, from places */
 const record = (start: number, places: (number | null)[]) => {
   const data = createChartData();

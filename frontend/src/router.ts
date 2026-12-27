@@ -6,7 +6,7 @@ import { loadProfileList } from './views/profiles.js';
 import { openEditor } from './views/editor.js';
 import { loadLogsList } from './views/logs.js';
 import { arePreferencesChanged, loadPreferences } from './views/preferences.js';
-import { loadDebugInfo } from './views/debug.js';
+import { loadSystem } from './views/system.js';
 import { loadAboutInfo } from './views/about.js';
 
 export function navigate() {
@@ -46,7 +46,7 @@ function loadView(viewId: string) {
   if (viewId === 'editor') openEditor();
   if (viewId === 'logs') loadLogsList();
   if (viewId === 'preferences') loadPreferences();
-  if (viewId === 'debug') loadDebugInfo();
+  if (viewId === 'system') loadSystem();
   if (viewId === 'about') loadAboutInfo();
   if (viewId === 'dashboard' || viewId === '') {
     if (!chart) {

@@ -38,6 +38,7 @@ namespace HeatTreatFurnace::Test
     struct FakeDebugInfo : ISystemInfo
     {
         void WriteJson(etl::istring& aJson) override { aJson = "{}"; }
+        [[nodiscard]] const char* GetVersion() const override { return "test"; }
     };
 
     /// The handler connected to a real control loop and a fake furnace

@@ -13,13 +13,14 @@ export interface ChartPoint {
   target: number | null;
   case: number;
   power: number;
+  current: number;
   place: number | null;
   isWaiting: boolean;
   isLidOpen: boolean;
 }
 
 export function createChartData(): ChartData {
-  return { timestamps: [], kilnTemps: [], targets: [], caseTemps: [], powers: [], places: [], waiting: [], lidOpen: [] };
+  return { timestamps: [], kilnTemps: [], targets: [], caseTemps: [], powers: [], currents: [], places: [], waiting: [], lidOpen: [] };
 }
 
 function write(data: ChartData, i: number, point: ChartPoint) {
@@ -28,6 +29,7 @@ function write(data: ChartData, i: number, point: ChartPoint) {
   data.targets[i] = point.target;
   data.caseTemps[i] = point.case;
   data.powers[i] = point.power;
+  data.currents[i] = point.current;
   data.places[i] = point.place;
   data.waiting[i] = point.isWaiting;
   data.lidOpen[i] = point.isLidOpen;
@@ -51,7 +53,7 @@ export function addPoint(data: ChartData, point: ChartPoint) {
 
 export function fromHistory(point: DecodedHistoryPoint): ChartPoint {
   return {
-    time: point.t / 1000, kiln: point.k, target: point.s > 0 ? point.s : null, case: point.c, power: point.p,
+    time: point.t / 1000, kiln: point.k, target: point.s > 0 ? point.s : null, case: point.c, power: point.p, current: point.amps,
     place: point.place, isWaiting: point.isWaiting, isLidOpen: point.isLidOpen,
   };
 }
@@ -64,6 +66,7 @@ export function hasRun(state: FurnaceState): boolean {
 export function fromState(state: FurnaceState, time: number): ChartPoint {
   return {
     time, kiln: state.kiln_temp, target: state.set_temp > 0 ? state.set_temp : null, case: state.case_temp, power: state.heat_percent || 0,
+    current: (state.element_current || 0) * (state.heat_percent || 0) / 100,
     place: hasRun(state) ? state.place_s : null, isWaiting: state.waiting_for_temperature, isLidOpen: state.lid_open,
   };
 }

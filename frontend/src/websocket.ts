@@ -12,7 +12,8 @@ import type { FurnaceState, FurnaceModeCode, ProfileSubStateCode, ManualSubState
 import { encodeSetTimeScaleCommand, encodeStopCommand, sendRequest, RequestTimeout } from './flatbuffers.js';
 import { getAddress, getSavedAddress, parseAddress, saveAddress } from './address.js';
 import { getErrorMessage } from './utils.js';
-import { log } from './views/debug.js';
+import { log, refreshSystem } from './views/system.js';
+import { recordRecent } from './chart/recent.js';
 import { updateUI, showOffline, showCommandError, showStopSent } from './ui/statusbar.js';
 import { addChartPoint, loadChartHistory, updateChartData } from './chart/dashboard.js';
 import { reloadView } from './router.js';
@@ -278,7 +279,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         profile_name: s.profileName,
         kiln_temp: s.kilnTemp,
         set_temp: s.setTemp,
-        env_temp: s.envTemp,
+        board_temp: s.boardTemp,
         case_temp: s.caseTemp,
         heat_percent: s.heatPercent,
         temp_change: s.tempChange,
@@ -315,6 +316,11 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         lid_timed_out: s.lidTimedOut,
         lid_switch_fitted: s.lidSwitchFitted,
         fault_code: s.faultCode,
+        last_fault_code: s.lastFaultCode,
+        ssr_report_number: s.ssrReportNumber,
+        ssr_report_ms: s.ssrReportMs,
+        ssr_on_ms: s.ssrOnMs,
+        ssr_on_current: s.ssrOnCurrent,
       };
       // Before the rest of the page, which uses the furnace's time
       setIsSimulator(s.isSimulator);
@@ -324,6 +330,8 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
       updateSimulatorUI();
       handleProfileCurveUpdate();
       addChartPoint(newState);
+      recordRecent(newState);
+      refreshSystem();
       break;
     }
     case 'ack':

@@ -32,12 +32,13 @@ namespace HeatTreatFurnace::Communication
         etl::string<256> errorMessage;
         float kilnTemp = 0.0f;
         float setTemp = 0.0f;
-        float envTemp = 0.0f;
+        float boardTemp = 0.0f;
         float caseTemp = 0.0f;
         float tempChange = 0.0f;
         float timeScale = 1.0f;
         uint32_t allowedCommands = 0U;
         float elementCurrent = 0.0f;
+        uint16_t lastFaultCode = 0;
         uint32_t ssrReportNumber = 0;
         uint32_t ssrReportMs = 0;
         uint32_t ssrOnMs = 0;

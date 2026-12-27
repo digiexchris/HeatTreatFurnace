@@ -8,7 +8,7 @@ import { getSavedAddress } from '../address.js';
 import { findStep } from '../chart/plan.js';
 import { updateJump } from '../chart/jump.js';
 
-function icon(name: string): string {
+export function icon(name: string): string {
   return `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
 }
 
@@ -23,14 +23,7 @@ export function updateUI() {
 
   updateCards(s);
   updateProgress(s);
-
   setText('dashCurrent', `${(s.element_current || 0).toFixed(1)} A`);
-  setText('debugCurrent', `${(s.element_current || 0).toFixed(1)} A`);
-  setText('debugEnv', formatTemp(s.env_temp));
-  setText('debugChange', `${(s.temp_change || 0).toFixed(1)}°C/h`);
-  setText('debugK1', s.heater_contactor_closed ? 'Closed' : 'Open');
-  setText('debugK2', s.main_contactor_closed ? 'Closed' : 'Open');
-  setText('debugTime', formatTime(s.curr_time));
 
   document.body.classList.remove('offline');
   setHidden('connectionBanner', true);

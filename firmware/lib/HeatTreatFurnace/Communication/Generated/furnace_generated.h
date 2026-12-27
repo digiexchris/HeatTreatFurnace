@@ -755,7 +755,7 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_PROFILE_NAME = 10,
     VT_KILN_TEMP = 12,
     VT_SET_TEMP = 14,
-    VT_ENV_TEMP = 16,
+    VT_BOARD_TEMP = 16,
     VT_CASE_TEMP = 18,
     VT_HEAT_PERCENT = 20,
     VT_TEMP_CHANGE = 22,
@@ -798,7 +798,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_SSR_REPORT_NUMBER = 96,
     VT_SSR_REPORT_MS = 98,
     VT_SSR_ON_MS = 100,
-    VT_SSR_ON_CURRENT = 102
+    VT_SSR_ON_CURRENT = 102,
+    VT_LAST_FAULT_CODE = 104
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -818,8 +819,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   float set_temp() const {
     return GetField<float>(VT_SET_TEMP, 0.0f);
   }
-  float env_temp() const {
-    return GetField<float>(VT_ENV_TEMP, 0.0f);
+  float board_temp() const {
+    return GetField<float>(VT_BOARD_TEMP, 0.0f);
   }
   float case_temp() const {
     return GetField<float>(VT_CASE_TEMP, 0.0f);
@@ -950,6 +951,9 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   float ssr_on_current() const {
     return GetField<float>(VT_SSR_ON_CURRENT, 0.0f);
   }
+  uint16_t last_fault_code() const {
+    return GetField<uint16_t>(VT_LAST_FAULT_CODE, 0);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -959,7 +963,7 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            verifier.VerifyString(profile_name()) &&
            VerifyField<float>(verifier, VT_KILN_TEMP, 4) &&
            VerifyField<float>(verifier, VT_SET_TEMP, 4) &&
-           VerifyField<float>(verifier, VT_ENV_TEMP, 4) &&
+           VerifyField<float>(verifier, VT_BOARD_TEMP, 4) &&
            VerifyField<float>(verifier, VT_CASE_TEMP, 4) &&
            VerifyField<uint8_t>(verifier, VT_HEAT_PERCENT, 1) &&
            VerifyField<float>(verifier, VT_TEMP_CHANGE, 4) &&
@@ -1006,6 +1010,7 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<uint32_t>(verifier, VT_SSR_REPORT_MS, 4) &&
            VerifyField<uint32_t>(verifier, VT_SSR_ON_MS, 4) &&
            VerifyField<float>(verifier, VT_SSR_ON_CURRENT, 4) &&
+           VerifyField<uint16_t>(verifier, VT_LAST_FAULT_CODE, 2) &&
            verifier.EndTable();
   }
 };
@@ -1032,8 +1037,8 @@ struct StateBuilder {
   void add_set_temp(float set_temp) {
     fbb_.AddElement<float>(State::VT_SET_TEMP, set_temp, 0.0f);
   }
-  void add_env_temp(float env_temp) {
-    fbb_.AddElement<float>(State::VT_ENV_TEMP, env_temp, 0.0f);
+  void add_board_temp(float board_temp) {
+    fbb_.AddElement<float>(State::VT_BOARD_TEMP, board_temp, 0.0f);
   }
   void add_case_temp(float case_temp) {
     fbb_.AddElement<float>(State::VT_CASE_TEMP, case_temp, 0.0f);
@@ -1164,6 +1169,9 @@ struct StateBuilder {
   void add_ssr_on_current(float ssr_on_current) {
     fbb_.AddElement<float>(State::VT_SSR_ON_CURRENT, ssr_on_current, 0.0f);
   }
+  void add_last_fault_code(uint16_t last_fault_code) {
+    fbb_.AddElement<uint16_t>(State::VT_LAST_FAULT_CODE, last_fault_code, 0);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1183,7 +1191,7 @@ inline ::flatbuffers::Offset<State> CreateState(
     ::flatbuffers::Offset<::flatbuffers::String> profile_name = 0,
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
-    float env_temp = 0.0f,
+    float board_temp = 0.0f,
     float case_temp = 0.0f,
     uint8_t heat_percent = 0,
     float temp_change = 0.0f,
@@ -1226,7 +1234,8 @@ inline ::flatbuffers::Offset<State> CreateState(
     uint32_t ssr_report_number = 0,
     uint32_t ssr_report_ms = 0,
     uint32_t ssr_on_ms = 0,
-    float ssr_on_current = 0.0f) {
+    float ssr_on_current = 0.0f,
+    uint16_t last_fault_code = 0) {
   StateBuilder builder_(_fbb);
   builder_.add_start_ms(start_ms);
   builder_.add_curr_time_ms(curr_time_ms);
@@ -1255,10 +1264,11 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_step(step);
   builder_.add_temp_change(temp_change);
   builder_.add_case_temp(case_temp);
-  builder_.add_env_temp(env_temp);
+  builder_.add_board_temp(board_temp);
   builder_.add_set_temp(set_temp);
   builder_.add_kiln_temp(kiln_temp);
   builder_.add_profile_name(profile_name);
+  builder_.add_last_fault_code(last_fault_code);
   builder_.add_fault_code(fault_code);
   builder_.add_voltage_known(voltage_known);
   builder_.add_run_ended(run_ended);
@@ -1289,7 +1299,7 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     const char *profile_name = nullptr,
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
-    float env_temp = 0.0f,
+    float board_temp = 0.0f,
     float case_temp = 0.0f,
     uint8_t heat_percent = 0,
     float temp_change = 0.0f,
@@ -1332,7 +1342,8 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     uint32_t ssr_report_number = 0,
     uint32_t ssr_report_ms = 0,
     uint32_t ssr_on_ms = 0,
-    float ssr_on_current = 0.0f) {
+    float ssr_on_current = 0.0f,
+    uint16_t last_fault_code = 0) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -1344,7 +1355,7 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       profile_name__,
       kiln_temp,
       set_temp,
-      env_temp,
+      board_temp,
       case_temp,
       heat_percent,
       temp_change,
@@ -1387,7 +1398,8 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       ssr_report_number,
       ssr_report_ms,
       ssr_on_ms,
-      ssr_on_current);
+      ssr_on_current,
+      last_fault_code);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -1472,15 +1484,14 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_KILN_TEMP = 6,
     VT_SET_TEMP = 8,
     VT_HEAT_PERCENT = 10,
-    VT_ENV_TEMP = 12,
-    VT_CASE_TEMP = 14,
-    VT_MARKER_TYPE = 16,
-    VT_MARKER_VALUE = 18,
-    VT_ELEMENT_CURRENT = 20,
-    VT_PLACE_S = 22,
-    VT_HAS_PLACE = 24,
-    VT_WAITING = 26,
-    VT_LID_OPEN = 28
+    VT_CASE_TEMP = 12,
+    VT_MARKER_TYPE = 14,
+    VT_MARKER_VALUE = 16,
+    VT_ELEMENT_CURRENT = 18,
+    VT_PLACE_S = 20,
+    VT_HAS_PLACE = 22,
+    VT_WAITING = 24,
+    VT_LID_OPEN = 26
   };
   int64_t timestamp_ms() const {
     return GetField<int64_t>(VT_TIMESTAMP_MS, 0);
@@ -1493,9 +1504,6 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   }
   uint8_t heat_percent() const {
     return GetField<uint8_t>(VT_HEAT_PERCENT, 0);
-  }
-  float env_temp() const {
-    return GetField<float>(VT_ENV_TEMP, 0.0f);
   }
   float case_temp() const {
     return GetField<float>(VT_CASE_TEMP, 0.0f);
@@ -1527,7 +1535,6 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<float>(verifier, VT_KILN_TEMP, 4) &&
            VerifyField<float>(verifier, VT_SET_TEMP, 4) &&
            VerifyField<uint8_t>(verifier, VT_HEAT_PERCENT, 1) &&
-           VerifyField<float>(verifier, VT_ENV_TEMP, 4) &&
            VerifyField<float>(verifier, VT_CASE_TEMP, 4) &&
            VerifyField<int8_t>(verifier, VT_MARKER_TYPE, 1) &&
            VerifyOffset(verifier, VT_MARKER_VALUE) &&
@@ -1556,9 +1563,6 @@ struct HistoryPointBuilder {
   }
   void add_heat_percent(uint8_t heat_percent) {
     fbb_.AddElement<uint8_t>(HistoryPoint::VT_HEAT_PERCENT, heat_percent, 0);
-  }
-  void add_env_temp(float env_temp) {
-    fbb_.AddElement<float>(HistoryPoint::VT_ENV_TEMP, env_temp, 0.0f);
   }
   void add_case_temp(float case_temp) {
     fbb_.AddElement<float>(HistoryPoint::VT_CASE_TEMP, case_temp, 0.0f);
@@ -1601,7 +1605,6 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPoint(
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
     uint8_t heat_percent = 0,
-    float env_temp = 0.0f,
     float case_temp = 0.0f,
     ::flatbuffers::Optional<Furnace::MarkerType> marker_type = ::flatbuffers::nullopt,
     ::flatbuffers::Offset<::flatbuffers::String> marker_value = 0,
@@ -1616,7 +1619,6 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPoint(
   builder_.add_element_current(element_current);
   builder_.add_marker_value(marker_value);
   builder_.add_case_temp(case_temp);
-  builder_.add_env_temp(env_temp);
   builder_.add_set_temp(set_temp);
   builder_.add_kiln_temp(kiln_temp);
   builder_.add_lid_open(lid_open);
@@ -1633,7 +1635,6 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPointDirect(
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
     uint8_t heat_percent = 0,
-    float env_temp = 0.0f,
     float case_temp = 0.0f,
     ::flatbuffers::Optional<Furnace::MarkerType> marker_type = ::flatbuffers::nullopt,
     const char *marker_value = nullptr,
@@ -1649,7 +1650,6 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPointDirect(
       kiln_temp,
       set_temp,
       heat_percent,
-      env_temp,
       case_temp,
       marker_type,
       marker_value__,

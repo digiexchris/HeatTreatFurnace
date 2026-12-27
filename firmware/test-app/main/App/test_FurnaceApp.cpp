@@ -21,6 +21,7 @@ namespace HeatTreatFurnace::Test
         struct FakeSystemInfo : ISystemInfo
         {
             void WriteJson(etl::istring& aJson) override { aJson = R"({"VERSION":"test"})"; }
+            [[nodiscard]] const char* GetVersion() const override { return "1.2.3-test"; }
         };
 
         /// One power-up of the whole furnace, using files and a kiln that outlive it
@@ -279,6 +280,7 @@ namespace HeatTreatFurnace::Test
             CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(6)) == "");
             REQUIRE(world.GetLogNames().size() == 1);
             const std::string& log = world.files.At(Folder::Logs, world.GetLogNames()[0]);
+            CHECK(Count(log, ",0,1.2.3-test\n") + Count(log, ",1,1.2.3-test\n") == Count(log, ",start,") + Count(log, ",resume,"));
             for (const char* event : {",start,", ",jump,", ",lid open,", ",resume,", ",stop,"})
             {
                 CAPTURE(event);
@@ -563,7 +565,7 @@ namespace HeatTreatFurnace::Test
             CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
             const std::string& log = world.files.At(Folder::Logs, world.GetLogNames().at(0));
             const std::string first = log.substr(log.find(",start,"), 80);
-            CHECK(first.find(",,0,0\n") != std::string::npos);
+            CHECK(first.find(",,0,0,1.2.3-test\n") != std::string::npos);
         }
 
         TEST_CASE("Old logs are deleted to stay within the limits, but never the current ones")
@@ -708,7 +710,7 @@ namespace HeatTreatFurnace::Test
             CHECK(last().place == 1500);
             CHECK_FALSE(last().isWaiting);
             const std::string& log = world.files.At(Folder::Logs, world.GetLogNames()[0]);
-            CHECK(Count(log, ",1500,1\n") >= 1);
+            CHECK(Count(log, ",1500,1,\n") >= 1);
 
             // Where it stopped is still known once the start point is moved
             CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(5, 60)) == "");

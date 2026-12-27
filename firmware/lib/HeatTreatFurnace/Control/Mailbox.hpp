@@ -29,7 +29,7 @@ namespace HeatTreatFurnace::Control
         CommandSet allowed = 0U;
         FaultCode fault = FaultCode::None;
         FaultCode followingFault = FaultCode::None;
-        FaultRecord faultRecord; ///< Only valid with a fault
+        FaultRecord faultRecord; ///< The latest since startup. Its code is None if there hasn't been one
         Calibration calibration;
         Totals totals;
         SsrReport ssrReport;

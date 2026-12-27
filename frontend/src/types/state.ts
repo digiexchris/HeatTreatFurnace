@@ -38,7 +38,7 @@ export interface FurnaceState {
   profile_name: string | null;
   kiln_temp: number;
   set_temp: number;
-  env_temp: number;
+  board_temp: number;
   case_temp: number;
   heat_percent: number;
   temp_change: number;
@@ -75,6 +75,12 @@ export interface FurnaceState {
   lid_timed_out: boolean;
   lid_switch_fitted: boolean;
   fault_code: number;
+  last_fault_code: number; // Since startup, even if cleared
+  // The SSR's latest whole windows. The number changes with each report
+  ssr_report_number: number;
+  ssr_report_ms: number;
+  ssr_on_ms: number;
+  ssr_on_current: number;
 }
 
 // Bits of allowed_commands
@@ -120,6 +126,7 @@ export interface ChartData {
   targets: (number | null)[];
   caseTemps: number[];
   powers: number[]; // Average since the point before, in percent
+  currents: number[]; // The same, in amps
   places: (number | null)[]; // Seconds into the profile, if a run was in progress
   waiting: boolean[];
   lidOpen: boolean[];

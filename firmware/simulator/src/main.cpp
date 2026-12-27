@@ -233,6 +233,7 @@ int main(int argc, char* argv[])
     {
         runner.RunWithoutFirmware(Simulator::Config::BOOT_TIME);
         std::this_thread::sleep_for(Simulator::Config::BOOT_TIME);
+        systemInfo.OnReboot();
         outcome = Boot(hardware);
     }
 

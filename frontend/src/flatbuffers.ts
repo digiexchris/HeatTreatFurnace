@@ -100,7 +100,7 @@ export interface DecodedState {
   profileName: string | null;
   kilnTemp: number;
   setTemp: number;
-  envTemp: number;
+  boardTemp: number;
   caseTemp: number;
   heatPercent: number;
   tempChange: number;
@@ -137,6 +137,11 @@ export interface DecodedState {
   lidTimedOut: boolean;
   lidSwitchFitted: boolean;
   faultCode: number;
+  lastFaultCode: number;
+  ssrReportNumber: number;
+  ssrReportMs: number;
+  ssrOnMs: number;
+  ssrOnCurrent: number;
   // Simulator-specific fields
   isSimulator: boolean;
   timeScale: number;
@@ -154,6 +159,7 @@ export interface DecodedHistoryPoint {
   k: number;
   s: number;
   p: number;
+  amps: number;
   c: number;
   place: number | null;
   isWaiting: boolean;
@@ -518,7 +524,7 @@ function decodeState(state: State): DecodedState {
     profileName: state.profileName(),
     kilnTemp: state.kilnTemp(),
     setTemp: state.setTemp(),
-    envTemp: state.envTemp(),
+    boardTemp: state.boardTemp(),
     caseTemp: state.caseTemp(),
     heatPercent: state.heatPercent(),
     tempChange: state.tempChange(),
@@ -555,6 +561,11 @@ function decodeState(state: State): DecodedState {
     lidTimedOut: state.lidTimedOut(),
     lidSwitchFitted: state.lidSwitchFitted(),
     faultCode: state.faultCode(),
+    lastFaultCode: state.lastFaultCode(),
+    ssrReportNumber: state.ssrReportNumber(),
+    ssrReportMs: state.ssrReportMs(),
+    ssrOnMs: state.ssrOnMs(),
+    ssrOnCurrent: state.ssrOnCurrent(),
     isSimulator: state.isSimulator(),
     timeScale: state.timeScale(),
   };
@@ -581,6 +592,7 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
         k: point.kilnTemp(),
         s: point.setTemp(),
         p: point.heatPercent(),
+        amps: point.elementCurrent(),
         c: point.caseTemp(),
         place: point.hasPlace() ? point.placeS() : null,
         isWaiting: point.waiting(),

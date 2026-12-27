@@ -59,7 +59,7 @@ setTemp():number {
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
 
-envTemp():number {
+boardTemp():number {
   const offset = this.bb!.__offset(this.bb_pos, 16);
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
@@ -283,8 +283,13 @@ ssrOnCurrent():number {
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
 
+lastFaultCode():number {
+  const offset = this.bb!.__offset(this.bb_pos, 104);
+  return offset ? this.bb!.readUint16(this.bb_pos + offset) : 0;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(50);
+  builder.startObject(51);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -311,8 +316,8 @@ static addSetTemp(builder:flatbuffers.Builder, setTemp:number) {
   builder.addFieldFloat32(5, setTemp, 0.0);
 }
 
-static addEnvTemp(builder:flatbuffers.Builder, envTemp:number) {
-  builder.addFieldFloat32(6, envTemp, 0.0);
+static addBoardTemp(builder:flatbuffers.Builder, boardTemp:number) {
+  builder.addFieldFloat32(6, boardTemp, 0.0);
 }
 
 static addCaseTemp(builder:flatbuffers.Builder, caseTemp:number) {
@@ -487,6 +492,10 @@ static addSsrOnCurrent(builder:flatbuffers.Builder, ssrOnCurrent:number) {
   builder.addFieldFloat32(49, ssrOnCurrent, 0.0);
 }
 
+static addLastFaultCode(builder:flatbuffers.Builder, lastFaultCode:number) {
+  builder.addFieldInt16(50, lastFaultCode, 0);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
@@ -501,7 +510,7 @@ unpack(): StateT {
     this.profileName(),
     this.kilnTemp(),
     this.setTemp(),
-    this.envTemp(),
+    this.boardTemp(),
     this.caseTemp(),
     this.heatPercent(),
     this.tempChange(),
@@ -544,7 +553,8 @@ unpack(): StateT {
     this.ssrReportNumber(),
     this.ssrReportMs(),
     this.ssrOnMs(),
-    this.ssrOnCurrent()
+    this.ssrOnCurrent(),
+    this.lastFaultCode()
   );
 }
 
@@ -556,7 +566,7 @@ unpackTo(_o: StateT): void {
   _o.profileName = this.profileName();
   _o.kilnTemp = this.kilnTemp();
   _o.setTemp = this.setTemp();
-  _o.envTemp = this.envTemp();
+  _o.boardTemp = this.boardTemp();
   _o.caseTemp = this.caseTemp();
   _o.heatPercent = this.heatPercent();
   _o.tempChange = this.tempChange();
@@ -600,6 +610,7 @@ unpackTo(_o: StateT): void {
   _o.ssrReportMs = this.ssrReportMs();
   _o.ssrOnMs = this.ssrOnMs();
   _o.ssrOnCurrent = this.ssrOnCurrent();
+  _o.lastFaultCode = this.lastFaultCode();
 }
 }
 
@@ -611,7 +622,7 @@ constructor(
   public profileName: string|Uint8Array|null = null,
   public kilnTemp: number = 0.0,
   public setTemp: number = 0.0,
-  public envTemp: number = 0.0,
+  public boardTemp: number = 0.0,
   public caseTemp: number = 0.0,
   public heatPercent: number = 0,
   public tempChange: number = 0.0,
@@ -654,7 +665,8 @@ constructor(
   public ssrReportNumber: number = 0,
   public ssrReportMs: number = 0,
   public ssrOnMs: number = 0,
-  public ssrOnCurrent: number = 0.0
+  public ssrOnCurrent: number = 0.0,
+  public lastFaultCode: number = 0
 ){}
 
 
@@ -671,7 +683,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   State.addProfileName(builder, profileName);
   State.addKilnTemp(builder, this.kilnTemp);
   State.addSetTemp(builder, this.setTemp);
-  State.addEnvTemp(builder, this.envTemp);
+  State.addBoardTemp(builder, this.boardTemp);
   State.addCaseTemp(builder, this.caseTemp);
   State.addHeatPercent(builder, this.heatPercent);
   State.addTempChange(builder, this.tempChange);
@@ -715,6 +727,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   State.addSsrReportMs(builder, this.ssrReportMs);
   State.addSsrOnMs(builder, this.ssrOnMs);
   State.addSsrOnCurrent(builder, this.ssrOnCurrent);
+  State.addLastFaultCode(builder, this.lastFaultCode);
 
   return State.endState(builder);
 }

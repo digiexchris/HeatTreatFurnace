@@ -16,7 +16,7 @@ namespace HeatTreatFurnace::Storage
     {
         constexpr const char* PROFILE_FILE = "run-profile";
         constexpr const char* PLACE_FILE = "run-place";
-        constexpr const char* HEADER = "time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waiting\n";
+        constexpr const char* HEADER = "time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waiting,firmware\n";
         constexpr std::size_t MAX_ROW = 160U;
 
         void AppendValue(etl::istring& aText, float aValue, std::uint32_t aPrecision)
@@ -508,7 +508,14 @@ namespace HeatTreatFurnace::Storage
             {
                 (void)etl::to_string(static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::seconds>(aSnapshot.profileElapsed).count()), myRows, true);
             }
-            (void)myRows.append(aSnapshot.isWaitingForTemperature ? ",1\n" : ",0\n");
+            (void)myRows.append(aSnapshot.isWaitingForTemperature ? ",1," : ",0,");
+            const bool isStart = anEvent == "start";
+            const bool isResume = anEvent == "resume";
+            if (isStart || isResume)
+            {
+                (void)myRows.append(myOptions.version);
+            }
+            (void)myRows.append("\n");
         }
     }
 

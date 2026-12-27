@@ -59,11 +59,12 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `profile_name` | string | Loaded profile filename |
 | `kiln_temp` | float | Current kiln temperature (°C) |
 | `set_temp` | float | Target temperature (°C), 0 if there is none |
-| `env_temp` | float | Environment/ambient temperature (°C) |
+| `board_temp` | float | Temperature of the controller's circuit board (°C). It sits near the case, so it's warmer than the room |
 | `case_temp` | float | Controller housing temperature (°C) |
 | `heat_percent` | int | Heater duty cycle (0-100%) |
 | `element_current` | float | Heating element current (A): the last one measured while the SSR was on during a run or hold, otherwise what the sensor reads now |
 | `ssr_report_number`, `ssr_report_ms`, `ssr_on_ms`, `ssr_on_current` | uint32, float | The SSR's latest whole windows, covering at least a second: how long they lasted, the time on, and the current while on (A). The number changes with each report, and is 0 before the first |
+| `last_fault_code` | uint16 | The latest fault since startup, even if it has been cleared. 0 if none |
 | `current_calibrated` | bool | False until the current sensor has been calibrated |
 | `temp_change` | float | Temperature change rate (°C/hour) |
 | `step` | string | Current profile step (e.g., "2 of 7") |
@@ -224,7 +225,7 @@ If `has_more` is true, ask again with `since_ms` set to the last `timestamp_ms`.
 | `waiting` | bool | The profile was waiting for the furnace to catch up |
 | `lid_open` | bool | The lid was open |
 
-`env_temp` and the marker fields aren't recorded.
+The marker fields aren't recorded.
 
 #### Run Logs
 
@@ -236,7 +237,7 @@ If `has_more` is true, ask again with `since_ms` set to the last `timestamp_ms`.
 Each run and each manual hold has its own CSV file, named with its start time in UTC, such as `2026-12-27_14-30-05_hardening.csv`. A row is added every `LOG_Window` seconds:
 
 ```
-time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waiting
+time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waiting,firmware
 2026-12-27T14:30:05Z,start,1,20.0,20.0,20.0,0,0.0,0.000,0,0
 2026-12-27T14:30:15Z,,1,21.5,20.9,20.0,50,14.8,0.010,10,0
 ```

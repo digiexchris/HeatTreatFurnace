@@ -62,6 +62,15 @@ add_library(HeatTreatFurnace
         Communication/FurnaceMessageHandler.cpp
 )
 
+set(FIRMWARE_VERSION_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/FirmwareVersion.cpp)
+add_custom_target(FirmwareVersion
+        COMMAND ${CMAKE_COMMAND}
+        -DSOURCE_DIR=${CMAKE_CURRENT_LIST_DIR} -DOUTPUT=${FIRMWARE_VERSION_SOURCE}
+        -P ${CMAKE_CURRENT_LIST_DIR}/../../cmake/FirmwareVersion.cmake
+        BYPRODUCTS ${FIRMWARE_VERSION_SOURCE})
+target_sources(HeatTreatFurnace PRIVATE ${FIRMWARE_VERSION_SOURCE})
+add_dependencies(HeatTreatFurnace FirmwareVersion)
+
 target_link_libraries(HeatTreatFurnace PUBLIC etl::etl fmt::fmt-header-only)
 
 set_property(TARGET HeatTreatFurnace PROPERTY CXX_STANDARD 23)

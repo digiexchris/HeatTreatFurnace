@@ -20,7 +20,7 @@ import { loadProfileList, deleteProfile } from './views/profiles.js';
 import { createProfile, editProfile, downloadProfile, saveProfile, cancelEdit, setEditorUnit, initEditor } from './views/editor.js';
 import { loadLogsList, viewLog, downloadLog } from './views/logs.js';
 import { loadPreferences, savePreferences, downloadConfig } from './views/preferences.js';
-import { loadDebugInfo, toggleWsLog, clearLog, initWsLogState, uploadFirmware } from './views/debug.js';
+import { loadSystem, toggleWsLog, clearLog, initWsLogState, uploadFirmware } from './views/system.js';
 import { loadAboutInfo } from './views/about.js';
 
 // Initialize on load
@@ -77,7 +77,7 @@ declare global {
     loadPreferences: typeof loadPreferences;
     savePreferences: typeof savePreferences;
     downloadConfig: typeof downloadConfig;
-    loadDebugInfo: typeof loadDebugInfo;
+    loadSystem: typeof loadSystem;
     loadAboutInfo: typeof loadAboutInfo;
     resetZoom: typeof resetZoom;
     slideChart: typeof slideChart;
@@ -116,7 +116,7 @@ Object.assign(window, {
   loadPreferences,
   savePreferences,
   downloadConfig,
-  loadDebugInfo,
+  loadSystem,
   loadAboutInfo,
   resetZoom,
   slideChart,

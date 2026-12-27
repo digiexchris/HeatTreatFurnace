@@ -150,11 +150,13 @@ namespace Simulator
             myReadings.kilnTemp += (seen - myReadings.kilnTemp) * share;
         }
 
+        const float normal = Config::AMBIENT_TEMP + (myKilnTemp - Config::AMBIENT_TEMP) * Config::CASE_TEMP_FACTOR;
+        myReadings.boardTemp = Config::AMBIENT_TEMP + Config::BOARD_WARMTH + (normal - Config::AMBIENT_TEMP) * Config::BOARD_TEMP_FACTOR;
+
         myReadings.isCaseValid = !PrivHas(SimulatedFault::CaseThermocouple);
         myReadings.caseAge = myReadings.isCaseValid ? Millis{0} : myReadings.caseAge + anElapsed;
         if (myReadings.isCaseValid)
         {
-            const float normal = Config::AMBIENT_TEMP + (myKilnTemp - Config::AMBIENT_TEMP) * Config::CASE_TEMP_FACTOR;
             myReadings.caseTemp = PrivHas(SimulatedFault::CaseOverheated) ? Config::OVERHEATED_CASE_TEMP : normal;
         }
     }

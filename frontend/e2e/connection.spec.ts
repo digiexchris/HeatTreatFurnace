@@ -44,7 +44,7 @@ test(scenario('connection', 'Old readings never look live'), async ({ operator, 
   const controls = operator.page.locator('.act :is(button, input, select):enabled:visible');
   await expect(controls).toHaveCount(0);
   for (const id of ['stopBtn', 'disconnectBtn']) await expect(operator.text(id)).toBeEnabled();
-  for (const page of ['profiles', 'logs', 'preferences', 'debug', 'about']) {
+  for (const page of ['profiles', 'logs', 'preferences', 'system', 'about']) {
     await operator.go(`#/${page}`);
     await expect(operator.connectionBanner).toBeVisible();
   }

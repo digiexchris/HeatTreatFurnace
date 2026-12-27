@@ -189,7 +189,7 @@ frontend/
 │   │   ├── profiles.ts     # Profiles list, editor
 │   │   ├── logs.ts         # Logs viewer
 │   │   ├── preferences.ts  # Preferences form
-│   │   ├── debug.ts        # Debug page, firmware upload
+│   │   ├── system.ts       # System page, firmware upload
 │   │   └── about.ts        # About page
 │   ├── ui/
 │   │   └── statusbar.ts    # Status bar and UI updates

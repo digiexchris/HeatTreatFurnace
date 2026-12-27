@@ -128,7 +128,7 @@ Saving or deleting a profile in the UI changes the files in `--profiles-dir`. Ev
 
 ### Firmware update
 
-Uploading a `.bin` file on the Debug page restarts the firmware and drops K2, while the kiln keeps its heat and cools for two seconds. Faults you switched on stay on.
+Uploading a `.bin` file on the System page restarts the firmware and drops K2, while the kiln keeps its heat and cools for two seconds. Faults you switched on stay on.
 
 ### Browser Tests
 
