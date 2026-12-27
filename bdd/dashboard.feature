@@ -63,8 +63,9 @@ Feature: Dashboard View
   @dashboard @chart @zoom
   Scenario: Chart zoom controls
     Given the chart is displaying temperature history
-    When I scroll the mouse wheel on the chart
-    Then the chart should zoom in or out
+    When I scroll the mouse wheel on the chart, or drag across part of it
+    Then the chart should zoom in or out around the mouse, or to the part I dragged across
+    And it should stay there when new readings arrive
     And the overview bar should update to show the current viewport
 
   @dashboard @chart @pan

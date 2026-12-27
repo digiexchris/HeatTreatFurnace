@@ -245,7 +245,6 @@ export function initChart() {
       setSelect: [
         (u: any) => {
           if (u.select.width <= 0) return;
-          isZoomed = true;
           stopFollowing();
         },
       ],
@@ -280,7 +279,7 @@ export function initChart() {
         const { min, max } = chart.scales.x;
         const range = limitRange((max - min) * (e.deltaY > 0 ? 1.2 : 0.8));
         const cursorTime = min + (max - min) * cursorPct;
-        isZoomed = true;
+        stopFollowing();
         chart.setScale('x', { min: cursorTime - range * cursorPct, max: cursorTime + range * (1 - cursorPct) });
       }, { passive: false });
 
@@ -301,7 +300,9 @@ function limitRange(range: number): number {
   return Math.max(CHART_MIN_WINDOW, Math.min(getChartMaxRange(), range));
 }
 
+/** Once the user picks what to look at, new readings mustn't move it */
 function stopFollowing() {
+  isZoomed = true;
   setAutoScrollEnabled(false);
   updateAutoScrollButton();
 }
@@ -335,14 +336,13 @@ function setupTouchHandlers(el: HTMLElement) {
       if (!isPanning && Math.abs(dx) < 10) return;
       isPanning = true;
       if (e.cancelable) e.preventDefault();
-      isZoomed = true;
       stopFollowing();
       const pxPerSec = el.clientWidth / (touchStartScale.max - touchStartScale.min);
       const dt = dx / pxPerSec;
       chart.setScale('x', { min: touchStartScale.min - dt, max: touchStartScale.max - dt });
     } else if (e.touches.length === 2 && initialPinchDistance !== null) {
       if (e.cancelable) e.preventDefault();
-      isZoomed = true;
+      stopFollowing();
       const currentDistance = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY,
@@ -517,7 +517,6 @@ function setupOverviewBar() {
 
   viewport.addEventListener('mousedown', (e: MouseEvent) => {
     dragging = true;
-    isZoomed = true;
     stopFollowing();
     startX = e.clientX;
     startLeft = parseFloat(viewport.style.left || '0');
@@ -553,7 +552,6 @@ function setupOverviewBar() {
     if (!chart) return;
     const target = e.target as HTMLElement;
     if (target.classList.contains('overview-viewport')) return;
-    isZoomed = true;
     stopFollowing();
 
     const rect = overview.getBoundingClientRect();

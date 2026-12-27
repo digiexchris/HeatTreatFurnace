@@ -86,6 +86,44 @@ test(scenario('dashboard', 'The chart shows where the furnace was catching up'),
   await expect(band).toBeVisible();
 });
 
+/** Minutes since midnight at a point on the chart, from the tooltip */
+async function timeOnChart(operator: Operator, x: number) {
+  const point = await pointOnChart(operator, x);
+  await operator.page.mouse.move(point.x, point.y);
+  const [hours, minutes] = (await operator.text('chartTip').locator('b').innerText()).split(':').map(Number);
+  return hours * 60 + minutes;
+}
+const minutesBetween = (from: number, to: number) => (to - from + 1440) % 1440;
+
+test(scenario('dashboard', 'Chart zoom controls'), async ({ operator }) => {
+  await operator.open();
+  await operator.load('hardening.json');
+  await expect(operator.text('startPlace')).toBeVisible();
+  const whole = minutesBetween(await timeOnChart(operator, 0.02), await timeOnChart(operator, 0.98));
+  const pointed = await timeOnChart(operator, 0.2);
+  for (let i = 0; i < 4; i++) await operator.page.mouse.wheel(0, -100);
+  // Long enough for new readings, which mustn't move it
+  await operator.page.waitForTimeout(1500);
+  expect(Math.abs(await timeOnChart(operator, 0.2) - pointed)).toBeLessThanOrEqual(2);
+  expect(minutesBetween(await timeOnChart(operator, 0.02), await timeOnChart(operator, 0.98))).toBeLessThan(whole * 0.6);
+
+  for (let i = 0; i < 8; i++) await operator.page.mouse.wheel(0, 100);
+  await operator.page.waitForTimeout(700);
+  expect(minutesBetween(await timeOnChart(operator, 0.02), await timeOnChart(operator, 0.98))).toBeGreaterThan(whole * 1.2);
+
+  await operator.button('Reset Zoom').click();
+  const [left, right] = [await timeOnChart(operator, 0.3), await timeOnChart(operator, 0.8)];
+  const [from, to] = [await pointOnChart(operator, 0.3), await pointOnChart(operator, 0.8)];
+  await operator.page.mouse.move(from.x, from.y);
+  await operator.page.mouse.down();
+  await operator.page.mouse.move(to.x, to.y, { steps: 5 });
+  await operator.page.mouse.up();
+  await operator.page.waitForTimeout(1500);
+  await expect(operator.text('jumpMenu')).toBeHidden();
+  expect(Math.abs(await timeOnChart(operator, 0.02) - left)).toBeLessThanOrEqual(3);
+  expect(Math.abs(await timeOnChart(operator, 0.98) - right)).toBeLessThanOrEqual(3);
+});
+
 test(scenario('dashboard', 'The start point is shown beside Start'), async ({ operator }) => {
   await operator.open();
   await expect(operator.text('startPoint')).toBeHidden();
