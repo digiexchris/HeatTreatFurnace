@@ -3,7 +3,6 @@
 #include "Communication/IProfileLoader.hpp"
 #include "SimulatorConfig.hpp"
 #include <etl/string.h>
-#include <etl/vector.h>
 
 namespace Simulator
 {
@@ -13,20 +12,19 @@ namespace Simulator
      * Loads program definitions from JSON files in the programs directory.
      * JSON format:
      * {
-     *   "name": "Test Program",
      *   "description": "A test heat treatment program",
      *   "segments": [
-     *     { "target": 100, "ramp_time": 600, "dwell_time": 300 }
+     *     {
+     *       "target": 100,
+     *       "ramp_time": { "hours": 0, "minutes": 10, "seconds": 0 },
+     *       "dwell_time": { "hours": 0, "minutes": 5, "seconds": 0 }
+     *     }
      *   ]
      * }
-     * Times are in seconds.
      */
     class SimulatorProfileLoader : public HeatTreatFurnace::Communication::IProfileLoader
     {
     public:
-        using ProgramName = etl::string<Config::MAX_PROGRAM_NAME_LENGTH>;
-        using ProgramList = etl::vector<ProgramName, Config::MAX_PROGRAMS>;
-
         /**
          * @brief Construct with path to programs directory
          * @param aProgramsDir Path to directory containing program JSON files
@@ -38,13 +36,15 @@ namespace Simulator
         bool LoadProfile(etl::string_view aName,
                          HeatTreatFurnace::Furnace::Profile& aOutProfile) override;
 
-        /**
-         * @brief List available program names
-         * @param aOutPrograms Vector to populate with program names (without .json extension)
-         */
-        void ListPrograms(ProgramList& aOutPrograms) const;
+        void ListPrograms(HeatTreatFurnace::Communication::ProgramList& aOutPrograms) override;
+
+        bool ReadProgram(etl::string_view aName,
+                         HeatTreatFurnace::Communication::ProgramContent& aOutContent) override;
 
     private:
+        /// Full path for a program name, with or without ".json". Empty if the name isn't allowed
+        [[nodiscard]] etl::string<Config::MAX_PATH_LENGTH> PrivGetPath(etl::string_view aName) const;
+
         etl::string<Config::MAX_PATH_LENGTH> myProgramsDir;
     };
 } // namespace Simulator

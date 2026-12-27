@@ -29,6 +29,20 @@ namespace HeatTreatFurnace::Test
             return false;
         }
 
+        void ListPrograms(Communication::ProgramList& aOutPrograms) override
+        {
+            aOutPrograms = myPrograms;
+        }
+
+        bool ReadProgram(etl::string_view aName, Communication::ProgramContent& aOutContent) override
+        {
+            aOutContent = myContent;
+            return aName == "stored.json";
+        }
+
+        Communication::ProgramList myPrograms;
+        Communication::ProgramContent myContent; ///< Returned for "stored.json"
+
         /**
          * @brief Add a profile that can be loaded
          * @param aName Profile name

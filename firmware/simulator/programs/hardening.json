@@ -1,16 +1,15 @@
 {
-  "name": "Hardening",
   "description": "Basic hardening heat treatment - heat to austenitizing, hold, then quench",
   "segments": [
     {
       "target": 800,
-      "ramp_time": 2400,
-      "dwell_time": 1200
+      "ramp_time": { "hours": 0, "minutes": 40, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 20, "seconds": 0 }
     },
     {
       "target": 850,
-      "ramp_time": 600,
-      "dwell_time": 1800
+      "ramp_time": { "hours": 0, "minutes": 10, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 30, "seconds": 0 }
     }
   ]
 }

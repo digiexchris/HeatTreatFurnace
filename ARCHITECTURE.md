@@ -250,20 +250,9 @@ Programs are stored as JSON files with a structured segment format:
 
 ---
 
-## Program Status Codes
+## Furnace States
 
-```typescript
-enum ProgramStatus {
-  NONE = 0,              // No program loaded
-  READY = 1,             // Program loaded, ready to start
-  RUNNING = 2,           // Program executing
-  PAUSED = 3,            // Program paused
-  STOPPED = 4,           // Program stopped by user
-  ERROR = 5,             // Program encountered an error
-  WAITING_THRESHOLD = 6, // Waiting for temperature threshold
-  FINISHED = 7           // Program completed successfully
-}
-```
+See the state table in [control-architecture.md](firmware/docs/control-architecture.md) and the `State` message in [API.md](API.md).
 
 ---
 
@@ -293,7 +282,7 @@ The schema is defined in `proto/furnace.fbs` and shared between frontend and bac
 **Key Message Types:**
 
 **Client → Server:**
-- Commands: `StartCommand`, `PauseCommand`, `ResumeCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`
+- Commands: `StartCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`
 - Requests: `HistoryRequest`, `ListProgramsRequest`, `GetProgramRequest`, `SaveProgramRequest`, `DeleteProgramRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client:**

@@ -20,6 +20,8 @@ namespace HeatTreatFurnace::Control
         {
             etl::string<Furnace::MAX_PROFILE_NAME_LEN> name;
             Millis segmentElapsed{0};
+            Millis programElapsed{0};
+            Millis programLength{0};
             std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress
             std::uint16_t segmentCount = 0U;
         };

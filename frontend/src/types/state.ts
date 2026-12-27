@@ -2,7 +2,7 @@
 
 export type FurnaceModeCode =
   | 0 // OFF
-  | 1 // ERROR
+  | 1 // FAULT
   | 2 // PROFILE
   | 3; // MANUAL
 
@@ -11,11 +11,13 @@ export type ProfileSubStateCode =
   | 1 // LOADED
   | 2 // RUNNING
   | 3 // STOPPED
-  | 4; // COMPLETED
+  | 4 // COMPLETED
+  | 5; // CHECKING
 
 export type ManualSubStateCode =
   | 0 // OFF
-  | 1; // ON
+  | 1 // ON
+  | 2; // CHECKING
 
 export interface FurnaceState {
   mode: FurnaceModeCode;
@@ -33,7 +35,40 @@ export interface FurnaceState {
   prog_end: string | null;
   curr_time: string;
   error_message: string | null;
+  allowed_commands: number;
+  waiting_for_temperature: boolean;
+  heater_contactor_closed: boolean;
+  main_contactor_closed: boolean;
+  element_current: number;
+  current_calibrated: boolean;
+  simulated_faults: number;
 }
+
+// Bits of allowed_commands
+export const Allowed = {
+  Load: 1,
+  Unload: 2,
+  Start: 4,
+  SetTemp: 8,
+  Stop: 16,
+  ModeOff: 32,
+  ModeProfile: 64,
+  ModeManual: 128,
+  ClearFault: 256,
+  CalibrateCurrent: 512,
+} as const;
+
+// In the order of the SimulatedFault enum
+export const SIMULATED_FAULTS = [
+  'Kiln thermocouple failed',
+  'Case thermocouple failed',
+  'Case overheated',
+  'SSR stuck on',
+  'K1 stuck closed',
+  'K2 stuck closed',
+  'Element failed',
+  'Kiln thermocouple out of place',
+];
 
 export interface EditorState {
   filename: string;
@@ -79,7 +114,7 @@ export type IncomingMessage = StateMessage | GenericMessage;
 
 export const MODE_NAMES: Record<number, string> = {
   0: 'OFF',
-  1: 'ERROR',
+  1: 'FAULT',
   2: 'PROFILE',
   3: 'MANUAL',
 };
@@ -90,11 +125,13 @@ export const PROFILE_STATE_NAMES: Record<number, string> = {
   2: 'RUNNING',
   3: 'STOPPED',
   4: 'COMPLETED',
+  5: 'CHECKING',
 };
 
 export const MANUAL_STATE_NAMES: Record<number, string> = {
   0: 'OFF',
   1: 'ON',
+  2: 'CHECKING',
 };
 
 export function formatModeStatus(state: FurnaceState): string {
@@ -102,7 +139,7 @@ export function formatModeStatus(state: FurnaceState): string {
     case 0:
       return 'OFF';
     case 1:
-      return 'ERROR';
+      return 'FAULT';
     case 2:
       return `PROFILE: ${PROFILE_STATE_NAMES[state.profile_state] || 'UNKNOWN'}`;
     case 3:

@@ -1,20 +1,25 @@
 #include "FurnaceMessageHandler.hpp"
-#include "Furnace/Events.hpp"
+
+#include <etl/algorithm.h>
+#include <etl/iterator.h>
 
 namespace HeatTreatFurnace::Communication
 {
     FurnaceMessageHandler::FurnaceMessageHandler(
-        Furnace::FurnaceFsm& aFsm,
+        Control::Mailbox& aMailbox,
         ITransport& aTransport,
         IStateProvider& aStateProvider,
         IProfileLoader& aProfileLoader,
-        Log::LogService& aLogger)
+        Log::LogService& aLogger,
+        ISimulatorControls* aSimulator)
         : IMessageHandler()
-          , myFsm(aFsm)
+          , myMailbox(aMailbox)
           , myTransport(aTransport)
           , myStateProvider(aStateProvider)
           , myProfileLoader(aProfileLoader)
           , myLogger(aLogger)
+          , mySimulator(aSimulator)
+          , myWaiting()
     {
     }
 
@@ -59,6 +64,23 @@ namespace HeatTreatFurnace::Communication
 
         case ::Furnace::ClientMessage::SetTimeScaleCommand:
             PrivHandleSetTimeScaleCommand(requestId, aClientId, envelope->message_as_SetTimeScaleCommand());
+            break;
+
+        case ::Furnace::ClientMessage::ClearFaultCommand:
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "ClearFaultCommand received");
+            PrivSubmit(requestId, aClientId, Control::CommandId::ClearFault);
+            break;
+
+        case ::Furnace::ClientMessage::CalibrateCurrentCommand:
+            PrivHandleCalibrateCurrentCommand(requestId, aClientId, envelope->message_as_CalibrateCurrentCommand());
+            break;
+
+        case ::Furnace::ClientMessage::SetSimulatedFaultCommand:
+            PrivHandleSetSimulatedFaultCommand(requestId, aClientId, envelope->message_as_SetSimulatedFaultCommand());
+            break;
+
+        case ::Furnace::ClientMessage::PressButtonCommand:
+            PrivHandlePressButtonCommand(requestId, aClientId, envelope->message_as_PressButtonCommand());
             break;
 
         case ::Furnace::ClientMessage::HistoryRequest:
@@ -110,6 +132,23 @@ namespace HeatTreatFurnace::Communication
         }
     }
 
+    void FurnaceMessageHandler::SendReplies()
+    {
+        Control::Reply reply;
+
+        while (myMailbox.TakeReply(reply))
+        {
+            const auto index = static_cast<std::size_t>(reply.ticket);
+            if (index < myWaiting.size())
+            {
+                Waiting& waiting = myWaiting.at(index);
+                const bool isAccepted = reply.result == Control::Result::Accepted;
+                waiting.isUsed = false;
+                PrivSendAck(waiting.requestId, waiting.clientId, isAccepted, isAccepted ? nullptr : Control::ToText(reply.result));
+            }
+        }
+    }
+
     void FurnaceMessageHandler::BroadcastState()
     {
         auto stateData = myStateProvider.GetCurrentState();
@@ -124,34 +163,28 @@ namespace HeatTreatFurnace::Communication
     {
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "StartCommand received");
 
-        bool accepted = true;
+        const std::int32_t segment = (aCmd != nullptr) ? aCmd->segment() : 0;
+        const std::int32_t minute = (aCmd != nullptr) ? aCmd->minute() : 0;
+        constexpr std::int32_t MAX_POSITION = 65535;
 
-        if (aCmd != nullptr)
+        if ((segment < 0) || (segment > MAX_POSITION) || (minute < 0) || (minute > MAX_POSITION))
         {
-            const auto segment = aCmd->segment();
-            const auto minute = aCmd->minute();
-
-            if ((segment > 0) || (minute > 0))
-            {
-                const Furnace::EvtProfileSetNextSegment segmentEvt(static_cast<uint16_t>(segment), std::chrono::minutes(minute));
-                accepted = myFsm.Post(segmentEvt);
-            }
+            PrivSendAck(aRequestId, aClientId, false, Control::ToText(Control::Result::InvalidPosition));
         }
-
-        const Furnace::EvtProfileStart evt;
-        if (accepted)
+        else
         {
-            accepted = myFsm.Post(evt);
+            Control::Command command;
+            command.id = Control::CommandId::Start;
+            command.segment = static_cast<std::uint16_t>(segment);
+            command.minute = static_cast<std::uint16_t>(minute);
+            PrivSubmit(aRequestId, aClientId, command);
         }
-        PrivSendPostResult(aRequestId, aClientId, accepted);
     }
 
     void FurnaceMessageHandler::PrivHandleStopCommand(uint32_t aRequestId, uint32_t aClientId)
     {
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "StopCommand received");
-
-        const Furnace::EvtProfileStop evt;
-        PrivSendPostResult(aRequestId, aClientId, myFsm.Post(evt));
+        PrivSubmit(aRequestId, aClientId, Control::CommandId::Stop);
     }
 
     void FurnaceMessageHandler::PrivHandleLoadCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::LoadCommand* aCmd)
@@ -168,20 +201,19 @@ namespace HeatTreatFurnace::Communication
         Furnace::Profile profile;
         if (!myProfileLoader.LoadProfile(programName, profile))
         {
-            PrivSendAck(aRequestId, aClientId, false, "Profile not found");
+            PrivSendAck(aRequestId, aClientId, false, "Program not found, or not valid");
             return;
         }
 
-        const Furnace::EvtProfileLoad evt(profile);
-        PrivSendPostResult(aRequestId, aClientId, myFsm.Post(evt));
+        Control::Command command;
+        command.id = Control::CommandId::Load;
+        PrivSubmit(aRequestId, aClientId, command, &profile);
     }
 
     void FurnaceMessageHandler::PrivHandleUnloadCommand(uint32_t aRequestId, uint32_t aClientId)
     {
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "UnloadCommand received");
-
-        const Furnace::EvtProfileClear evt;
-        PrivSendPostResult(aRequestId, aClientId, myFsm.Post(evt));
+        PrivSubmit(aRequestId, aClientId, Control::CommandId::Clear);
     }
 
     void FurnaceMessageHandler::PrivHandleSetTempCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetTempCommand* aCmd)
@@ -192,11 +224,13 @@ namespace HeatTreatFurnace::Communication
             return;
         }
 
-        float temp = aCmd->temperature();
+        const float temp = aCmd->temperature();
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "SetTempCommand received: {} C", temp);
 
-        const Furnace::EvtManualSetTemp evt(temp);
-        PrivSendPostResult(aRequestId, aClientId, myFsm.Post(evt));
+        Control::Command command;
+        command.id = Control::CommandId::SetTemp;
+        command.targetTemp = temp;
+        PrivSubmit(aRequestId, aClientId, command);
     }
 
     void FurnaceMessageHandler::PrivHandleSetModeCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetModeCommand* aCmd)
@@ -214,35 +248,75 @@ namespace HeatTreatFurnace::Communication
         switch (mode)
         {
         case ::Furnace::FurnaceMode::Off:
-            {
-                const Furnace::EvtModeOff evt;
-                PrivSendPostResult(aRequestId, aClientId, myFsm.Post(evt));
-                break;
-            }
+            PrivSubmit(aRequestId, aClientId, Control::CommandId::Off);
+            break;
         case ::Furnace::FurnaceMode::Profile:
-            {
-                const Furnace::EvtModeProfile evt;
-                PrivSendPostResult(aRequestId, aClientId, myFsm.Post(evt));
-                break;
-            }
+            PrivSubmit(aRequestId, aClientId, Control::CommandId::SelectProfile);
+            break;
         case ::Furnace::FurnaceMode::Manual:
-            {
-                const Furnace::EvtModeManual evt;
-                PrivSendPostResult(aRequestId, aClientId, myFsm.Post(evt));
-                break;
-            }
-        case ::Furnace::FurnaceMode::Error:
+            PrivSubmit(aRequestId, aClientId, Control::CommandId::SelectManual);
+            break;
+        case ::Furnace::FurnaceMode::Fault:
         default:
-            PrivSendAck(aRequestId, aClientId, false, "Cannot manually set Error mode");
+            PrivSendAck(aRequestId, aClientId, false, "Fault mode can't be selected");
             break;
         }
     }
 
-    void FurnaceMessageHandler::PrivHandleSetTimeScaleCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetTimeScaleCommand*)
+    void FurnaceMessageHandler::PrivHandleSetTimeScaleCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetTimeScaleCommand* aCmd)
     {
-        // Simulator-only command - not implemented in firmware
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "SetTimeScaleCommand ignored (simulator only)");
-        PrivSendAck(aRequestId, aClientId, true);
+        if ((mySimulator == nullptr) || (aCmd == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Only available in the simulator");
+        }
+        else
+        {
+            mySimulator->SetTimeScale(aCmd->time_scale());
+            PrivSendAck(aRequestId, aClientId, true);
+        }
+    }
+
+    void FurnaceMessageHandler::PrivHandleCalibrateCurrentCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::CalibrateCurrentCommand* aCmd)
+    {
+        if (aCmd == nullptr)
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Missing current");
+        }
+        else
+        {
+            const float current = aCmd->current();
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "CalibrateCurrentCommand received: {:.1f} A", current);
+            Control::Command command;
+            command.id = Control::CommandId::CalibrateCurrent;
+            command.current = current;
+            PrivSubmit(aRequestId, aClientId, command);
+        }
+    }
+
+    void FurnaceMessageHandler::PrivHandleSetSimulatedFaultCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetSimulatedFaultCommand* aCmd)
+    {
+        if ((mySimulator == nullptr) || (aCmd == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Only available in the simulator");
+        }
+        else
+        {
+            mySimulator->SetFault(aCmd->fault(), aCmd->active());
+            PrivSendAck(aRequestId, aClientId, true);
+        }
+    }
+
+    void FurnaceMessageHandler::PrivHandlePressButtonCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::PressButtonCommand* aCmd)
+    {
+        if ((mySimulator == nullptr) || (aCmd == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Only available in the simulator");
+        }
+        else
+        {
+            mySimulator->PressButton(aCmd->button() == ::Furnace::FurnaceButton::On);
+            PrivSendAck(aRequestId, aClientId, true);
+        }
     }
 
     void FurnaceMessageHandler::PrivHandleHistoryRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::HistoryRequest*)
@@ -254,20 +328,45 @@ namespace HeatTreatFurnace::Communication
 
     void FurnaceMessageHandler::PrivHandleListProgramsRequest(uint32_t aRequestId, uint32_t aClientId)
     {
-        // TODO: Implement program listing from storage
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "ListProgramsRequest - returning empty list");
-        auto size = MessageCodec::EncodeProgramListResponse(aRequestId, myEncodeBuffer);
+        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "ListProgramsRequest received");
+        myProfileLoader.ListPrograms(myPrograms);
+        const auto size = MessageCodec::EncodeProgramListResponse(aRequestId, myPrograms, myEncodeBuffer);
         if (size > 0U)
         {
             myTransport.Send(aClientId, myEncodeBuffer.data(), size);
         }
+        else
+        {
+            PrivSendError(aRequestId, aClientId, ErrorCode::ServerError, "The program list is too large");
+        }
     }
 
-    void FurnaceMessageHandler::PrivHandleGetProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProgramRequest*)
+    void FurnaceMessageHandler::PrivHandleGetProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProgramRequest* aReq)
     {
-        // TODO: Implement program retrieval from storage
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "GetProgramRequest - not implemented");
-        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "GetProgram not implemented");
+        if ((aReq == nullptr) || (aReq->name() == nullptr))
+        {
+            PrivSendError(aRequestId, aClientId, ErrorCode::BadRequest, "Missing program name");
+            return;
+        }
+
+        const char* name = aReq->name()->c_str();
+        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "GetProgramRequest received for: {}", name);
+
+        if (!myProfileLoader.ReadProgram(name, myProgramContent))
+        {
+            PrivSendError(aRequestId, aClientId, ErrorCode::NotFound, "Program not found, or too large");
+            return;
+        }
+
+        const auto size = MessageCodec::EncodeProgramContentResponse(aRequestId, name, myProgramContent, myEncodeBuffer);
+        if (size > 0U)
+        {
+            myTransport.Send(aClientId, myEncodeBuffer.data(), size);
+        }
+        else
+        {
+            PrivSendError(aRequestId, aClientId, ErrorCode::ServerError, "The program is too large");
+        }
     }
 
     void FurnaceMessageHandler::PrivHandleSaveProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SaveProgramRequest*)
@@ -300,7 +399,7 @@ namespace HeatTreatFurnace::Communication
     {
         // TODO: Implement preferences saving
         myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "SavePreferencesRequest - not implemented");
-        PrivSendAck(aRequestId, aClientId, true); // Pretend success
+        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "SavePreferences not implemented");
     }
 
     void FurnaceMessageHandler::PrivHandleGetDebugInfoRequest(uint32_t aRequestId, uint32_t aClientId)
@@ -329,9 +428,32 @@ namespace HeatTreatFurnace::Communication
         PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "GetLog not implemented");
     }
 
-    void FurnaceMessageHandler::PrivSendPostResult(uint32_t aRequestId, uint32_t aClientId, bool aPosted)
+    void FurnaceMessageHandler::PrivSubmit(uint32_t aRequestId, uint32_t aClientId, Control::Command aCommand, const Furnace::Profile* aProfile)
     {
-        PrivSendAck(aRequestId, aClientId, aPosted, aPosted ? nullptr : "Event queue full");
+        bool isSubmitted = false;
+        const auto free = etl::find_if(myWaiting.begin(), myWaiting.end(), [](const Waiting& aWaiting) { return !aWaiting.isUsed; });
+
+        if (free != myWaiting.end())
+        {
+            const auto ticket = static_cast<uint32_t>(etl::distance(myWaiting.begin(), free));
+            aCommand.ticket = ticket;
+            isSubmitted = (aProfile != nullptr) ? myMailbox.SubmitLoad(ticket, *aProfile) : myMailbox.Submit(aCommand);
+            free->requestId = aRequestId;
+            free->clientId = aClientId;
+            free->isUsed = isSubmitted;
+        }
+
+        if (!isSubmitted)
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Too many commands are waiting; try again");
+        }
+    }
+
+    void FurnaceMessageHandler::PrivSubmit(uint32_t aRequestId, uint32_t aClientId, Control::CommandId anId)
+    {
+        Control::Command command;
+        command.id = anId;
+        PrivSubmit(aRequestId, aClientId, command);
     }
 
     void FurnaceMessageHandler::PrivSendAck(uint32_t aRequestId, uint32_t aClientId, bool aSuccess, const char* aError)

@@ -12,6 +12,25 @@ namespace HeatTreatFurnace::Test
 
     TEST_SUITE("Control loop")
     {
+        TEST_CASE("Progress covers the whole program, and survives a stop")
+        {
+            ControlFixture fixture;
+            REQUIRE(fixture.Load(ControlFixture::TwoSegments()) == Result::Accepted);
+            CHECK(fixture.Get().programElapsed == Millis{0});
+            CHECK(fixture.Get().programLength == std::chrono::minutes(30));
+
+            // Minute 17 is 2 minutes into the second segment, which starts at minute 15
+            REQUIRE(fixture.Start(0U, 17U) == Result::Accepted);
+            REQUIRE(fixture.RunUntil(State::ProfileRunning, std::chrono::seconds(10)));
+            const Snapshot snapshot = fixture.Get();
+            CHECK(snapshot.segment == 2U);
+            CHECK(snapshot.programElapsed == std::chrono::minutes(15) + snapshot.segmentElapsed);
+            CHECK(snapshot.programElapsed >= std::chrono::minutes(17));
+
+            REQUIRE(fixture.Send(CommandId::Stop) == Result::Accepted);
+            CHECK(fixture.Get().programElapsed >= snapshot.programElapsed);
+        }
+
         TEST_CASE("A profile runs from load to completed, with a stop and resume")
         {
             ControlFixture fixture;
@@ -174,7 +193,8 @@ namespace HeatTreatFurnace::Test
             {
                 ControlFixture fixture;
                 item.breakIt(fixture.furnace.readings);
-                fixture.Run(ControlFixture::CYCLE);
+                const bool isReadError = item.expected == FaultCode::KilnThermocouple || item.expected == FaultCode::CaseThermocouple;
+                fixture.Run(isReadError ? ControlFixture::CYCLE * fixture.config.sensorFaultLimit : ControlFixture::CYCLE);
                 CHECK(fixture.Get().fault == item.expected);
             }
         }
@@ -372,6 +392,18 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("The self-test checks K1's feedback itself")
+        {
+            const ControlConfig config;
+            PowerSelfTest test(config);
+            const Readings readings; // K1 always reads open
+            for (int i = 0; i < 100 && test.GetStep() != PowerSelfTest::Step::Failed; ++i)
+            {
+                test.Update(readings, test.GetRequest(), CurrentMeter(config).GetLimits(), 100ms);
+            }
+            CHECK(test.GetFault() == FaultCode::K1DidNotClose);
+        }
+
         TEST_CASE("Current may take up to the settling time to stop")
         {
             for (const auto& [decay, expected] : {std::pair{200ms, State::ManualHolding}, std::pair{500ms, State::Fault}})
@@ -389,7 +421,7 @@ namespace HeatTreatFurnace::Test
                 while (test.GetStep() != PowerSelfTest::Step::K1Blocks && test.GetStep() != PowerSelfTest::Step::Failed)
                 {
                     readings.current = (time < decay) ? 20.0F : 0.0F;
-                    test.Update(readings, test.GetRequest(), 50ms);
+                    test.Update(readings, test.GetRequest(), CurrentMeter(config).GetLimits(), 50ms);
                     time += 50ms;
                 }
                 CHECK((test.GetStep() == PowerSelfTest::Step::Failed) == (expected == State::Fault));

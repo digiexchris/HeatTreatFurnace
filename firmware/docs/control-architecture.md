@@ -26,8 +26,19 @@ One control task runs every 100 ms, using real elapsed time. Each layer answers 
 **Flash writes pause both cores.** Confirmed in the ESP-IDF docs and source: while the main flash is erased or written, tasks on both cores stop. A 4 KB erase is typically 45-100 ms and at most 400 ms (Winbond W25Q32FV, a common 4 MB part; check the chip on your module). The kiln changes far too slowly for this to matter, provided that:
 - Control uses real elapsed time, so a late cycle causes no PID or profile error
 - History lives in RAM: 24 hours at 30 seconds is 2,880 points, about 29 KB at 10 bytes each (kiln, target, case, power, current). It's saved to flash in batches every 5 minutes, so a power cut loses at most 5 minutes
-- Logs are batched too, and firmware updates are only allowed in Off
+- Logs and run metrics (current, power, energy) are batched the same way. The control task never writes to flash itself: it hands data to a task on core 0
+- Firmware updates are only allowed in Off
 - Watchdog timeouts are well above the longest pause
+
+**Flash wear isn't a concern at these rates.** Estimated for 4 MB flash with two 1.5 MB app slots, about 180 free 4 KB blocks, and 100,000 erases per block:
+
+| Written | Erases per day, running nonstop |
+|---|---|
+| Place, every minute | 4,320 |
+| History, every 5 minutes | 864 |
+| Run log with metrics, every 5 minutes | 864 |
+
+That's about 34 erases per block per day, or 8 years of heating 24 hours a day. At 8 hours a day it's over 20 years. It assumes 3 erases per save, which should be pessimistic, and that LittleFS spreads the writes evenly. Two things would change it: a nearly full storage partition, or saving every few seconds. So old logs are deleted to keep at least a quarter of the storage free.
 
 **Kept:** PID, message format, simulator, interfaces, most test scenarios.
 **Replaced:** the ten ETL state classes, `EventQueueManager`, and the events. Commands go in a small fixed queue; a loaded profile waits in one separate slot.
@@ -50,6 +61,8 @@ One control task runs every 100 ms, using real elapsed time. Each layer answers 
 | Manual: Holding | – | – | – | updates target | Idle | Off | yes, heat off |
 | Fault | – | – | – | – | no change | no change | – |
 
+Calibrate Current is accepted only in Profile: Running and Manual: Holding. Clear Fault is accepted only in Fault.
+
 Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (see Faults).
 
 **Changing mode:**
@@ -59,20 +72,35 @@ Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (
 - Choosing Manual mode goes to Idle
 - Choosing the mode it's already in changes nothing, so a stray click can't stop a run
 - Off, Manual, and Fault keep both the loaded program and its place, so a run can be stopped, held at a manual temperature, and resumed
-- The place is discarded by loading or clearing a program, by completing the run, or by a reboot. Starting at a chosen segment or minute replaces it
+- The place is discarded by loading or clearing a program, or by completing the run. Starting at a chosen segment or minute replaces it
 
 **Contactors:** separate from the modes. Heat needs both closed.
 
 | | Heater contactor (K1) | Main contactor (K2) |
 |---|---|---|
 | Closes | By firmware, when a run or manual hold starts | By the ON button at the furnace |
-| Opens | By firmware, on Stop, Off, mode change, Completed, or a fault | By the OFF button, a fault, power cut, watchdog trip, E-stop, or case thermal switch |
+| Opens | By firmware, on Stop, Off, mode change, Completed, or a fault | By the OFF button, a fault, power cut, watchdog trip (needs RESET first), E-stop, or case thermal switch |
 | Needs a visit to the furnace to close again | No | Yes |
 
 - K1 stays closed for the whole run. Only the SSR switches on and off to control temperature
 - Every start runs the power self-test first
 - To stop: SSR to 0% first, then open K1 on the next cycle, so its contacts don't break the load current. A fault opens everything at once
 - Pressing ON never starts heating by itself
+
+### Recovery after a restart
+
+The loaded program and its place survive a reboot, RESET, or power cut. Heating never restarts by itself: the furnace boots to Off, or to Fault if one is saved. Choosing Profile then goes to Stopped, and Start resumes.
+
+| Saved | When |
+|---|---|
+| Copy of the loaded program | When it's loaded or cleared. A copy, so editing or deleting the file can't change a run part way through |
+| Place, ramp start temperature, kiln temperature, energy used so far | Every minute while running (configurable), and on Stop, a fault, a mode change, or completion |
+
+- A sudden power loss costs at most a minute of progress. That part of the profile is repeated, never skipped
+- On a fault, the outputs open before anything is saved
+- On resuming, the profile clock waits until the kiln is back within the temperature band
+- The UI shows the kiln temperature now and when it was last saved, so you can decide whether to resume or start again. A kiln that has cooled a long way reheats at full power, faster than the profile's own ramp, apart from the low-temperature limit
+- A damaged or unreadable save is ignored: the program shows as not loaded, or starts from the beginning
 
 ### Power self-test
 
@@ -92,6 +120,7 @@ Normal control then takes over, with K1 already closed.
 - After each switch, the current and K1's feedback get a settling time to reach the expected value. A fault trips only if they're still wrong when it ends
 - Step 4 makes the earlier steps trustworthy: a "none" reading means nothing if the sensor is dead, and a dead sensor fails step 4
 - The SSR is off whenever K1 moves, so K1's contacts never switch the load
+- In step 1, a small reading is the sensor's zero offset and is removed. An offset over 2 A is a sensor fault (305), and enough current to be the elements means K1 isn't blocking it (304)
 - A failed step is a fault straight away, with no retries: it trips K2 and goes to Fault
 - Stop, Off, or a mode change cancels it and switches everything off
 - The UI shows "Checking power circuit" and the result; each result is logged with its readings
@@ -124,8 +153,8 @@ A pulse shorter than the settling time plus one measurement is too short to judg
 | `SSR_Settle_Time` | 250 ms |
 | `Contactor_Settle_Time` | 250 ms |
 | `SSR_Check_Fail_Limit`, failed checks in a row before a fault | 3 |
-| `Current_Min` / `Current_Max` while on | set on the bench |
-| `Current_Off_Threshold`, below which current counts as none | set on the bench |
+| `Current_Min` / `Current_Max` while on, until calibrated | 5 A / 60 A, to be set on the bench |
+| `Current_Off_Threshold`, below which current counts as none | 0.5 A, to be set on the bench |
 
 ### Faults
 
@@ -143,7 +172,9 @@ Any fault, from any state including Checking, goes to the **Fault** state. Clear
 - Only the Clear Fault command clears it, and it's refused while the cause is still present. Off doesn't clear it
 - The fault is saved to flash, so a reboot or power cut can't hide it. Outputs go off before the write starts. K2 stays tripped after a reboot until the fault is cleared
 - The saved record holds the code, message, time, mode and segment, kiln and case temperatures, target, current, and what K1, K2, and the SSR were commanded to do. Contactor feedback is included
-- The first fault is kept as the cause. Any that follow are added to the log, and don't replace it
+- The first fault is kept as the cause. Any that follow are added to the log, and don't replace it. The UI shows the latest one after the cause, for example "; then 403 K2 did not open when tripped"
+- Clear Fault is also refused while either contactor still reads closed or current still flows
+- If the saved record is damaged, the furnace boots to Fault with code 501, because an earlier fault may have been lost
 - Cleared faults stay in the log
 
 **Fault codes.** A code never changes meaning or gets reused, so old logs stay readable.
@@ -166,13 +197,13 @@ Any fault, from any state including Checking, goes to the **Fault** state. Clear
 | 401 | K1 did not close |
 | 402 | K1 did not open |
 | 403 | K2 did not open when tripped |
+| 501 | Saved safety data unreadable: an earlier fault may have been lost |
 
-The message also says when it happened, for example "301 SSR stuck on: current while commanded off (self-test step 3, 11.8 A)".
-
+The message also says when it happened, for example "301 SSR stuck on: current while commanded off (power self-test step 3, kiln 24.8 °C, case 21.0 °C, 11.8 A)".
 
 ### Current sensor calibration
 
-Amps = (reading − zero offset) × calibration factor. Both values are saved to flash.
+Amps = (reading − zero offset) × calibration factor. The zero is measured again at every start, so it's written to flash only along with a new factor.
 
 | Value | How it's found |
 |---|---|
@@ -182,8 +213,8 @@ Amps = (reading − zero offset) × calibration factor. Both values are saved to
 **To calibrate the factor:** heat in Manual, read the element current on a clamp meter while the SSR is on, and enter it in the UI. The firmware divides it by its own average reading from recent SSR on periods and saves the result.
 
 - A min/max test alone can find the zero and the normal reading, but not true amps. That needs a reference meter
-- Calibration is accepted only while heating, with enough on-time measured, and only if the factor is within a plausible range
-- It also records the normal element current, which sets `Current_Min` and `Current_Max` as a percentage either side
+- Calibration is accepted only while heating, after at least 5 seconds of SSR on time, and only if the factor is between 0.5 and 2.0
+- It also records the normal element current, which sets `Current_Min` and `Current_Max` to 30% either side, so losing part of the elements is noticed
 - Until it's calibrated, the UI marks amps and kWh as uncalibrated. The on/off checks still work, using the default factor
 - kWh also depends on the supply voltage setting, so measure that with a meter too. An error in either carries straight into the kWh figure
 
@@ -216,7 +247,7 @@ While the kiln is below a set temperature, power is capped, so a cold furnace an
 - It caps everything: full power below the band, and the PID's output inside it. It applies to both profiles and manual holds
 - Power means SSR duty cycle: 50% is on for half of each `PID_Window`, which gives half the average power. The current while on is still the full element current
 - Inside the band the PID stays active while capped, with the cap as its upper output limit. The integral stops growing while the output is at the limit, and can still shrink
-- The no-rise check must allow for the slower heating while capped
+- The no-rise check allows for the slower heating while capped
 - The power self-test is exempt, since it's on for only a moment
 - Above the threshold, a kiln below the band heats at full power, which can be faster than the profile's own ramp
 
@@ -250,18 +281,28 @@ Points to know:
 
 **K1 coil:** driven by the ESP32's heater contactor pin.
 
-**K2 coil circuit, in series:** E-stop → case thermal switch → OFF button (normally closed) → watchdog-gated output → fault trip relay contact (normally closed) → ON button, latched by an auxiliary contact. Any break drops K2 until ON is pressed again.
+**K2 coil circuit, in series:** E-stop → case thermal switch → OFF button (normally closed) → watchdog relay contact → fault trip relay contact (normally open) → ON button, latched by an auxiliary contact. Any break drops K2 until ON is pressed again.
 
-**Fault trip relay:** a normally closed contact in K2's coil circuit. The ESP32 energises the relay's coil to break the circuit and drop K2. Together with K1's own coil pin, a fault can therefore open both contactors.
+**Fault trip relay:** the ESP32 keeps its coil energised while there's no fault, which holds the contact closed. A fault, a dead or resetting ESP32, a broken wire, or a failed relay coil opens it and drops K2. Together with K1's own coil pin, a fault opens both contactors.
 
-This trip needs power to work, so it doesn't fail safe by itself: with a dead ESP32, a broken trip wire, or a failed relay coil, K2 stays closed. What covers that:
-- The watchdog-gated output, in series, drops K2 if the control task stops for any reason
-- K1 and the SSR need their pins driven on, so they open if the ESP32 resets or loses power
-- K2 still closed after a trip is reported as fault 403
+**Watchdog relay:** separate from the trip relay, with a normally open contact, energised while healthy. A timeout, a failed coil, or a broken wire opens it and drops K2.
 
-A reset doesn't drop K2 unless the watchdog times out, but heating still can't restart by itself. The driver holds the relay energised for as long as a fault is latched, including one saved from before a reboot.
+**Watchdog latch:** the watchdog chip triggers a latching transistor circuit that turns the relay's driver off and keeps it off. What the chip does afterwards doesn't matter, and ON can't close K2 again until the controller is reset with the RESET button.
 
-**Recommended if the relay has changeover contacts:** use the normally open contact instead, and keep the coil energised while there's no fault. The same relay then drops K2 on a dead ESP32 or broken wire too. In software this only inverts one pin, in the driver.
+- The chip's output also turns the driver off directly. If the latch fails, a timeout still drops K2 for the length of the pulse
+- An LED at the furnace shows the latch has tripped and RESET is needed. Its current can also hold the latch on, if it's above the holding current
+- The latch state goes to an ESP32 input, so the UI can say "Watchdog tripped: press RESET at the furnace". If the ESP32 is running normally when this appears, suspect the watchdog's wiring
+- It must power up untripped, and contactor noise must not trigger it. **Required parts:** an RC filter on the latch's trigger input, and an RC snubber or varistor across K2's AC coil. Do the same for K1's coil
+- **RESET button:** a normally closed push button in the control electronics' supply. Pressing it cuts power to the ESP32, watchdog, and latch, which also drops K2. Fit it after the supply's bulk capacitors, on the low-voltage side, so a short press is enough to clear the latch. It must interrupt everything that feeds the latch and the ESP32
+- After RESET, press ON to close K2 again. A saved fault still has to be cleared in the UI
+- The ESP32 must start pulsing within the timeout after any reboot. A crash loop, or flashing over USB, trips the latch
+- The watchdog doesn't reset the ESP32. That's left to its internal watchdog
+
+**ESP32 power:** from the supply side of K2, through its own fuse and small power supply. It stays on whenever the furnace is plugged in, so the UI can show and clear a fault after K2 drops.
+
+**What ON needs:** K2 closes only while E-stop, the case thermal switch, and OFF are all closed, the ESP32 is running with no fault, and the watchdog latch isn't tripped. ON is in series with all of them, so holding it can't override a fault.
+
+- At boot the trip relay stays off until the first control cycle finds no fault, saved or new
 
 **Watchdogs:**
 - *Internal:* resets the chip even if both cores hang. Set it to panic and reboot (the ESP-IDF default only prints a warning), shorten the 5-second timeout, and have it watch the control task directly
@@ -271,7 +312,7 @@ A reset doesn't drop K2 unless the watchdog times out, but heating still can't r
   - One capacitor sets the timeout: seconds ≈ 0.0774 × nF + 0.055. 100 nF gives about 8 s, 330 nF about 26 s, 390 nF about 30 s. The chip varies by about ±10%, plus the capacitor's own tolerance
   - Use 100 nF (8 s). 30 s would be thermally safe, but 8 s is already about 80 control cycles
   - Tie SET1 high; grounding it, or pulling EN low, disables the watchdog
-  - A trip lasts only 170-230 ms, then the output releases and the timer restarts. The ON-button latch keeps K2 off, so check that K2 drops out within 170 ms, including any coil suppression
+  - A trip pulse lasts only 170-230 ms, so it triggers the watchdog latch
 - Pull-down resistors hold both contactors and the SSR off during reset
 
 **Sensors:** kiln MAX31855; case MAX31855; an auxiliary contact input from each contactor, separate from K2's latching contact; one current transformer on the element circuit.
@@ -291,7 +332,11 @@ A reset doesn't drop K2 unless the watchdog times out, but heating still can't r
 
 **K2 rarely opens under test**, so a welded one can go unnoticed. Press OFF regularly and check that the UI reports it open. K1 is tested every time heating starts.
 
-**No-rise check:** a fault if the kiln should be heating but hasn't risen 5°C within a configurable time, 15 minutes by default (`Thermal_Runaway`). A measured heating test may allow a shorter time, because the current sensor already confirms the elements have power.
+**Sensor faults:** 5 bad readings within 10 seconds are a fault (201 or 202), both configurable. Until then, the last good reading is used while its age grows, and a reading older than 2 seconds is a stale fault (203 or 204).
+
+**K2 at startup:** K2 isn't enabled until its feedback has been seen open. If it still reads closed after the contactor settling time, that's fault 403.
+
+**No-rise check:** a fault if the kiln is more than 5°C below its target and hasn't risen 5°C within a configurable time, 15 minutes by default (`Thermal_Runaway`). Time counts in proportion to power: 15 minutes at full power, 30 at 50%. It applies inside the PID band too. A measured heating test may allow a shorter time, because the current sensor already confirms the elements have power.
 
 **Still recommended for unattended use:** a standalone kiln over-temperature controller with its own sensor, in the coil circuit. Everything else that watches kiln temperature depends on the ESP32.
 
@@ -307,5 +352,6 @@ A reset doesn't drop K2 unless the watchdog times out, but heating still can't r
 | Watchdog pulse | 27 |
 | K1 / K2 feedback (isolated, external pull resistors) | 34 / 39 |
 | Element current (ADC1, usable alongside Wi-Fi) | 35 |
+| Watchdog latch tripped | 36 |
 
 **Check on your parts:** that the SSR really switches all three channels (some switch two and pass the third straight through), that the chained SSR's extra heat suits its heatsink, and that K2 has two auxiliary contacts (latch and feedback) and K1 has one. Mains wiring should be reviewed by a qualified electrician.

@@ -21,6 +21,11 @@ namespace HeatTreatFurnace::Test
         bool k1Welded = false;
         bool k1StuckOpen = false;
         bool elementFailed = false;
+        bool k2Welded = false;
+        bool isThermocoupleOut = false; ///< Reads normally, but not the kiln
+        float elementCurrent = 20.0F;
+        float sensorOffset = 0.0F;
+        float sensorGain = 1.0F;
         bool k1MovedUnderLoad = false;
         int k1Closures = 0;
         int watchdogPulses = 0;
@@ -38,7 +43,9 @@ namespace HeatTreatFurnace::Test
 
         Readings Read() override
         {
-            return readings;
+            Readings sensed = readings;
+            sensed.current = (readings.current * sensorGain) + sensorOffset;
+            return sensed;
         }
 
         void SetSsr(bool anIsOn) override
@@ -60,7 +67,7 @@ namespace HeatTreatFurnace::Test
         void SetK2Hold(bool anIsHeld) override
         {
             k2Hold = anIsHeld;
-            readings.isK2Closed = readings.isK2Closed && anIsHeld;
+            readings.isK2Closed = (readings.isK2Closed && anIsHeld) || k2Welded;
         }
 
         void PulseWatchdog() override
@@ -86,9 +93,9 @@ namespace HeatTreatFurnace::Test
                 readings.isK1Closed = (k1 || k1Welded) && !k1StuckOpen;
             }
             offTime = IsPowered() ? Millis{0} : offTime + anElapsed;
-            readings.current = (IsPowered() || (offTime <= currentDecay && offTime < Millis{10000})) ? 20.0F : 0.0F;
+            readings.current = (IsPowered() || (offTime <= currentDecay && offTime < Millis{10000})) ? elementCurrent : 0.0F;
             const float seconds = static_cast<float>(anElapsed.count()) / 1000.0F;
-            readings.kilnTemp += (IsPowered() ? heatRate * seconds : 0.0F) - ((readings.kilnTemp - 20.0F) * 0.00005F * seconds);
+            readings.kilnTemp += (IsPowered() && !isThermocoupleOut ? heatRate * seconds : 0.0F) - ((readings.kilnTemp - 20.0F) * 0.00005F * seconds);
         }
 
     private:

@@ -150,7 +150,52 @@ namespace HeatTreatFurnace::Test
             return ToVector(builder);
         }
 
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeGetProgramRequest(uint32_t aRequestId, const char* aName)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            const auto name = builder.CreateString(aName);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::GetProgramRequest, ::Furnace::CreateGetProgramRequest(builder, name).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeClearFaultCommand(uint32_t aRequestId)
+        {
+            flatbuffers::FlatBufferBuilder builder(32);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::ClearFaultCommand, ::Furnace::CreateClearFaultCommand(builder).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeCalibrateCurrentCommand(uint32_t aRequestId, float aCurrent)
+        {
+            flatbuffers::FlatBufferBuilder builder(32);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::CalibrateCurrentCommand, ::Furnace::CreateCalibrateCurrentCommand(builder, aCurrent).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetSimulatedFaultCommand(uint32_t aRequestId, ::Furnace::SimulatedFault aFault, bool anIsActive)
+        {
+            flatbuffers::FlatBufferBuilder builder(32);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetSimulatedFaultCommand,
+                          ::Furnace::CreateSetSimulatedFaultCommand(builder, aFault, anIsActive).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodePressButtonCommand(uint32_t aRequestId, ::Furnace::FurnaceButton aButton)
+        {
+            flatbuffers::FlatBufferBuilder builder(32);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::PressButtonCommand, ::Furnace::CreatePressButtonCommand(builder, aButton).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetTimeScaleCommand(uint32_t aRequestId, float aScale)
+        {
+            flatbuffers::FlatBufferBuilder builder(32);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetTimeScaleCommand, ::Furnace::CreateSetTimeScaleCommand(builder, aScale).Union());
+        }
+
     private:
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> Finish(
+            flatbuffers::FlatBufferBuilder& aBuilder, uint32_t aRequestId, ::Furnace::ClientMessage aType, flatbuffers::Offset<void> aMessage)
+        {
+            aBuilder.Finish(::Furnace::CreateClientEnvelope(aBuilder, aRequestId, aType, aMessage));
+            return ToVector(aBuilder);
+        }
+
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> ToVector(flatbuffers::FlatBufferBuilder& aBuilder)
         {
             auto* ptr = aBuilder.GetBufferPointer();

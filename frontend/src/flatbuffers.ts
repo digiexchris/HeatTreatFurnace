@@ -18,6 +18,11 @@ import { UnloadCommand } from './generated/furnace/unload-command.js';
 import { SetTempCommand } from './generated/furnace/set-temp-command.js';
 import { SetTimeScaleCommand } from './generated/furnace/set-time-scale-command.js';
 import { SetModeCommand } from './generated/furnace/set-mode-command.js';
+import { ClearFaultCommand } from './generated/furnace/clear-fault-command.js';
+import { PressButtonCommand } from './generated/furnace/press-button-command.js';
+import { FurnaceButton } from './generated/furnace/furnace-button.js';
+import { CalibrateCurrentCommand } from './generated/furnace/calibrate-current-command.js';
+import { SetSimulatedFaultCommand } from './generated/furnace/set-simulated-fault-command.js';
 
 // Requests
 import { HistoryRequest } from './generated/furnace/history-request.js';
@@ -100,6 +105,13 @@ export interface DecodedState {
   progEndMs: bigint;
   currTimeMs: bigint;
   errorMessage: string | null;
+  allowedCommands: number;
+  waitingForTemperature: boolean;
+  heaterContactorClosed: boolean;
+  mainContactorClosed: boolean;
+  elementCurrent: number;
+  currentCalibrated: boolean;
+  simulatedFaults: number;
   // Simulator-specific fields
   isSimulator: boolean;
   timeScale: number;
@@ -291,6 +303,46 @@ export function encodeSetTimeScaleCommand(timeScale: number): Uint8Array {
   return createEnvelope(builder, getNextRequestId(), ClientMessage.SetTimeScaleCommand, cmd);
 }
 
+export function encodeClearFaultCommand(): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  ClearFaultCommand.startClearFaultCommand(builder);
+  const cmd = ClearFaultCommand.endClearFaultCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.ClearFaultCommand, cmd);
+}
+
+export function encodeCalibrateCurrentCommand(current: number): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  CalibrateCurrentCommand.startCalibrateCurrentCommand(builder);
+  CalibrateCurrentCommand.addCurrent(builder, current);
+  const cmd = CalibrateCurrentCommand.endCalibrateCurrentCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.CalibrateCurrentCommand, cmd);
+}
+
+export function encodeSetSimulatedFaultCommand(fault: number, active: boolean): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  SetSimulatedFaultCommand.startSetSimulatedFaultCommand(builder);
+  SetSimulatedFaultCommand.addFault(builder, fault);
+  SetSimulatedFaultCommand.addActive(builder, active);
+  const cmd = SetSimulatedFaultCommand.endSetSimulatedFaultCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.SetSimulatedFaultCommand, cmd);
+}
+
+export function encodePressButtonCommand(isOn: boolean): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  PressButtonCommand.startPressButtonCommand(builder);
+  PressButtonCommand.addButton(builder, isOn ? FurnaceButton.On : FurnaceButton.Off);
+  const cmd = PressButtonCommand.endPressButtonCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.PressButtonCommand, cmd);
+}
+
 // Requests
 
 export function encodeHistoryRequest(sinceMs?: number, limit?: number): Uint8Array {
@@ -424,6 +476,13 @@ function decodeState(state: State): DecodedState {
     progEndMs: state.progEndMs(),
     currTimeMs: state.currTimeMs(),
     errorMessage: state.errorMessage(),
+    allowedCommands: state.allowedCommands(),
+    waitingForTemperature: state.waitingForTemperature(),
+    heaterContactorClosed: state.heaterContactorClosed(),
+    mainContactorClosed: state.mainContactorClosed(),
+    elementCurrent: state.elementCurrent(),
+    currentCalibrated: state.currentCalibrated(),
+    simulatedFaults: state.simulatedFaults(),
     isSimulator: state.isSimulator(),
     timeScale: state.timeScale(),
   };
@@ -648,7 +707,13 @@ export function sendRequest(
     
     registerPendingRequest(requestId, (response) => {
       clearTimeout(timeout);
-      resolve(response);
+      if (response.type === 'error') {
+        reject(new Error(response.message));
+      } else if (response.type === 'ack' && !response.success) {
+        reject(new Error(response.error || 'The furnace refused the request'));
+      } else {
+        resolve(response);
+      }
     });
     
     ws.send(encodedMessage);

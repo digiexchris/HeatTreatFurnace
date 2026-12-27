@@ -36,22 +36,15 @@ FetchContent_MakeAvailable(trompeloeil)
 
 add_executable(test_app
         main/test.cpp
-        main/FSM/test_CancelledState.cpp
-        main/FSM/test_CompletedState.cpp
-        main/FSM/test_ErrorState.cpp
-        main/FSM/test_ProfileState.cpp
-        main/FSM/test_LoadedState.cpp
-        main/FSM/test_ManualTempState.cpp
-        main/FSM/test_StoppedState.cpp
-        main/FSM/test_RunningState.cpp
-        main/FSM/test_Queue.cpp
         main/Control/test_StateTable.cpp
         main/Control/test_ControlLoop.cpp
+        main/Control/test_Safety.cpp
+        main/Storage/test_SafetyRecorder.cpp
         main/Log/test_LogBackend.cpp
         main/Pid/test_PidController.cpp
-        main/Heater/test_HeaterController.cpp
         main/Communication/test_MessageCodec.cpp
         main/Communication/test_FurnaceMessageHandler.cpp
+        main/Communication/test_SnapshotConverter.cpp
 )
 
 target_link_libraries(test_app

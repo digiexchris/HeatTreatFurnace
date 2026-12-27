@@ -2,267 +2,278 @@
 #include <doctest/trompeloeil.hpp>
 #include "Communication/FurnaceMessageHandler.hpp"
 #include "Communication/Generated/furnace_generated.h"
+#include "../Control/FakeFurnace.hpp"
 #include "mocks/MockTransport.hpp"
 #include "mocks/MockStateProvider.hpp"
 #include "mocks/MockProfileLoader.hpp"
 #include "TestClientEncoder.hpp"
 #include "mocks/LogBackend.hpp"
-#include "mocks/HeaterController.hpp"
 #include <cstring>
+#include <optional>
+#include <string>
 
 namespace HeatTreatFurnace::Test
 {
     using namespace HeatTreatFurnace::Communication;
-    using namespace HeatTreatFurnace::Furnace;
     using trompeloeil::_;
 
-    class MessageHandlerTestFixture
+    struct FakeSimulatorControls : ISimulatorControls
     {
-    public:
-        MessageHandlerTestFixture()
-            : mockLogBackend(Log::LogLevel::None)
-              , logger(&mockLogBackend)
-              , fsm(logger, mockHeater)
-        {
-            mockStateProvider.Reset();
-        }
+        float timeScale = 0.0F;
+        std::optional<bool> button;
+        std::optional<::Furnace::SimulatedFault> fault;
 
-        void Init()
-        {
-            fsm.Init();
-            handler = std::make_unique<FurnaceMessageHandler>(
-                fsm, mockTransport, mockStateProvider, mockProfileLoader, logger);
-            mockTransport.SetMessageHandler(handler.get());
-        }
+        void SetTimeScale(float aScale) override { timeScale = aScale; }
+        void PressButton(bool anIsOn) override { button = anIsOn; }
+        void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) override { fault = anIsActive ? std::optional(aFault) : std::nullopt; }
+    };
 
-        MockLogBackend mockLogBackend;
-        Log::LogService logger;
-        MockHeaterController mockHeater;
-        FurnaceFsm fsm;
+    /// The handler connected to a real control loop and a fake furnace
+    struct HandlerFixture
+    {
+        using Message = etl::vector<uint8_t, MAX_MESSAGE_SIZE>;
+        static constexpr uint32_t CLIENT = 100;
+
+        struct Ack
+        {
+            uint32_t clientId;
+            uint32_t requestId;
+            bool success;
+            std::string error;
+        };
+
+        MockLogBackend mockLogBackend{Log::LogLevel::None};
+        std::unique_ptr<trompeloeil::expectation> allowLog = NAMED_ALLOW_CALL(mockLogBackend, WriteLog(_, _, _));
+        Log::LogService logger{&mockLogBackend};
+        ControlFixture control;
         MockTransport mockTransport;
         MockStateProvider mockStateProvider;
         MockProfileLoader mockProfileLoader;
-        std::unique_ptr<FurnaceMessageHandler> handler;
+        FurnaceMessageHandler handler;
+
+        explicit HandlerFixture(ISimulatorControls* aSimulator = nullptr)
+            : handler(control.mailbox, mockTransport, mockStateProvider, mockProfileLoader, logger, aSimulator)
+        {
+            mockStateProvider.Reset();
+            mockTransport.SetMessageHandler(&handler);
+            mockProfileLoader.AddProfile("MyProfile", MockProfileLoader::CreateSimpleProfile("MyProfile", 500.0F, 30, 60));
+        }
+
+        void Post(const Message& aMessage, uint32_t aClient = CLIENT)
+        {
+            mockTransport.SimulateClientMessage(aClient, aMessage.data(), aMessage.size());
+        }
+
+        void Cycle()
+        {
+            control.Run(ControlFixture::CYCLE);
+            handler.SendReplies();
+        }
+
+        [[nodiscard]] Ack GetAck(std::size_t anIndex) const
+        {
+            REQUIRE(anIndex < mockTransport.GetSentMessages().size());
+            const auto& sent = mockTransport.GetSentMessages()[anIndex];
+            const auto* envelope = ::Furnace::GetServerEnvelope(sent.data.data());
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Ack);
+            const auto* ack = envelope->message_as_Ack();
+            return {sent.clientId, envelope->request_id(), ack->success(), ack->error() == nullptr ? "" : ack->error()->str()};
+        }
+
+        /// Send a message, run a control cycle, and return the only reply
+        Ack Send(const Message& aMessage)
+        {
+            mockTransport.ClearSentMessages();
+            Post(aMessage);
+            Cycle();
+            REQUIRE(mockTransport.GetSentMessages().size() == 1);
+            return GetAck(0);
+        }
+
+        [[nodiscard]] State GetState() const
+        {
+            return control.Get().state;
+        }
     };
 
     TEST_SUITE("FurnaceMessageHandler")
     {
-        TEST_CASE("StartCommand posts EvtProfileStart to FSM")
+        TEST_CASE("Load, start, stop and unload reach the control loop")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
-            // Put FSM in profile mode with loaded program first
-            fixture.fsm.Post(EvtModeProfile());
-            Furnace::Profile profile;
-            profile.name = "TestProfile";
-            profile.segments.push_back({100.0f, std::chrono::minutes(10), std::chrono::minutes(5)});
-            fixture.fsm.Post(EvtProfileLoad(profile));
-            fixture.fsm.ProcessQueue();
+            CHECK(fixture.Send(TestClientEncoder::EncodeLoadCommand(1, "MyProfile")).success);
+            CHECK(fixture.GetState() == State::ProfileReady);
+            CHECK(fixture.control.Get().programName == "MyProfile");
 
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE_LOADED);
+            CHECK(fixture.Send(TestClientEncoder::EncodeStartCommand(2)).success);
+            REQUIRE(fixture.control.RunUntil(State::ProfileRunning, std::chrono::seconds(10)));
 
-            // Send StartCommand
-            auto msg = TestClientEncoder::EncodeStartCommand(1);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
+            CHECK(fixture.Send(TestClientEncoder::EncodeStopCommand(3)).success);
+            CHECK(fixture.GetState() == State::ProfileStopped);
 
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE_RUNNING);
-
-            // Verify Ack was sent
-            auto* sent = fixture.mockTransport.GetLastSentMessage();
-            REQUIRE(sent != nullptr);
-            auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Ack);
-            auto* ack = envelope->message_as_Ack();
-            REQUIRE(ack->success() == true);
+            CHECK(fixture.Send(TestClientEncoder::EncodeUnloadCommand(4)).success);
+            CHECK(fixture.GetState() == State::ProfileEmpty);
         }
 
-        TEST_CASE("StopCommand posts EvtProfileStop to FSM")
+        TEST_CASE("A command isn't acknowledged until the control loop answers it")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
-            // Put FSM in running state
-            fixture.fsm.Post(EvtModeProfile());
-            Furnace::Profile profile;
-            profile.name = "TestProfile";
-            profile.segments.push_back({100.0f, std::chrono::minutes(10), std::chrono::minutes(5)});
-            fixture.fsm.Post(EvtProfileLoad(profile));
-            fixture.fsm.Post(EvtProfileStart());
-            fixture.fsm.ProcessQueue();
+            fixture.Post(TestClientEncoder::EncodeLoadCommand(7, "MyProfile"));
+            fixture.handler.SendReplies();
+            CHECK(fixture.mockTransport.GetSentMessages().empty());
 
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE_RUNNING);
-
-            // Send StopCommand
-            auto msg = TestClientEncoder::EncodeStopCommand(2);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
-
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE_STOPPED);
-
-            // Verify Ack
-            auto* sent = fixture.mockTransport.GetLastSentMessage();
-            REQUIRE(sent != nullptr);
-            auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            auto* ack = envelope->message_as_Ack();
-            REQUIRE(ack->success() == true);
+            fixture.Cycle();
+            const auto ack = fixture.GetAck(0);
+            CHECK(ack.success);
+            CHECK(ack.requestId == 7);
+            CHECK(ack.clientId == HandlerFixture::CLIENT);
         }
 
-        TEST_CASE("LoadCommand with valid profile posts EvtProfileLoad")
+        TEST_CASE("A refused command is acknowledged as failed, with the reason")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
-            // Add test profile to mock loader
-            auto testProfile = MockProfileLoader::CreateSimpleProfile("MyProfile", 500.0f, 30, 60);
-            fixture.mockProfileLoader.AddProfile("MyProfile", testProfile);
-
-            // Put FSM in profile mode
-            fixture.fsm.Post(EvtModeProfile());
-            fixture.fsm.ProcessQueue();
-
-            // Send LoadCommand
-            auto msg = TestClientEncoder::EncodeLoadCommand(3, "MyProfile");
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
-
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE_LOADED);
-            REQUIRE(fixture.mockProfileLoader.GetLastLoadedName() == "MyProfile");
-
-            // Verify Ack
-            auto* sent = fixture.mockTransport.GetLastSentMessage();
-            auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            auto* ack = envelope->message_as_Ack();
-            REQUIRE(ack->success() == true);
+            const auto ack = fixture.Send(TestClientEncoder::EncodeStartCommand(5));
+            CHECK_FALSE(ack.success);
+            CHECK_FALSE(ack.error.empty());
+            CHECK(fixture.GetState() == State::Off);
         }
 
-        TEST_CASE("LoadCommand with unknown profile sends failure Ack")
+        TEST_CASE("Each client gets the answer to its own command")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
-            // Don't add any profiles to loader
+            fixture.Post(TestClientEncoder::EncodeStopCommand(11), 1);
+            fixture.Post(TestClientEncoder::EncodeSetModeCommand(22, ::Furnace::FurnaceMode::Manual), 2);
+            fixture.Post(TestClientEncoder::EncodeStartCommand(33), 3);
+            fixture.Cycle();
 
-            auto msg = TestClientEncoder::EncodeLoadCommand(4, "NonExistent");
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-
-            // Verify failure Ack
-            auto* sent = fixture.mockTransport.GetLastSentMessage();
-            REQUIRE(sent != nullptr);
-            auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            auto* ack = envelope->message_as_Ack();
-            REQUIRE(ack->success() == false);
-            REQUIRE(std::strstr(ack->error()->c_str(), "not found") != nullptr);
+            REQUIRE(fixture.mockTransport.GetSentMessages().size() == 3);
+            CHECK(fixture.GetAck(1).clientId == 2);
+            CHECK(fixture.GetAck(1).requestId == 22);
+            CHECK(fixture.GetAck(1).success);
+            CHECK(fixture.GetAck(2).clientId == 3);
+            CHECK(fixture.GetAck(2).requestId == 33);
+            CHECK_FALSE(fixture.GetAck(2).success);
         }
 
-        TEST_CASE("UnloadCommand posts EvtProfileClear")
+        TEST_CASE("Too many waiting commands are refused, and the space is reused")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
-            // Load a profile first
-            fixture.fsm.Post(EvtModeProfile());
-            Furnace::Profile profile;
-            profile.name = "TestProfile";
-            profile.segments.push_back({100.0f, std::chrono::minutes(10), std::chrono::minutes(5)});
-            fixture.fsm.Post(EvtProfileLoad(profile));
-            fixture.fsm.ProcessQueue();
+            for (int round = 0; round < 3; ++round)
+            {
+                fixture.mockTransport.ClearSentMessages();
+                for (uint32_t i = 0; i < Mailbox::MAX_COMMANDS; ++i)
+                {
+                    fixture.Post(TestClientEncoder::EncodeSetModeCommand(i, ::Furnace::FurnaceMode::Off));
+                }
+                CHECK(fixture.mockTransport.GetSentMessages().empty());
 
-            REQUIRE(fixture.fsm.IsProfileSet());
+                fixture.Post(TestClientEncoder::EncodeSetModeCommand(99, ::Furnace::FurnaceMode::Off));
+                CHECK(fixture.GetAck(0).requestId == 99);
+                CHECK_FALSE(fixture.GetAck(0).success);
 
-            // Send UnloadCommand
-            auto msg = TestClientEncoder::EncodeUnloadCommand(5);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
-
-            REQUIRE_FALSE(fixture.fsm.IsProfileSet());
+                fixture.Cycle();
+                CHECK(fixture.mockTransport.GetSentMessages().size() == Mailbox::MAX_COMMANDS + 1);
+            }
         }
 
-        TEST_CASE("SetTempCommand posts EvtManualSetTemp with correct temperature")
+        TEST_CASE("Loading an unknown program fails")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            ALLOW_CALL(fixture.mockHeater, SetTargetTemp(_)).RETURN(true);
-            fixture.Init();
+            HandlerFixture fixture;
 
-            // Put FSM in manual mode
-            fixture.fsm.Post(EvtModeManual());
-            fixture.fsm.ProcessQueue();
-
-            // Send SetTempCommand
-            auto msg = TestClientEncoder::EncodeSetTempCommand(6, 350.5f);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
-
-            // Verify Ack
-            auto* sent = fixture.mockTransport.GetLastSentMessage();
-            auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
-            auto* ack = envelope->message_as_Ack();
-            REQUIRE(ack->success() == true);
+            const auto ack = fixture.Send(TestClientEncoder::EncodeLoadCommand(4, "NonExistent"));
+            CHECK_FALSE(ack.success);
+            CHECK(ack.error.find("not found") != std::string::npos);
+            CHECK(fixture.GetState() == State::Off);
         }
 
-        TEST_CASE("SetModeCommand Off posts EvtModeOff")
+        TEST_CASE("Setting a temperature holds it in Manual mode")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
-            // Start in profile mode
-            fixture.fsm.Post(EvtModeProfile());
-            fixture.fsm.ProcessQueue();
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE);
-
-            // Send SetModeCommand(Off)
-            auto msg = TestClientEncoder::EncodeSetModeCommand(7, ::Furnace::FurnaceMode::Off);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
-
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::OFF);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetModeCommand(1, ::Furnace::FurnaceMode::Manual)).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetTempCommand(2, 350.5F)).success);
+            REQUIRE(fixture.control.RunUntil(State::ManualHolding, std::chrono::seconds(10)));
+            CHECK(fixture.control.Get().targetTemp == doctest::Approx(350.5F));
         }
 
-        TEST_CASE("SetModeCommand Profile posts EvtModeProfile")
+        TEST_CASE("Every mode can be selected except Fault")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::OFF);
-
-            // Send SetModeCommand(Profile)
-            auto msg = TestClientEncoder::EncodeSetModeCommand(8, ::Furnace::FurnaceMode::Profile);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
-
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::PROFILE);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetModeCommand(1, ::Furnace::FurnaceMode::Profile)).success);
+            CHECK(fixture.GetState() == State::ProfileEmpty);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetModeCommand(2, ::Furnace::FurnaceMode::Manual)).success);
+            CHECK(fixture.GetState() == State::ManualIdle);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetModeCommand(3, ::Furnace::FurnaceMode::Off)).success);
+            CHECK(fixture.GetState() == State::Off);
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeSetModeCommand(4, ::Furnace::FurnaceMode::Fault)).success);
+            CHECK(fixture.GetState() == State::Off);
         }
 
-        TEST_CASE("SetModeCommand Manual posts EvtModeManual")
+        TEST_CASE("Start positions outside the range are refused, not wrapped")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
+            CHECK(fixture.Send(TestClientEncoder::EncodeLoadCommand(1, "MyProfile")).success);
 
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::OFF);
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeStartCommand(2, -1)).success);
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeStartCommand(3, 65537)).success);
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeStartCommand(4, 1, 65536)).success);
+            CHECK(fixture.GetState() == State::ProfileReady);
+        }
 
-            // Send SetModeCommand(Manual)
-            auto msg = TestClientEncoder::EncodeSetModeCommand(9, ::Furnace::FurnaceMode::Manual);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
-            fixture.fsm.ProcessQueue();
+        TEST_CASE("Clear Fault is refused until the cause is gone")
+        {
+            HandlerFixture fixture;
+            fixture.control.furnace.readings.caseTemp = 90.0F;
+            fixture.Cycle();
+            REQUIRE(fixture.GetState() == State::Fault);
 
-            REQUIRE(fixture.fsm.GetCurrentState() == StateId::MANUAL_OFF);
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeClearFaultCommand(1)).success);
+            CHECK(fixture.GetState() == State::Fault);
+
+            fixture.control.furnace.readings.caseTemp = 30.0F;
+            CHECK(fixture.Send(TestClientEncoder::EncodeClearFaultCommand(2)).success);
+            CHECK(fixture.GetState() == State::Off);
+        }
+
+        TEST_CASE("A clamp meter reading calibrates the current while heating")
+        {
+            HandlerFixture fixture;
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeCalibrateCurrentCommand(1, 25.0F)).success);
+            fixture.control.furnace.readings.kilnTemp = 300.0F;
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetModeCommand(2, ::Furnace::FurnaceMode::Manual)).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetTempCommand(3, 900.0F)).success);
+            fixture.control.Run(std::chrono::seconds(12));
+            CHECK(fixture.Send(TestClientEncoder::EncodeCalibrateCurrentCommand(4, 25.0F)).success);
+            CHECK(fixture.control.Get().calibration.factor == doctest::Approx(1.25F));
+        }
+
+        TEST_CASE("Simulator commands only work in the simulator")
+        {
+            HandlerFixture furnace;
+            CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetTimeScaleCommand(1, 10.0F)).success);
+            CHECK_FALSE(furnace.Send(TestClientEncoder::EncodePressButtonCommand(2, ::Furnace::FurnaceButton::On)).success);
+
+            CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetSimulatedFaultCommand(3, ::Furnace::SimulatedFault::SsrStuckOn, true)).success);
+
+            FakeSimulatorControls controls;
+            HandlerFixture simulator(&controls);
+            CHECK(simulator.Send(TestClientEncoder::EncodeSetSimulatedFaultCommand(3, ::Furnace::SimulatedFault::SsrStuckOn, true)).success);
+            CHECK(controls.fault == ::Furnace::SimulatedFault::SsrStuckOn);
+            CHECK(simulator.Send(TestClientEncoder::EncodeSetTimeScaleCommand(1, 10.0F)).success);
+            CHECK(simulator.Send(TestClientEncoder::EncodePressButtonCommand(2, ::Furnace::FurnaceButton::Off)).success);
+            CHECK(controls.timeScale == doctest::Approx(10.0F));
+            CHECK(controls.button == false);
         }
 
         TEST_CASE("Invalid message sends error response")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
             // Send garbage data
             uint8_t garbage[] = {0x01, 0x02, 0x03, 0x04, 0x05};
@@ -277,27 +288,51 @@ namespace HeatTreatFurnace::Test
             REQUIRE(error->code() == ErrorCode::BadRequest);
         }
 
-        TEST_CASE("ListProgramsRequest returns empty program list")
+        TEST_CASE("A full list of programs with the longest names and descriptions fits in one message")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
+            auto& programs = fixture.mockProfileLoader.myPrograms;
+            while (!programs.full())
+            {
+                ProgramInfo info;
+                info.name.resize(info.name.max_size(), 'n');
+                info.description.resize(info.description.max_size(), 'd');
+                info.size = 1234U;
+                programs.push_back(info);
+            }
 
-            auto msg = TestClientEncoder::EncodeListProgramsRequest(10);
-            fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
+            fixture.Post(TestClientEncoder::EncodeListProgramsRequest(10));
 
-            auto* sent = fixture.mockTransport.GetLastSentMessage();
-            REQUIRE(sent != nullptr);
-            auto* envelope = ::Furnace::GetServerEnvelope(sent->data.data());
+            const auto* envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
             REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProgramListResponse);
-            REQUIRE(envelope->request_id() == 10);
+            CHECK(envelope->request_id() == 10);
+            const auto* list = envelope->message_as_ProgramListResponse()->programs();
+            REQUIRE(list->size() == MAX_PROGRAMS);
+            CHECK(list->Get(31)->name()->size() == Furnace::MAX_PROFILE_NAME_LEN);
+            CHECK(list->Get(31)->description()->size() == MAX_LISTED_DESCRIPTION);
+            CHECK(list->Get(31)->size() == 1234U);
+        }
+
+        TEST_CASE("The largest program can be read, and a missing one is an error")
+        {
+            HandlerFixture fixture;
+            fixture.mockProfileLoader.myContent.resize(MAX_PROGRAM_SIZE, 'x');
+
+            fixture.Post(TestClientEncoder::EncodeGetProgramRequest(12, "stored.json"));
+            const auto* envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProgramContentResponse);
+            CHECK(envelope->message_as_ProgramContentResponse()->name()->str() == "stored.json");
+            CHECK(envelope->message_as_ProgramContentResponse()->content()->size() == MAX_PROGRAM_SIZE);
+
+            fixture.Post(TestClientEncoder::EncodeGetProgramRequest(13, "missing.json"));
+            envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Error);
+            CHECK(envelope->message_as_Error()->code() == ErrorCode::NotFound);
         }
 
         TEST_CASE("GetPreferencesRequest returns placeholder JSON")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
             auto msg = TestClientEncoder::EncodeGetPreferencesRequest(11);
             fixture.mockTransport.SimulateClientMessage(100, msg.data(), msg.size());
@@ -312,14 +347,12 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("BroadcastState sends state to all clients")
         {
-            MessageHandlerTestFixture fixture;
-            ALLOW_CALL(fixture.mockLogBackend, WriteLog(_, _, _));
-            fixture.Init();
+            HandlerFixture fixture;
 
             fixture.mockStateProvider.State().mode = ::Furnace::FurnaceMode::Profile;
             fixture.mockStateProvider.State().kilnTemp = 500.0f;
 
-            fixture.handler->BroadcastState();
+            fixture.handler.BroadcastState();
 
             auto& messages = fixture.mockTransport.GetSentMessages();
             REQUIRE(messages.size() == 1);

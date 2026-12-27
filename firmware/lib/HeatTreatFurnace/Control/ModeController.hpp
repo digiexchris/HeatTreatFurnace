@@ -22,7 +22,7 @@ namespace HeatTreatFurnace::Control
         /// The only list of what each state accepts. Used both to refuse commands and to tell the UI what to offer
         [[nodiscard]] static CommandSet GetAllowed(State aState);
 
-        /// Handles every command except ClearFault. Load needs a profile
+        /// Handles every command except ClearFault and CalibrateCurrent. Load needs a profile
         Result Apply(const Command& aCommand, const Furnace::Profile* aProfile, bool anIsK2Closed);
 
         /// The power self-test passed, so heating can begin

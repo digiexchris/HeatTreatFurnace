@@ -35,7 +35,8 @@ namespace HeatTreatFurnace::Control
         Off = 0x020U,
         SelectProfile = 0x040U,
         SelectManual = 0x080U,
-        ClearFault = 0x100U
+        ClearFault = 0x100U,
+        CalibrateCurrent = 0x200U
     };
 
     using CommandSet = std::uint32_t;
@@ -44,6 +45,7 @@ namespace HeatTreatFurnace::Control
     {
         std::uint32_t ticket = 0U; ///< Returned with the reply
         float targetTemp = 0.0F; ///< SetTemp only
+        float current = 0.0F; ///< CalibrateCurrent only: the clamp meter reading, in amps
         std::uint16_t segment = 0U; ///< Start only, 1-based. 0 means not given
         std::uint16_t minute = 0U; ///< Start only, counted from the start of the program. Ignored if a segment is given
         CommandId id = CommandId::None;
@@ -58,7 +60,9 @@ namespace HeatTreatFurnace::Control
         SwitchedOffAtFurnace,
         InvalidProgram,
         InvalidPosition,
-        TargetOutOfRange
+        TargetOutOfRange,
+        CalibrationNotReady,
+        CalibrationImplausible
     };
 
     struct Reply
@@ -86,17 +90,18 @@ namespace HeatTreatFurnace::Control
         CurrentSensorZero = 305U,
         K1DidNotClose = 401U,
         K1DidNotOpen = 402U,
-        K2DidNotOpen = 403U
+        K2DidNotOpen = 403U,
+        SavedDataDamaged = 501U
     };
 
     struct Readings
     {
-        Millis kilnAge{0};
+        Millis kilnAge{0}; ///< Time since kilnTemp was last read without an error
         Millis caseAge{0};
-        float kilnTemp = 0.0F;
+        float kilnTemp = 0.0F; ///< The last good reading. Drivers must not replace it with a bad one
         float caseTemp = 0.0F;
-        float current = 0.0F;
-        bool isKilnValid = false;
+        float current = 0.0F; ///< Amps. Drivers give it uncalibrated; ControlLoop calibrates it
+        bool isKilnValid = false; ///< False if the latest attempt to read it failed
         bool isCaseValid = false;
         bool isK1Closed = false;
         bool isK2Closed = false;
@@ -109,6 +114,43 @@ namespace HeatTreatFurnace::Control
         bool ssrOn = false;
     };
 
+    /// What current to expect, in amps
+    struct CurrentLimits
+    {
+        float maxOff = 0.0F; ///< Anything above this counts as current while the power is off
+        float minOn = 0.0F;
+        float maxOn = 0.0F;
+    };
+
+    struct Calibration
+    {
+        float zero = 0.0F; ///< Sensor reading with no current
+        float factor = 1.0F;
+        float normalCurrent = 0.0F; ///< Element current when it was calibrated
+        bool isCalibrated = false;
+    };
+
+    /// What was happening when a fault tripped
+    struct FaultRecord
+    {
+        Readings readings;
+        float targetTemp = 0.0F; ///< 0 if there was none
+        std::int64_t timeMs = 0; ///< Since 1970, or 0 if unknown. Filled in when it's saved
+        std::uint16_t segment = 0U; ///< 1-based, 0 if no run was in progress
+        std::uint8_t selfTestStep = 0U; ///< 1 to 4, as numbered in control-architecture.md, or 0
+        FaultCode code = FaultCode::None;
+        State state = State::Off;
+        PowerRequest outputs; ///< Commanded just before the trip
+    };
+
+    /// Kept through a reboot
+    struct SavedSafety
+    {
+        FaultRecord fault; ///< The code is None if no fault was active
+        Calibration calibration;
+    };
+
+    [[nodiscard]] const char* ToText(State aState);
     [[nodiscard]] const char* ToText(Result aResult);
     [[nodiscard]] const char* ToText(FaultCode aCode);
 

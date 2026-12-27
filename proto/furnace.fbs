@@ -9,7 +9,7 @@ namespace Furnace;
 
 enum FurnaceMode : byte {
   Off = 0,
-  Error = 1,
+  Fault = 1,  // Set by the furnace only. ClearFaultCommand leaves it
   Profile = 2,
   Manual = 3
 }
@@ -19,12 +19,32 @@ enum ProfileSubState : byte {
   Loaded = 1,
   Running = 2,
   Stopped = 3,
-  Completed = 4
+  Completed = 4,
+  Checking = 5  // Power self-test before heating
 }
 
 enum ManualSubState : byte {
   Off = 0,
+  On = 1,
+  Checking = 2  // Power self-test before heating
+}
+
+// Simulator only: the buttons on the furnace that switch the main contactor (K2)
+enum FurnaceButton : byte {
+  Off = 0,
   On = 1
+}
+
+// Simulator only: faults to switch on and off
+enum SimulatedFault : byte {
+  KilnThermocouple = 0,
+  CaseThermocouple = 1,
+  CaseOverheated = 2,
+  SsrStuckOn = 3,
+  K1StuckClosed = 4,
+  K2StuckClosed = 5,
+  ElementFailed = 6,
+  KilnThermocoupleDisplaced = 7
 }
 
 enum MarkerType : byte {
@@ -54,10 +74,20 @@ table State {
   prog_start_ms: long;
   prog_end_ms: long;
   curr_time_ms: long;
-  error_message: string;  // Set when program_status is Error
+  error_message: string;  // Set when mode is Fault
   // Simulator-specific fields (ignored by real ESP32)
   is_simulator: bool = false;
   time_scale: float = 1.0;
+  // Bits for the commands accepted now: 1 load, 2 unload, 4 start, 8 set temp, 16 stop,
+  // 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current
+  allowed_commands: uint;
+  fault_code: ushort;  // 0 if there is no fault
+  waiting_for_temperature: bool;  // The profile clock is waiting for the kiln
+  heater_contactor_closed: bool;  // K1
+  main_contactor_closed: bool;  // K2. Start and set temp are refused while it's open
+  element_current: float;  // Amps
+  current_calibrated: bool;
+  simulated_faults: uint;  // One bit for each SimulatedFault that's on
 }
 
 table Ack {
@@ -140,9 +170,16 @@ table UnloadCommand {}
 table SetTempCommand { temperature: float; }
 
 table SetModeCommand { mode: FurnaceMode; }
+table ClearFaultCommand {}
+// Set the current sensor's scale from a clamp meter, while heating
+table CalibrateCurrentCommand { current: float; }
 
 // Simulator-only: Set time acceleration (1.0 to 25.0)
 table SetTimeScaleCommand { time_scale: float; }
+// Simulator-only: Press a button on the furnace
+table PressButtonCommand { button: FurnaceButton; }
+// Simulator-only: Switch a simulated fault on or off
+table SetSimulatedFaultCommand { fault: SimulatedFault; active: bool; }
 
 // Note: Reboot uses HTTP POST /api/reboot
 // Note: Firmware upload uses HTTP POST /update-firmware
@@ -191,7 +228,12 @@ union ClientMessage {
   SavePreferencesRequest,
   GetDebugInfoRequest,
   ListLogsRequest,
-  GetLogRequest
+  GetLogRequest,
+  // Added later: union members must keep their positions
+  ClearFaultCommand,
+  PressButtonCommand,  // Simulator only
+  CalibrateCurrentCommand,
+  SetSimulatedFaultCommand  // Simulator only
 }
 
 union ServerMessage {

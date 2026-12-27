@@ -44,6 +44,7 @@ The simulator will start on port 5173 by default, serving:
 | `-p, --port PORT` | Server port | 5173 |
 | `-d, --programs-dir DIR` | Directory containing program JSON files | programs/ |
 | `-w, --web-root DIR` | Directory containing frontend assets | ../frontend/dist/ |
+| `-s, --state-file FILE` | Keeps faults and calibration through a restart, as flash does on the furnace | not kept |
 | `-h, --help` | Show help message | - |
 
 ### Example
@@ -63,13 +64,12 @@ Programs are stored as JSON files in the `programs/` directory. Format:
 
 ```json
 {
-  "name": "Program Name",
   "description": "Optional description",
   "segments": [
     {
       "target": 100,
-      "ramp_time": 300,
-      "dwell_time": 60
+      "ramp_time": { "hours": 0, "minutes": 5, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 1, "seconds": 0 }
     }
   ]
 }
@@ -77,12 +77,11 @@ Programs are stored as JSON files in the `programs/` directory. Format:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `name` | string | Display name for the program |
 | `description` | string | Optional description |
 | `segments` | array | List of temperature segments |
 | `segments[].target` | number | Target temperature in degrees C |
-| `segments[].ramp_time` | number | Time to reach target in seconds |
-| `segments[].dwell_time` | number | Time to hold at target in seconds |
+| `segments[].ramp_time` | object | Time to reach the target |
+| `segments[].dwell_time` | object | Time to hold at the target |
 
 ## Features
 
@@ -94,17 +93,21 @@ The simulator serves the frontend directly:
 - Automatic MIME type detection
 - Path traversal protection
 
-### Thermal Simulation
+### Simulated Furnace
 
-The simulator includes a simple thermal physics model:
-- PID-controlled heater output
-- Newton's law of cooling
-- Configurable thermal mass and heater power
-- Derived case temperature
+The firmware's own control loop runs against a simulated kiln, so the PID, power self-test, and safety checks are the real ones. The simulation has:
+- Element heating and heat loss, levelling off at about 1450 °C
+- Case temperature, contactors K1 and K2, the SSR, and element current
+
+K2 starts open, as on the real furnace. Press ON in the page header before starting anything.
+
+### Simulated Faults
+
+Open **Faults** in the page header to switch faults on and off: failed or displaced thermocouples, an overheated case, a stuck SSR or contactor, and a failed element. Switch the fault off before clearing it in the UI. The no-rise fault for a displaced thermocouple takes 15 simulated minutes at full power, or 30 below 250 °C, so speed up time first.
 
 ### Time Scaling
 
-Use the `SetTimeScaleCommand` to accelerate simulation time (1x to 100x). This allows testing long programs quickly.
+Use the slider in the page header to run up to 100 times faster. This runs more control cycles, not longer ones, so the results are the same at every speed.
 
 ### State Broadcasting
 
@@ -112,12 +115,12 @@ The simulator broadcasts furnace state to all connected clients at regular inter
 - Current temperatures (kiln, case, environment)
 - Heater output percentage
 - Program progress
-- FSM state
+- Mode, faults, and the commands currently allowed
 
 ## Configuration
 
 Edit `src/SimulatorConfig.hpp` to adjust:
-- Thermal parameters (heater power, cooling coefficient, thermal mass)
+- Thermal parameters (heater power, cooling coefficient, element current)
 - PID tuning parameters
 - Timing intervals
 - Default port and paths
@@ -133,42 +136,16 @@ Edit `src/SimulatorConfig.hpp` to adjust:
 └─────────────────────────────────────────────────────────────┘
                               │
                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│                     Main Event Loop                         │
-├─────────────────────────────────────────────────────────────┤
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
-│  │ Transport   │  │ FSM Queue   │  │ Thermal Simulation  │  │
-│  │ Poll()      │  │ Process()   │  │ Update()            │  │
-│  └─────────────┘  └─────────────┘  └─────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
-         │                  │                    │
-         ▼                  ▼                    ▼
-┌─────────────────┐ ┌─────────────────┐ ┌─────────────────────┐
-│ uWebSockets     │ │ FurnaceFsm      │ │ ThermalSimulator    │
-│ Transport       │ │ (from lib)      │ │                     │
-│                 │ │                 │ │ - PID Control       │
-│ - HTTP GET      │ │ - State machine │ │ - Heat physics      │
-│ - WebSocket     │ │ - Event queue   │ │ - Time scaling      │
-│ - Send/Broadcast│ │                 │ │                     │
-└────────┬────────┘ └─────────────────┘ └─────────────────────┘
-         │                  ▲
-         │                  │
-┌────────▼────────┐         │
-│ Filesystem      │         │
-│ AssetProvider   │         │
-│                 │         │
-│ - Reads files   │         │
-│ - MIME types    │         │
-└─────────────────┘         │
-                            │
-┌───────────────────────────┴─────────────────────────────────┐
-│                  FurnaceMessageHandler                      │
-│                     (from lib)                              │
-│                                                             │
-│  - Decodes FlatBuffers messages                             │
-│  - Posts events to FSM                                      │
-│  - Sends responses via transport                            │
-└─────────────────────────────────────────────────────────────┘
+        FurnaceMessageHandler (from lib): decodes, encodes
+              │ commands                  ▲ replies, snapshot
+              ▼                           │
+                     Mailbox (from lib)
+              │                           ▲
+              ▼                           │
+        ControlLoop (from lib): one cycle every 100 ms
+              │ SSR, K1, K2 hold          ▲ readings
+              ▼                           │
+                  SimulatedFurnace
 ```
 
 ## Limitations

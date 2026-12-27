@@ -3,7 +3,7 @@
 
 export enum FurnaceMode {
   Off = 0,
-  Error = 1,
+  Fault = 1,
   Profile = 2,
   Manual = 3
 }

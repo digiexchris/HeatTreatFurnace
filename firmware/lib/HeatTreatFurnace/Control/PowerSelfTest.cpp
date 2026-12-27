@@ -9,7 +9,7 @@ namespace HeatTreatFurnace::Control
     {
     }
 
-    void PowerSelfTest::Update(const Readings& aReadings, const PowerRequest& anOutputs, Millis anElapsed)
+    void PowerSelfTest::Update(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits, Millis anElapsed)
     {
         if (myStep == Step::Idle)
         {
@@ -23,7 +23,7 @@ namespace HeatTreatFurnace::Control
             myStepTime = isApplied ? (myStepTime + anElapsed) : Millis{0};
             if (myStepTime.count() >= PrivGetSettleTime().count())
             {
-                PrivFinishStep(aReadings);
+                PrivFinishStep(aReadings, aLimits);
             }
         }
         else
@@ -44,6 +44,35 @@ namespace HeatTreatFurnace::Control
         return myStep;
     }
 
+    std::uint8_t PowerSelfTest::GetNumber(Step aStep)
+    {
+        std::uint8_t number = 0U;
+
+        switch (aStep)
+        {
+        case Step::AllOff:
+            number = 1U;
+            break;
+        case Step::K1Blocks:
+        case Step::SsrOffBeforeK1:
+            number = 2U;
+            break;
+        case Step::SsrBlocks:
+            number = 3U;
+            break;
+        case Step::Heats:
+            number = 4U;
+            break;
+        case Step::Idle:
+        case Step::Passed:
+        case Step::Failed:
+        default:
+            break;
+        }
+
+        return number;
+    }
+
     FaultCode PowerSelfTest::GetFault() const
     {
         return myFault;
@@ -57,16 +86,17 @@ namespace HeatTreatFurnace::Control
         return request;
     }
 
-    void PowerSelfTest::PrivFinishStep(const Readings& aReadings)
+    void PowerSelfTest::PrivFinishStep(const Readings& aReadings, const CurrentLimits& aLimits)
     {
-        const bool hasCurrent = aReadings.current > myConfig.maxOffCurrent;
+        const bool hasCurrent = aReadings.current > aLimits.maxOff;
         FaultCode fault = FaultCode::None;
         Step next = Step::Failed;
 
         switch (myStep)
         {
         case Step::AllOff:
-            if (hasCurrent)
+            // The sensor's zero is measured after this step, so only real element current counts
+            if (aReadings.current >= myConfig.minOnCurrent)
             {
                 fault = FaultCode::K1NotBlocking;
             }
@@ -101,11 +131,11 @@ namespace HeatTreatFurnace::Control
             }
             break;
         case Step::Heats:
-            if (aReadings.current > myConfig.maxOnCurrent)
+            if (aReadings.current > aLimits.maxOn)
             {
                 fault = FaultCode::CurrentTooHigh;
             }
-            else if (aReadings.current < myConfig.minOnCurrent)
+            else if (aReadings.current < aLimits.minOn)
             {
                 fault = FaultCode::NoHeatingCurrent;
             }

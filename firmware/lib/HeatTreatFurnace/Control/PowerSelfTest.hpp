@@ -30,15 +30,17 @@ namespace HeatTreatFurnace::Control
         explicit PowerSelfTest(const ControlConfig& aConfig);
 
         /// Move the test on, starting it if it's idle. The settling time only counts once the outputs match GetRequest
-        void Update(const Readings& aReadings, const PowerRequest& anOutputs, Millis anElapsed);
+        void Update(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits, Millis anElapsed);
         void Reset();
 
         [[nodiscard]] Step GetStep() const;
+        /// The step's number in control-architecture.md, from 1 to 4, or 0
+        [[nodiscard]] static std::uint8_t GetNumber(Step aStep);
         [[nodiscard]] FaultCode GetFault() const;
         [[nodiscard]] PowerRequest GetRequest() const;
 
     private:
-        void PrivFinishStep(const Readings& aReadings);
+        void PrivFinishStep(const Readings& aReadings, const CurrentLimits& aLimits);
         void PrivFinish(FaultCode aFault, Step aNextStep);
         [[nodiscard]] Millis PrivGetSettleTime() const;
 

@@ -141,6 +141,14 @@ namespace HeatTreatFurnace::Communication
         }
         stateBuilder.add_is_simulator(aState.isSimulator);
         stateBuilder.add_time_scale(aState.timeScale);
+        stateBuilder.add_allowed_commands(aState.allowedCommands);
+        stateBuilder.add_fault_code(aState.faultCode);
+        stateBuilder.add_waiting_for_temperature(aState.isWaitingForTemperature);
+        stateBuilder.add_heater_contactor_closed(aState.isK1Closed);
+        stateBuilder.add_main_contactor_closed(aState.isK2Closed);
+        stateBuilder.add_element_current(aState.elementCurrent);
+        stateBuilder.add_current_calibrated(aState.isCurrentCalibrated);
+        stateBuilder.add_simulated_faults(aState.simulatedFaults);
         auto state = stateBuilder.Finish();
 
         auto envelope = ::Furnace::CreateServerEnvelope(
@@ -155,18 +163,45 @@ namespace HeatTreatFurnace::Communication
 
     size_t MessageCodec::EncodeProgramListResponse(
         uint32_t aRequestId,
+        const ProgramList& aPrograms,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
         flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
-        // Empty program list for now
-        etl::vector<flatbuffers::Offset<::Furnace::ProgramInfo>, 8> emptyPrograms;
-        auto emptyVector = builder.CreateVector(emptyPrograms.data(), emptyPrograms.size());
-        auto response = ::Furnace::CreateProgramListResponse(builder, emptyVector);
+        etl::vector<flatbuffers::Offset<::Furnace::ProgramInfo>, MAX_PROGRAMS> programs;
+        for (const ProgramInfo& program : aPrograms)
+        {
+            const auto name = builder.CreateString(program.name.c_str());
+            const auto description = builder.CreateString(program.description.c_str());
+            programs.push_back(::Furnace::CreateProgramInfo(builder, name, program.size, description));
+        }
+        auto programsVector = builder.CreateVector(programs.data(), programs.size());
+        auto response = ::Furnace::CreateProgramListResponse(builder, programsVector);
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
             ::Furnace::ServerMessage::ProgramListResponse,
+            response.Union());
+
+        builder.Finish(envelope);
+        return CopyToBuffer(builder, aOutBuffer);
+    }
+
+    size_t MessageCodec::EncodeProgramContentResponse(
+        uint32_t aRequestId,
+        const char* aName,
+        const ProgramContent& aContent,
+        etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
+    {
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
+
+        auto name = builder.CreateString(aName);
+        auto content = builder.CreateString(aContent.c_str());
+        auto response = ::Furnace::CreateProgramContentResponse(builder, name, content);
+        auto envelope = ::Furnace::CreateServerEnvelope(
+            builder,
+            aRequestId,
+            ::Furnace::ServerMessage::ProgramContentResponse,
             response.Union());
 
         builder.Finish(envelope);

@@ -1,16 +1,15 @@
 {
-  "name": "Test Program",
   "description": "A simple test heat treatment program with two segments",
   "segments": [
     {
       "target": 100,
-      "ramp_time": 300,
-      "dwell_time": 60
+      "ramp_time": { "hours": 0, "minutes": 5, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 1, "seconds": 0 }
     },
     {
       "target": 200,
-      "ramp_time": 600,
-      "dwell_time": 120
+      "ramp_time": { "hours": 0, "minutes": 10, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 2, "seconds": 0 }
     }
   ]
 }

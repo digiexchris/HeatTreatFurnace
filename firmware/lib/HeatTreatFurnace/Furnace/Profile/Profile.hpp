@@ -39,10 +39,6 @@ namespace HeatTreatFurnace::Furnace
         etl::string<MAX_PROFILE_NAME_LEN> name;
         etl::string<MAX_PROFILE_DESC_LEN> description;
         etl::vector<ProfileSegment, MAX_PROFILE_SEGMENTS> segments;
-        uint16_t currentSegment = 0; //not saved to disk
-        std::chrono::seconds currentSegmentTime = std::chrono::seconds(0); //not saved to disk. the current position within the current segment
-        bool runCompleted = false;
-        bool isValid = false;
     };
 } //HeatTreatFurnace::Profile
 

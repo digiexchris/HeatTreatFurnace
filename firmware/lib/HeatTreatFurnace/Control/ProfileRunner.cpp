@@ -127,6 +127,19 @@ namespace HeatTreatFurnace::Control
         {
             progress.segment = static_cast<std::uint16_t>(PrivGetNext(myPosition.segment));
             progress.segmentElapsed = myPosition.elapsed;
+            progress.programElapsed = myPosition.elapsed;
+        }
+
+        std::size_t index = 0U;
+        for (const Furnace::ProfileSegment& segment : myProfile.segments)
+        {
+            const Millis length = PrivGetLength(segment);
+            progress.programLength += length;
+            if (myIsInProgress && (index < myPosition.segment))
+            {
+                progress.programElapsed += length;
+            }
+            index = PrivGetNext(index);
         }
 
         return progress;

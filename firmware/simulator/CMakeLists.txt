@@ -51,9 +51,11 @@ FetchContent_MakeAvailable(json)
 add_executable(furnace_simulator
         src/main.cpp
         src/uWebSocketsTransport.cpp
-        src/ThermalSimulator.cpp
+        src/SimulatedFurnace.cpp
+        src/SimulationRunner.cpp
         src/SimulatorStateProvider.cpp
         src/SimulatorProfileLoader.cpp
+        src/SimulatorSafetyStorage.cpp
         src/FilesystemAssetProvider.cpp
 )
 

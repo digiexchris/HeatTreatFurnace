@@ -139,6 +139,16 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("The current sensor can only be calibrated while heating")
+        {
+            for (int i = 0; i <= static_cast<int>(State::Fault); ++i)
+            {
+                const State state = static_cast<State>(i);
+                const bool isHeating = state == State::ProfileRunning || state == State::ManualHolding;
+                CHECK(((ModeController::GetAllowed(state) & ToBit(CommandId::CalibrateCurrent)) != 0U) == isHeating);
+            }
+        }
+
         TEST_CASE("Starting needs the furnace switched on, but nothing else does")
         {
             const Furnace::Profile profile = ControlFixture::TwoSegments();

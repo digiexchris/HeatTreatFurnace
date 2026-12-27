@@ -2,6 +2,7 @@
 #define HEATTREATFURNACE_COMMUNICATION_MESSAGE_CODEC_HPP
 
 #include "Communication/Generated/furnace_generated.h"
+#include "Communication/IProfileLoader.hpp"
 #include "Communication/IStateProvider.hpp"
 #include <etl/vector.h>
 #include <cstdint>
@@ -9,9 +10,9 @@
 namespace HeatTreatFurnace::Communication
 {
     /**
-     * @brief Maximum size for encoded FlatBuffer messages
+     * @brief Maximum size for encoded FlatBuffer messages. Fits the largest program or a full program list
      */
-    inline constexpr size_t MAX_MESSAGE_SIZE = 4096;
+    inline constexpr size_t MAX_MESSAGE_SIZE = 12288;
 
     /**
      * @brief Result of decoding a client message
@@ -79,13 +80,22 @@ namespace HeatTreatFurnace::Communication
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /**
-         * @brief Encode an empty ProgramListResponse (placeholder)
+         * @brief Encode a ProgramListResponse
          * @param aRequestId Request ID to echo back
+         * @param aPrograms Programs to list
          * @param aOutBuffer Output buffer for encoded message
          * @return Size of encoded message, 0 on failure
          */
         static size_t EncodeProgramListResponse(
             uint32_t aRequestId,
+            const ProgramList& aPrograms,
+            etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
+
+        /// Encode a program's file name and text. Returns 0 on failure
+        static size_t EncodeProgramContentResponse(
+            uint32_t aRequestId,
+            const char* aName,
+            const ProgramContent& aContent,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /**

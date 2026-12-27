@@ -30,15 +30,19 @@ namespace HeatTreatFurnace::Control
             allowed = ALWAYS | LOAD | CLEAR | START;
             break;
         case State::ProfileChecking:
-        case State::ProfileRunning:
             allowed = ALWAYS;
+            break;
+        case State::ProfileRunning:
+            allowed = ALWAYS | ToBit(CommandId::CalibrateCurrent);
             break;
         case State::ManualIdle:
             allowed = ALWAYS | LOAD | SET_TEMP;
             break;
         case State::ManualChecking:
-        case State::ManualHolding:
             allowed = ALWAYS | SET_TEMP;
+            break;
+        case State::ManualHolding:
+            allowed = ALWAYS | SET_TEMP | ToBit(CommandId::CalibrateCurrent);
             break;
         case State::Fault:
             allowed = STOP_OFF | ToBit(CommandId::ClearFault);
@@ -97,6 +101,7 @@ namespace HeatTreatFurnace::Control
                 break;
             case CommandId::None:
             case CommandId::ClearFault:
+            case CommandId::CalibrateCurrent:
             default:
                 result = Result::NotAllowedNow;
                 break;

@@ -73,7 +73,7 @@ Replace text editor with a visual segment-based editor for JSON program format.
 - [ ] Replace text editor with segment list UI
 - [ ] Add/Remove segment buttons
 - [ ] Segment editor widget with:
-  - Target temperature input (0-1350°C)
+  - Target temperature input (20-1200°C)
   - Ramp time inputs (hours, minutes, seconds)
   - Dwell time inputs (hours, minutes, seconds)
 - [ ] Program description field

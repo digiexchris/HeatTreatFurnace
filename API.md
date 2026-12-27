@@ -13,7 +13,7 @@ The Furnace API uses **FlatBuffers over WebSocket** as the primary protocol for 
 The FlatBuffers schema is defined in `proto/furnace.fbs`. Key message types:
 
 **Client → Server (ClientEnvelope):**
-- Commands: `StartCommand`, `PauseCommand`, `ResumeCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `ClearErrorCommand`, `SetTimeScaleCommand` (simulator only)
+- Commands: `StartCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, and `SetSimulatedFaultCommand`
 - Requests: `HistoryRequest`, `ListProgramsRequest`, `GetProgramRequest`, `SaveProgramRequest`, `DeleteProgramRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client (ServerEnvelope):**
@@ -52,47 +52,34 @@ ws://[host]:3000/ws
 #### State Update (FlatBuffers)
 Sent on connect and periodically during operation. In FlatBuffers mode, this is a `ServerEnvelope` containing a `State` message.
 
-#### State Update (JSON - Legacy)
-Sent on connect and every ~1 second during program execution.
-
-```json
-{
-  "type": "state",
-  "data": {
-    "program_status": 2,
-    "program_name": "program1.txt",
-    "kiln_temp": 125.5,
-    "set_temp": 200.0,
-    "env_temp": 22.3,
-    "case_temp": 35.1,
-    "heat_percent": 85,
-    "temp_change": 45.2,
-    "step": "2 of 7",
-    "prog_start": "2024-01-15 10:30:00",
-    "prog_end": "2024-01-15 14:30:00",
-    "curr_time": "2024-01-15 11:15:32"
-  }
-}
-```
-
 | Field | Type | Description |
 |-------|------|-------------|
-| `program_status` | int | Program state (see [Status Codes](#program-status-codes)) |
+| `mode` | enum | 0 Off, 1 Fault, 2 Profile, 3 Manual |
+| `profile_state` | enum | 0 no program, 1 loaded, 2 running, 3 stopped, 4 completed, 5 checking (power self-test) |
+| `manual_state` | enum | 0 off, 1 holding, 2 checking (power self-test) |
+| `allowed_commands` | uint | One bit for each command accepted now (see below) |
 | `program_name` | string | Loaded program filename |
 | `kiln_temp` | float | Current kiln temperature (°C) |
-| `set_temp` | float | Target temperature (°C) |
+| `set_temp` | float | Target temperature (°C), 0 if there is none |
 | `env_temp` | float | Environment/ambient temperature (°C) |
 | `case_temp` | float | Controller housing temperature (°C) |
 | `heat_percent` | int | Heater duty cycle (0-100%) |
+| `element_current` | float | Heating element current (A). It switches with the SSR, so it reads 0 between pulses |
+| `current_calibrated` | bool | False until the current sensor has been calibrated |
 | `temp_change` | float | Temperature change rate (°C/hour) |
 | `step` | string | Current program step (e.g., "2 of 7") |
-| `prog_start` | string | Program start time |
-| `prog_end` | string | Estimated completion time |
-| `curr_time` | string | Current system time |
-| `error_message` | string | Error description when `program_status` is ERROR (null otherwise) |
-| `is_simulator` | bool | True if connected to simulator (FlatBuffers only) |
+| `prog_start_ms`, `prog_end_ms` | long | Start and expected end, as Unix timestamps in ms. 0 if no run is in progress. Both move later while a run is stopped or waiting for temperature |
+| `curr_time_ms` | long | Current time as a Unix timestamp in ms |
+| `waiting_for_temperature` | bool | The profile clock is paused until the kiln is near its target |
+| `heater_contactor_closed` | bool | K1, controlled by the firmware |
+| `main_contactor_closed` | bool | K2, closed with the ON button at the furnace. Start and Set Temperature are refused while it's open |
+| `fault_code` | ushort | 0 if there is no fault |
+| `error_message` | string | Fault code and description, when there is a fault |
+| `is_simulator` | bool | True if connected to the simulator |
 | `time_scale` | float | Current time scale (simulator only, 1.0-100.0) |
-| `curr_time_ms` | long | Current time as Unix timestamp ms (FlatBuffers only) |
+| `simulated_faults` | uint | Simulated faults switched on (simulator only), one bit for each `SimulatedFault` |
+
+**Bits of `allowed_commands`:** 1 load, 2 unload, 4 start, 8 set temperature, 16 stop, 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current. See the state table in [control-architecture.md](firmware/docs/control-architecture.md).
 
 #### Log Data Point
 Sent during program run at LOG_Window interval (default 10s).
@@ -120,44 +107,23 @@ Sent when an error or notable event occurs.
 ```
 
 #### Command Acknowledgment
-Sent in response to client commands.
-
-```json
-{
-  "type": "ack",
-  "action": "start",
-  "success": true
-}
-```
-
-```json
-{
-  "type": "ack",
-  "action": "load",
-  "success": false,
-  "error": "File not found"
-}
-```
+An `Ack` follows each command once the control loop has accepted or refused it, with the command's `request_id`. If `success` is false, `error` gives the reason, and nothing has changed.
 
 ### Client → Server Messages
 
-#### Program Control Commands
+| Command | Description |
+|---------|-------------|
+| `StartCommand` | Start or resume the loaded program |
+| `StopCommand` | Stop heating. A program keeps its place |
+| `LoadCommand` | Load a program, and switch to Profile mode |
+| `UnloadCommand` | Clear the loaded program |
+| `SetTempCommand` | Hold a temperature, in Manual mode |
+| `SetModeCommand` | Switch to Off, Profile, or Manual |
+| `ClearFaultCommand` | Clear a fault and go to Off |
+| `CalibrateCurrentCommand` | Correct the element current from a clamp meter reading in amps (`current`), taken while the SSR is on. Accepted only while heating |
+| `SetTimeScaleCommand`, `PressButtonCommand`, `SetSimulatedFaultCommand` | Simulator only |
 
-```json
-{ "type": "command", "action": "start" }
-{ "type": "command", "action": "start", "segment": 2 }
-{ "type": "command", "action": "start", "minute": 390 }
-{ "type": "command", "action": "pause" }
-{ "type": "command", "action": "resume" }
-{ "type": "command", "action": "stop" }
-```
-
-| Action | Description |
-|--------|-------------|
-| `start` | Start loaded program |
-| `pause` | Pause running program |
-| `resume` | Resume paused program |
-| `stop` | Stop program gracefully |
+#### Start
 
 **Start Command Options:**
 
@@ -166,48 +132,28 @@ Sent in response to client commands.
 | `segment` | int | No | Start from specific segment (1-indexed). Skips earlier segments. |
 | `minute` | int | No | Start from specific minute into the program. Calculates which segment and adjusts timing. |
 
-Only one of `segment` or `minute` should be provided. If both are provided, `segment` takes precedence.
+Only one of `segment` or `minute` should be provided. If both are provided, `segment` takes precedence. With neither, a stopped program resumes from its place.
 
 #### Load Program
-
-```json
-{ "type": "command", "action": "load", "program": "program1.json" }
-```
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `program` | string | Yes | Filename of program to load |
 
-#### Unload Program
-
-```json
-{ "type": "command", "action": "unload" }
-```
-
-Clears the currently loaded program. Cannot be called while a program is running.
+Refused while anything is heating. Loading replaces the previous program.
 
 #### Set Target Temperature
-
-```json
-{ "type": "command", "action": "set_temp", "temperature": 500.0 }
-```
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `temperature` | float | Yes | Target temperature in °C |
 
-**Behavior:**
-- If no program running: Starts manual hold mode at the specified temperature
-- If program running: Overrides the current segment's target temperature
+Only accepted in Manual mode. The furnace holds the temperature until Stop, a mode change, or a fault.
 
 #### Set Time Scale (Simulator Only)
 Sets the simulation speed multiplier. Only available when connected to the simulator.
 
 **FlatBuffers:** `SetTimeScaleCommand`
-
-```json
-{ "type": "command", "action": "set_time_scale", "time_scale": 10.0 }
-```
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -219,20 +165,15 @@ Sets the simulation speed multiplier. Only available when connected to the simul
 - Affects all timestamps in state updates and history
 - The frontend uses simulated time for the "Now" marker when connected to simulator
 
-#### Clear Error
-Clears the error state and returns to STOPPED state.
+#### Press Button (Simulator Only)
+Presses ON or OFF at the simulated furnace, which closes or opens the main contactor (K2). ON does nothing during a fault.
 
-**FlatBuffers:** `ClearErrorCommand`
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `button` | enum | Yes | 0 OFF, 1 ON |
 
-```json
-{ "type": "command", "action": "clear_error" }
-```
-
-**Behavior:**
-- Only valid when `program_status` is ERROR (5)
-- Clears the `error_message` field
-- Sets `program_status` to STOPPED (4)
-- Heater remains off; kiln continues cooling
+#### Clear Fault
+Refused while the cause is still present. Heating doesn't resume: press ON at the furnace, then select a mode and start again.
 
 ---
 
@@ -375,9 +316,9 @@ GET /api/preferences
   "LOG_Window": 10,
   "LOG_Files_Limit": 40,
   "MIN_Temperature": 10,
-  "MAX_Temperature": 1350,
+  "MAX_Temperature": 1200,
   "MAX_Housing_Temperature": 70,
-  "Thermal_Runaway": 0,
+  "Thermal_Runaway": 15,
   "Alarm_Timeout": 5,
   "MAX31855_Error_Grace_Count": 5,
   "DBG_Serial": 1,
@@ -568,21 +509,6 @@ Content-Type: multipart/form-data
 
 **Warning:** Device will restart after successful upload. Do not interrupt the upload process.
 
-## Program Status Codes
-
-| Code | Constant            | Description                          |
-|------|---------------------|--------------------------------------|
-| 0    | `IDLE`              | No program loaded                    |
-| 1    | `LOADED`            | Program loaded, not yet run          |
-| 2    | `RUNNING`           | Program executing                    |
-| 3    | `PAUSED`            | Program paused                       |
-| 4    | `COMPLETED`         | Program completed successfully       |
-| 5    | `CANCELLED`         | Program stopped by user              |
-| 6    | `ERROR`             | Error state                          |
-| 7    | `WAITING_FOR_TEMP`  | Auto pause until target temp reached |
-
----
-
 ## Program File Format
 
 Programs are JSON files containing an array of temperature profile segments.
@@ -609,7 +535,7 @@ Programs are JSON files containing an array of temperature profile segments.
 **Segment Fields:**
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `target` | number | Yes | Target temperature in °C (0-1350) |
+| `target` | number | Yes | Target temperature in °C (20-1200) |
 | `ramp_time` | object | Yes | Time to reach target temperature |
 | `dwell_time` | object | Yes | Time to hold at target temperature |
 
@@ -654,7 +580,7 @@ Programs are JSON files containing an array of temperature profile segments.
 - Max filename: 20 characters
 - Allowed characters: A-Z, a-z, 0-9, `.`, `_`
 - Must end with `.json`
-- Max temperature: 1350°C
+- Max temperature: 1200°C
 - All time values must be non-negative numbers
 
 ---

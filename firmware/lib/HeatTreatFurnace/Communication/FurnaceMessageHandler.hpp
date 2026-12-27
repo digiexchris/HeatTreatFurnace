@@ -5,35 +5,43 @@
 #include "ITransport.hpp"
 #include "IStateProvider.hpp"
 #include "IProfileLoader.hpp"
+#include "ISimulatorControls.hpp"
 #include "MessageCodec.hpp"
-#include "Furnace/FurnaceFsm.hpp"
+#include "Control/Mailbox.hpp"
 #include "Log/LogService.hpp"
+
+#include <etl/array.h>
 
 namespace HeatTreatFurnace::Communication
 {
     namespace ErrorCode
     {
         constexpr int32_t BadRequest = 400;
+        constexpr int32_t NotFound = 404;
+        constexpr int32_t ServerError = 500;
         constexpr int32_t NotImplemented = 501;
     }
 
     /**
-     * @brief Message handler that bridges FlatBuffers messages to FSM events
+     * @brief Message handler that passes FlatBuffers commands to the control loop
      *
-     * Decodes incoming ClientEnvelope messages and posts appropriate events
-     * to the FurnaceFsm. Sends Ack/Error responses via the transport.
+     * Commands are acknowledged once the control loop accepts or refuses them, so call SendReplies regularly.
      */
     class FurnaceMessageHandler : public IMessageHandler
     {
     public:
         FurnaceMessageHandler(
-            Furnace::FurnaceFsm& aFsm,
+            Control::Mailbox& aMailbox,
             ITransport& aTransport,
             IStateProvider& aStateProvider,
             IProfileLoader& aProfileLoader,
-            Log::LogService& aLogger);
+            Log::LogService& aLogger,
+            ISimulatorControls* aSimulator = nullptr);
 
         void HandleMessage(uint32_t aClientId, const uint8_t* aData, size_t aLen) override;
+
+        /// Acknowledge the commands that the control loop has answered
+        void SendReplies();
 
         /**
          * @brief Broadcast current state to all clients
@@ -49,6 +57,9 @@ namespace HeatTreatFurnace::Communication
         void PrivHandleUnloadCommand(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleSetTempCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetTempCommand* aCmd);
         void PrivHandleSetModeCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetModeCommand* aCmd);
+        void PrivHandleCalibrateCurrentCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::CalibrateCurrentCommand* aCmd);
+        void PrivHandleSetSimulatedFaultCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetSimulatedFaultCommand* aCmd);
+        void PrivHandlePressButtonCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::PressButtonCommand* aCmd);
         void PrivHandleSetTimeScaleCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetTimeScaleCommand* aCmd);
 
         void PrivHandleHistoryRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::HistoryRequest* aReq);
@@ -62,17 +73,30 @@ namespace HeatTreatFurnace::Communication
         void PrivHandleListLogsRequest(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleGetLogRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetLogRequest* aReq);
 
-        /// Acknowledge a command, reporting failure if the event queue was full
-        void PrivSendPostResult(uint32_t aRequestId, uint32_t aClientId, bool aPosted);
+        /// Submit a command, with a profile if it's Load. The acknowledgement follows from SendReplies
+        void PrivSubmit(uint32_t aRequestId, uint32_t aClientId, Control::Command aCommand, const Furnace::Profile* aProfile = nullptr);
+        void PrivSubmit(uint32_t aRequestId, uint32_t aClientId, Control::CommandId anId);
         void PrivSendAck(uint32_t aRequestId, uint32_t aClientId, bool aSuccess, const char* aError = nullptr);
         void PrivSendError(uint32_t aRequestId, uint32_t aClientId, int32_t aCode, const char* aMessage);
 
-        Furnace::FurnaceFsm& myFsm;
+        /// A command waiting for its answer. Its position in the table is the ticket
+        struct Waiting
+        {
+            uint32_t requestId = 0U;
+            uint32_t clientId = 0U;
+            bool isUsed = false;
+        };
+
+        Control::Mailbox& myMailbox;
         ITransport& myTransport;
         IStateProvider& myStateProvider;
         IProfileLoader& myProfileLoader;
         Log::LogService& myLogger;
+        ISimulatorControls* mySimulator;
+        etl::array<Waiting, Control::Mailbox::MAX_COMMANDS> myWaiting;
         etl::vector<uint8_t, MAX_MESSAGE_SIZE> myEncodeBuffer;
+        ProgramList myPrograms; ///< Too large for a task's stack, like the next one
+        ProgramContent myProgramContent;
     };
 } // namespace HeatTreatFurnace::Communication
 

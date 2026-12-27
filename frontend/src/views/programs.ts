@@ -1,6 +1,6 @@
 // Programs view
 
-import { ws, editorState, setEditorState, isProgramRunning, previewCache } from '../state.js';
+import { ws, editorState, setEditorState, isLoadAllowed, previewCache } from '../state.js';
 import { escapeHtml, escapeJs, escapeAttr, getErrorMessage } from '../utils.js';
 import { applyProgramLoadButtons } from '../ui/statusbar.js';
 import { togglePreview } from '../chart/preview.js';
@@ -43,7 +43,7 @@ export async function loadProgramList() {
       return;
     }
     const resp = await sendRequest(ws, encodeListProgramsRequest()) as DecodedProgramListResponse;
-    const disableAttr = isProgramRunning ? ' disabled' : '';
+    const disableAttr = !isLoadAllowed ? ' disabled' : '';
     tbody.innerHTML = resp.programs.map((f) => {
       const attrName = escapeAttr(f.name);
       const jsName = escapeJs(f.name);

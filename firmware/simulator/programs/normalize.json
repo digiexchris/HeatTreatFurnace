@@ -1,11 +1,10 @@
 {
-  "name": "Normalize",
   "description": "Basic normalizing heat treatment for steel - heat to austenitizing temperature and air cool",
   "segments": [
     {
       "target": 850,
-      "ramp_time": 3600,
-      "dwell_time": 1800
+      "ramp_time": { "hours": 1, "minutes": 0, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 30, "seconds": 0 }
     }
   ]
 }

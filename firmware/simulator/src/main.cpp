@@ -1,17 +1,19 @@
 #include "SimulatorConfig.hpp"
-#include "ThermalSimulator.hpp"
+#include "SimulationRunner.hpp"
 #include "SimulatorStateProvider.hpp"
 #include "SimulatorProfileLoader.hpp"
+#include "SimulatorSafetyStorage.hpp"
 #include "FilesystemAssetProvider.hpp"
 #include "uWebSocketsTransport.hpp"
 
-#include "Furnace/FurnaceFsm.hpp"
 #include "Communication/FurnaceMessageHandler.hpp"
 #include "Log/LogService.hpp"
+#include "Storage/SafetyRecorder.hpp"
 #include "Log/ConsoleLogBackend.hpp"
 
 #include <etl/string.h>
 #include <iostream>
+#include <string>
 #include <chrono>
 #include <csignal>
 #include <cstring>
@@ -32,9 +34,9 @@ namespace
 
     struct TickContext
     {
-        HeatTreatFurnace::Furnace::FurnaceFsm* fsm;
-        Simulator::ThermalSimulator* thermal;
-        Simulator::SimulatorStateProvider* stateProvider;
+        Simulator::SimulationRunner* runner;
+        HeatTreatFurnace::Control::Mailbox* mailbox;
+        HeatTreatFurnace::Storage::SafetyRecorder* recorder;
         HeatTreatFurnace::Communication::FurnaceMessageHandler* messageHandler;
         Simulator::uWebSocketsTransport* transport;
         std::chrono::steady_clock::time_point lastBroadcast;
@@ -44,15 +46,9 @@ namespace
     {
         auto* ctx = static_cast<TickContext*>(aUserData);
 
-        // Process FSM event queue
-        ctx->fsm->ProcessQueue();
-
-        // Update thermal simulation
-        float deltaSeconds = static_cast<float>(Simulator::Config::TICK_INTERVAL_MS) / 1000.0f;
-        ctx->thermal->UpdateSimulation(deltaSeconds);
-
-        // Update simulated time
-        ctx->stateProvider->UpdateTime(Simulator::Config::TICK_INTERVAL_MS);
+        ctx->runner->Tick();
+        ctx->recorder->Update(ctx->mailbox->GetSnapshot(), ctx->runner->GetTimeMs());
+        ctx->messageHandler->SendReplies();
 
         // Broadcast state periodically
         auto now = std::chrono::steady_clock::now();
@@ -75,6 +71,8 @@ int main(int argc, char* argv[])
     etl::string<Simulator::Config::MAX_PATH_LENGTH> programsDir(Simulator::Config::PROGRAMS_DIR);
     etl::string<Simulator::Config::MAX_PATH_LENGTH> webRoot(Simulator::Config::DEFAULT_WEB_ROOT);
 
+    std::string stateFile;
+
     for (int i = 1; i < argc; i++)
     {
         if ((std::strcmp(argv[i], "-p") == 0 || std::strcmp(argv[i], "--port") == 0) && i + 1 < argc)
@@ -89,6 +87,10 @@ int main(int argc, char* argv[])
         {
             webRoot = argv[++i];
         }
+        else if ((std::strcmp(argv[i], "-s") == 0 || std::strcmp(argv[i], "--state-file") == 0) && i + 1 < argc)
+        {
+            stateFile = argv[++i];
+        }
         else if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0)
         {
             std::cout << "Usage: " << argv[0] << " [options]\n"
@@ -96,6 +98,7 @@ int main(int argc, char* argv[])
                       << "  -p, --port PORT        Server port (default: " << Simulator::Config::DEFAULT_PORT << ")\n"
                       << "  -d, --programs-dir DIR Programs directory (default: " << Simulator::Config::PROGRAMS_DIR << ")\n"
                       << "  -w, --web-root DIR     Web assets directory (default: " << Simulator::Config::DEFAULT_WEB_ROOT << ")\n"
+                      << "  -s, --state-file FILE  Keep faults and calibration here through a restart (default: not kept)\n"
                       << "  -h, --help             Show this help\n";
             return 0;
         }
@@ -109,15 +112,18 @@ int main(int argc, char* argv[])
     HeatTreatFurnace::Log::ConsoleLogBackend consoleBackend(HeatTreatFurnace::Log::LogLevel::Debug);
     HeatTreatFurnace::Log::LogService logger(&consoleBackend);
 
-    // Initialize thermal simulator (implements IHeaterController)
-    Simulator::ThermalSimulator thermal;
+    // Run the firmware's control loop against a simulated furnace
+    HeatTreatFurnace::Control::Mailbox mailbox;
+    const auto startTime = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch());
+    Simulator::SimulationRunner runner(mailbox, startTime.count());
 
-    // Initialize FSM with thermal simulator as heater controller
-    HeatTreatFurnace::Furnace::FurnaceFsm fsm(logger, thermal);
-    fsm.Init();
+    Simulator::SimulatorSafetyStorage safetyStorage(stateFile);
+    HeatTreatFurnace::Storage::SafetyRecorder recorder(safetyStorage, logger);
+    runner.Restore(recorder.Load());
 
     // Initialize state provider
-    Simulator::SimulatorStateProvider stateProvider(fsm, thermal);
+    Simulator::SimulatorStateProvider stateProvider(mailbox, runner);
 
     // Initialize profile loader
     Simulator::SimulatorProfileLoader profileLoader(programsDir.c_str());
@@ -142,16 +148,16 @@ int main(int argc, char* argv[])
 
     // Initialize message handler
     HeatTreatFurnace::Communication::FurnaceMessageHandler messageHandler(
-        fsm, transport, stateProvider, profileLoader, logger);
+        mailbox, transport, stateProvider, profileLoader, logger, &runner);
 
     // Connect transport to message handler
     transport.SetMessageHandler(&messageHandler);
 
     // Set up tick context for periodic updates
     TickContext tickCtx{
-        &fsm,
-        &thermal,
-        &stateProvider,
+        &runner,
+        &mailbox,
+        &recorder,
         &messageHandler,
         &transport,
         std::chrono::steady_clock::now()

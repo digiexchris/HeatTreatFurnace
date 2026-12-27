@@ -15,14 +15,14 @@ Decisions made so far:
 - Manual mode holds a set temperature until the user turns it off, with no profile
 - Scope: simulator, ESP32, and the `frontend/PLAN_SPA.md` roadmap
 - Heater contactor (K1): closed by the firmware while a run or manual hold is active
-- Main contactor (K2): switched by ON and OFF buttons at the furnace, and tripped by a fault. Pressing ON is needed only after it has opened, so profiles can be stopped, swapped, and started remotely
+- Main contactor (K2): switched by ON and OFF buttons at the furnace, and tripped by a fault. ON only works while the ESP32 has no fault and the watchdog hasn't tripped. A watchdog trip latches in hardware until RESET is pressed at the furnace. The ESP32 is powered from ahead of K2, so the UI survives a trip. Pressing ON is needed only after it has opened, so profiles can be stopped, swapped, and started remotely
 - **Power self-test before heating:** switch the SSR and K1 in turn and measure the current, to prove that each one can cut the power. It runs at every start, resume, and manual hold, and closes K1 only once, so it adds no wear
 - **SSR checked while heating:** current must appear when it switches on and stop when it switches off, within a configurable 250 ms
 - Every fault has a code and message, saved to flash with the readings at the time
 - A fault goes to a Fault state, which refuses everything except Clear Fault. Clearing it goes to Off, with the program and its place kept. It survives a reboot
 - The PID is active only within a band around the target (25°C, configurable), and the profile clock waits outside it. Below the band the furnace heats at full power
 - Below 250°C, power is capped at 50% duty cycle, for both the PID and full power. Both values are configurable
-- A stopped profile keeps its place, including through Manual or Off, until another program is loaded
+- A stopped profile keeps its place, including through Manual, Off, or a restart, until another program is loaded
 - No Arduino SDK
 - The shared library is checked against MISRA C++:2023, with C++23 allowed
 
@@ -97,7 +97,7 @@ The rules were written for C++17, so newer features need manual review. The libr
 
 Build the new core beside the old one, move the simulator to it, then delete the old state classes.
 
-**Status:** the core is built and tested in `firmware/lib/HeatTreatFurnace/Control/`. Next is moving the message handler, protocol, and simulator to it.
+**Status:** done, except for the two power settings in preferences, which need Phase 3's settings storage.
 
 **Modes and commands**
 
@@ -140,39 +140,42 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [x] Tests for every state and command in the table, reusing the reproduction tests that still apply
 - [x] Randomised test: heat is never on without a target, or with a fault present
 - [x] Run tests with the address, undefined-behaviour, and thread sanitizers
-- [ ] Move `FurnaceMessageHandler` and the protocol to the new states, commands, and replies
-- [ ] Move the simulator to the new core, with simulated current, contactors, and ON/OFF buttons. Show the new states in the UI
-- [ ] Delete the ETL state classes, `EventQueueManager`, the events, and their tests. Don't carry over tests that miss what they claim, such as the start test that never sends Start
+- [x] Move `FurnaceMessageHandler` and the protocol to the new states, commands, and replies
+- [x] Move the simulator to the new core, with simulated current, contactors, and ON/OFF buttons. Show the new states in the UI
+- [x] Delete the ETL state classes, `EventQueueManager`, the events, and their tests. Don't carry over tests that miss what they claim, such as the start test that never sends Start
 
 **Done when:** a multi-segment profile runs from load to COMPLETED in a unit test, including stop and resume, and the old state machine is gone.
 
 ## Phase 2: Safety
 
-- [ ] `SafetyMonitor` in the library, evaluated every control cycle, with no knowledge of modes
-- [ ] Temperature trips: kiln over 1200°C, case over its configurable limit (70°C by default), configurable under-temperature, repeated configurable number of sensor faults within configurable time, stale reading with a configurable time defining stale, and heating with no temperature rise, configurable timeout
-- [ ] Current trips: current while commanded to 0% (SSR stuck on), and low or no current while commanded on (failed element or open circuit)
-- [ ] **Power self-test**, as the table in `control-architecture.md`: proves the SSR and K1 each block current, and that the current sensor works, before any heating
+- [x] Add fault injection to the simulator, with a menu in the UI: sensor faults, overheated case, SSR stuck on, K1 or K2 stuck closed, failed element, and a displaced thermocouple. Moved here from Phase 4 so each check can be tried as it's built
+- [x] `SafetyMonitor` in the library, evaluated every control cycle, with no knowledge of modes
+- [x] Temperature trips: kiln over 1200°C, case over its configurable limit (70°C by default), configurable under-temperature, repeated configurable number of sensor faults within configurable time, stale reading with a configurable time defining stale, and heating with no temperature rise, configurable timeout
+- [x] Current trips: current while commanded to 0% (SSR stuck on), and low or no current while commanded on (failed element or open circuit)
+- [x] **Power self-test**, as the table in `control-architecture.md`: proves the SSR and K1 each block current, and that the current sensor works, before any heating
   - [x] Runs on profile start, resume, and engaging a manual hold; heating is impossible until it passes
   - [x] Order: SSR on with K1 open (no current), SSR off, K1 closed (no current), SSR on (normal current), then normal control
   - [x] Closes K1 exactly once and leaves it closed for heating
   - [x] Allow for slow contactors and inductive decay: current and feedback get a configurable settling time, 250 ms by default, before a step fails
   - [x] Never switches K1 while the SSR is on
-  - [ ] Tests: SSR stuck on, K1 stuck closed, K1 stuck open, dead sensor, failed element, and cancelling at each step, current that decays just inside and just outside the settling time, and exactly one K1 closure per start
-- [ ] **SSR checks while heating:** when it's commanded on, current must appear; when it's commanded off, current must stop. Skip pulses shorter than the time the check takes
-  - [ ] Trip after a configurable number of failed checks in a row, 3 by default. Count on and off checks separately, and repeat the check every `PID_Window` while the current stays wrong
-  - [ ] Tests: one or two failures then a pass don't trip; an SSR stuck on trips even though its on checks pass; an SSR stuck on at a steady 0% trips
-- [ ] **Current sensor calibration:** measure the zero offset in self-test step 1; find the factor from a clamp meter reading the user enters while heating; save both. Mark amps and kWh as uncalibrated until then
-- [ ] Contactor trips: K1 not following its command, K2 still closed after a trip or at boot, or current while K1 is commanded open
+  - [x] Tests: SSR stuck on, K1 stuck closed, K1 stuck open, dead sensor, failed element, and cancelling at each step, current that decays just inside and just outside the settling time, and exactly one K1 closure per start
+- [x] **SSR checks while heating:** when it's commanded on, current must appear; when it's commanded off, current must stop. Skip pulses shorter than the time the check takes
+  - [x] Trip after a configurable number of failed checks in a row, 3 by default. Count on and off checks separately, and repeat the check every `PID_Window` while the current stays wrong
+  - [x] Tests: one or two failures then a pass don't trip; an SSR stuck on trips even though its on checks pass; an SSR stuck on at a steady 0% trips
+- [x] **Current sensor calibration:** measure the zero offset in self-test step 1; find the factor from a clamp meter reading the user enters while heating; save both. Mark amps and kWh as uncalibrated until then
+- [x] Contactor trips: K1 not following its command, K2 still closed after a trip or at boot, or current while K1 is commanded open
 - [x] K2 opening without a fault during a run acts as Stop
 - [x] Any trip, including during the self-test, opens both contactors and the SSR in the same cycle, latches, and goes to Fault
 - [x] Reject setpoints and profile targets outside the configured limits
-- [ ] The furnace boots to Off, or to Fault if one is saved, and never resumes heating after a reset
+- [x] The furnace boots to Off, or to Fault if one is saved, and never resumes heating after a reset
 - [x] Only Clear Fault clears a fault. It's refused while the cause persists, goes to Off, and never resumes heating
-- [ ] Every fault has a fixed code and a message, as listed in `control-architecture.md`
+- [x] Every fault has a fixed code and a message, as listed in `control-architecture.md`
 - [ ] Save the fault to flash with its code, message, time, and readings; it still blocks heating after a reboot. Switch the outputs off before writing
-- [ ] Correct the maximum to 1200°C wherever `API.md` and `frontend/PLAN_SPA.md` differ (`frontend/config.conf` is done)
+  - [x] Library code and tests, with the simulator saving to a file (`--state-file`)
+  - [ ] ESP32 flash storage, in Phase 5
+- [x] Correct the maximum to 1200°C wherever `API.md` and `frontend/PLAN_SPA.md` differ (`frontend/config.conf` is done)
 
-**ACCEPTED:** the no-rise check is currently disabled by default (`Thermal_Runaway = 0`). Default: enable it at a configurable 15 minutes for +5°C. Shorten it after a measured heating test, since the current sensor confirms the elements have power.
+**ACCEPTED:** the no-rise check is on by default, at a configurable 15 minutes for +5°C. Shorten it after a measured heating test, since the current sensor confirms the elements have power.
 **ACCEPTED:** maximum temperature. Default: 1200°C from `config.conf`. Set this to your furnace and thermocouple rating. 1200 is the limit
 **Note:** the case limit uses the second thermocouple.
 
@@ -182,12 +185,13 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 - [ ] Add interfaces for program storage, preferences, logs, history, and system information, with in-memory fakes for tests
 - [ ] One program parser and validator in the library, shared by simulator and ESP32
-- [ ] One time format. Determined: the API is right. `{hours, minutes, seconds}` is in the first commit, `API.md`, `frontend/programs/`, and the editor; integer seconds arrived later with the C++ simulator. Convert the simulator and its three programs
-- [ ] Send the program's file name as `program_name`. The simulator sends the display name, which the chart can't use to fetch the program
-- [ ] Implement list, get, save, delete, preferences, history, logs, and debug info in `FurnaceMessageHandler`
-- [ ] Return failure when a command is rejected or the queue is full. Commands are currently acknowledged regardless
+- [x] One time format. Determined: the API is right. `{hours, minutes, seconds}` is in the first commit, `API.md`, `frontend/programs/`, and the editor; integer seconds arrived later with the C++ simulator. Convert the simulator and its three programs
+- [x] Send the program's file name as `program_name`. The simulator sends the display name, which the chart can't use to fetch the program
+- [x] Implement program list and get in `FurnaceMessageHandler`. Done before Phase 2, so profiles can be run from the browser
+- [ ] Implement program save and delete, preferences, history, logs, and debug info
+- [x] Return failure when a command is rejected or the queue is full. Commands are currently acknowledged regardless
 - [ ] Protocol additions: Clear Fault and Calibrate Current commands, self-test state and result, waiting-for-temperature flag, allowed commands, fault code and message, position of both contactors, and element current
-- [ ] Validate file names against path traversal
+- [x] Validate file names against path traversal
 - [ ] Handle responses larger than the 4,096-byte buffer: programs can be 10 KB, and history needs paging
 - [ ] Never send stored passwords to the browser; a blank field on save means unchanged
 - [ ] Write a CSV log for each run, with a file limit. Include average current per row and a running kWh total, added up every control cycle
@@ -196,6 +200,11 @@ Build the new core beside the old one, move the simulator to it, then delete the
 **ACCEPTED:** history on the device. `ARCHITECTURE.md` says 24 hours at 10-second intervals (8,640 points), heavy without PSRAM. Default: 24 hours at 30 seconds on ESP32, 10 seconds in the simulator.
 
 - [ ] Keep history in RAM, including current and power (about 29 KB for 24 hours at 10 bytes a point), and save it to flash in batches every 5 minutes. Flash writes pause both cores, so avoid frequent small ones; batch run logs too
+- [ ] Save the loaded program and its place, as "Recovery after a restart" in `control-architecture.md`: every minute while running (configurable), and on Stop, a fault, a mode change, or completion. Restore them at boot without heating
+  - [ ] Tests: resume after a restart in a ramp and in a dwell, a power cut during a save, a damaged save, and a program edited or deleted since it was loaded
+- [ ] Save current, power, and energy in each run's log. Keep the running kWh total with the place, so it survives a restart
+- [ ] Delete the oldest logs to keep at least a quarter of the storage free
+- [ ] Connect the safety settings to preferences: they're fixed in `ControlConfig.hpp` for now, and several aren't in `config.conf` yet (settling times, SSR check limit, current limits, sensor fault window). `MIN_Temperature` is 10°C in `config.conf` but -10°C in the control core; pick one that suits an unheated building
 
 **Done when:** every message in `proto/furnace.fbs` has a handler test.
 
@@ -203,22 +212,21 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 **Simulator**
 
-- [ ] Run the real `ControlLoop`; reduce `ThermalSimulator` to a model of the furnace
-- [ ] Fix the heat-loss model, which limits the furnace to about 50°C above ambient
-- [ ] Use small control steps at high time scales
-- [ ] Simulate the case sensor, element current, both contactors, and the ON and OFF buttons
-- [ ] Implement `SetTimeScaleCommand`, currently acknowledged and ignored
-- [ ] Set program start, end, and current time; simulated time currently starts at 1970
+- [x] Run the real `ControlLoop`; reduce `ThermalSimulator` to a model of the furnace
+- [x] Fix the heat-loss model, which limits the furnace to about 50°C above ambient
+- [x] Use small control steps at high time scales
+- [x] Simulate the case sensor, element current, both contactors, and the ON and OFF buttons
+- [x] Implement `SetTimeScaleCommand`, currently acknowledged and ignored
+- [x] Set program start, end, and current time; simulated time currently starts at 1970
 - [ ] Add `/api/stop`, `/api/reboot`, `/update-firmware` (simulated), and `/logs/:name`
-- [ ] Add fault injection: sensor faults, SSR stuck on, K1 or K2 stuck closed, failed element, and a displaced thermocouple
 
 **Frontend**
 
-- [ ] `sendRequest` must reject on error responses and failed acks; it currently shows "Preferences saved!" either way
-- [ ] Offer only the commands the snapshot lists as allowed, and show "press ON at the furnace" while K2 is open
+- [x] `sendRequest` must reject on error responses and failed acks; it currently shows "Preferences saved!" either way
+- [x] Offer only the commands the snapshot lists as allowed, and show "press ON at the furnace" while K2 is open
 - [ ] Show the fault code, message, and readings with a Clear Fault button, the self-test progress and result, and when a profile is waiting for temperature
-- [ ] Show command failures to the user, not only in the debug log
-- [ ] Report temperature change per hour, matching the label; the simulator sends it per second
+- [x] Show command failures to the user, not only in the debug log
+- [x] Report temperature change per hour, matching the label; the simulator sends it per second
 - [ ] Keep reconnecting after 30 seconds, so the UI recovers after a reboot
 - [ ] Delete stale generated files (pause, resume, clear-error, program-status), after adding the Clear Fault message and the unused `multer` dependency
 - [x] Stop tracking `node_modules` (568 files)
@@ -235,9 +243,12 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [x] Fix the library's `LogBackend::ShouldLog`, which was inverted: it rejected the messages its comment says to keep
 - [ ] Partition table with two app slots for updates plus storage; add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
-- [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energise to trip, unless rewired as recommended in `control-architecture.md`), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
+- [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
+- [ ] Implement `ISafetyStorage` in flash, so a fault and the current calibration survive a reboot
 - [ ] Outputs are set to off first thing at boot
 - [ ] Control task alone on core 1 at high priority; Wi-Fi, web server, files, and logs on core 0. Network loss never affects control
+- [ ] Start pulsing the external watchdog well within its 8 s timeout after boot, and show in the UI when its latch has tripped
+- [ ] Keep the K2 trip relay off at boot until the first control cycle finds no fault
 - [ ] Internal task watchdog watches the control task and reboots on timeout. The ESP-IDF default only prints a warning
 - [ ] The control task pulses the external watchdog (TPS3431, 100 nF for about 8 s) after each good cycle, never through PWM
 - [ ] Wi-Fi station mode with access-point fallback for first setup
@@ -257,6 +268,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 | Watchdog pulse | 27 |
 | K1 / K2 feedback (isolated, external pull resistors) | 34 / 39 |
 | Element current (ADC1) | 35 |
+| Watchdog latch tripped | 36 |
 
 **ACCEPTED:** 4 MB flash and no PSRAM assumed.
 **LITTLEFS:** use LittleFS instead of the documented SPIFFS. It handles power loss better but adds a dependency.
@@ -277,12 +289,14 @@ Build the new core beside the old one, move the simulator to it, then delete the
 ## Phase 7: Documentation
 
 - [ ] Replace `StateTransitionTable.md` with a link to `control-architecture.md`
-- [ ] Update `API.md`, `ARCHITECTURE.md`, and `DEVELOPMENT.md`, which still describe pause/resume, old status codes, and the Node simulator
+- [ ] Update `API.md` (HTTP sections), `ARCHITECTURE.md`, and `DEVELOPMENT.md`, which still describe the old design and the Node simulator. The WebSocket messages in `API.md` are done
+- [x] Delete the documents about the deleted state machine: `firmware/docs/fsm-gap-analysis*.md`, `mode-centric-refactor-plan.md`, `simulator-plan.md`, and `firmware/lib/HeatTreatFurnace/Pid/PLAN.md`
 - [ ] Update `firmware/README.md` for v5.5.7 and the real layout
 - [x] Correct the simulator description in `CLAUDE.md`
 - [ ] Correct the rest of `CLAUDE.md`: it names CppUTest (tests use doctest) and `firmware/components/` (the code is in `firmware/lib/`)
 - [x] Remove `platformio.ini`, which was set up for the Arduino framework
-- [ ] Hardware safety and wiring guide, from section 3 of `control-architecture.md`: power path, self-resetting case thermal switch in the K2 coil circuit, E-stop, ON/OFF buttons and latch, watchdog chip, and an independent kiln over-temperature controller
+- [ ] Hardware safety and wiring guide, from section 3 of `control-architecture.md`: power path, self-resetting case thermal switch in the K2 coil circuit, E-stop, ON/OFF buttons and latch, fused ESP32 supply from ahead of K2, watchdog chip with its latch, LED, trigger filter, and RESET button, snubbers on the K1 and K2 coils, and an independent kiln over-temperature controller
+- [ ] Later: investigate drawing the schematics in KiCad, either through a KiCad MCP server or by generating the schematic files directly
 - [ ] Commissioning and PID tuning guides
 
 ## Verification
@@ -296,7 +310,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 3. Unplugging either thermocouple trips a fault and opens both contactors
 4. SSR duty cycle matches the reported percentage, using a lamp as the load
 5. Halting the control task triggers the internal watchdog and leaves outputs off
-6. The external watchdog drops K2 with its input held high, held low, and disconnected. K2 drops out within 170 ms, the chip's shortest trip pulse
+6. The external watchdog drops K2 with its input held high, held low, and disconnected. The latch holds after the pulse: ON does nothing and the LED stays lit until RESET is pressed. A short press of RESET always clears the latch and restarts the ESP32. Switching K1 and K2 repeatedly doesn't trip it, and it always powers up untripped
 7. K2 stays open after every trip and reset until ON is pressed, and stays closed through Stop, Off, and a change of program. K1 opens at every stop. Pressing ON never starts heating by itself
 8. The case thermal switch and E-stop each drop K2 with the ESP32 unpowered or halted
 9. The power self-test passes on good hardware and catches each of these when simulated: SSR bypassed, K1 bypassed, element disconnected, and current sensor disconnected. Measure K1's and the SSR's real switching times and set the settling times from them

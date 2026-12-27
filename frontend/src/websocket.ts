@@ -11,7 +11,8 @@ import type { FurnaceState, FurnaceModeCode, ProfileSubStateCode, ManualSubState
 import { encodeSetTimeScaleCommand } from './flatbuffers.js';
 import { getErrorMessage } from './utils.js';
 import { log } from './views/debug.js';
-import { updateUI } from './ui/statusbar.js';
+import { updateUI, showCommandError } from './ui/statusbar.js';
+import { Allowed } from './types/state.js';
 import { addChartPoint, loadChartHistory } from './chart/dashboard.js';
 import { loadProgramSelect } from './views/programs.js';
 import { handleProgramProfileUpdate } from './chart/profile.js';
@@ -184,6 +185,9 @@ function updateSimulatorUI() {
   if (label) {
     label.textContent = `${timeScale.toFixed(1)}x`;
   }
+  document.querySelectorAll<HTMLInputElement>('#simulatedFaults input').forEach((box, i) => {
+    box.checked = ((state.simulated_faults >> i) & 1) !== 0;
+  });
   if (badge) {
     badge.style.display = isSimulator ? 'inline' : 'none';
   }
@@ -195,15 +199,16 @@ export function sendTimeScale(scale: number) {
   }
 }
 
-function updateErrorOverlay(s: FurnaceState) {
+function updateFaultOverlay(s: FurnaceState) {
   const overlay = document.getElementById('errorOverlay');
   const messageEl = document.getElementById('errorMessage');
   
   if (!overlay) return;
   
-  // Show overlay when in ERROR mode
-  if (s.mode === 1 && s.error_message) {
-    if (messageEl) messageEl.textContent = s.error_message;
+  if (s.mode === 1) {
+    if (messageEl) messageEl.textContent = s.error_message || 'Unknown fault';
+    const clearBtn = document.getElementById('clearFaultBtn') as HTMLButtonElement | null;
+    if (clearBtn) clearBtn.disabled = (s.allowed_commands & Allowed.ClearFault) === 0;
     overlay.style.display = 'flex';
   } else {
     overlay.style.display = 'none';
@@ -236,6 +241,13 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         prog_end: s.progEndMs ? new Date(Number(s.progEndMs)).toISOString() : null,
         curr_time: new Date(Number(s.currTimeMs)).toISOString(),
         error_message: s.errorMessage,
+        allowed_commands: s.allowedCommands,
+        waiting_for_temperature: s.waitingForTemperature,
+        heater_contactor_closed: s.heaterContactorClosed,
+        main_contactor_closed: s.mainContactorClosed,
+        element_current: s.elementCurrent,
+        current_calibrated: s.currentCalibrated,
+        simulated_faults: s.simulatedFaults,
       };
       setState(newState);
       
@@ -248,7 +260,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         setSimulatedNow(null);
       }
       updateSimulatorUI();
-      updateErrorOverlay(newState);
+      updateFaultOverlay(newState);
       
       updateUI();
       if (newState.kiln_temp !== undefined && newState.set_temp !== undefined) {
@@ -259,6 +271,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
     }
     case 'ack':
       log('ack', `success: ${msg.success}${msg.error ? `, error: ${msg.error}` : ''}`);
+      if (!msg.success) showCommandError(msg.error || 'The furnace refused the command');
       break;
     case 'error':
       log('error', `Error ${msg.code}: ${msg.message}`);

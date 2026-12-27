@@ -7,7 +7,7 @@ import { navigate, initRouter } from './router.js';
 import { connect, disconnect, manualConnect, sendTimeScale } from './websocket.js';
 
 // Commands
-import { sendCommand, loadProgram, clearProgram, setTemperature, setMode, reboot } from './commands.js';
+import { sendCommand, loadProgram, clearProgram, setTemperature, setMode, reboot, calibrateCurrent, initSimulatedFaults } from './commands.js';
 
 // Chart functions
 import { loadChartHistory, resetZoom, toggleAutoScroll, centerOnProgram } from './chart/dashboard.js';
@@ -27,6 +27,7 @@ import { loadAboutInfo } from './views/about.js';
 window.addEventListener('load', () => {
   initWsLogState();
   initEditorListeners();
+  initSimulatedFaults();
   initRouter();
   navigate();
   connect();
@@ -78,6 +79,7 @@ declare global {
     toggleWsLog: typeof toggleWsLog;
     clearLog: typeof clearLog;
     setMode: typeof setMode;
+    calibrateCurrent: typeof calibrateCurrent;
   }
 }
 
@@ -110,6 +112,7 @@ Object.assign(window, {
   toggleWsLog,
   clearLog,
   setMode,
+  calibrateCurrent,
 });
 
 export {};

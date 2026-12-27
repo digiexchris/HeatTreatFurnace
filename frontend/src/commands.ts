@@ -1,9 +1,10 @@
 // Command sending functions
 
-import { ws, state, setProgramProfile, setProgramProfileLocked } from './state.js';
+import { ws } from './state.js';
 import { log } from './views/debug.js';
 import { getErrorMessage } from './utils.js';
-import { updateChartData, setDefaultView } from './chart/dashboard.js';
+import { showCommandError } from './ui/statusbar.js';
+import { SIMULATED_FAULTS } from './types/state.js';
 import {
   encodeStartCommand,
   encodeStopCommand,
@@ -11,11 +12,16 @@ import {
   encodeUnloadCommand,
   encodeSetTempCommand,
   encodeSetModeCommand,
+  encodeClearFaultCommand,
+  encodePressButtonCommand,
+  encodeCalibrateCurrentCommand,
+  encodeSetSimulatedFaultCommand,
 } from './flatbuffers.js';
 
 export function sendCommand(action: string, params: Record<string, unknown> = {}) {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     log('error', 'Not connected');
+    showCommandError('Not connected');
     return;
   }
   
@@ -43,12 +49,25 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
     case 'set_mode':
       encoded = encodeSetModeCommand(params.mode as number);
       break;
+    case 'clear_fault':
+      encoded = encodeClearFaultCommand();
+      break;
+    case 'press_button':
+      encoded = encodePressButtonCommand(params.on === true);
+      break;
+    case 'calibrate_current':
+      encoded = encodeCalibrateCurrentCommand(params.current as number);
+      break;
+    case 'set_simulated_fault':
+      encoded = encodeSetSimulatedFaultCommand(params.fault as number, params.active === true);
+      break;
     default:
       log('error', `Unknown command: ${action}`);
       return;
   }
   
   if (encoded) {
+    showCommandError(null);
     log('sent', `[FlatBuffers] ${action}`);
     ws.send(encoded);
   }
@@ -69,24 +88,12 @@ export function loadProgram() {
 }
 
 export function clearProgram() {
-  if (state.mode === 2 && state.profile_state === 2) {
-    window.alert('Cannot unload while program is running. Stop the program first.');
-    return;
-  }
   sendCommand('unload');
-  setProgramProfile(null);
-  setProgramProfileLocked(false);
   const select = document.getElementById('programSelect') as HTMLSelectElement | null;
   if (select) select.value = '';
-  updateChartData();
-  setDefaultView();
 }
 
 export function setTemperature() {
-  if (state.mode !== 3) {
-    window.alert('Switch to Manual mode before setting temperature.');
-    return;
-  }
   const input = document.getElementById('tempInput') as HTMLInputElement | null;
   const temp = input ? parseFloat(input.value) : NaN;
   if (Number.isNaN(temp)) {
@@ -96,6 +103,29 @@ export function setTemperature() {
   sendCommand('set_temp', { temperature: temp });
 }
 
+export function calibrateCurrent() {
+  const input = document.getElementById('clampCurrent') as HTMLInputElement | null;
+  const current = input ? parseFloat(input.value) : NaN;
+  if (Number.isNaN(current)) {
+    showCommandError('Enter the clamp meter reading in amps');
+    return;
+  }
+  sendCommand('calibrate_current', { current });
+}
+
+export function initSimulatedFaults() {
+  const container = document.getElementById('simulatedFaults');
+  if (!container) return;
+  SIMULATED_FAULTS.forEach((name, fault) => {
+    const label = document.createElement('label');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.addEventListener('change', () => sendCommand('set_simulated_fault', { fault, active: box.checked }));
+    label.append(box, ` ${name}`);
+    container.appendChild(label);
+  });
+}
+
 export function setMode() {
   const select = document.getElementById('modeSelect') as HTMLSelectElement | null;
   if (!select) {
@@ -103,7 +133,7 @@ export function setMode() {
     return;
   }
   const value = select.value;
-  const modeMap: Record<string, number> = { off: 0, error: 1, profile: 2, manual: 3 };
+  const modeMap: Record<string, number> = { off: 0, profile: 2, manual: 3 };
   const mode = modeMap[value];
   if (mode === undefined) {
     log('error', `Unknown mode: ${value}`);

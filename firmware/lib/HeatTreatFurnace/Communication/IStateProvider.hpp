@@ -2,7 +2,6 @@
 #define HEATTREATFURNACE_COMMUNICATION_ISTATE_PROVIDER_HPP
 
 #include "Communication/Generated/furnace_generated.h"
-#include "Furnace/StateId.hpp"
 #include <etl/string.h>
 
 namespace HeatTreatFurnace::Communication
@@ -26,9 +25,17 @@ namespace HeatTreatFurnace::Communication
         int64_t progStartMs = 0;
         int64_t progEndMs = 0;
         int64_t currTimeMs = 0;
-        etl::string<128> errorMessage;
+        etl::string<256> errorMessage;
         bool isSimulator = false;
         float timeScale = 1.0f;
+        uint32_t allowedCommands = 0U;
+        uint16_t faultCode = 0U;
+        bool isWaitingForTemperature = false;
+        bool isK1Closed = false;
+        bool isK2Closed = false;
+        float elementCurrent = 0.0f;
+        bool isCurrentCalibrated = false;
+        uint32_t simulatedFaults = 0U;
     };
 
     /**
@@ -36,7 +43,7 @@ namespace HeatTreatFurnace::Communication
      *
      * Used by message handlers to build State response messages.
      * Implementations:
-     * - Real implementation queries FSM and sensor data
+     * - Real implementation uses FillState on the control snapshot, then adds the time
      * - Mock implementation returns hardcoded placeholder values for tests
      */
     class IStateProvider

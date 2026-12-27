@@ -3,6 +3,8 @@
 
 import * as flatbuffers from 'flatbuffers';
 
+import { CalibrateCurrentCommand, CalibrateCurrentCommandT } from '../furnace/calibrate-current-command.js';
+import { ClearFaultCommand, ClearFaultCommandT } from '../furnace/clear-fault-command.js';
 import { ClientMessage, unionToClientMessage, unionListToClientMessage } from '../furnace/client-message.js';
 import { DeleteProgramRequest, DeleteProgramRequestT } from '../furnace/delete-program-request.js';
 import { GetDebugInfoRequest, GetDebugInfoRequestT } from '../furnace/get-debug-info-request.js';
@@ -13,9 +15,11 @@ import { HistoryRequest, HistoryRequestT } from '../furnace/history-request.js';
 import { ListLogsRequest, ListLogsRequestT } from '../furnace/list-logs-request.js';
 import { ListProgramsRequest, ListProgramsRequestT } from '../furnace/list-programs-request.js';
 import { LoadCommand, LoadCommandT } from '../furnace/load-command.js';
+import { PressButtonCommand, PressButtonCommandT } from '../furnace/press-button-command.js';
 import { SavePreferencesRequest, SavePreferencesRequestT } from '../furnace/save-preferences-request.js';
 import { SaveProgramRequest, SaveProgramRequestT } from '../furnace/save-program-request.js';
 import { SetModeCommand, SetModeCommandT } from '../furnace/set-mode-command.js';
+import { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from '../furnace/set-simulated-fault-command.js';
 import { SetTempCommand, SetTempCommandT } from '../furnace/set-temp-command.js';
 import { SetTimeScaleCommand, SetTimeScaleCommandT } from '../furnace/set-time-scale-command.js';
 import { StartCommand, StartCommandT } from '../furnace/start-command.js';
@@ -113,7 +117,7 @@ export class ClientEnvelopeT implements flatbuffers.IGeneratedObject {
 constructor(
   public requestId: number = 0,
   public messageType: ClientMessage = ClientMessage.NONE,
-  public message: DeleteProgramRequestT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProgramRequestT|HistoryRequestT|ListLogsRequestT|ListProgramsRequestT|LoadCommandT|SavePreferencesRequestT|SaveProgramRequestT|SetModeCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
+  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProgramRequestT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProgramRequestT|HistoryRequestT|ListLogsRequestT|ListProgramsRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProgramRequestT|SetModeCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
 ){}
 
 

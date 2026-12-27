@@ -16,15 +16,22 @@ namespace HeatTreatFurnace::Control
         Readings readings;
         etl::string<Furnace::MAX_PROFILE_NAME_LEN> programName;
         Millis segmentElapsed{0};
+        Millis programElapsed{0};
+        Millis programLength{0};
         float targetTemp = 0.0F; ///< Only valid if hasTarget is set
         float power = 0.0F;
         std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress
         std::uint16_t segmentCount = 0U;
         CommandSet allowed = 0U;
         FaultCode fault = FaultCode::None;
+        FaultCode followingFault = FaultCode::None;
+        FaultRecord faultRecord; ///< Only valid with a fault
+        Calibration calibration;
+        std::uint32_t failedSsrChecks = 0U; ///< Since startup
         State state = State::Off;
         PowerSelfTest::Step selfTestStep = PowerSelfTest::Step::Idle;
         PowerRequest outputs;
+        bool isValid = false; ///< False until the first control cycle
         bool hasTarget = false;
         bool isWaitingForTemperature = false;
     };

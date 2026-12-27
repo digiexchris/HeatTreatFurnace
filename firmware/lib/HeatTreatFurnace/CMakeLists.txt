@@ -32,30 +32,20 @@ add_library(HeatTreatFurnace
         Control/SafetyMonitor.cpp
         Control/OutputGate.cpp
         Control/Mailbox.cpp
+        Control/FaultCounter.cpp
+        Control/CurrentMeter.cpp
+        Control/SsrMonitor.cpp
+        Control/RiseMonitor.cpp
         Control/ControlLoop.cpp
-        Furnace/EventQueueManager.cpp
-        Furnace/FurnaceFsm.cpp
-        Furnace/Profile/ProfileStoppedState.cpp
-        Furnace/Profile/ProfileRunningState.cpp
-        Furnace/Profile/ProfileCompletedState.cpp
-        Furnace/Profile/ProfileState.cpp
-        Furnace/Mode/ErrorState.cpp
-        Furnace/Profile/ProfileLoadedState.cpp
-        Furnace/Manual/ManualState.cpp
-        Furnace/Profile/Profile.hpp
         Log/LogBackend.hpp
         Log/LogService.cpp
         Log/LogService.hpp
         Log/ConsoleLogBackend.cpp
         Log/ConsoleLogBackend.hpp
-        Furnace/Mode/OffState.cpp
-        Furnace/Manual/ManualOnState.cpp
-        Furnace/Manual/ManualOnState.hpp
-        Furnace/Manual/ManualOffState.cpp
-        Furnace/Manual/ManualOffState.hpp
         Pid/PidController.cpp
-        Heater/HeaterController.cpp
+        Storage/SafetyRecorder.cpp
         Communication/MessageCodec.cpp
+        Communication/SnapshotConverter.cpp
         Communication/FurnaceMessageHandler.cpp
 )
 

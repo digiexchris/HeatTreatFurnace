@@ -2,6 +2,36 @@
 
 namespace HeatTreatFurnace::Control
 {
+    const char* ToText(State aState)
+    {
+        switch (aState)
+        {
+        case State::Off:
+            return "Off";
+        case State::ProfileEmpty:
+            return "Profile, no program";
+        case State::ProfileReady:
+            return "Profile ready";
+        case State::ProfileChecking:
+        case State::ManualChecking:
+            return "power self-test";
+        case State::ProfileRunning:
+            return "Profile running";
+        case State::ProfileStopped:
+            return "Profile stopped";
+        case State::ProfileCompleted:
+            return "Profile completed";
+        case State::ManualIdle:
+            return "Manual idle";
+        case State::ManualHolding:
+            return "Manual holding";
+        case State::Fault:
+            return "Fault";
+        default:
+            return "Unknown";
+        }
+    }
+
     const char* ToText(Result aResult)
     {
         switch (aResult)
@@ -22,6 +52,10 @@ namespace HeatTreatFurnace::Control
             return "The program has no such segment or minute";
         case Result::TargetOutOfRange:
             return "The temperature is outside the limits";
+        case Result::CalibrationNotReady:
+            return "Not enough heating measured yet; try again in a few seconds";
+        case Result::CalibrationImplausible:
+            return "Too far from the sensor's reading; check the meter and the sensor";
         default:
             return "Unknown";
         }
@@ -65,6 +99,8 @@ namespace HeatTreatFurnace::Control
             return "K1 did not open";
         case FaultCode::K2DidNotOpen:
             return "K2 did not open when tripped";
+        case FaultCode::SavedDataDamaged:
+            return "Saved safety data unreadable: an earlier fault may have been lost";
         default:
             return "Unknown";
         }

@@ -124,88 +124,35 @@ export function buildProfileChartData(targetTimestamps: number[]): (number | nul
   });
 }
 
-// Track the last known profile state to detect transitions
-let lastProfileState: number = 0;
-let lastMode: number = 0;
+// The program whose profile was last requested, so a failed request isn't repeated on every update
+let requestedProgram: string | null = null;
 
 export function handleProgramProfileUpdate() {
-  const prevProgramName = programProfile?.name;
-  const currentProgramName = state.program_name;
-  const currentMode = state.mode;
-  const currentProfileState = state.profile_state;
+  const programName = state.program_name;
 
-  // Clear profile when no program is loaded
-  if (currentMode !== 2 || !currentProgramName || currentProfileState === 0) {
+  if (state.mode !== 2 || !programName || state.profile_state === 0) {
     setProgramProfile(null);
     setProgramProfileLocked(false);
-    lastProfileState = currentProfileState;
-    lastMode = currentMode;
+    requestedProgram = null;
     return;
   }
 
-  // When a new program is loaded (name changes), reset the lock and load new profile
-  const programJustChanged = currentProgramName !== prevProgramName;
-  if (programJustChanged) {
-    setProgramProfileLocked(false);
-    void loadProgramProfile(currentProgramName);
-    lastProfileState = currentProfileState;
-    lastMode = currentMode;
-    return;
-  }
-
-  // Only process if we have a matching profile
-  const profileMatchesProgram = programProfile && programProfile.name === currentProgramName;
-  if (!profileMatchesProgram) {
-    lastProfileState = currentProfileState;
-    lastMode = currentMode;
-    return;
-  }
-
-  const wasRunning = lastMode === 2 && lastProfileState === 2;
-  const isRunning = currentMode === 2 && currentProfileState === 2;
-  const isLoaded = currentMode === 2 && currentProfileState === 1;
-
-  // Detect transition TO running state (program just started or restarted)
-  if (isRunning && !wasRunning && programProfile) {
-    // Program just started - lock to the backend's start time
-    const hasBackendStartTime = state.prog_start && state.prog_start !== '-';
-    if (hasBackendStartTime) {
-      const backendStartTime = new Date(state.prog_start!).getTime() / 1000;
-      setProgramProfileLocked(true);
-      setProgramProfile({
-        name: programProfile.name,
-        startTime: backendStartTime,
-        durationMinutes: programProfile.durationMinutes,
-        times: programProfile.times,
-        temps: programProfile.temps,
-      });
+  if (programName !== requestedProgram || !programProfile) {
+    if (programName !== requestedProgram) {
+      requestedProgram = programName;
+      setProgramProfile(null);
+      setProgramProfileLocked(false);
+      void loadProgramProfile(programName);
     }
-  } else if (isLoaded && !programProfileLocked) {
-    // LOADED state and not locked - profile should follow "now"
-    // (This handles initial load, but doesn't unlock a stopped program)
+    return;
+  }
+
+  // While a run is in progress, the furnace moves the start time to match the time actually completed.
+  // It has none once the run ends, so a completed profile stays where it was
+  if (state.prog_start) {
+    setProgramProfile({ ...programProfile, startTime: new Date(state.prog_start).getTime() / 1000 });
+    setProgramProfileLocked(true);
+  } else if (state.profile_state !== 4) {
     setProgramProfileLocked(false);
   }
-  // For STOPPED/COMPLETED/ERROR modes: keep current lock state (don't change anything)
-  // For continued RUNNING state: keep current lock state
-
-  // Handle page reload: if running/stopped but not locked, sync with backend
-  const shouldLockFromBackend = isRunning || [3, 4].includes(currentProfileState);
-  if (shouldLockFromBackend && !programProfileLocked && programProfile) {
-    const hasBackendStartTime = state.prog_start && state.prog_start !== '-';
-    if (hasBackendStartTime) {
-      const backendStartTime = new Date(state.prog_start!).getTime() / 1000;
-      setProgramProfileLocked(true);
-      setProgramProfile({
-        name: programProfile.name,
-        startTime: backendStartTime,
-        durationMinutes: programProfile.durationMinutes,
-        times: programProfile.times,
-        temps: programProfile.temps,
-      });
-    }
-  }
-
-  lastProfileState = currentProfileState;
-  lastMode = currentMode;
 }
-

@@ -2,14 +2,17 @@
 #define HEATTREATFURNACE_CONTROL_CONTROL_LOOP_HPP
 
 #include "Control/ControlConfig.hpp"
+#include "Control/CurrentMeter.hpp"
 #include "Control/HeatRegulator.hpp"
 #include "Control/IFurnaceIo.hpp"
 #include "Control/Mailbox.hpp"
 #include "Control/ModeController.hpp"
 #include "Control/OutputGate.hpp"
 #include "Control/PowerSelfTest.hpp"
+#include "Control/RiseMonitor.hpp"
 #include "Control/SafetyMonitor.hpp"
 #include "Control/SsrModulator.hpp"
+#include "Control/SsrMonitor.hpp"
 
 namespace HeatTreatFurnace::Control
 {
@@ -19,19 +22,30 @@ namespace HeatTreatFurnace::Control
     public:
         ControlLoop(IFurnaceIo& anIo, Mailbox& aMailbox, const ControlConfig& aConfig, const Pid::PidConfig& aPidConfig);
 
+        /// Bring back a saved fault and calibration. Call before the first cycle
+        void Restore(const SavedSafety& aSaved);
+
         /// Run one cycle. Pass the real time since the last one
         void Cycle(Millis anElapsed);
 
     private:
         void PrivHandleCommands(const Readings& aReadings);
+        void PrivCheckSafety(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
+        /// If a fault has just tripped, record what was happening and stop
+        void PrivHandleFault(const Readings& aReadings);
+        [[nodiscard]] Result PrivCalibrate(const Command& aCommand);
         [[nodiscard]] Result PrivClearFault(const Readings& aReadings);
-        void PrivUpdateSelfTest(const Readings& aReadings, Millis anElapsed);
+        void PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
         [[nodiscard]] PowerRequest PrivRegulate(const Readings& aReadings, Millis anElapsed);
         void PrivPublish(const Readings& aReadings);
 
         IFurnaceIo& myIo;
         Mailbox& myMailbox;
+        CurrentMeter myMeter;
         SafetyMonitor mySafety;
+        SsrMonitor mySsrMonitor;
+        RiseMonitor myRiseMonitor;
+        FaultRecord myFaultRecord;
         ModeController myMode;
         HeatRegulator myRegulator;
         SsrModulator myModulator;
@@ -40,6 +54,7 @@ namespace HeatTreatFurnace::Control
         Furnace::Profile myIncomingProfile;
         std::optional<float> myTarget;
         float myPower = 0.0F;
+        PowerSelfTest::Step myLastTestStep = PowerSelfTest::Step::Idle;
     };
 }
 

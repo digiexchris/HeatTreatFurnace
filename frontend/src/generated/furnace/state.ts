@@ -117,8 +117,48 @@ timeScale():number {
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 1.0;
 }
 
+allowedCommands():number {
+  const offset = this.bb!.__offset(this.bb_pos, 38);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+faultCode():number {
+  const offset = this.bb!.__offset(this.bb_pos, 40);
+  return offset ? this.bb!.readUint16(this.bb_pos + offset) : 0;
+}
+
+waitingForTemperature():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 42);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+heaterContactorClosed():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 44);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+mainContactorClosed():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 46);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+elementCurrent():number {
+  const offset = this.bb!.__offset(this.bb_pos, 48);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
+currentCalibrated():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 50);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+simulatedFaults():number {
+  const offset = this.bb!.__offset(this.bb_pos, 52);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(17);
+  builder.startObject(25);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -189,12 +229,44 @@ static addTimeScale(builder:flatbuffers.Builder, timeScale:number) {
   builder.addFieldFloat32(16, timeScale, 1.0);
 }
 
+static addAllowedCommands(builder:flatbuffers.Builder, allowedCommands:number) {
+  builder.addFieldInt32(17, allowedCommands, 0);
+}
+
+static addFaultCode(builder:flatbuffers.Builder, faultCode:number) {
+  builder.addFieldInt16(18, faultCode, 0);
+}
+
+static addWaitingForTemperature(builder:flatbuffers.Builder, waitingForTemperature:boolean) {
+  builder.addFieldInt8(19, +waitingForTemperature, +false);
+}
+
+static addHeaterContactorClosed(builder:flatbuffers.Builder, heaterContactorClosed:boolean) {
+  builder.addFieldInt8(20, +heaterContactorClosed, +false);
+}
+
+static addMainContactorClosed(builder:flatbuffers.Builder, mainContactorClosed:boolean) {
+  builder.addFieldInt8(21, +mainContactorClosed, +false);
+}
+
+static addElementCurrent(builder:flatbuffers.Builder, elementCurrent:number) {
+  builder.addFieldFloat32(22, elementCurrent, 0.0);
+}
+
+static addCurrentCalibrated(builder:flatbuffers.Builder, currentCalibrated:boolean) {
+  builder.addFieldInt8(23, +currentCalibrated, +false);
+}
+
+static addSimulatedFaults(builder:flatbuffers.Builder, simulatedFaults:number) {
+  builder.addFieldInt32(24, simulatedFaults, 0);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, programNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number):flatbuffers.Offset {
+static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, programNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number):flatbuffers.Offset {
   State.startState(builder);
   State.addMode(builder, mode);
   State.addProfileState(builder, profileState);
@@ -213,6 +285,14 @@ static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:P
   State.addErrorMessage(builder, errorMessageOffset);
   State.addIsSimulator(builder, isSimulator);
   State.addTimeScale(builder, timeScale);
+  State.addAllowedCommands(builder, allowedCommands);
+  State.addFaultCode(builder, faultCode);
+  State.addWaitingForTemperature(builder, waitingForTemperature);
+  State.addHeaterContactorClosed(builder, heaterContactorClosed);
+  State.addMainContactorClosed(builder, mainContactorClosed);
+  State.addElementCurrent(builder, elementCurrent);
+  State.addCurrentCalibrated(builder, currentCalibrated);
+  State.addSimulatedFaults(builder, simulatedFaults);
   return State.endState(builder);
 }
 
@@ -234,7 +314,15 @@ unpack(): StateT {
     this.currTimeMs(),
     this.errorMessage(),
     this.isSimulator(),
-    this.timeScale()
+    this.timeScale(),
+    this.allowedCommands(),
+    this.faultCode(),
+    this.waitingForTemperature(),
+    this.heaterContactorClosed(),
+    this.mainContactorClosed(),
+    this.elementCurrent(),
+    this.currentCalibrated(),
+    this.simulatedFaults()
   );
 }
 
@@ -257,6 +345,14 @@ unpackTo(_o: StateT): void {
   _o.errorMessage = this.errorMessage();
   _o.isSimulator = this.isSimulator();
   _o.timeScale = this.timeScale();
+  _o.allowedCommands = this.allowedCommands();
+  _o.faultCode = this.faultCode();
+  _o.waitingForTemperature = this.waitingForTemperature();
+  _o.heaterContactorClosed = this.heaterContactorClosed();
+  _o.mainContactorClosed = this.mainContactorClosed();
+  _o.elementCurrent = this.elementCurrent();
+  _o.currentCalibrated = this.currentCalibrated();
+  _o.simulatedFaults = this.simulatedFaults();
 }
 }
 
@@ -278,7 +374,15 @@ constructor(
   public currTimeMs: bigint = BigInt('0'),
   public errorMessage: string|Uint8Array|null = null,
   public isSimulator: boolean = false,
-  public timeScale: number = 1.0
+  public timeScale: number = 1.0,
+  public allowedCommands: number = 0,
+  public faultCode: number = 0,
+  public waitingForTemperature: boolean = false,
+  public heaterContactorClosed: boolean = false,
+  public mainContactorClosed: boolean = false,
+  public elementCurrent: number = 0.0,
+  public currentCalibrated: boolean = false,
+  public simulatedFaults: number = 0
 ){}
 
 
@@ -304,7 +408,15 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.currTimeMs,
     errorMessage,
     this.isSimulator,
-    this.timeScale
+    this.timeScale,
+    this.allowedCommands,
+    this.faultCode,
+    this.waitingForTemperature,
+    this.heaterContactorClosed,
+    this.mainContactorClosed,
+    this.elementCurrent,
+    this.currentCalibrated,
+    this.simulatedFaults
   );
 }
 }

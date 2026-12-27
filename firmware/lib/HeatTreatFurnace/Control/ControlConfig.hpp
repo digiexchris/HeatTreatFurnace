@@ -24,6 +24,17 @@ namespace HeatTreatFurnace::Control
         float maxOffCurrent = 0.5F;
         float minOnCurrent = 5.0F;
         float maxOnCurrent = 60.0F;
+        /// Once calibrated, the current while on must be within this share of the normal current
+        float currentTolerance = 0.3F;
+        float maxZeroOffset = 2.0F;
+        float minCalibrationFactor = 0.5F;
+        float maxCalibrationFactor = 2.0F;
+        Millis minCalibrationTime{5000}; ///< SSR on time to measure before calibrating
+        Millis sensorFaultWindow{10000};
+        std::uint32_t sensorFaultLimit = 5U; ///< Bad readings within the window before a fault, up to FaultCounter::MAX_LIMIT
+        std::uint32_t ssrCheckFailLimit = 3U; ///< Failed checks in a row before a fault
+        Millis noRiseTime{std::chrono::minutes(15)}; ///< At full power; longer at less. 0 turns the check off
+        float minRise = 5.0F;
     };
 }
 

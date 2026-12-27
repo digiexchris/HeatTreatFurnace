@@ -49,9 +49,9 @@ export function setProgramProfile(p: ProgramProfile | null) { programProfile = p
 export let programProfileLocked = false;
 export function setProgramProfileLocked(v: boolean) { programProfileLocked = v; }
 
-// Program running state (for disabling controls)
-export let isProgramRunning = false;
-export function setIsProgramRunning(v: boolean) { isProgramRunning = v; }
+// Whether the furnace accepts a program now
+export let isLoadAllowed = false;
+export function setIsLoadAllowed(v: boolean) { isLoadAllowed = v; }
 
 // Preview chart caches
 export const previewCharts = new Map<string, InstanceType<typeof uPlot>>();

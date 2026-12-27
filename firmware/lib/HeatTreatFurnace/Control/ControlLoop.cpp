@@ -5,7 +5,10 @@ namespace HeatTreatFurnace::Control
     ControlLoop::ControlLoop(IFurnaceIo& anIo, Mailbox& aMailbox, const ControlConfig& aConfig, const Pid::PidConfig& aPidConfig)
         : myIo(anIo),
           myMailbox(aMailbox),
+          myMeter(aConfig),
           mySafety(aConfig),
+          mySsrMonitor(aConfig),
+          myRiseMonitor(aConfig),
           myMode(aConfig),
           myRegulator(aConfig, aPidConfig),
           myModulator(aConfig.ssrWindow),
@@ -14,16 +17,25 @@ namespace HeatTreatFurnace::Control
     {
     }
 
-    void ControlLoop::Cycle(Millis anElapsed)
+    void ControlLoop::Restore(const SavedSafety& aSaved)
     {
-        const Readings readings = myIo.Read();
+        myMeter.SetCalibration(aSaved.calibration);
 
-        mySafety.Update(readings);
-        if (mySafety.HasFault())
+        if (aSaved.fault.code != FaultCode::None)
         {
+            mySafety.Trip(aSaved.fault.code);
+            myFaultRecord = aSaved.fault;
             myMode.OnFault();
         }
+    }
 
+    void ControlLoop::Cycle(Millis anElapsed)
+    {
+        Readings readings = myIo.Read();
+        const float rawCurrent = readings.current;
+        readings.current = myMeter.ToAmps(rawCurrent);
+
+        PrivCheckSafety(readings, rawCurrent, anElapsed);
         PrivHandleCommands(readings);
 
         if ((!readings.isK2Closed) && (myMode.IsChecking() || myMode.IsHeating()))
@@ -32,13 +44,50 @@ namespace HeatTreatFurnace::Control
             myMode.Stop();
         }
 
-        PrivUpdateSelfTest(readings, anElapsed);
+        PrivUpdateSelfTest(readings, rawCurrent, anElapsed);
         const PowerRequest heating = PrivRegulate(readings, anElapsed);
         const PowerRequest request = myMode.IsChecking() ? mySelfTest.GetRequest() : heating;
 
-        myOutputs.Apply(request, !mySafety.HasFault());
+        myOutputs.Apply(request, mySafety.IsPowerAllowed());
         PrivPublish(readings);
         myIo.PulseWatchdog();
+    }
+
+    void ControlLoop::PrivCheckSafety(const Readings& aReadings, float aRawCurrent, Millis anElapsed)
+    {
+        const PowerRequest outputs = myOutputs.GetOutputs();
+        const CurrentLimits limits = myMeter.GetLimits();
+
+        mySafety.Update(aReadings, outputs, limits, anElapsed);
+
+        if (myMode.IsHeating() && outputs.closeK1 && aReadings.isK1Closed && aReadings.isK2Closed)
+        {
+            mySafety.Trip(mySsrMonitor.Update(aReadings.current, outputs.ssrOn, limits, anElapsed));
+            myMeter.Track(aRawCurrent, outputs.ssrOn, anElapsed);
+        }
+        else
+        {
+            mySsrMonitor.Reset();
+            myMeter.ResetAverage();
+        }
+
+        PrivHandleFault(aReadings);
+    }
+
+    void ControlLoop::PrivHandleFault(const Readings& aReadings)
+    {
+        if (mySafety.HasFault() && (myMode.GetState() != State::Fault))
+        {
+            myFaultRecord.code = mySafety.GetFault();
+            myFaultRecord.state = myMode.GetState();
+            myFaultRecord.readings = aReadings;
+            myFaultRecord.targetTemp = myTarget.value_or(0.0F);
+            myFaultRecord.segment = myMode.GetProgress().segment;
+            myFaultRecord.outputs = myOutputs.GetOutputs();
+            myFaultRecord.selfTestStep = myMode.IsChecking() ? PowerSelfTest::GetNumber(myLastTestStep) : PowerSelfTest::GetNumber(PowerSelfTest::Step::Idle);
+            myFaultRecord.timeMs = 0;
+            myMode.OnFault();
+        }
     }
 
     void ControlLoop::PrivHandleCommands(const Readings& aReadings)
@@ -49,11 +98,26 @@ namespace HeatTreatFurnace::Control
         {
             Reply reply;
             reply.ticket = command.ticket;
-            reply.result = (command.id == CommandId::ClearFault)
-                               ? PrivClearFault(aReadings)
-                               : myMode.Apply(command, &myIncomingProfile, aReadings.isK2Closed);
+            if (command.id == CommandId::ClearFault)
+            {
+                reply.result = PrivClearFault(aReadings);
+            }
+            else if (command.id == CommandId::CalibrateCurrent)
+            {
+                reply.result = PrivCalibrate(command);
+            }
+            else
+            {
+                reply.result = myMode.Apply(command, &myIncomingProfile, aReadings.isK2Closed);
+            }
             myMailbox.PostReply(reply);
         }
+    }
+
+    Result ControlLoop::PrivCalibrate(const Command& aCommand)
+    {
+        const bool isAllowed = (ModeController::GetAllowed(myMode.GetState()) & ToBit(CommandId::CalibrateCurrent)) != 0U;
+        return isAllowed ? myMeter.Calibrate(aCommand.current) : Result::NotAllowedNow;
     }
 
     Result ControlLoop::PrivClearFault(const Readings& aReadings)
@@ -76,13 +140,21 @@ namespace HeatTreatFurnace::Control
         return result;
     }
 
-    void ControlLoop::PrivUpdateSelfTest(const Readings& aReadings, Millis anElapsed)
+    void ControlLoop::PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed)
     {
         if (myMode.IsChecking())
         {
-            mySelfTest.Update(aReadings, myOutputs.GetOutputs(), anElapsed);
+            const PowerSelfTest::Step before = mySelfTest.GetStep();
+            myLastTestStep = before;
+            mySelfTest.Update(aReadings, myOutputs.GetOutputs(), myMeter.GetLimits(), anElapsed);
 
-            if (mySelfTest.GetStep() == PowerSelfTest::Step::Passed)
+            if ((before == PowerSelfTest::Step::AllOff) && (mySelfTest.GetStep() == PowerSelfTest::Step::K1Blocks) &&
+                (!myMeter.TrySetZero(aRawCurrent)))
+            {
+                mySafety.Trip(FaultCode::CurrentSensorZero);
+                PrivHandleFault(aReadings);
+            }
+            else if (mySelfTest.GetStep() == PowerSelfTest::Step::Passed)
             {
                 // A result is good for one start only
                 mySelfTest.Reset();
@@ -91,7 +163,7 @@ namespace HeatTreatFurnace::Control
             else if (mySelfTest.GetStep() == PowerSelfTest::Step::Failed)
             {
                 mySafety.Trip(mySelfTest.GetFault());
-                myMode.OnFault();
+                PrivHandleFault(aReadings);
             }
             else
             {
@@ -121,6 +193,12 @@ namespace HeatTreatFurnace::Control
             myModulator.Reset();
         }
 
+        if (myRiseMonitor.Update(myTarget, aReadings.kilnTemp, myPower, anElapsed))
+        {
+            mySafety.Trip(FaultCode::KilnNotHeating);
+            PrivHandleFault(aReadings);
+        }
+
         request.closeK1 = myTarget.has_value();
         return request;
     }
@@ -131,16 +209,23 @@ namespace HeatTreatFurnace::Control
         const State state = mySafety.HasFault() ? State::Fault : myMode.GetState();
 
         Snapshot snapshot;
+        snapshot.isValid = true;
         snapshot.readings = aReadings;
         snapshot.programName = progress.name;
         snapshot.segment = progress.segment;
         snapshot.segmentCount = progress.segmentCount;
         snapshot.segmentElapsed = progress.segmentElapsed;
+        snapshot.programElapsed = progress.programElapsed;
+        snapshot.programLength = progress.programLength;
         snapshot.targetTemp = myTarget.value_or(0.0F);
         snapshot.hasTarget = myTarget.has_value();
         snapshot.power = myPower;
         snapshot.allowed = ModeController::GetAllowed(state);
         snapshot.fault = mySafety.GetFault();
+        snapshot.followingFault = mySafety.GetFollowingFault();
+        snapshot.faultRecord = myFaultRecord;
+        snapshot.calibration = myMeter.GetCalibration();
+        snapshot.failedSsrChecks = mySsrMonitor.GetFailureCount();
         snapshot.state = state;
         snapshot.selfTestStep = mySelfTest.GetStep();
         snapshot.outputs = myOutputs.GetOutputs();
