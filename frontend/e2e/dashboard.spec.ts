@@ -124,6 +124,45 @@ test(scenario('dashboard', 'Chart zoom controls'), async ({ operator }) => {
   expect(Math.abs(await timeOnChart(operator, 0.98) - right)).toBeLessThanOrEqual(3);
 });
 
+test(scenario('dashboard', 'Move along the chart at the same zoom'), async ({ operator }) => {
+  await operator.open();
+  await operator.load('hardening.json');
+  await expect(operator.text('startPlace')).toBeVisible();
+  await timeOnChart(operator, 0.5);
+  for (let i = 0; i < 4; i++) await operator.page.mouse.wheel(0, -100);
+  const view = async () => [await timeOnChart(operator, 0.02), await timeOnChart(operator, 0.98)];
+  const width = ([from, to]: number[]) => minutesBetween(from, to);
+  const before = await view();
+  const later = operator.page.getByRole('button', { name: 'Move the chart later' });
+  const earlier = operator.page.getByRole('button', { name: 'Move the chart earlier' });
+  const expectMoved = async (minutes: number) => {
+    await operator.page.waitForTimeout(700);
+    const after = await view();
+    expect(Math.abs(width(after) - width(before))).toBeLessThanOrEqual(2);
+    expect(Math.abs((after[0] - before[0] + 2160) % 1440 - 720 - minutes)).toBeLessThanOrEqual(3);
+  };
+  await earlier.click();
+  await expectMoved(-Math.round(width(before) / 0.96 / 2));
+  await later.click();
+  await expectMoved(0);
+
+  const box = await operator.page.locator('#chartContainer .u-over').boundingBox();
+  await timeOnChart(operator, 0.5);
+  await operator.page.mouse.wheel(-box!.width / 4, 0);
+  await expectMoved(-Math.round(width(before) / 0.96 / 4));
+  await timeOnChart(operator, 0.5);
+  await operator.page.keyboard.down('Shift');
+  await operator.page.mouse.wheel(0, box!.width / 4);
+  await operator.page.keyboard.up('Shift');
+  await expectMoved(0);
+
+  for (let i = 0; i < 20; i++) await later.click();
+  const end = await view();
+  expect(width(end)).toBeGreaterThan(width(before) - 3);
+  await later.click();
+  expect(await view()).toEqual(end);
+});
+
 test(scenario('dashboard', 'The start point is shown beside Start'), async ({ operator }) => {
   await operator.open();
   await expect(operator.text('startPoint')).toBeHidden();

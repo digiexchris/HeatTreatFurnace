@@ -75,6 +75,14 @@ Feature: Dashboard View
     Then the chart should pan left or right
     And auto-scroll should be disabled
 
+  @dashboard @chart @pan
+  Scenario: Move along the chart at the same zoom
+    Given the chart has been zoomed in
+    When I press the arrow buttons, scroll sideways, or hold Shift and scroll
+    Then the chart should move earlier or later at the same zoom
+    And it should stop at the ends of the history and the profile
+    And it should stay there when new readings arrive
+
   @dashboard @chart @reset-zoom
   Scenario: Reset zoom button
     Given the chart has been zoomed in

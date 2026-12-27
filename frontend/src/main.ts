@@ -11,7 +11,7 @@ import { dismissStopSent } from './ui/statusbar.js';
 import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, initSimulatedFaults } from './commands.js';
 
 // Chart functions
-import { loadChartHistory, resetZoom, toggleAutoScroll } from './chart/dashboard.js';
+import { loadChartHistory, resetZoom, slideChart, toggleAutoScroll } from './chart/dashboard.js';
 import { initJump } from './chart/jump.js';
 import { togglePreview } from './chart/preview.js';
 
@@ -80,6 +80,7 @@ declare global {
     loadDebugInfo: typeof loadDebugInfo;
     loadAboutInfo: typeof loadAboutInfo;
     resetZoom: typeof resetZoom;
+    slideChart: typeof slideChart;
     toggleAutoScroll: typeof toggleAutoScroll;
     uploadFirmware: typeof uploadFirmware;
     toggleWsLog: typeof toggleWsLog;
@@ -116,6 +117,7 @@ Object.assign(window, {
   loadDebugInfo,
   loadAboutInfo,
   resetZoom,
+  slideChart,
   toggleAutoScroll,
   uploadFirmware,
   toggleWsLog,

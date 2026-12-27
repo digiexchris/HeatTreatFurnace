@@ -275,8 +275,15 @@ export function initChart() {
         e.preventDefault();
 
         const rect = chart.root.querySelector('.u-over')!.getBoundingClientRect();
-        const cursorPct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
         const { min, max } = chart.scales.x;
+        // A trackpad moved sideways, or Shift and the wheel, which some browsers report as vertical
+        const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY : 0;
+        if (sideways !== 0) {
+          slideChart(sideways / rect.width);
+          return;
+        }
+        if (e.deltaY === 0) return;
+        const cursorPct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
         const range = limitRange((max - min) * (e.deltaY > 0 ? 1.2 : 0.8));
         const cursorTime = min + (max - min) * cursorPct;
         stopFollowing();
@@ -445,6 +452,20 @@ export function resetZoom() {
   setAutoScrollEnabled(true);
   updateAutoScrollButton();
   showDefaultView();
+}
+
+/** Move along at the same zoom, by a fraction of what's in view. Stops at the ends of the history and the profile */
+export function slideChart(fraction: number) {
+  if (!chart) return;
+  const { min, max } = chart.scales.x;
+  const now = getNowSeconds();
+  const first = Math.min(chartData.timestamps[0] ?? now, timeline?.start ?? now, now - HOUR);
+  const last = Math.max(now + HOUR, getProfileEndTime());
+  const wanted = (max - min) * fraction;
+  const shift = fraction < 0 ? Math.min(0, Math.max(wanted, first - min)) : Math.max(0, Math.min(wanted, last - max));
+  if (shift === 0) return;
+  stopFollowing();
+  chart.setScale('x', { min: min + shift, max: max + shift });
 }
 
 export function toggleAutoScroll() {
