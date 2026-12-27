@@ -5,7 +5,7 @@ import {
   profileCurve, setProfileCurve,
   profileCurveLocked, setProfileCurveLocked,
 } from '../state.js';
-import { getErrorMessage, buildCurve } from '../utils.js';
+import { getErrorMessage, buildCurve, DEFAULT_START_TEMP } from '../utils.js';
 import { updateChartData, getNowSeconds } from './dashboard.js';
 import {
   encodeGetProfileRequest,
@@ -37,9 +37,7 @@ export async function loadProfileCurve(profileName: string | null) {
       return;
     }
 
-    // Start at current kiln temperature - the first segment will ramp from here
-    const startTemp = state.kiln_temp ?? 0;
-    const { minutes: times, temps } = buildCurve(segments, startTemp);
+    const { minutes: times, temps } = buildCurve(segments, profile.start_temp ?? DEFAULT_START_TEMP);
     const durationMinutes = times[times.length - 1];
 
     setProfileCurve({
@@ -68,8 +66,8 @@ export function buildProfileChartData(targetTimestamps: number[]): (number | nul
     // Profile has been started - anchor to the actual start time
     anchorTime = profileCurve.startTime;
   } else {
-    // Profile loaded but not started - anchor to current time (follows "now")
-    anchorTime = getNowSeconds();
+    // Not running, so the place that Start begins from follows "now"
+    anchorTime = getNowSeconds() - (state.place_s || 0);
   }
 
   const profileTimes = profileCurve.times;
@@ -98,6 +96,13 @@ export function buildProfileChartData(targetTimestamps: number[]): (number | nul
 
 // The profile whose profile was last requested, so a failed request isn't repeated on every update
 let requestedProfile: string | null = null;
+
+/** Fetch it again with the next state */
+export function forgetProfileCurve() {
+  requestedProfile = null;
+  setProfileCurve(null);
+  setProfileCurveLocked(false);
+}
 
 export function handleProfileCurveUpdate() {
   const profileName = state.profile_name;

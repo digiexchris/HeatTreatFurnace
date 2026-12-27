@@ -11,35 +11,42 @@ namespace HeatTreatFurnace::Communication
      */
     struct FurnaceStateData
     {
-        ::Furnace::FurnaceMode mode = ::Furnace::FurnaceMode::Off;
-        ::Furnace::ProfileSubState profileState = ::Furnace::ProfileSubState::None;
-        ::Furnace::ManualSubState manualState = ::Furnace::ManualSubState::Off;
+        // Largest first, so that nothing is lost to padding
+        int64_t progStartMs = 0;
+        int64_t progEndMs = 0;
+        int64_t currTimeMs = 0;
         etl::string<64> profileName;
+        etl::string<64> step;
+        etl::string<256> errorMessage;
         float kilnTemp = 0.0f;
         float setTemp = 0.0f;
         float envTemp = 0.0f;
         float caseTemp = 0.0f;
-        uint8_t heatPercent = 0;
         float tempChange = 0.0f;
-        etl::string<64> step;
-        int64_t progStartMs = 0;
-        int64_t progEndMs = 0;
-        int64_t currTimeMs = 0;
-        etl::string<256> errorMessage;
-        bool isSimulator = false;
         float timeScale = 1.0f;
         uint32_t allowedCommands = 0U;
+        float elementCurrent = 0.0f;
+        uint32_t simulatedFaults = 0U;
+        float energy = 0.0f; ///< kWh
+        float restoredKilnTemp = 0.0f;
+        uint32_t placeSeconds = 0U;
+        uint32_t profileLengthSeconds = 0U;
+        uint32_t pauseLeftSeconds = 0U;
         uint16_t faultCode = 0U;
+        ::Furnace::FurnaceMode mode = ::Furnace::FurnaceMode::Off;
+        ::Furnace::ProfileSubState profileState = ::Furnace::ProfileSubState::None;
+        ::Furnace::ManualSubState manualState = ::Furnace::ManualSubState::Off;
+        uint8_t heatPercent = 0;
+        bool isSimulator = false;
         bool isWaitingForTemperature = false;
         bool isK1Closed = false;
         bool isK2Closed = false;
-        float elementCurrent = 0.0f;
         bool isCurrentCalibrated = false;
-        uint32_t simulatedFaults = 0U;
         uint8_t selfTestStep = 0U;
-        float energy = 0.0f; ///< kWh
         bool isRestored = false;
-        float restoredKilnTemp = 0.0f;
+        uint8_t placeSegment = 0U;
+        bool isLidOpen = false;
+        bool hasLidTimedOut = false;
     };
 
     /**

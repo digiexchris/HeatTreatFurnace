@@ -4,5 +4,6 @@
 export enum ManualSubState {
   Off = 0,
   On = 1,
-  Checking = 2
+  Checking = 2,
+  Paused = 3
 }

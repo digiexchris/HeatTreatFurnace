@@ -35,6 +35,7 @@ namespace Simulator
 
         void SetTimeScale(float aScale) override;
         void PressButton(bool anIsOn) override;
+        void SetLid(bool anIsOpen) override;
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) override;
         void AddState(HeatTreatFurnace::Communication::FurnaceStateData& aState) const override;
 

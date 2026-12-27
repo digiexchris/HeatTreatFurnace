@@ -13,7 +13,7 @@ The Furnace API uses **FlatBuffers over WebSocket** as the primary protocol for 
 The FlatBuffers schema is defined in `proto/furnace.fbs`. Key message types:
 
 **Client → Server (ClientEnvelope):**
-- Commands: `StartCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, and `SetSimulatedFaultCommand`
+- Commands: `StartCommand`, `JumpCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, and `SetSimulatedFaultCommand`
 - Requests: `HistoryRequest`, `ListProfilesRequest`, `GetProfileRequest`, `SaveProfileRequest`, `DeleteProfileRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client (ServerEnvelope):**
@@ -77,6 +77,12 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `energy_kwh` | float | Energy used by the current or last run, or manual hold. An estimate from the element current and `Supply_Voltage` |
 | `is_restored` | bool | A run was interrupted by a restart and can be resumed: select Profile mode, then start |
 | `restored_kiln_temp` | float | Kiln temperature when that run was last saved (°C) |
+| `place_s` | uint | The place in the loaded profile, in seconds from its start. Start begins here |
+| `profile_length_s` | uint | Length of the loaded profile (seconds) |
+| `place_segment` | ubyte | Segment of that place, from 1. 0 if no profile is loaded |
+| `lid_open` | bool | The lid is open, so Start and Set temp are refused |
+| `pause_left_s` | uint | While paused, seconds until the run or hold stops for good |
+| `lid_timed_out` | bool | The last run or hold stopped because the lid was open for too long |
 | `is_simulator` | bool | True if connected to the simulator |
 | `time_scale` | float | Current time scale (simulator only, 1.0-100.0) |
 | `simulated_faults` | uint | Simulated faults switched on (simulator only), one bit for each `SimulatedFault` |
@@ -90,7 +96,8 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 
 | Command | Description |
 |---------|-------------|
-| `StartCommand` | Start or resume the loaded profile |
+| `StartCommand` | Start or resume the loaded profile at its current place |
+| `JumpCommand` | Move the place in the loaded profile. During a run it goes there at once |
 | `StopCommand` | Stop heating. A profile keeps its place |
 | `LoadCommand` | Load a profile, and switch to Profile mode |
 | `UnloadCommand` | Clear the loaded profile |
@@ -98,18 +105,25 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 | `SetModeCommand` | Switch to Off, Profile, or Manual |
 | `ClearFaultCommand` | Clear a fault and go to Off |
 | `CalibrateCurrentCommand` | Correct the element current from a clamp meter reading in amps (`current`), taken while the SSR is on. Accepted only while heating |
-| `SetTimeScaleCommand`, `PressButtonCommand`, `SetSimulatedFaultCommand` | Simulator only |
+| `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, `SetSimulatedFaultCommand` | Simulator only |
 
 #### Start
 
-**Start Command Options:**
+`StartCommand` has no options. It starts at the current place, which `JumpCommand` sets.
+
+#### Jump
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `segment` | int | No | Start from specific segment (1-indexed). Skips earlier segments. |
-| `minute` | int | No | Start from specific minute into the profile. Calculates which segment and adjusts timing. |
+| `seconds` | uint | Yes | Seconds from the start of the profile. Refused at or past its end |
 
-Only one of `segment` or `minute` should be provided. If both are provided, `segment` takes precedence. With neither, a stopped profile resumes from its place.
+A jump during a run, or while paused, stays in the same run. After Stop, Start begins a new run unless the place has been moved back to where it stopped.
+
+#### Set Lid (simulator only)
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `open` | bool | Yes | Open or close the simulated lid |
 
 #### Load Profile
 
@@ -214,7 +228,7 @@ time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh
 2026-12-27T14:30:15Z,,1,21.5,20.9,20.0,50,14.8,0.010
 ```
 
-- `event` is empty, or one of `start`, `resume`, `segment`, `stop`, `completed`, or `fault` with its code
+- `event` is empty, or one of `start`, `resume`, `segment`, `jump`, `lid open`, `stop`, `completed`, or `fault` with its code
 - `power_pct` and `average_a` are averages since the row before; `kwh` is the total so far
 - Rows are written every 5 minutes and at the end of the run, so a power cut can lose the last few
 - The oldest logs are deleted to keep `LOG_Files_Limit` files, and a quarter of the storage free
@@ -264,6 +278,7 @@ Profiles are JSON files containing an array of segments.
 ```json
 {
   "description": "Profile description text",
+  "start_temp": 20,
   "segments": [
     {
       "target": 93,
@@ -278,6 +293,8 @@ Profiles are JSON files containing an array of segments.
   ]
 }
 ```
+
+`start_temp` is optional: the temperature in °C that the first ramp starts from, 20 by default. The furnace goes there first, as fast as it can.
 
 **Segment Fields:**
 | Field | Type | Required | Description |

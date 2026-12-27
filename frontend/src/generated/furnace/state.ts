@@ -177,8 +177,38 @@ restoredKilnTemp():number {
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
 
+placeS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 62);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+profileLengthS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 64);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+placeSegment():number {
+  const offset = this.bb!.__offset(this.bb_pos, 66);
+  return offset ? this.bb!.readUint8(this.bb_pos + offset) : 0;
+}
+
+lidOpen():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 68);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+pauseLeftS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 70);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+lidTimedOut():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 72);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(29);
+  builder.startObject(35);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -297,12 +327,36 @@ static addRestoredKilnTemp(builder:flatbuffers.Builder, restoredKilnTemp:number)
   builder.addFieldFloat32(28, restoredKilnTemp, 0.0);
 }
 
+static addPlaceS(builder:flatbuffers.Builder, placeS:number) {
+  builder.addFieldInt32(29, placeS, 0);
+}
+
+static addProfileLengthS(builder:flatbuffers.Builder, profileLengthS:number) {
+  builder.addFieldInt32(30, profileLengthS, 0);
+}
+
+static addPlaceSegment(builder:flatbuffers.Builder, placeSegment:number) {
+  builder.addFieldInt8(31, placeSegment, 0);
+}
+
+static addLidOpen(builder:flatbuffers.Builder, lidOpen:boolean) {
+  builder.addFieldInt8(32, +lidOpen, +false);
+}
+
+static addPauseLeftS(builder:flatbuffers.Builder, pauseLeftS:number) {
+  builder.addFieldInt32(33, pauseLeftS, 0);
+}
+
+static addLidTimedOut(builder:flatbuffers.Builder, lidTimedOut:boolean) {
+  builder.addFieldInt8(34, +lidTimedOut, +false);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, profileNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number):flatbuffers.Offset {
+static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, profileNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number, placeS:number, profileLengthS:number, placeSegment:number, lidOpen:boolean, pauseLeftS:number, lidTimedOut:boolean):flatbuffers.Offset {
   State.startState(builder);
   State.addMode(builder, mode);
   State.addProfileState(builder, profileState);
@@ -333,6 +387,12 @@ static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:P
   State.addEnergyKwh(builder, energyKwh);
   State.addIsRestored(builder, isRestored);
   State.addRestoredKilnTemp(builder, restoredKilnTemp);
+  State.addPlaceS(builder, placeS);
+  State.addProfileLengthS(builder, profileLengthS);
+  State.addPlaceSegment(builder, placeSegment);
+  State.addLidOpen(builder, lidOpen);
+  State.addPauseLeftS(builder, pauseLeftS);
+  State.addLidTimedOut(builder, lidTimedOut);
   return State.endState(builder);
 }
 
@@ -366,7 +426,13 @@ unpack(): StateT {
     this.selfTestStep(),
     this.energyKwh(),
     this.isRestored(),
-    this.restoredKilnTemp()
+    this.restoredKilnTemp(),
+    this.placeS(),
+    this.profileLengthS(),
+    this.placeSegment(),
+    this.lidOpen(),
+    this.pauseLeftS(),
+    this.lidTimedOut()
   );
 }
 
@@ -401,6 +467,12 @@ unpackTo(_o: StateT): void {
   _o.energyKwh = this.energyKwh();
   _o.isRestored = this.isRestored();
   _o.restoredKilnTemp = this.restoredKilnTemp();
+  _o.placeS = this.placeS();
+  _o.profileLengthS = this.profileLengthS();
+  _o.placeSegment = this.placeSegment();
+  _o.lidOpen = this.lidOpen();
+  _o.pauseLeftS = this.pauseLeftS();
+  _o.lidTimedOut = this.lidTimedOut();
 }
 }
 
@@ -434,7 +506,13 @@ constructor(
   public selfTestStep: number = 0,
   public energyKwh: number = 0.0,
   public isRestored: boolean = false,
-  public restoredKilnTemp: number = 0.0
+  public restoredKilnTemp: number = 0.0,
+  public placeS: number = 0,
+  public profileLengthS: number = 0,
+  public placeSegment: number = 0,
+  public lidOpen: boolean = false,
+  public pauseLeftS: number = 0,
+  public lidTimedOut: boolean = false
 ){}
 
 
@@ -472,7 +550,13 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.selfTestStep,
     this.energyKwh,
     this.isRestored,
-    this.restoredKilnTemp
+    this.restoredKilnTemp,
+    this.placeS,
+    this.profileLengthS,
+    this.placeSegment,
+    this.lidOpen,
+    this.pauseLeftS,
+    this.lidTimedOut
   );
 }
 }

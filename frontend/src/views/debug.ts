@@ -1,5 +1,6 @@
 // Debug view
 
+import { getSavedAddress } from '../address.js';
 import { ws, wsLogEnabled, setWsLogEnabled } from '../state.js';
 import { escapeHtml, getErrorMessage } from '../utils.js';
 import {
@@ -99,6 +100,12 @@ export async function uploadFirmware() {
 
   if (!fileInput.files || !fileInput.files.length) {
     status.innerHTML = '<span style="color: var(--error)">Please select a .bin file</span>';
+    return;
+  }
+
+  // Another website's page can't send it, and this furnace may not be the one it was meant for
+  if (getSavedAddress()) {
+    status.innerHTML = `<span style="color: var(--error)">Open http://${escapeHtml(getSavedAddress())} to update that furnace's firmware</span>`;
     return;
   }
 

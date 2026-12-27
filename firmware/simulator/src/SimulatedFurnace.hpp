@@ -28,6 +28,9 @@ namespace Simulator
         /// Press ON or OFF at the furnace. ON does nothing while a fault holds K2 open
         void PressButton(bool anIsOn);
 
+        /// The lid switch also has a contact in series with K1's coil
+        void SetLid(bool anIsOpen);
+
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive);
         /// One bit for each SimulatedFault that's on
         [[nodiscard]] uint32_t GetFaults() const { return myFaults; }

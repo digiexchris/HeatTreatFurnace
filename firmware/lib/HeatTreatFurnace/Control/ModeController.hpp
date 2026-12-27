@@ -27,14 +27,24 @@ namespace HeatTreatFurnace::Control
 
         /// The only list of what each state accepts. Used both to refuse commands and to tell the UI what to offer
         [[nodiscard]] static CommandSet GetAllowed(State aState);
-        /// The same, without those that would start heating while the furnace is switched off at its ON button
-        [[nodiscard]] static CommandSet GetAvailable(State aState, bool anIsK2Closed);
+        /// The same, without those that would start heating while the furnace is switched off at its ON button, or its lid is open
+        [[nodiscard]] static CommandSet GetAvailable(State aState, bool anIsK2Closed, bool anIsLidClosed);
 
         /// Handles every command except ClearFault, CalibrateCurrent, and Configure. Load needs a profile
         Result Apply(const Command& aCommand, const Furnace::Profile* aProfile, bool anIsK2Closed);
 
+        /// Call every cycle, before Apply. An open lid pauses heating at once; closing it checks the power again and carries on
+        void UpdateLid(bool anIsClosed, Millis anElapsed);
+        /// False only while a lid switch is fitted and says it's open
+        [[nodiscard]] bool IsLidClosed() const;
+        [[nodiscard]] bool IsPaused() const;
+        /// Time left before a pause turns into a stop
+        [[nodiscard]] Millis GetPauseTimeLeft() const;
+        /// The lid was open for too long, so the last run or hold was stopped
+        [[nodiscard]] bool HasLidTimedOut() const;
+
         /// The power self-test passed, so heating can begin
-        void OnCheckPassed(float aKilnTemp);
+        void OnCheckPassed();
         void OnFault();
         void OnFaultCleared();
         /// Same as the Stop command
@@ -58,11 +68,15 @@ namespace HeatTreatFurnace::Control
         void AddCharge(double anAmount);
         /// Amp-seconds used by the latest manual hold
         [[nodiscard]] double GetHoldCharge() const;
+        /// Changes whenever a manual hold begins, but not after a pause. 0 until the first one
+        [[nodiscard]] std::uint32_t GetHoldNumber() const;
         [[nodiscard]] bool IsManual() const;
 
     private:
         Result PrivLoad(const Furnace::Profile* aProfile);
-        Result PrivStart(const Command& aCommand);
+        Result PrivStart();
+        Result PrivJump(std::uint32_t someSeconds);
+        void PrivPause();
         Result PrivSetTemp(float aTarget);
         void PrivSelectProfile();
         [[nodiscard]] bool PrivIsTargetValid(float aTarget) const;
@@ -72,9 +86,14 @@ namespace HeatTreatFurnace::Control
 
         ProfileRunner myRunner;
         ControlConfig myConfig;
-        std::optional<ProfileRunner::Position> myStartPosition;
         double myHoldCharge = 0.0;
+        std::uint32_t myHoldNumber = 0U;
+        Millis myLidOpenTime{0};
+        Millis myLidClosedTime{0};
         float myManualTarget = 0.0F;
+        bool myIsLidClosed = true;
+        bool myHasLidTimedOut = false;
+        bool myIsHoldPaused = false; ///< Heating again continues the same hold
         State myState = State::Off;
         State myStateBeforeCheck = State::Off;
     };

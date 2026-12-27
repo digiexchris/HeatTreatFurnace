@@ -4,6 +4,8 @@
 #include "Control/ControlTypes.hpp"
 #include "Furnace/Profile/Profile.hpp"
 
+#include <optional>
+
 namespace HeatTreatFurnace::Control
 {
     /// Holds the loaded profile and works out its target at the current point in the run
@@ -23,6 +25,7 @@ namespace HeatTreatFurnace::Control
             Millis profileElapsed{0};
             Millis profileLength{0};
             std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress
+            std::uint16_t placeSegment = 0U; ///< 1-based, wherever the place is. 0 if nothing is loaded
             std::uint16_t segmentCount = 0U;
         };
 
@@ -33,17 +36,23 @@ namespace HeatTreatFurnace::Control
         /// Bring back a profile and place saved before a restart. Returns false, and changes nothing, if they don't fit together
         bool Restore(const Furnace::Profile& aProfile, const RunPlace& aPlace);
 
-        /// Begin a run at a position, or at the start of the profile by default
-        void Begin(const Position& aPosition, float aKilnTemp);
+        /// Resume the run in progress, or begin one at the current place
+        void Begin();
+
+        /**
+         * @brief Move to another place in the profile
+         * @param anIsSameRun True to carry on with the same run. Otherwise Begin starts a new one, unless this is where it stopped
+         */
+        void Jump(const Position& aPosition, bool anIsSameRun);
+
+        /// Go back to the beginning, if the run has completed
+        void Rewind();
 
         /// Move the clock on by the elapsed time and return the target. Pass zero to hold the clock
         float Advance(Millis anElapsed);
 
-        /// Position for a 1-based segment number. Returns false if there is no such segment
-        [[nodiscard]] bool FindSegment(std::uint16_t aNumber, Position& aPosition) const;
-
-        /// Position for a minute counted from the start of the profile. Returns false if it's past the end
-        [[nodiscard]] bool FindMinute(std::uint16_t aMinute, Position& aPosition) const;
+        /// Position for a time counted from the start of the profile. Returns false if it's past the end
+        [[nodiscard]] bool FindTime(Millis aTime, Position& aPosition) const;
 
         [[nodiscard]] bool IsLoaded() const;
         /// True from Begin until the run completes or the profile is replaced
@@ -59,6 +68,8 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] std::uint32_t GetProfileNumber() const;
         /// Changes whenever a run begins, but not when it's resumed. 0 until the first one
         [[nodiscard]] std::uint32_t GetRunNumber() const;
+        /// Changes with every jump. 0 until the first one
+        [[nodiscard]] std::uint32_t GetJumpNumber() const;
 
     private:
         [[nodiscard]] float PrivGetTarget() const;
@@ -67,10 +78,12 @@ namespace HeatTreatFurnace::Control
 
         Furnace::Profile myProfile;
         Position myPosition;
+        std::optional<Position> myStoppedAt; ///< Set once the place is moved while a run is stopped
         double myCharge = 0.0;
         std::uint32_t myProfileNumber = 0U;
         std::uint32_t myRunNumber = 0U;
-        float myRampStartTemp = 0.0F;
+        std::uint32_t myJumpNumber = 0U;
+        bool myIsMoved = false;
         bool myIsInProgress = false;
         bool myIsCompleted = false;
     };

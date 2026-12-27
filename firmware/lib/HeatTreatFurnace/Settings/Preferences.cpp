@@ -60,6 +60,8 @@ namespace HeatTreatFurnace::Settings
             {"Current_Tolerance", "30", 5.0F, 90.0F, Kind::Real, true},
             {"PID_Integral_Limit", "500", 0.0F, NO_LIMIT, Kind::Real, true},
             {"PID_Band_Margin", "2", 0.0F, 50.0F, Kind::Real, true},
+            {"Lid_Switch_Fitted", "1", 0.0F, 1.0F, Kind::Whole, true},
+            {"Lid_Open_Limit", "15", 1.0F, 120.0F, Kind::Whole, true},
         }};
 
         [[nodiscard]] std::size_t FindIndex(const etl::string_view& aName)
@@ -345,6 +347,8 @@ namespace HeatTreatFurnace::Settings
         config.sensorFaultWindow = std::chrono::seconds(std::lround(GetNumber("MAX31855_Error_Window")));
         config.ssrCheckFailLimit = toCount("SSR_Check_Fail_Limit");
         config.noRiseTime = std::chrono::minutes(std::lround(GetNumber("Thermal_Runaway")));
+        config.isLidSwitchFitted = GetNumber("Lid_Switch_Fitted") > 0.0F;
+        config.lidOpenLimit = std::chrono::minutes(std::lround(GetNumber("Lid_Open_Limit")));
 
         settings.pid.kp = GetNumber("PID_Kp");
         settings.pid.ki = GetNumber("PID_Ki");

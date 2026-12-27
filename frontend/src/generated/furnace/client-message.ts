@@ -9,12 +9,14 @@ import { GetLogRequest, GetLogRequestT } from '../furnace/get-log-request.js';
 import { GetPreferencesRequest, GetPreferencesRequestT } from '../furnace/get-preferences-request.js';
 import { GetProfileRequest, GetProfileRequestT } from '../furnace/get-profile-request.js';
 import { HistoryRequest, HistoryRequestT } from '../furnace/history-request.js';
+import { JumpCommand, JumpCommandT } from '../furnace/jump-command.js';
 import { ListLogsRequest, ListLogsRequestT } from '../furnace/list-logs-request.js';
 import { ListProfilesRequest, ListProfilesRequestT } from '../furnace/list-profiles-request.js';
 import { LoadCommand, LoadCommandT } from '../furnace/load-command.js';
 import { PressButtonCommand, PressButtonCommandT } from '../furnace/press-button-command.js';
 import { SavePreferencesRequest, SavePreferencesRequestT } from '../furnace/save-preferences-request.js';
 import { SaveProfileRequest, SaveProfileRequestT } from '../furnace/save-profile-request.js';
+import { SetLidCommand, SetLidCommandT } from '../furnace/set-lid-command.js';
 import { SetModeCommand, SetModeCommandT } from '../furnace/set-mode-command.js';
 import { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from '../furnace/set-simulated-fault-command.js';
 import { SetTempCommand, SetTempCommandT } from '../furnace/set-temp-command.js';
@@ -46,13 +48,15 @@ export enum ClientMessage {
   ClearFaultCommand = 18,
   PressButtonCommand = 19,
   CalibrateCurrentCommand = 20,
-  SetSimulatedFaultCommand = 21
+  SetSimulatedFaultCommand = 21,
+  JumpCommand = 22,
+  SetLidCommand = 23
 }
 
 export function unionToClientMessage(
   type: ClientMessage,
-  accessor: (obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null
-): CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
+  accessor: (obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|JumpCommand|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetLidCommand|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|JumpCommand|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetLidCommand|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null
+): CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|JumpCommand|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetLidCommand|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
   switch(ClientMessage[type]) {
     case 'NONE': return null; 
     case 'StartCommand': return accessor(new StartCommand())! as StartCommand;
@@ -76,15 +80,17 @@ export function unionToClientMessage(
     case 'PressButtonCommand': return accessor(new PressButtonCommand())! as PressButtonCommand;
     case 'CalibrateCurrentCommand': return accessor(new CalibrateCurrentCommand())! as CalibrateCurrentCommand;
     case 'SetSimulatedFaultCommand': return accessor(new SetSimulatedFaultCommand())! as SetSimulatedFaultCommand;
+    case 'JumpCommand': return accessor(new JumpCommand())! as JumpCommand;
+    case 'SetLidCommand': return accessor(new SetLidCommand())! as SetLidCommand;
     default: return null;
   }
 }
 
 export function unionListToClientMessage(
   type: ClientMessage, 
-  accessor: (index: number, obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null, 
+  accessor: (index: number, obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|JumpCommand|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetLidCommand|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|JumpCommand|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetLidCommand|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null, 
   index: number
-): CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
+): CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|JumpCommand|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetLidCommand|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
   switch(ClientMessage[type]) {
     case 'NONE': return null; 
     case 'StartCommand': return accessor(index, new StartCommand())! as StartCommand;
@@ -108,6 +114,8 @@ export function unionListToClientMessage(
     case 'PressButtonCommand': return accessor(index, new PressButtonCommand())! as PressButtonCommand;
     case 'CalibrateCurrentCommand': return accessor(index, new CalibrateCurrentCommand())! as CalibrateCurrentCommand;
     case 'SetSimulatedFaultCommand': return accessor(index, new SetSimulatedFaultCommand())! as SetSimulatedFaultCommand;
+    case 'JumpCommand': return accessor(index, new JumpCommand())! as JumpCommand;
+    case 'SetLidCommand': return accessor(index, new SetLidCommand())! as SetLidCommand;
     default: return null;
   }
 }

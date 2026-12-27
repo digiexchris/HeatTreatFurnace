@@ -11,6 +11,8 @@ namespace HeatTreatFurnace::Control
         myPosition = startOfProfile;
         myIsInProgress = false;
         myIsCompleted = false;
+        myIsMoved = false;
+        myStoppedAt.reset();
         myCharge = 0.0;
         myProfileNumber = Text::Next(myProfileNumber);
     }
@@ -27,7 +29,7 @@ namespace HeatTreatFurnace::Control
         const std::size_t index = segment;
         bool isValid = !aProfile.segments.empty();
 
-        if (isValid && aPlace.isInProgress)
+        if (isValid)
         {
             isValid = (index < aProfile.segments.size()) && (aPlace.elapsed.count() >= 0) &&
                       (aPlace.elapsed.count() < PrivGetLength(aProfile.segments[index]).count());
@@ -36,11 +38,11 @@ namespace HeatTreatFurnace::Control
         if (isValid)
         {
             Load(aProfile);
+            myPosition.segment = index;
+            myPosition.elapsed = aPlace.elapsed;
             if (aPlace.isInProgress)
             {
-                myPosition.segment = index;
-                myPosition.elapsed = aPlace.elapsed;
-                myRampStartTemp = aPlace.rampStartTemp;
+                myIsMoved = aPlace.isMoved;
                 myCharge = aPlace.charge;
                 myIsInProgress = true;
                 myRunNumber = Text::Next(myRunNumber);
@@ -50,20 +52,53 @@ namespace HeatTreatFurnace::Control
         return isValid;
     }
 
-    void ProfileRunner::Begin(const Position& aPosition, float aKilnTemp)
+    void ProfileRunner::Begin()
     {
-        myCharge = 0.0;
-        myRunNumber = Text::Next(myRunNumber);
-        myPosition = aPosition;
-        myIsInProgress = true;
-        myIsCompleted = false;
-
-        // Part way into a later segment, the ramp is already under way from the previous target
-        const std::size_t segment = aPosition.segment;
-        myRampStartTemp = aKilnTemp;
-        if ((segment > 0U) && (aPosition.elapsed.count() > 0))
+        Rewind();
+        if ((!myIsInProgress) || myIsMoved)
         {
-            myRampStartTemp = myProfile.segments[segment - 1U].target;
+            myCharge = 0.0;
+            myRunNumber = Text::Next(myRunNumber);
+            myIsInProgress = true;
+        }
+        myIsMoved = false;
+        myStoppedAt.reset();
+    }
+
+    void ProfileRunner::Jump(const Position& aPosition, bool anIsSameRun)
+    {
+        const Position previous = myPosition;
+        myPosition = aPosition;
+        if (myIsInProgress && (!anIsSameRun))
+        {
+            if (!myIsMoved)
+            {
+                myStoppedAt = previous;
+            }
+            myIsMoved = true;
+            if (myStoppedAt.has_value())
+            {
+                // Places are chosen in whole seconds, so that's how closely it can be moved back
+                const auto stoppedSecond = std::chrono::duration_cast<std::chrono::seconds>(myStoppedAt->elapsed);
+                const auto chosenSecond = std::chrono::duration_cast<std::chrono::seconds>(aPosition.elapsed);
+                if ((myStoppedAt->segment == aPosition.segment) && (stoppedSecond.count() == chosenSecond.count()))
+                {
+                    myPosition = *myStoppedAt;
+                    myIsMoved = false;
+                }
+            }
+        }
+        myIsCompleted = false;
+        myJumpNumber = Text::Next(myJumpNumber);
+    }
+
+    void ProfileRunner::Rewind()
+    {
+        if (myIsCompleted)
+        {
+            const Position startOfProfile;
+            myPosition = startOfProfile;
+            myIsCompleted = false;
         }
     }
 
@@ -81,7 +116,6 @@ namespace HeatTreatFurnace::Control
                 const std::size_t next = PrivGetNext(myPosition.segment);
                 if (next < myProfile.segments.size())
                 {
-                    myRampStartTemp = segment.target;
                     myPosition.elapsed -= length;
                     myPosition.segment = next;
                 }
@@ -97,24 +131,9 @@ namespace HeatTreatFurnace::Control
         return PrivGetTarget();
     }
 
-    bool ProfileRunner::FindSegment(std::uint16_t aNumber, Position& aPosition) const
+    bool ProfileRunner::FindTime(Millis aTime, Position& aPosition) const
     {
-        const std::size_t number = aNumber;
-        bool found = false;
-
-        if ((number > 0U) && (number <= myProfile.segments.size()))
-        {
-            aPosition.segment = number - 1U;
-            aPosition.elapsed = Millis{0};
-            found = true;
-        }
-
-        return found;
-    }
-
-    bool ProfileRunner::FindMinute(std::uint16_t aMinute, Position& aPosition) const
-    {
-        Millis remaining = std::chrono::minutes(aMinute);
+        Millis remaining = aTime;
         std::size_t index = 0U;
         bool found = false;
 
@@ -161,6 +180,10 @@ namespace HeatTreatFurnace::Control
         if (myIsInProgress)
         {
             progress.segment = static_cast<std::uint16_t>(PrivGetNext(myPosition.segment));
+        }
+        if (IsLoaded())
+        {
+            progress.placeSegment = static_cast<std::uint16_t>(PrivGetNext(myPosition.segment));
             progress.segmentElapsed = myPosition.elapsed;
             progress.profileElapsed = myPosition.elapsed;
         }
@@ -170,7 +193,7 @@ namespace HeatTreatFurnace::Control
         {
             const Millis length = PrivGetLength(segment);
             progress.profileLength += length;
-            if (myIsInProgress && (index < myPosition.segment))
+            if (index < myPosition.segment)
             {
                 progress.profileElapsed += length;
             }
@@ -185,9 +208,13 @@ namespace HeatTreatFurnace::Control
         RunPlace place;
         place.charge = myCharge;
         place.isInProgress = myIsInProgress;
-        place.segment = static_cast<std::uint16_t>(myPosition.segment);
-        place.elapsed = myPosition.elapsed;
-        place.rampStartTemp = myRampStartTemp;
+        place.isMoved = myIsMoved;
+        if (!myIsCompleted)
+        {
+            // A completed run starts again from the beginning
+            place.segment = static_cast<std::uint16_t>(myPosition.segment);
+            place.elapsed = myPosition.elapsed;
+        }
         return place;
     }
 
@@ -211,6 +238,11 @@ namespace HeatTreatFurnace::Control
         return myRunNumber;
     }
 
+    std::uint32_t ProfileRunner::GetJumpNumber() const
+    {
+        return myJumpNumber;
+    }
+
     float ProfileRunner::PrivGetTarget() const
     {
         const Furnace::ProfileSegment& segment = myProfile.segments[myPosition.segment];
@@ -219,8 +251,11 @@ namespace HeatTreatFurnace::Control
 
         if (myPosition.elapsed.count() < rampTime.count())
         {
+            // Known from the profile alone, so the planned line is the same wherever the run starts
+            const std::size_t index = myPosition.segment;
+            const float rampStart = (index > 0U) ? myProfile.segments[index - 1U].target : myProfile.startTemp;
             const float fraction = static_cast<float>(myPosition.elapsed.count()) / static_cast<float>(rampTime.count());
-            target = myRampStartTemp + ((segment.target - myRampStartTemp) * fraction);
+            target = rampStart + ((segment.target - rampStart) * fraction);
         }
 
         return target;

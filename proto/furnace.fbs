@@ -20,13 +20,15 @@ enum ProfileSubState : byte {
   Running = 2,
   Stopped = 3,
   Completed = 4,
-  Checking = 5  // Power self-test before heating
+  Checking = 5,  // Power self-test before heating
+  Paused = 6  // The lid is open. Carries on when it closes
 }
 
 enum ManualSubState : byte {
   Off = 0,
   On = 1,
-  Checking = 2  // Power self-test before heating
+  Checking = 2,  // Power self-test before heating
+  Paused = 3  // The lid is open. Carries on when it closes
 }
 
 // Simulator only: the buttons on the furnace that switch the main contactor (K2)
@@ -80,7 +82,7 @@ table State {
   time_scale: float = 1.0;
   // Bits for the commands accepted now: 1 load, 2 unload, 4 start, 8 set temp, 16 stop,
   // 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current,
-  // 1024 change control preferences
+  // 1024 change control preferences, 2048 jump
   allowed_commands: uint;
   fault_code: ushort;  // 0 if there is no fault
   waiting_for_temperature: bool;  // The profile clock is waiting for the kiln
@@ -93,6 +95,13 @@ table State {
   energy_kwh: float;  // Used by the run or manual hold. An estimate, from the supply voltage preference
   is_restored: bool;  // The run was interrupted by a restart, and can be resumed
   restored_kiln_temp: float;  // Kiln temperature when the interrupted run was last saved
+  // The place in the loaded profile: where the run is, or where Start would begin. All 0 if none is loaded
+  place_s: uint;  // Seconds from the start of the profile
+  profile_length_s: uint;
+  place_segment: ubyte;  // 1-based
+  lid_open: bool;  // Start and set temp are refused while it's open
+  pause_left_s: uint;  // While paused, the time until closing the lid no longer resumes heating
+  lid_timed_out: bool;  // The last run or hold stopped because the lid was open for too long
 }
 
 table Ack {
@@ -168,10 +177,10 @@ table Error {
 // Client → Server Messages
 // ============================================
 
-table StartCommand {
-  segment: int = 0;  // 0 = from beginning
-  minute: int = 0;   // 0 = from beginning
-}
+// Starts at the current place: see JumpCommand
+table StartCommand {}
+// Move the place in the profile, forwards or back. During a run it goes there at once
+table JumpCommand { seconds: uint; }  // From the start of the profile
 
 table StopCommand {}
 table LoadCommand { profile: string (required); }
@@ -187,6 +196,8 @@ table CalibrateCurrentCommand { current: float; }
 table SetTimeScaleCommand { time_scale: float; }
 // Simulator-only: Press a button on the furnace
 table PressButtonCommand { button: FurnaceButton; }
+// Simulator-only: Open or close the furnace's lid
+table SetLidCommand { open: bool; }
 // Simulator-only: Switch a simulated fault on or off
 table SetSimulatedFaultCommand { fault: SimulatedFault; active: bool; }
 
@@ -244,7 +255,9 @@ union ClientMessage {
   ClearFaultCommand,
   PressButtonCommand,  // Simulator only
   CalibrateCurrentCommand,
-  SetSimulatedFaultCommand  // Simulator only
+  SetSimulatedFaultCommand,  // Simulator only
+  JumpCommand,
+  SetLidCommand  // Simulator only
 }
 
 union ServerMessage {

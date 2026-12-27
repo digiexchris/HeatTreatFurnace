@@ -8,6 +8,11 @@ namespace HeatTreatFurnace::Communication
     {
         constexpr float HALF = 0.5F;
 
+        uint32_t ToSeconds(Control::Millis aTime)
+        {
+            return static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::seconds>(aTime).count());
+        }
+
         void FillMode(Control::State aControlState, FurnaceStateData& aState)
         {
             using Mode = ::Furnace::FurnaceMode;
@@ -35,6 +40,9 @@ namespace HeatTreatFurnace::Communication
             case Control::State::ProfileRunning:
                 set(Mode::Profile, Profile::Running, Manual::Off);
                 break;
+            case Control::State::ProfilePaused:
+                set(Mode::Profile, Profile::Paused, Manual::Off);
+                break;
             case Control::State::ProfileStopped:
                 set(Mode::Profile, Profile::Stopped, Manual::Off);
                 break;
@@ -49,6 +57,9 @@ namespace HeatTreatFurnace::Communication
                 break;
             case Control::State::ManualHolding:
                 set(Mode::Manual, Profile::None, Manual::On);
+                break;
+            case Control::State::ManualPaused:
+                set(Mode::Manual, Profile::None, Manual::Paused);
                 break;
             case Control::State::Fault:
                 set(Mode::Fault, Profile::None, Manual::Off);
@@ -123,6 +134,12 @@ namespace HeatTreatFurnace::Communication
         aState.progStartMs = 0;
         aState.progEndMs = 0;
         aState.step.clear();
+        aState.placeSeconds = ToSeconds(aSnapshot.profileElapsed);
+        aState.profileLengthSeconds = ToSeconds(aSnapshot.profileLength);
+        aState.placeSegment = static_cast<uint8_t>(aSnapshot.placeSegment);
+        aState.isLidOpen = !aSnapshot.isLidClosed;
+        aState.pauseLeftSeconds = ToSeconds(aSnapshot.pauseTimeLeft);
+        aState.hasLidTimedOut = aSnapshot.hasLidTimedOut;
 
         if (aSnapshot.segment > 0U)
         {

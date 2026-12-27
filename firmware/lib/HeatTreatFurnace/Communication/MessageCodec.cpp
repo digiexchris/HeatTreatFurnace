@@ -153,6 +153,12 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_energy_kwh(aState.energy);
         stateBuilder.add_is_restored(aState.isRestored);
         stateBuilder.add_restored_kiln_temp(aState.restoredKilnTemp);
+        stateBuilder.add_place_s(aState.placeSeconds);
+        stateBuilder.add_profile_length_s(aState.profileLengthSeconds);
+        stateBuilder.add_place_segment(aState.placeSegment);
+        stateBuilder.add_lid_open(aState.isLidOpen);
+        stateBuilder.add_pause_left_s(aState.pauseLeftSeconds);
+        stateBuilder.add_lid_timed_out(aState.hasLidTimedOut);
         auto state = stateBuilder.Finish();
 
         auto envelope = ::Furnace::CreateServerEnvelope(

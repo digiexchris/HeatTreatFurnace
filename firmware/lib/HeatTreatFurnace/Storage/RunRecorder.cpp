@@ -94,7 +94,7 @@ namespace HeatTreatFurnace::Storage
             std::uint16_t segment = 0U;
             std::int64_t elapsed = 0;
             bool isInProgress = false;
-            float rampStartTemp = 0.0F;
+            bool isMoved = false;
             float charge = 0.0F;
             float kilnTemp = 0.0F;
             etl::string_view log;
@@ -104,7 +104,7 @@ namespace HeatTreatFurnace::Storage
             reader.ReadFlag("in_progress", isInProgress);
             reader.ReadWhole("segment", segment);
             reader.Read("elapsed_ms", elapsed);
-            reader.Read("ramp_start_temp", rampStartTemp);
+            reader.ReadFlag("moved", isMoved);
             reader.Read("amp_seconds", charge);
             reader.Read("kiln_temp", kilnTemp);
             reader.Read("log", log);
@@ -113,7 +113,7 @@ namespace HeatTreatFurnace::Storage
             const bool isWhole = Text::IsSealed(text);
             bool isValid = reader.IsValid() && isWhole && (checksum == myProfileChecksum) && (index < profile.segments.size()) &&
                            (log.size() <= myRunLog.max_size());
-            if (isValid && isInProgress)
+            if (isValid)
             {
                 const Furnace::ProfileSegment& current = profile.segments.at(index);
                 const Control::Millis length = Control::Millis(current.rampTime) + Control::Millis(current.dwellTime);
@@ -124,20 +124,20 @@ namespace HeatTreatFurnace::Storage
             {
                 myLogger.Log(Log::LogLevel::Warn, "Storage", "The saved place doesn't fit the profile, so it starts from the beginning");
             }
-            else if (isInProgress)
+            else
             {
                 aRun.place.segment = segment;
                 aRun.place.elapsed = Control::Millis(elapsed);
-                aRun.place.rampStartTemp = rampStartTemp;
+            }
+
+            if (isValid && isInProgress)
+            {
+                aRun.place.isMoved = isMoved;
                 aRun.place.charge = static_cast<double>(charge);
                 aRun.place.isInProgress = true;
                 myRunLog.assign(log.begin(), log.end());
                 myRunNumber = 1U;
                 myRestoredTemp = kilnTemp;
-            }
-            else
-            {
-                // The run had finished
             }
         }
     }
@@ -156,7 +156,9 @@ namespace HeatTreatFurnace::Storage
 
             PrivUpdateLog(aSnapshot, aTimeMs);
 
-            if (wasRunning != isRunning)
+            // While running, a jump is saved with the next regular save
+            const bool isMoved = (aSnapshot.jumpNumber != myJumpNumber) && (!isRunning);
+            if ((wasRunning != isRunning) || isMoved)
             {
                 myIsPlaceDue = true;
                 mySaveTime = aSnapshot.totals.time - myOptions.saveInterval;
@@ -172,6 +174,7 @@ namespace HeatTreatFurnace::Storage
             }
 
             myState = aSnapshot.state;
+            myJumpNumber = aSnapshot.jumpNumber;
         }
     }
 
@@ -187,7 +190,7 @@ namespace HeatTreatFurnace::Storage
     float RunRecorder::GetEnergy(const Control::Snapshot& aSnapshot) const
     {
         const bool isManual = (aSnapshot.state == Control::State::ManualChecking) || (aSnapshot.state == Control::State::ManualHolding) ||
-                              (aSnapshot.state == Control::State::ManualIdle);
+                              (aSnapshot.state == Control::State::ManualIdle) || (aSnapshot.state == Control::State::ManualPaused);
         return PrivToEnergy(isManual ? aSnapshot.holdCharge : aSnapshot.place.charge);
     }
 
@@ -247,7 +250,7 @@ namespace HeatTreatFurnace::Storage
         Text::AddFlag(myText, "in_progress", place.isInProgress);
         Text::AddField(myText, "segment", static_cast<std::int64_t>(place.segment));
         Text::AddField(myText, "elapsed_ms", static_cast<std::int64_t>(place.elapsed.count()));
-        Text::AddField(myText, "ramp_start_temp", place.rampStartTemp);
+        Text::AddFlag(myText, "moved", place.isMoved);
         Text::AddField(myText, "kiln_temp", std::isfinite(aSnapshot.readings.kilnTemp) ? aSnapshot.readings.kilnTemp : 0.0F);
         Text::AddField(myText, "amp_seconds", static_cast<float>(place.charge));
         Text::Seal(myText);
@@ -281,6 +284,10 @@ namespace HeatTreatFurnace::Storage
             {
                 event = "completed";
             }
+            else if ((aSnapshot.state == Control::State::ProfilePaused) || (aSnapshot.state == Control::State::ManualPaused))
+            {
+                event = "lid open";
+            }
             else
             {
                 // Stopped, or switched off
@@ -292,10 +299,11 @@ namespace HeatTreatFurnace::Storage
 
         if (hasChanged && isHeating && (myOptions.rowInterval.count() > 0))
         {
-            const bool isResumed = isRunning && (!isNewRun) && (!myRunLog.empty());
+            const bool isSameHold = (!isRunning) && (aSnapshot.holdNumber == myHoldNumber) && (!myHoldLog.empty());
+            const bool isResumed = (isRunning && (!isNewRun) && (!myRunLog.empty())) || isSameHold;
             if (isResumed)
             {
-                myLog = myRunLog;
+                myLog = isRunning ? myRunLog : myHoldLog;
             }
             else
             {
@@ -312,10 +320,12 @@ namespace HeatTreatFurnace::Storage
         }
         else if (!myLog.empty())
         {
+            const bool isJump = isRunning && (aSnapshot.jumpNumber != myJumpNumber);
             const bool isNewSegment = isRunning && (segment != mySegment);
-            if (isNewSegment || ((aSnapshot.totals.time - myRowTotals.time).count() >= myOptions.rowInterval.count()))
+            if (isJump || isNewSegment || ((aSnapshot.totals.time - myRowTotals.time).count() >= myOptions.rowInterval.count()))
             {
-                PrivAddRow(aSnapshot, aTimeMs, isNewSegment ? etl::string_view("segment") : etl::string_view(""));
+                const etl::string_view event(isNewSegment ? "segment" : "");
+                PrivAddRow(aSnapshot, aTimeMs, isJump ? etl::string_view("jump") : event);
             }
 
             constexpr Control::Millis WRITE_INTERVAL = std::chrono::minutes(5);
@@ -349,6 +359,11 @@ namespace HeatTreatFurnace::Storage
         if (aSnapshot.state == Control::State::ProfileRunning)
         {
             myRunLog = myLog;
+        }
+        else
+        {
+            myHoldLog = myLog;
+            myHoldNumber = aSnapshot.holdNumber;
         }
     }
 

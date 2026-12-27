@@ -57,6 +57,9 @@ struct ErrorBuilder;
 struct StartCommand;
 struct StartCommandBuilder;
 
+struct JumpCommand;
+struct JumpCommandBuilder;
+
 struct StopCommand;
 struct StopCommandBuilder;
 
@@ -83,6 +86,9 @@ struct SetTimeScaleCommandBuilder;
 
 struct PressButtonCommand;
 struct PressButtonCommandBuilder;
+
+struct SetLidCommand;
+struct SetLidCommandBuilder;
 
 struct SetSimulatedFaultCommand;
 struct SetSimulatedFaultCommandBuilder;
@@ -166,37 +172,40 @@ enum class ProfileSubState : int8_t {
   Stopped = 3,
   Completed = 4,
   Checking = 5,
+  Paused = 6,
   MIN = None,
-  MAX = Checking
+  MAX = Paused
 };
 
-inline const ProfileSubState (&EnumValuesProfileSubState())[6] {
+inline const ProfileSubState (&EnumValuesProfileSubState())[7] {
   static const ProfileSubState values[] = {
     ProfileSubState::None,
     ProfileSubState::Loaded,
     ProfileSubState::Running,
     ProfileSubState::Stopped,
     ProfileSubState::Completed,
-    ProfileSubState::Checking
+    ProfileSubState::Checking,
+    ProfileSubState::Paused
   };
   return values;
 }
 
 inline const char * const *EnumNamesProfileSubState() {
-  static const char * const names[7] = {
+  static const char * const names[8] = {
     "None",
     "Loaded",
     "Running",
     "Stopped",
     "Completed",
     "Checking",
+    "Paused",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameProfileSubState(ProfileSubState e) {
-  if (::flatbuffers::IsOutRange(e, ProfileSubState::None, ProfileSubState::Checking)) return "";
+  if (::flatbuffers::IsOutRange(e, ProfileSubState::None, ProfileSubState::Paused)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesProfileSubState()[index];
 }
@@ -205,31 +214,34 @@ enum class ManualSubState : int8_t {
   Off = 0,
   On = 1,
   Checking = 2,
+  Paused = 3,
   MIN = Off,
-  MAX = Checking
+  MAX = Paused
 };
 
-inline const ManualSubState (&EnumValuesManualSubState())[3] {
+inline const ManualSubState (&EnumValuesManualSubState())[4] {
   static const ManualSubState values[] = {
     ManualSubState::Off,
     ManualSubState::On,
-    ManualSubState::Checking
+    ManualSubState::Checking,
+    ManualSubState::Paused
   };
   return values;
 }
 
 inline const char * const *EnumNamesManualSubState() {
-  static const char * const names[4] = {
+  static const char * const names[5] = {
     "Off",
     "On",
     "Checking",
+    "Paused",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameManualSubState(ManualSubState e) {
-  if (::flatbuffers::IsOutRange(e, ManualSubState::Off, ManualSubState::Checking)) return "";
+  if (::flatbuffers::IsOutRange(e, ManualSubState::Off, ManualSubState::Paused)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesManualSubState()[index];
 }
@@ -374,11 +386,13 @@ enum class ClientMessage : uint8_t {
   PressButtonCommand = 19,
   CalibrateCurrentCommand = 20,
   SetSimulatedFaultCommand = 21,
+  JumpCommand = 22,
+  SetLidCommand = 23,
   MIN = NONE,
-  MAX = SetSimulatedFaultCommand
+  MAX = SetLidCommand
 };
 
-inline const ClientMessage (&EnumValuesClientMessage())[22] {
+inline const ClientMessage (&EnumValuesClientMessage())[24] {
   static const ClientMessage values[] = {
     ClientMessage::NONE,
     ClientMessage::StartCommand,
@@ -401,13 +415,15 @@ inline const ClientMessage (&EnumValuesClientMessage())[22] {
     ClientMessage::ClearFaultCommand,
     ClientMessage::PressButtonCommand,
     ClientMessage::CalibrateCurrentCommand,
-    ClientMessage::SetSimulatedFaultCommand
+    ClientMessage::SetSimulatedFaultCommand,
+    ClientMessage::JumpCommand,
+    ClientMessage::SetLidCommand
   };
   return values;
 }
 
 inline const char * const *EnumNamesClientMessage() {
-  static const char * const names[23] = {
+  static const char * const names[25] = {
     "NONE",
     "StartCommand",
     "StopCommand",
@@ -430,13 +446,15 @@ inline const char * const *EnumNamesClientMessage() {
     "PressButtonCommand",
     "CalibrateCurrentCommand",
     "SetSimulatedFaultCommand",
+    "JumpCommand",
+    "SetLidCommand",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameClientMessage(ClientMessage e) {
-  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::SetSimulatedFaultCommand)) return "";
+  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::SetLidCommand)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesClientMessage()[index];
 }
@@ -527,6 +545,14 @@ template<> struct ClientMessageTraits<Furnace::CalibrateCurrentCommand> {
 
 template<> struct ClientMessageTraits<Furnace::SetSimulatedFaultCommand> {
   static const ClientMessage enum_value = ClientMessage::SetSimulatedFaultCommand;
+};
+
+template<> struct ClientMessageTraits<Furnace::JumpCommand> {
+  static const ClientMessage enum_value = ClientMessage::JumpCommand;
+};
+
+template<> struct ClientMessageTraits<Furnace::SetLidCommand> {
+  static const ClientMessage enum_value = ClientMessage::SetLidCommand;
 };
 
 bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *obj, ClientMessage type);
@@ -667,7 +693,13 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_SELF_TEST_STEP = 54,
     VT_ENERGY_KWH = 56,
     VT_IS_RESTORED = 58,
-    VT_RESTORED_KILN_TEMP = 60
+    VT_RESTORED_KILN_TEMP = 60,
+    VT_PLACE_S = 62,
+    VT_PROFILE_LENGTH_S = 64,
+    VT_PLACE_SEGMENT = 66,
+    VT_LID_OPEN = 68,
+    VT_PAUSE_LEFT_S = 70,
+    VT_LID_TIMED_OUT = 72
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -756,6 +788,24 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   float restored_kiln_temp() const {
     return GetField<float>(VT_RESTORED_KILN_TEMP, 0.0f);
   }
+  uint32_t place_s() const {
+    return GetField<uint32_t>(VT_PLACE_S, 0);
+  }
+  uint32_t profile_length_s() const {
+    return GetField<uint32_t>(VT_PROFILE_LENGTH_S, 0);
+  }
+  uint8_t place_segment() const {
+    return GetField<uint8_t>(VT_PLACE_SEGMENT, 0);
+  }
+  bool lid_open() const {
+    return GetField<uint8_t>(VT_LID_OPEN, 0) != 0;
+  }
+  uint32_t pause_left_s() const {
+    return GetField<uint32_t>(VT_PAUSE_LEFT_S, 0);
+  }
+  bool lid_timed_out() const {
+    return GetField<uint8_t>(VT_LID_TIMED_OUT, 0) != 0;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -790,6 +840,12 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<float>(verifier, VT_ENERGY_KWH, 4) &&
            VerifyField<uint8_t>(verifier, VT_IS_RESTORED, 1) &&
            VerifyField<float>(verifier, VT_RESTORED_KILN_TEMP, 4) &&
+           VerifyField<uint32_t>(verifier, VT_PLACE_S, 4) &&
+           VerifyField<uint32_t>(verifier, VT_PROFILE_LENGTH_S, 4) &&
+           VerifyField<uint8_t>(verifier, VT_PLACE_SEGMENT, 1) &&
+           VerifyField<uint8_t>(verifier, VT_LID_OPEN, 1) &&
+           VerifyField<uint32_t>(verifier, VT_PAUSE_LEFT_S, 4) &&
+           VerifyField<uint8_t>(verifier, VT_LID_TIMED_OUT, 1) &&
            verifier.EndTable();
   }
 };
@@ -885,6 +941,24 @@ struct StateBuilder {
   void add_restored_kiln_temp(float restored_kiln_temp) {
     fbb_.AddElement<float>(State::VT_RESTORED_KILN_TEMP, restored_kiln_temp, 0.0f);
   }
+  void add_place_s(uint32_t place_s) {
+    fbb_.AddElement<uint32_t>(State::VT_PLACE_S, place_s, 0);
+  }
+  void add_profile_length_s(uint32_t profile_length_s) {
+    fbb_.AddElement<uint32_t>(State::VT_PROFILE_LENGTH_S, profile_length_s, 0);
+  }
+  void add_place_segment(uint8_t place_segment) {
+    fbb_.AddElement<uint8_t>(State::VT_PLACE_SEGMENT, place_segment, 0);
+  }
+  void add_lid_open(bool lid_open) {
+    fbb_.AddElement<uint8_t>(State::VT_LID_OPEN, static_cast<uint8_t>(lid_open), 0);
+  }
+  void add_pause_left_s(uint32_t pause_left_s) {
+    fbb_.AddElement<uint32_t>(State::VT_PAUSE_LEFT_S, pause_left_s, 0);
+  }
+  void add_lid_timed_out(bool lid_timed_out) {
+    fbb_.AddElement<uint8_t>(State::VT_LID_TIMED_OUT, static_cast<uint8_t>(lid_timed_out), 0);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -926,11 +1000,20 @@ inline ::flatbuffers::Offset<State> CreateState(
     uint8_t self_test_step = 0,
     float energy_kwh = 0.0f,
     bool is_restored = false,
-    float restored_kiln_temp = 0.0f) {
+    float restored_kiln_temp = 0.0f,
+    uint32_t place_s = 0,
+    uint32_t profile_length_s = 0,
+    uint8_t place_segment = 0,
+    bool lid_open = false,
+    uint32_t pause_left_s = 0,
+    bool lid_timed_out = false) {
   StateBuilder builder_(_fbb);
   builder_.add_curr_time_ms(curr_time_ms);
   builder_.add_prog_end_ms(prog_end_ms);
   builder_.add_prog_start_ms(prog_start_ms);
+  builder_.add_pause_left_s(pause_left_s);
+  builder_.add_profile_length_s(profile_length_s);
+  builder_.add_place_s(place_s);
   builder_.add_restored_kiln_temp(restored_kiln_temp);
   builder_.add_energy_kwh(energy_kwh);
   builder_.add_simulated_faults(simulated_faults);
@@ -946,6 +1029,9 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_kiln_temp(kiln_temp);
   builder_.add_profile_name(profile_name);
   builder_.add_fault_code(fault_code);
+  builder_.add_lid_timed_out(lid_timed_out);
+  builder_.add_lid_open(lid_open);
+  builder_.add_place_segment(place_segment);
   builder_.add_is_restored(is_restored);
   builder_.add_self_test_step(self_test_step);
   builder_.add_current_calibrated(current_calibrated);
@@ -990,7 +1076,13 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     uint8_t self_test_step = 0,
     float energy_kwh = 0.0f,
     bool is_restored = false,
-    float restored_kiln_temp = 0.0f) {
+    float restored_kiln_temp = 0.0f,
+    uint32_t place_s = 0,
+    uint32_t profile_length_s = 0,
+    uint8_t place_segment = 0,
+    bool lid_open = false,
+    uint32_t pause_left_s = 0,
+    bool lid_timed_out = false) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -1024,7 +1116,13 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       self_test_step,
       energy_kwh,
       is_restored,
-      restored_kiln_temp);
+      restored_kiln_temp,
+      place_s,
+      profile_length_s,
+      place_segment,
+      lid_open,
+      pause_left_s,
+      lid_timed_out);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -1902,20 +2000,8 @@ inline ::flatbuffers::Offset<Error> CreateErrorDirect(
 
 struct StartCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef StartCommandBuilder Builder;
-  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_SEGMENT = 4,
-    VT_MINUTE = 6
-  };
-  int32_t segment() const {
-    return GetField<int32_t>(VT_SEGMENT, 0);
-  }
-  int32_t minute() const {
-    return GetField<int32_t>(VT_MINUTE, 0);
-  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
-           VerifyField<int32_t>(verifier, VT_SEGMENT, 4) &&
-           VerifyField<int32_t>(verifier, VT_MINUTE, 4) &&
            verifier.EndTable();
   }
 };
@@ -1924,12 +2010,6 @@ struct StartCommandBuilder {
   typedef StartCommand Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
-  void add_segment(int32_t segment) {
-    fbb_.AddElement<int32_t>(StartCommand::VT_SEGMENT, segment, 0);
-  }
-  void add_minute(int32_t minute) {
-    fbb_.AddElement<int32_t>(StartCommand::VT_MINUTE, minute, 0);
-  }
   explicit StartCommandBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1942,12 +2022,49 @@ struct StartCommandBuilder {
 };
 
 inline ::flatbuffers::Offset<StartCommand> CreateStartCommand(
-    ::flatbuffers::FlatBufferBuilder &_fbb,
-    int32_t segment = 0,
-    int32_t minute = 0) {
+    ::flatbuffers::FlatBufferBuilder &_fbb) {
   StartCommandBuilder builder_(_fbb);
-  builder_.add_minute(minute);
-  builder_.add_segment(segment);
+  return builder_.Finish();
+}
+
+struct JumpCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef JumpCommandBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_SECONDS = 4
+  };
+  uint32_t seconds() const {
+    return GetField<uint32_t>(VT_SECONDS, 0);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint32_t>(verifier, VT_SECONDS, 4) &&
+           verifier.EndTable();
+  }
+};
+
+struct JumpCommandBuilder {
+  typedef JumpCommand Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_seconds(uint32_t seconds) {
+    fbb_.AddElement<uint32_t>(JumpCommand::VT_SECONDS, seconds, 0);
+  }
+  explicit JumpCommandBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<JumpCommand> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<JumpCommand>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<JumpCommand> CreateJumpCommand(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    uint32_t seconds = 0) {
+  JumpCommandBuilder builder_(_fbb);
+  builder_.add_seconds(seconds);
   return builder_.Finish();
 }
 
@@ -2292,6 +2409,47 @@ inline ::flatbuffers::Offset<PressButtonCommand> CreatePressButtonCommand(
     Furnace::FurnaceButton button = Furnace::FurnaceButton::Off) {
   PressButtonCommandBuilder builder_(_fbb);
   builder_.add_button(button);
+  return builder_.Finish();
+}
+
+struct SetLidCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef SetLidCommandBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_OPEN = 4
+  };
+  bool open() const {
+    return GetField<uint8_t>(VT_OPEN, 0) != 0;
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<uint8_t>(verifier, VT_OPEN, 1) &&
+           verifier.EndTable();
+  }
+};
+
+struct SetLidCommandBuilder {
+  typedef SetLidCommand Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_open(bool open) {
+    fbb_.AddElement<uint8_t>(SetLidCommand::VT_OPEN, static_cast<uint8_t>(open), 0);
+  }
+  explicit SetLidCommandBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<SetLidCommand> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<SetLidCommand>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<SetLidCommand> CreateSetLidCommand(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    bool open = false) {
+  SetLidCommandBuilder builder_(_fbb);
+  builder_.add_open(open);
   return builder_.Finish();
 }
 
@@ -2880,6 +3038,12 @@ struct ClientEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::SetSimulatedFaultCommand *message_as_SetSimulatedFaultCommand() const {
     return message_type() == Furnace::ClientMessage::SetSimulatedFaultCommand ? static_cast<const Furnace::SetSimulatedFaultCommand *>(message()) : nullptr;
   }
+  const Furnace::JumpCommand *message_as_JumpCommand() const {
+    return message_type() == Furnace::ClientMessage::JumpCommand ? static_cast<const Furnace::JumpCommand *>(message()) : nullptr;
+  }
+  const Furnace::SetLidCommand *message_as_SetLidCommand() const {
+    return message_type() == Furnace::ClientMessage::SetLidCommand ? static_cast<const Furnace::SetLidCommand *>(message()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_REQUEST_ID, 4) &&
@@ -2972,6 +3136,14 @@ template<> inline const Furnace::CalibrateCurrentCommand *ClientEnvelope::messag
 
 template<> inline const Furnace::SetSimulatedFaultCommand *ClientEnvelope::message_as<Furnace::SetSimulatedFaultCommand>() const {
   return message_as_SetSimulatedFaultCommand();
+}
+
+template<> inline const Furnace::JumpCommand *ClientEnvelope::message_as<Furnace::JumpCommand>() const {
+  return message_as_JumpCommand();
+}
+
+template<> inline const Furnace::SetLidCommand *ClientEnvelope::message_as<Furnace::SetLidCommand>() const {
+  return message_as_SetLidCommand();
 }
 
 struct ClientEnvelopeBuilder {
@@ -3230,6 +3402,14 @@ inline bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *o
     }
     case ClientMessage::SetSimulatedFaultCommand: {
       auto ptr = reinterpret_cast<const Furnace::SetSimulatedFaultCommand *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case ClientMessage::JumpCommand: {
+      auto ptr = reinterpret_cast<const Furnace::JumpCommand *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case ClientMessage::SetLidCommand: {
+      auto ptr = reinterpret_cast<const Furnace::SetLidCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
     default: return true;

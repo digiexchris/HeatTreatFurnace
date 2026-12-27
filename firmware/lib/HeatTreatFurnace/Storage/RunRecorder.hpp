@@ -70,6 +70,7 @@ namespace HeatTreatFurnace::Storage
         etl::string<6144> myText; ///< A profile or place on its way to or from its file
         etl::string<2048> myRows; ///< Waiting to be written
         LogName myRunLog; ///< Log of the latest run, even while a manual hold interrupts it
+        LogName myHoldLog; ///< Log of the latest manual hold, so that a pause doesn't split it
         LogName myLog; ///< Log being written, or empty
         Control::Totals myRowTotals; ///< At the last row
         Control::Millis myWriteTime{0}; ///< When rows were last written
@@ -78,6 +79,8 @@ namespace HeatTreatFurnace::Storage
         std::uint32_t myProfileChecksum = 0U;
         std::uint32_t myProfileNumber = 0U;
         std::uint32_t myRunNumber = 0U;
+        std::uint32_t myHoldNumber = 0U;
+        std::uint32_t myJumpNumber = 0U;
         std::uint32_t mySegment = 0U;
         Control::State myState = Control::State::Off;
         bool myIsPlaceDue = false;

@@ -37,7 +37,15 @@ namespace HeatTreatFurnace::Test
                 break;
             case State::ProfileRunning:
                 GoTo(aMode, aProfile, State::ProfileChecking);
-                aMode.OnCheckPassed(20.0F);
+                aMode.OnCheckPassed();
+                break;
+            case State::ProfilePaused:
+                GoTo(aMode, aProfile, State::ProfileRunning);
+                aMode.UpdateLid(false, Millis{100});
+                break;
+            case State::ManualPaused:
+                GoTo(aMode, aProfile, State::ManualHolding);
+                aMode.UpdateLid(false, Millis{100});
                 break;
             case State::ProfileStopped:
                 GoTo(aMode, aProfile, State::ProfileRunning);
@@ -57,7 +65,7 @@ namespace HeatTreatFurnace::Test
                 break;
             case State::ManualHolding:
                 GoTo(aMode, aProfile, State::ManualChecking);
-                aMode.OnCheckPassed(20.0F);
+                aMode.OnCheckPassed();
                 break;
             case State::Fault:
                 aMode.OnFault();
@@ -77,6 +85,7 @@ namespace HeatTreatFurnace::Test
             State off;
             State profile;
             State manual;
+            State jump = static_cast<State>(255);
         };
 
         /// Not a state the table can reach: marks a refused command
@@ -89,17 +98,19 @@ namespace HeatTreatFurnace::Test
         {
             using enum State;
             const Row rows[] = {
-                // from            load          clear         start            setTemp         stop              off    profile           manual
+                // from            load          clear         start            setTemp         stop              off    profile           manual      jump
                 {Off, ProfileReady, X, X, X, Off, Off, ProfileEmpty, ManualIdle},
                 {ProfileEmpty, ProfileReady, X, X, X, ProfileEmpty, Off, ProfileEmpty, ManualIdle},
-                {ProfileReady, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileReady, Off, ProfileReady, ManualIdle},
+                {ProfileReady, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileReady, Off, ProfileReady, ManualIdle, ProfileReady},
                 {ProfileChecking, X, X, X, X, ProfileReady, Off, ProfileChecking, ManualIdle},
-                {ProfileRunning, X, X, X, X, ProfileStopped, Off, ProfileRunning, ManualIdle},
-                {ProfileStopped, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileStopped, Off, ProfileStopped, ManualIdle},
-                {ProfileCompleted, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileCompleted, Off, ProfileCompleted, ManualIdle},
+                {ProfileRunning, X, X, X, X, ProfileStopped, Off, ProfileRunning, ManualIdle, ProfileRunning},
+                {ProfilePaused, X, X, X, X, ProfileStopped, Off, ProfilePaused, ManualIdle, ProfilePaused},
+                {ProfileStopped, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileStopped, Off, ProfileStopped, ManualIdle, ProfileStopped},
+                {ProfileCompleted, ProfileReady, ProfileEmpty, ProfileChecking, X, ProfileCompleted, Off, ProfileCompleted, ManualIdle, ProfileReady},
                 {ManualIdle, ProfileReady, X, X, ManualChecking, ManualIdle, Off, ProfileEmpty, ManualIdle},
                 {ManualChecking, X, X, X, ManualChecking, ManualIdle, Off, ProfileEmpty, ManualChecking},
                 {ManualHolding, X, X, X, ManualHolding, ManualIdle, Off, ProfileEmpty, ManualHolding},
+                {ManualPaused, X, X, X, X, ManualIdle, Off, ProfileEmpty, ManualPaused},
                 {Fault, X, X, X, X, Fault, Fault, X, X},
             };
             const Furnace::Profile profile = ControlFixture::TwoSegments();
@@ -109,7 +120,7 @@ namespace HeatTreatFurnace::Test
                 const std::pair<CommandId, State> cases[] = {
                     {CommandId::Load, row.load}, {CommandId::Clear, row.clear}, {CommandId::Start, row.start},
                     {CommandId::SetTemp, row.setTemp}, {CommandId::Stop, row.stop}, {CommandId::Off, row.off},
-                    {CommandId::SelectProfile, row.profile}, {CommandId::SelectManual, row.manual}};
+                    {CommandId::SelectProfile, row.profile}, {CommandId::SelectManual, row.manual}, {CommandId::Jump, row.jump}};
 
                 for (const auto& [id, expected] : cases)
                 {
@@ -155,7 +166,8 @@ namespace HeatTreatFurnace::Test
             {
                 const State state = static_cast<State>(i);
                 CAPTURE(i);
-                const bool isBusy = state == State::ProfileRunning || state == State::ManualHolding || state == State::ProfileChecking || state == State::ManualChecking;
+                const bool isBusy = state == State::ProfileRunning || state == State::ManualHolding || state == State::ProfileChecking || state == State::ManualChecking ||
+                                    state == State::ProfilePaused || state == State::ManualPaused;
                 CHECK(((ModeController::GetAllowed(state) & ToBit(CommandId::Configure)) != 0U) == !isBusy);
             }
         }
@@ -165,13 +177,13 @@ namespace HeatTreatFurnace::Test
             const Furnace::Profile profile = ControlFixture::TwoSegments();
             const State states[] = {State::Off, State::ProfileEmpty, State::ProfileReady, State::ProfileChecking, State::ProfileRunning,
                                     State::ProfileStopped, State::ProfileCompleted, State::ManualIdle, State::ManualChecking,
-                                    State::ManualHolding, State::Fault};
+                                    State::ManualHolding, State::ProfilePaused, State::ManualPaused, State::Fault};
             const CommandId ids[] = {CommandId::Load, CommandId::Clear, CommandId::Start, CommandId::SetTemp, CommandId::Stop,
-                                     CommandId::Off, CommandId::SelectProfile, CommandId::SelectManual};
+                                     CommandId::Off, CommandId::SelectProfile, CommandId::SelectManual, CommandId::Jump};
             for (const State state : states)
             {
                 CAPTURE(static_cast<int>(state));
-                CHECK(ModeController::GetAvailable(state, true) == ModeController::GetAllowed(state));
+                CHECK(ModeController::GetAvailable(state, true, true) == ModeController::GetAllowed(state));
                 for (const CommandId id : ids)
                 {
                     CAPTURE(static_cast<int>(id));
@@ -181,7 +193,7 @@ namespace HeatTreatFurnace::Test
                     command.id = id;
                     command.targetTemp = 100.0F;
                     const bool isAllowed = (ModeController::GetAllowed(state) & ToBit(id)) != 0U;
-                    const bool isOffered = (ModeController::GetAvailable(state, false) & ToBit(id)) != 0U;
+                    const bool isOffered = (ModeController::GetAvailable(state, false, true) & ToBit(id)) != 0U;
                     const bool startsHeating = id == CommandId::Start || (id == CommandId::SetTemp && state == State::ManualIdle);
                     CHECK(isOffered == (isAllowed && !startsHeating));
 

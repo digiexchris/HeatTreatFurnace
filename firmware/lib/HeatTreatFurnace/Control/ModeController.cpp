@@ -1,5 +1,9 @@
 #include "Control/ModeController.hpp"
 
+#include "Text/Counting.hpp"
+
+#include <etl/algorithm.h>
+
 namespace HeatTreatFurnace::Control
 {
     ModeController::ModeController(const ControlConfig& aConfig)
@@ -28,6 +32,7 @@ namespace HeatTreatFurnace::Control
         constexpr CommandSet CLEAR = ToBit(CommandId::Clear);
         constexpr CommandSet START = ToBit(CommandId::Start);
         constexpr CommandSet SET_TEMP = ToBit(CommandId::SetTemp);
+        constexpr CommandSet JUMP = ToBit(CommandId::Jump);
         constexpr CommandSet CONFIGURE = ToBit(CommandId::Configure);
         constexpr CommandSet STOP_OFF = ToBit(CommandId::Stop) | ToBit(CommandId::Off);
         constexpr CommandSet ALWAYS = STOP_OFF | ToBit(CommandId::SelectProfile) | ToBit(CommandId::SelectManual);
@@ -43,13 +48,17 @@ namespace HeatTreatFurnace::Control
         case State::ProfileReady:
         case State::ProfileStopped:
         case State::ProfileCompleted:
-            allowed = ALWAYS | LOAD | CLEAR | START | CONFIGURE;
+            allowed = ALWAYS | LOAD | CLEAR | START | JUMP | CONFIGURE;
             break;
         case State::ProfileChecking:
+        case State::ManualPaused:
             allowed = ALWAYS;
             break;
+        case State::ProfilePaused:
+            allowed = ALWAYS | JUMP;
+            break;
         case State::ProfileRunning:
-            allowed = ALWAYS | ToBit(CommandId::CalibrateCurrent);
+            allowed = ALWAYS | JUMP | ToBit(CommandId::CalibrateCurrent);
             break;
         case State::ManualIdle:
             allowed = ALWAYS | LOAD | SET_TEMP | CONFIGURE;
@@ -70,10 +79,10 @@ namespace HeatTreatFurnace::Control
         return allowed;
     }
 
-    CommandSet ModeController::GetAvailable(State aState, bool anIsK2Closed)
+    CommandSet ModeController::GetAvailable(State aState, bool anIsK2Closed, bool anIsLidClosed)
     {
         CommandSet blocked = 0U;
-        if (!anIsK2Closed)
+        if ((!anIsK2Closed) || (!anIsLidClosed))
         {
             // Changing the target of a hold that's already heating doesn't start anything
             blocked = ToBit(CommandId::Start) | ((aState == State::ManualIdle) ? ToBit(CommandId::SetTemp) : 0U);
@@ -90,12 +99,17 @@ namespace HeatTreatFurnace::Control
         {
             result = (myState == State::Fault) ? Result::FaultActive : Result::NotAllowedNow;
         }
-        else if ((GetAvailable(myState, anIsK2Closed) & ToBit(aCommand.id)) == 0U)
+        else if ((GetAvailable(myState, anIsK2Closed, true) & ToBit(aCommand.id)) == 0U)
         {
             result = Result::SwitchedOffAtFurnace;
         }
+        else if ((GetAvailable(myState, true, myIsLidClosed) & ToBit(aCommand.id)) == 0U)
+        {
+            result = Result::LidOpen;
+        }
         else
         {
+            myHasLidTimedOut = false;
             switch (aCommand.id)
             {
             case CommandId::Load:
@@ -106,7 +120,10 @@ namespace HeatTreatFurnace::Control
                 myState = State::ProfileEmpty;
                 break;
             case CommandId::Start:
-                result = PrivStart(aCommand);
+                result = PrivStart();
+                break;
+            case CommandId::Jump:
+                result = PrivJump(aCommand.seconds);
                 break;
             case CommandId::SetTemp:
                 result = PrivSetTemp(aCommand.targetTemp);
@@ -137,28 +154,105 @@ namespace HeatTreatFurnace::Control
         return result;
     }
 
-    void ModeController::OnCheckPassed(float aKilnTemp)
+    void ModeController::UpdateLid(bool anIsClosed, Millis anElapsed)
+    {
+        myIsLidClosed = anIsClosed || (!myConfig.isLidSwitchFitted);
+        myLidClosedTime = myIsLidClosed ? (myLidClosedTime + anElapsed) : Millis{0};
+
+        if (myLidClosedTime.count() >= myConfig.lidCloseDelay.count())
+        {
+            myLidClosedTime = myConfig.lidCloseDelay;
+            myLidOpenTime = Millis{0};
+            if (IsPaused())
+            {
+                myState = (myState == State::ProfilePaused) ? State::ProfileChecking : State::ManualChecking;
+            }
+        }
+        else
+        {
+            // Just closed counts as open, so that a chattering switch can't restart the limit
+            myLidOpenTime += anElapsed;
+            if (!myIsLidClosed)
+            {
+                PrivPause();
+            }
+            if (IsPaused() && (myLidOpenTime.count() >= myConfig.lidOpenLimit.count()))
+            {
+                Stop();
+                myHasLidTimedOut = true;
+            }
+        }
+    }
+
+    void ModeController::PrivPause()
+    {
+        switch (myState)
+        {
+        case State::ProfileRunning:
+            myStateBeforeCheck = State::ProfileStopped;
+            myState = State::ProfilePaused;
+            break;
+        case State::ProfileChecking:
+            myState = State::ProfilePaused;
+            break;
+        case State::ManualHolding:
+            myIsHoldPaused = true;
+            myState = State::ManualPaused;
+            break;
+        case State::ManualChecking:
+            myState = State::ManualPaused;
+            break;
+        case State::Off:
+        case State::ProfileEmpty:
+        case State::ProfileReady:
+        case State::ProfilePaused:
+        case State::ProfileStopped:
+        case State::ProfileCompleted:
+        case State::ManualIdle:
+        case State::ManualPaused:
+        case State::Fault:
+        default:
+            // Nothing to pause
+            break;
+        }
+    }
+
+    bool ModeController::IsLidClosed() const
+    {
+        return myIsLidClosed;
+    }
+
+    bool ModeController::IsPaused() const
+    {
+        return (myState == State::ProfilePaused) || (myState == State::ManualPaused);
+    }
+
+    Millis ModeController::GetPauseTimeLeft() const
+    {
+        const Millis left = myConfig.lidOpenLimit - myLidOpenTime;
+        return IsPaused() ? etl::max(left, Millis{0}) : Millis{0};
+    }
+
+    bool ModeController::HasLidTimedOut() const
+    {
+        return myHasLidTimedOut;
+    }
+
+    void ModeController::OnCheckPassed()
     {
         if (myState == State::ManualChecking)
         {
             myState = State::ManualHolding;
-            myHoldCharge = 0.0;
+            if (!myIsHoldPaused)
+            {
+                myHoldCharge = 0.0;
+                myHoldNumber = Text::Next(myHoldNumber);
+            }
+            myIsHoldPaused = false;
         }
         else if (myState == State::ProfileChecking)
         {
-            if (myStartPosition.has_value())
-            {
-                myRunner.Begin(*myStartPosition, aKilnTemp);
-            }
-            else if (!myRunner.IsInProgress())
-            {
-                const ProfileRunner::Position startOfProfile;
-                myRunner.Begin(startOfProfile, aKilnTemp);
-            }
-            else
-            {
-                // Resuming: the runner still has its place
-            }
+            myRunner.Begin();
             myState = State::ProfileRunning;
         }
         else
@@ -182,6 +276,7 @@ namespace HeatTreatFurnace::Control
         switch (myState)
         {
         case State::ProfileChecking:
+        case State::ProfilePaused:
             myState = myStateBeforeCheck;
             break;
         case State::ProfileRunning:
@@ -189,6 +284,7 @@ namespace HeatTreatFurnace::Control
             break;
         case State::ManualChecking:
         case State::ManualHolding:
+        case State::ManualPaused:
             myState = State::ManualIdle;
             break;
         case State::Off:
@@ -278,6 +374,11 @@ namespace HeatTreatFurnace::Control
         return myHoldCharge;
     }
 
+    std::uint32_t ModeController::GetHoldNumber() const
+    {
+        return myHoldNumber;
+    }
+
     bool ModeController::IsManual() const
     {
         return PrivIsManualState(myState);
@@ -296,45 +397,39 @@ namespace HeatTreatFurnace::Control
         return isValid ? Result::Accepted : Result::InvalidProfile;
     }
 
-    Result ModeController::PrivStart(const Command& aCommand)
+    Result ModeController::PrivStart()
     {
-        ProfileRunner::Position position;
-        const bool hasPosition = (aCommand.segment > 0U) || (aCommand.minute > 0U);
-        bool isValid = true;
-
-        if (aCommand.segment > 0U)
-        {
-            isValid = myRunner.FindSegment(aCommand.segment, position);
-        }
-        else if (aCommand.minute > 0U)
-        {
-            isValid = myRunner.FindMinute(aCommand.minute, position);
-        }
-        else
-        {
-            // Start from the beginning, or resume
-        }
-
         // The limits may have changed since it was loaded
-        const bool isProfileValid = PrivIsProfileValid(myRunner.GetProfile());
-        if (isValid && isProfileValid)
+        const bool isValid = PrivIsProfileValid(myRunner.GetProfile());
+        if (isValid)
         {
-            // Applied only once the self-test passes, so cancelling it leaves the old place alone
-            myStartPosition.reset();
-            if (hasPosition)
-            {
-                myStartPosition = position;
-            }
             myStateBeforeCheck = myState;
             myState = State::ProfileChecking;
         }
+        return isValid ? Result::Accepted : Result::InvalidProfile;
+    }
 
-        Result result = isValid ? Result::Accepted : Result::InvalidPosition;
-        if (!isProfileValid)
+    Result ModeController::PrivJump(std::uint32_t someSeconds)
+    {
+        ProfileRunner::Position position;
+        const bool isValid = myRunner.FindTime(std::chrono::seconds(someSeconds), position);
+
+        if (isValid)
         {
-            result = Result::InvalidProfile;
+            const bool isSameRun = (myState == State::ProfileRunning) || (myState == State::ProfilePaused);
+            myRunner.Jump(position, isSameRun);
+            if (myState == State::ProfileCompleted)
+            {
+                myState = State::ProfileReady;
+            }
+            if (myStateBeforeCheck == State::ProfileCompleted)
+            {
+                // Cancelling a pause must not claim that the run is complete
+                myStateBeforeCheck = State::ProfileReady;
+            }
         }
-        return result;
+
+        return isValid ? Result::Accepted : Result::InvalidPosition;
     }
 
     Result ModeController::PrivSetTemp(float aTarget)
@@ -346,6 +441,7 @@ namespace HeatTreatFurnace::Control
             myManualTarget = aTarget;
             if (myState == State::ManualIdle)
             {
+                myIsHoldPaused = false;
                 myState = State::ManualChecking;
             }
         }
@@ -365,6 +461,7 @@ namespace HeatTreatFurnace::Control
         }
         else if (myRunner.IsLoaded())
         {
+            myRunner.Rewind();
             myState = State::ProfileReady;
         }
         else
@@ -381,7 +478,9 @@ namespace HeatTreatFurnace::Control
 
     bool ModeController::PrivIsProfileValid(const Furnace::Profile& aProfile) const
     {
-        bool isValid = !aProfile.segments.empty();
+        // The furnace can already be colder than the lowest target
+        bool isValid = (!aProfile.segments.empty()) && (aProfile.startTemp >= myConfig.minKilnTemp) &&
+                       (aProfile.startTemp <= myConfig.maxTargetTemp);
 
         for (const Furnace::ProfileSegment& segment : aProfile.segments)
         {
@@ -399,6 +498,6 @@ namespace HeatTreatFurnace::Control
 
     bool ModeController::PrivIsManualState(State aState)
     {
-        return (aState >= State::ManualIdle) && (aState <= State::ManualHolding);
+        return (aState >= State::ManualIdle) && (aState <= State::ManualPaused);
     }
 }

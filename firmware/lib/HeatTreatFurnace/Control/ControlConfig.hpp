@@ -36,6 +36,9 @@ namespace HeatTreatFurnace::Control
         std::uint32_t ssrCheckFailLimit = 3U; ///< Failed checks in a row before a fault
         Millis noRiseTime{std::chrono::minutes(15)}; ///< At full power; longer at less. 0 turns the check off
         float minRise = 5.0F;
+        bool isLidSwitchFitted = true;
+        Millis lidOpenLimit{std::chrono::minutes(15)}; ///< Longest pause before heating no longer resumes by itself
+        Millis lidCloseDelay{2000}; ///< A chattering switch must not start the heat
     };
 
     /// Everything about control that can be changed in the preferences

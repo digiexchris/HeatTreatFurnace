@@ -21,6 +21,7 @@ namespace HeatTreatFurnace::Communication
         virtual void SetTimeScale(float aScale) = 0;
         /// Press ON or OFF at the furnace
         virtual void PressButton(bool anIsOn) = 0;
+        virtual void SetLid(bool anIsOpen) = 0;
         virtual void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) = 0;
 
     protected:

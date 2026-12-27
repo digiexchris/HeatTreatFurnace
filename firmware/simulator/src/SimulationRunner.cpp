@@ -56,6 +56,11 @@ namespace Simulator
         myFurnace.PressButton(anIsOn);
     }
 
+    void SimulationRunner::SetLid(bool anIsOpen)
+    {
+        myFurnace.SetLid(anIsOpen);
+    }
+
     void SimulationRunner::SetFault(::Furnace::SimulatedFault aFault, bool anIsActive)
     {
         myFurnace.SetFault(aFault, anIsActive);

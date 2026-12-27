@@ -10,6 +10,7 @@ namespace Simulator
         myReadings.caseTemp = Config::AMBIENT_TEMP;
         myReadings.isKilnValid = true;
         myReadings.isCaseValid = true;
+        myReadings.isLidClosed = true;
     }
 
     HeatTreatFurnace::Control::Readings SimulatedFurnace::Read()
@@ -47,6 +48,12 @@ namespace Simulator
         myK2 = anIsOn && myK2Hold;
     }
 
+    void SimulatedFurnace::SetLid(bool anIsOpen)
+    {
+        myReadings.isLidClosed = !anIsOpen;
+        myK1Time = Millis{0};
+    }
+
     void SimulatedFurnace::SetFault(::Furnace::SimulatedFault aFault, bool anIsActive)
     {
         const uint32_t bit = 1U << static_cast<uint32_t>(aFault);
@@ -61,13 +68,14 @@ namespace Simulator
         myK1Time += anElapsed;
         if (myK1Time >= Config::CONTACTOR_DELAY || PrivHas(SimulatedFault::K1StuckClosed))
         {
-            myReadings.isK1Closed = myK1 || PrivHas(SimulatedFault::K1StuckClosed);
+            myReadings.isK1Closed = (myK1 && myReadings.isLidClosed) || PrivHas(SimulatedFault::K1StuckClosed);
         }
         myReadings.isK2Closed = myK2 || PrivHas(SimulatedFault::K2StuckClosed);
         myReadings.current = PrivIsPowered() ? Config::ELEMENT_CURRENT : 0.0f;
 
         const float heating = PrivIsPowered() ? Config::HEATER_POWER : 0.0f;
-        const float loss = Config::COOLING_COEFFICIENT * (myKilnTemp - Config::AMBIENT_TEMP);
+        const float cooling = Config::COOLING_COEFFICIENT * (myReadings.isLidClosed ? 1.0f : Config::OPEN_LID_COOLING);
+        const float loss = cooling * (myKilnTemp - Config::AMBIENT_TEMP);
         myKilnTemp += (heating - loss) * seconds;
 
         // A failed reading keeps the last good value, and gets older

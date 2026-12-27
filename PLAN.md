@@ -299,8 +299,8 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - **DECIDED: each profile has a start temperature,** set in the editor and saved as `"start_temp"` in the profile's unit. *Default: 20°C.* Step 1's ramp starts there, so the planned line never depends on the furnace, Board Temp, or the room
   - Starting at the beginning first goes to the start temperature as fast as possible: full power if colder, heat off if hotter. The profile clock waits for it. A hot furnace can take hours to cool, so the page says so before Start, and the user can jump to another point instead
   - **DECIDED:** a "?" beside the start temperature in the editor says "This value should be greater than your highest room temperature, or there is a chance the furnace will not turn on, because it will not be able to cool to that temperature." The furnace can begin once it's within the wait setting of the start temperature, so with the defaults (20°C, wait 25°C) that means a room up to 45°C
-  - *Firmware:* one Jump command sets the place in Ready, Stopped, Completed, and Running, in seconds, not whole minutes. While Running it needs no new self-test and doesn't cycle K1. The furnace keeps the place, so every browser shows the same one and it survives a restart. Start then needs no position of its own
-  - *Firmware bug to fix:* part way into step 1, the ramp is worked out as if it had begun at the furnace's current temperature, so the target jumps too high: 312°C at minute 42 of a ramp to 650°C gives 470°C. Work it out from the profile's start temperature
+  - *Firmware (built):* one Jump command sets the place in Ready, Stopped, Completed, and Running, in seconds, not whole minutes. While Running it needs no new self-test and doesn't cycle K1. The furnace keeps the place, so every browser shows the same one and it survives a restart. Start then needs no position of its own
+  - *Firmware bug, fixed:* part way into step 1, the ramp was worked out as if it had begun at the furnace's current temperature, so the target jumped too high. It now comes from the profile's start temperature
   - The run log records each jump. Test jumps both ways, into a dwell, across a dwell, and to a point far hotter and far colder than the furnace
 - [ ] **DECIDED: show "MAIN POWER IS OFF" beside the state** in the large temperature row, on every page, whenever K2 is open. Not while the connection is lost, when it isn't known
   - Start and Hold Temperature are disabled then. Hovering, tapping, or moving the keyboard to them shows "The main power is off. Turn on the main contactor: press ON at the furnace."
@@ -308,7 +308,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - **DECIDED:** a lid panel beside Stop on every page: green with "Lid closed", orange with "Lid open", each with its own icon, so it doesn't rely on colour. Grey with "Lid unknown" while the connection is lost
   - While a run or manual hold is paused, the state beside the temperature changes to "Paused" with a pause icon. The hint says "Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the run stops in 12 min.", counting down
   - Start and Hold Temperature are disabled while it's open, with "The lid is open. Close it first." Stop, Off, and Jump still work
-  - Add the lid to the firmware library, message format, simulator controls, run log, and history. Test: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
+  - *Built:* the lid in the firmware library, message format, simulator controls, and run log, and the Paused state and hints on the page. Still to do: the lid panel, and the lid in the history. Tested: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
   - **Proposed:** a "Lid switch fitted" preference, on by default and only changeable in Off, for equipment without one
   - **DECIDED: after 15 minutes open, the run ends as if Stop had been pressed:** Stopped for a profile, Ready for a manual hold. K1 and the SSR are already off from the moment the lid opened; this only cancels the automatic restart. "Minutes the lid can stay open during a run" in Preferences, from 1 to 120 (`Lid_Open_Limit`). It can't be disabled, or closing the lid days later could start heating. The hint then says why it stopped and how to carry on
 - [ ] **DECIDED: change the dashboard chart and cards**
@@ -346,7 +346,10 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - **DECIDED:** show ageing beside the calibration in Preferences, for example "3% lower than when calibrated"
 - [ ] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
 - [ ] **Move the simulator controls to their own strip** below the header. They squeeze the header and push the status off the edge of the screen
-- [ ] **Move Connect and Disconnect out of the main controls,** into the connection indicator. It reconnects by itself, so they're rarely needed
+- [x] **Move Connect and Disconnect out of the main controls,** into the connection indicator. It reconnects by itself, so they're rarely needed
+- [x] **DECIDED: the furnace's name or IP address can be entered in the connection indicator,** and is saved in that browser. Without one, the page connects to the furnace it came from
+  - Changing it clears the old furnace's readings and chart, and is refused while a Stop is waiting to be sent, so the Stop can't reach the wrong furnace
+  - Firmware can only be updated from the furnace's own page
 - [ ] Fix overlaps: Set Mode runs over the page content, long profile names spill out of their card. The preview's legend covering the next row is fixed
 
 **C. Reword messages, and add equipment type, units, and plain preferences**
@@ -580,6 +583,30 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 - [ ] Wiring guide, keeping GPIO 12 to 15 free on the main ESP32 for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
 - [ ] Unit tests on the PC, and a build in CI
 
+## Phase 4.7: Design and build a front panel: screen, Start and Stop buttons, and encoder
+
+So the furnace can be run while standing at it, with no computer, phone, or Wi-Fi.
+
+**Decide first**
+
+- [ ] **DECIDE:** the screen. Compare a small OLED with a larger color LCD for how far away it can be read, its operating temperature near a hot case, its connection (I2C or SPI), and the memory it needs. Link the datasheets
+- [ ] **DECIDE:** what the panel can do. *Proposed:* load a stored profile, start, stop, choose the start point, hold a temperature, change mode, and clear a fault. Writing profiles and changing preferences stay on the web page
+- [ ] **DECIDE:** the pins. A screen, two buttons, and an encoder with a push switch need about 7 to 9, and few are free. Keep GPIO 12 to 15 free for JTAG. If they don't fit, use an I2C expander for the buttons and encoder, or a module with more pins
+- [ ] Draw the screens for you to review before building, as with the web page: idle, choosing a profile, running, holding, paused, lid open, main power off, and fault
+
+**Build**
+
+- [ ] Put the menus in the shared library, with unit tests. They use the same commands, allowed-command list, and wording as the web page, so the two can't disagree
+- [ ] Always show the state, temperature, and target. A fault, open lid, or main power off takes over the screen and says what to do
+- [ ] Stop acts at once from any screen. Start says what it will do first, and needs a second press
+- [ ] Debounce the buttons and encoder. A stuck or disconnected button must never start the heat
+- [ ] Label the panel's Start and Stop so they can't be confused with ON, OFF, or the E-stop. Those stay wired directly, and work without the ESP32. Stop on the panel is a command, not a safety device
+- [ ] Show the furnace's name and IP address, so the web page can be found
+- [ ] Screen updates run at low priority on core 0 and can't delay the control loop. The furnace works the same with the screen unplugged
+- [ ] Use the chosen equipment type and temperature unit
+- [ ] A virtual panel in the simulator, with browser tests, and panel buttons in the hardware simulator (Phase 4.6)
+- [ ] Add the pins to the table in [control-architecture.md](firmware/docs/control-architecture.md), and the panel to the user guides (Phase 8) and schematic (Phase 9)
+
 ## Phase 5: Run the controller on the real ESP32: sensors, outputs, storage, and Wi-Fi
 
 - [ ] Replace the demo in `firmware/esp32/main`; fix its CMake files, which name a missing `Log.cpp` and `../components`
@@ -634,6 +661,7 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 **LITTLEFS:** use LittleFS instead of the documented SPIFFS. It handles power loss better but adds a dependency.
 
 **Done when:** the firmware builds in CI, boots to OFF, and passes the bench checks below.
+- [ ] An allowed-addresses preference for connecting from another furnace's page. The live connection refuses pages from anywhere else, or any website you visit could control the furnace. The simulator doesn't check this yet
 
 ## Phase 5.5: Tune the PID automatically
 
@@ -658,7 +686,6 @@ For users who don't know PID tuning. Placed after the ESP32 app because its resu
 - [ ] Go to the dashboard after loading a profile
 - [ ] Add and remove points on the profile graph. Moving them is in Phase 4.5
 - [ ] Configurable state broadcast interval
-- [ ] Configurable backend URL, with an allowed-origins setting on the device
 - [ ] Event markers on the chart (start, stop, segment). The run logs have these events; the history doesn't
 - [ ] Loading states and notifications. Mobile layout and accessibility moved to Phase 4.5
 
@@ -769,4 +796,4 @@ The software cutoff does not replace an independent hardware over-temperature cu
 
 ## Order of the phases
 
-Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4.6 run in sequence, and Phases 5 and 5.5 follow them. Phase 6 needs Phase 4. Update documentation alongside each phase, use Phase 7 to write what's missing, and Phase 7.5 to check every document against the finished code. Phase 8 follows, once the wording is final. Phase 9 comes last, and Phase 8's wiring guide is finished with it.
+Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4.7 run in sequence, and Phases 5 and 5.5 follow them. Phase 6 needs Phase 4. Update documentation alongside each phase, use Phase 7 to write what's missing, and Phase 7.5 to check every document against the finished code. Phase 8 follows, once the wording is final. Phase 9 comes last, and Phase 8's wiring guide is finished with it.

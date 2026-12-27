@@ -82,3 +82,34 @@ test(scenario('safety', 'A fault survives a restart'), async ({ operator, sim })
   await operator.text('clearFaultBtn').click();
   await expect(operator.badge).toHaveText('OFF');
 });
+
+test(scenario('safety', 'Opening the lid pauses a run, and closing it carries on'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setLid(true);
+  await expect(operator.badge).toHaveText('PROFILE: PAUSED');
+  await expect(operator.hint).toContainText('Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the run stops in 15 min.');
+  await expect(operator.text('dashHeat')).toHaveText('0%');
+  await expect(operator.text('stopBtn')).toBeEnabled();
+  await operator.setLid(false);
+  await expect(operator.badge).toHaveText('PROFILE: RUNNING', { timeout: 10000 });
+
+  await operator.setLid(true);
+  await expect(operator.badge).toHaveText('PROFILE: PAUSED');
+  await operator.text('stopBtn').click();
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.text('startBtn')).toBeDisabled();
+  await expect(operator.hint).toContainText('Close the lid, then press Start to resume.');
+});
+
+test(scenario('safety', 'A lid left open too long ends the run'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setLid(true);
+  await operator.setSpeed(100);
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED', { timeout: 20000 });
+  await expect(operator.hint).toContainText('Stopped because the lid was open for too long. Close the lid, then press Start to resume.');
+  await operator.setLid(false);
+  await expect(operator.text('startBtn')).toBeEnabled();
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+});

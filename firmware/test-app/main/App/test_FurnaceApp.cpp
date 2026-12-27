@@ -186,7 +186,6 @@ namespace HeatTreatFurnace::Test
                 CHECK(after.segment == before.segment);
                 CHECK(after.elapsed <= before.elapsed);
                 CHECK(before.elapsed - after.elapsed <= 61s);
-                CHECK(after.rampStartTemp == doctest::Approx(before.rampStartTemp));
                 CHECK(after.charge > 0.0);
                 CHECK(after.charge <= before.charge);
 
@@ -233,6 +232,69 @@ namespace HeatTreatFurnace::Test
             CHECK(world.GetLogNames().size() == 1); // The hold hadn't been written before the power cut
         }
 
+        TEST_CASE("A chosen start point survives a power cut, before a run and after a stop")
+        {
+            World world;
+            CHECK(world.boot->Send(TestClientEncoder::EncodeLoadCommand(1, "test")) == "");
+            world.boot->Run(1s);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(2, 1000)) == "");
+            world.boot->Run(1s);
+            world.Restart();
+            CHECK(world.boot->Get().profileElapsed == 1000s);
+            CHECK_FALSE(world.boot->Get().place.isInProgress);
+            CHECK_FALSE(world.boot->app.GetCurrentState().isRestored);
+            CHECK(world.boot->app.GetCurrentState().placeSeconds == 1000);
+            CHECK(world.boot->app.GetCurrentState().placeSegment == 2);
+
+            world.StartRun();
+            world.boot->Run(90s);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(6, 600)) == "");
+            world.boot->Run(1s);
+            world.Restart();
+            CHECK(world.boot->Get().profileElapsed == 600s);
+            CHECK(world.boot->Get().place.isMoved);
+            world.Resume();
+            CHECK(world.boot->Get().runNumber == 2);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(7)) == "");
+            CHECK(world.GetLogNames().size() == 2);
+        }
+
+        TEST_CASE("Jumps and an open lid are in the run's log, which stays in one piece")
+        {
+            World world;
+            world.StartRun();
+            world.boot->Run(30s);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(5, 700)) == "");
+            world.boot->Run(30s);
+            world.furnace.readings.isLidClosed = false;
+            world.boot->Run(1min);
+            CHECK(world.boot->app.GetCurrentState().isLidOpen);
+            CHECK(world.boot->app.GetCurrentState().pauseLeftSeconds == doctest::Approx(840).epsilon(0.01));
+            world.furnace.readings.isLidClosed = true;
+            REQUIRE(world.boot->RunUntil(State::ProfileRunning, 10s));
+            world.boot->Run(30s);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(6)) == "");
+            REQUIRE(world.GetLogNames().size() == 1);
+            const std::string& log = world.files.At(Folder::Logs, world.GetLogNames()[0]);
+            for (const char* event : {",start,", ",jump,", ",lid open,", ",resume,", ",stop,"})
+            {
+                CAPTURE(event);
+                CHECK(Count(log, event) == 1);
+            }
+
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetModeCommand(7, ::Furnace::FurnaceMode::Manual)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetTempCommand(8, 200.0F)) == "");
+            REQUIRE(world.boot->RunUntil(State::ManualHolding, 10s));
+            world.boot->Run(30s);
+            world.furnace.readings.isLidClosed = false;
+            world.boot->Run(10s);
+            world.furnace.readings.isLidClosed = true;
+            REQUIRE(world.boot->RunUntil(State::ManualHolding, 10s));
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(9)) == "");
+            CHECK(world.GetLogNames().size() == 2);
+        }
+
         TEST_CASE("Editing or deleting the file doesn't change an interrupted run")
         {
             World world;
@@ -277,7 +339,7 @@ namespace HeatTreatFurnace::Test
             // One digit changed, so it's still a possible place
             world.files.files = files;
             std::string& place = world.files.At(Folder::State, "run-place");
-            char& digit = place[place.find("ramp_start_temp = ") + 18];
+            char& digit = place[place.find("elapsed_ms = ") + 13];
             digit = digit == '9' ? '8' : '9';
             world.Restart();
             CHECK_FALSE(world.boot->Get().place.isInProgress);

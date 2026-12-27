@@ -1,9 +1,10 @@
 // Status bar and UI updates
 
 import { state, isLoadAllowed, setIsLoadAllowed, isOnline, manualDisconnect, stopPressedAt } from '../state.js';
-import { Allowed, formatModeStatus, statusClass } from '../types/state.js';
+import { Allowed, formatModeStatus, isPaused, statusClass } from '../types/state.js';
 import type { FurnaceState } from '../types/state.js';
 import { formatTemp } from '../utils.js';
+import { getSavedAddress } from '../address.js';
 
 export function updateUI() {
   const s = state;
@@ -105,8 +106,9 @@ export function showOffline(lastReading: Date | null) {
 
   const last = lastReading ? ` Last reading ${clockTime(lastReading)}.` : '';
   setText('connectionTitle', manualDisconnect ? 'Disconnected' : 'Connection lost');
-  setText('connectionMessage', (manualDisconnect ? 'Press Connect to connect to the furnace.' : 'Reconnecting the web interface.')
+  setText('connectionMessage', (manualDisconnect ? 'Press Connect to connect to the furnace.' : getSavedAddress() ? `Trying ${getSavedAddress()}. Click the connection indicator to change the address.` : 'Reconnecting the web interface.')
     + `${last}${stopPressedAt ? '' : ' To stop the furnace now, press OFF at the furnace.'}`);
+  setHidden('bannerConnectBtn', !manualDisconnect);
   setHidden('stopPending', !stopPressedAt);
   setText('stopPendingWhen', manualDisconnect ? 'when you press Connect' : 'as soon as it reconnects');
   setHidden('connectionBanner', false);
@@ -154,7 +156,8 @@ function updateControls(s: FurnaceState) {
 
 // What to do next, naming the buttons in the order to press them
 function getHint(s: FurnaceState): string {
-  const on = s.main_contactor_closed ? '' : 'Press ON at the furnace, then ';
+  const needs = [s.lid_open ? 'close the lid' : '', s.main_contactor_closed ? '' : 'press ON at the furnace'].filter(Boolean);
+  const on = needs.length ? `${needs.join(', ')}, then ` : '';
   const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
   const step = s.step ? ` at step ${s.step}` : '';
 
@@ -163,6 +166,15 @@ function getHint(s: FurnaceState): string {
     const mode = s.mode === 2 ? '' : 'set the mode to Profile and ';
     return `Previous run interrupted${step}. ${capital(`${on}${mode}press Start to resume.`)} `
       + `The kiln was ${formatTemp(s.restored_kiln_temp)} and is now ${formatTemp(s.kiln_temp)}.`;
+  }
+  if (isPaused(s)) {
+    if (!s.lid_open) return 'The lid is closed. Heating starts again in a moment.';
+    const left = s.pause_left_s >= 60 ? `${Math.ceil(s.pause_left_s / 60)} min` : `${s.pause_left_s} s`;
+    return `Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the ${s.mode === 2 ? 'run' : 'hold'} stops in ${left}.`;
+  }
+  if (s.lid_timed_out) {
+    const next = s.mode === 2 ? 'press Start to resume' : 'enter a temperature and press Set';
+    return `Stopped because the lid was open for too long. ${capital(`${on}${next}.`)}`;
   }
   if (s.mode === 0) {
     return s.profile_name ? `${s.profile_name} is loaded. Set the mode to Profile to use it.`

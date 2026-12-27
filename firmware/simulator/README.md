@@ -101,6 +101,10 @@ The firmware's own control loop runs against a simulated kiln, so the PID, power
 
 K2 starts open, as on the real furnace. Press ON in the page header before starting anything.
 
+### Lid
+
+Tick **Lid open** in the page header to open the lid. A run or manual hold pauses, and carries on 2 seconds after the lid closes. With the lid open, the kiln cools 8 times faster.
+
 ### Simulated Faults
 
 Open **Faults** in the page header to switch faults on and off: failed or displaced thermocouples, an overheated case, a stuck SSR or contactor, and a failed element. Switch the fault off before clearing it in the UI. The no-rise fault for a displaced thermocouple takes 15 simulated minutes at full power, or 30 below 250 °C, so speed up time first.

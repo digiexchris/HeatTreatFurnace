@@ -4,7 +4,7 @@
 import { navigate, initRouter } from './router.js';
 
 // WebSocket connection
-import { cancelStop, connect, disconnect, manualConnect, sendTimeScale } from './websocket.js';
+import { cancelStop, changeAddress, connect, disconnect, manualConnect, sendTimeScale, showAddress } from './websocket.js';
 import { dismissStopSent } from './ui/statusbar.js';
 
 // Commands
@@ -56,6 +56,8 @@ declare global {
     manualConnect: typeof manualConnect;
     disconnect: typeof disconnect;
     cancelStop: typeof cancelStop;
+    changeAddress: typeof changeAddress;
+    showAddress: typeof showAddress;
     dismissStopSent: typeof dismissStopSent;
     loadProfile: typeof loadProfile;
     clearProfile: typeof clearProfile;
@@ -91,6 +93,8 @@ Object.assign(window, {
   manualConnect,
   disconnect,
   cancelStop,
+  changeAddress,
+  showAddress,
   dismissStopSent,
   loadProfile,
   clearProfile,

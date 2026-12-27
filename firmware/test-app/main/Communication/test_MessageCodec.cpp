@@ -10,21 +10,20 @@ namespace HeatTreatFurnace::Test
 
     TEST_SUITE("MessageCodec")
     {
-        TEST_CASE("DecodeClientEnvelope - valid StartCommand")
+        TEST_CASE("DecodeClientEnvelope - valid JumpCommand")
         {
-            auto msg = TestClientEncoder::EncodeStartCommand(123, 2, 5);
+            auto msg = TestClientEncoder::EncodeJumpCommand(123, 725);
 
             auto decoded = MessageCodec::DecodeClientEnvelope(msg.data(), msg.size());
 
             REQUIRE(decoded.isValid);
             REQUIRE(decoded.requestId == 123);
-            REQUIRE(decoded.messageType == ::Furnace::ClientMessage::StartCommand);
+            REQUIRE(decoded.messageType == ::Furnace::ClientMessage::JumpCommand);
             REQUIRE(decoded.envelope != nullptr);
 
-            auto* cmd = decoded.envelope->message_as_StartCommand();
+            auto* cmd = decoded.envelope->message_as_JumpCommand();
             REQUIRE(cmd != nullptr);
-            REQUIRE(cmd->segment() == 2);
-            REQUIRE(cmd->minute() == 5);
+            REQUIRE(cmd->seconds() == 725);
         }
 
         TEST_CASE("DecodeClientEnvelope - valid LoadCommand")

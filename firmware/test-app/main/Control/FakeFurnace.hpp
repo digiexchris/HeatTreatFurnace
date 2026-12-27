@@ -39,6 +39,7 @@ namespace HeatTreatFurnace::Test
             readings.caseTemp = 20.0F;
             readings.isKilnValid = true;
             readings.isCaseValid = true;
+            readings.isLidClosed = true;
         }
 
         Readings Read() override
@@ -90,7 +91,7 @@ namespace HeatTreatFurnace::Test
             k1Time += anElapsed;
             if (k1Time >= k1Delay)
             {
-                readings.isK1Closed = (k1 || k1Welded) && !k1StuckOpen;
+                readings.isK1Closed = ((k1 && readings.isLidClosed) || k1Welded) && !k1StuckOpen;
             }
             offTime = IsPowered() ? Millis{0} : offTime + anElapsed;
             readings.current = (IsPowered() || (offTime <= currentDecay && offTime < Millis{10000})) ? elementCurrent : 0.0F;
@@ -178,12 +179,16 @@ namespace HeatTreatFurnace::Test
             return Send(command);
         }
 
-        Result Start(std::uint16_t aSegment = 0U, std::uint16_t aMinute = 0U)
+        Result Start()
+        {
+            return Send(CommandId::Start);
+        }
+
+        Result Jump(std::chrono::seconds aTime)
         {
             Command command;
-            command.id = CommandId::Start;
-            command.segment = aSegment;
-            command.minute = aMinute;
+            command.id = CommandId::Jump;
+            command.seconds = static_cast<std::uint32_t>(aTime.count());
             return Send(command);
         }
 

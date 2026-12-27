@@ -22,6 +22,7 @@ import { ClearFaultCommand } from './generated/furnace/clear-fault-command.js';
 import { PressButtonCommand } from './generated/furnace/press-button-command.js';
 import { FurnaceButton } from './generated/furnace/furnace-button.js';
 import { CalibrateCurrentCommand } from './generated/furnace/calibrate-current-command.js';
+import { SetLidCommand } from './generated/furnace/set-lid-command.js';
 import { SetSimulatedFaultCommand } from './generated/furnace/set-simulated-fault-command.js';
 
 // Requests
@@ -116,6 +117,12 @@ export interface DecodedState {
   energyKwh: number;
   isRestored: boolean;
   restoredKilnTemp: number;
+  placeS: number;
+  profileLengthS: number;
+  placeSegment: number;
+  lidOpen: boolean;
+  pauseLeftS: number;
+  lidTimedOut: boolean;
   // Simulator-specific fields
   isSimulator: boolean;
   timeScale: number;
@@ -238,12 +245,10 @@ function createEnvelope(
 
 // Commands
 
-export function encodeStartCommand(segment?: number, minute?: number): Uint8Array {
-  const builder = new flatbuffers.Builder(64);
+export function encodeStartCommand(): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
   
   StartCommand.startStartCommand(builder);
-  if (segment !== undefined) StartCommand.addSegment(builder, segment);
-  if (minute !== undefined) StartCommand.addMinute(builder, minute);
   const cmd = StartCommand.endStartCommand(builder);
   
   return createEnvelope(builder, getNextRequestId(), ClientMessage.StartCommand, cmd);
@@ -347,6 +352,16 @@ export function encodePressButtonCommand(isOn: boolean): Uint8Array {
   const cmd = PressButtonCommand.endPressButtonCommand(builder);
 
   return createEnvelope(builder, getNextRequestId(), ClientMessage.PressButtonCommand, cmd);
+}
+
+export function encodeSetLidCommand(isOpen: boolean): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  SetLidCommand.startSetLidCommand(builder);
+  SetLidCommand.addOpen(builder, isOpen);
+  const cmd = SetLidCommand.endSetLidCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.SetLidCommand, cmd);
 }
 
 // Requests
@@ -494,6 +509,12 @@ function decodeState(state: State): DecodedState {
     energyKwh: state.energyKwh(),
     isRestored: state.isRestored(),
     restoredKilnTemp: state.restoredKilnTemp(),
+    placeS: state.placeS(),
+    profileLengthS: state.profileLengthS(),
+    placeSegment: state.placeSegment(),
+    lidOpen: state.lidOpen(),
+    pauseLeftS: state.pauseLeftS(),
+    lidTimedOut: state.lidTimedOut(),
     isSimulator: state.isSimulator(),
     timeScale: state.timeScale(),
   };

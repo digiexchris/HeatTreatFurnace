@@ -39,7 +39,15 @@ namespace HeatTreatFurnace::Communication
         switch (decoded.messageType)
         {
         case ::Furnace::ClientMessage::StartCommand:
-            PrivHandleStartCommand(requestId, aClientId, envelope->message_as_StartCommand());
+            PrivHandleStartCommand(requestId, aClientId);
+            break;
+
+        case ::Furnace::ClientMessage::JumpCommand:
+            PrivHandleJumpCommand(requestId, aClientId, envelope->message_as_JumpCommand());
+            break;
+
+        case ::Furnace::ClientMessage::SetLidCommand:
+            PrivHandleSetLidCommand(requestId, aClientId, envelope->message_as_SetLidCommand());
             break;
 
         case ::Furnace::ClientMessage::StopCommand:
@@ -167,24 +175,24 @@ namespace HeatTreatFurnace::Communication
         }
     }
 
-    void FurnaceMessageHandler::PrivHandleStartCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::StartCommand* aCmd)
+    void FurnaceMessageHandler::PrivHandleStartCommand(uint32_t aRequestId, uint32_t aClientId)
     {
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "StartCommand received");
+        PrivSubmit(aRequestId, aClientId, Control::CommandId::Start);
+    }
 
-        const std::int32_t segment = (aCmd != nullptr) ? aCmd->segment() : 0;
-        const std::int32_t minute = (aCmd != nullptr) ? aCmd->minute() : 0;
-        constexpr std::int32_t MAX_POSITION = 65535;
-
-        if ((segment < 0) || (segment > MAX_POSITION) || (minute < 0) || (minute > MAX_POSITION))
+    void FurnaceMessageHandler::PrivHandleJumpCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::JumpCommand* aCmd)
+    {
+        if (aCmd == nullptr)
         {
             PrivSendAck(aRequestId, aClientId, false, Control::ToText(Control::Result::InvalidPosition));
         }
         else
         {
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "JumpCommand received: {} s", aCmd->seconds());
             Control::Command command;
-            command.id = Control::CommandId::Start;
-            command.segment = static_cast<std::uint16_t>(segment);
-            command.minute = static_cast<std::uint16_t>(minute);
+            command.id = Control::CommandId::Jump;
+            command.seconds = aCmd->seconds();
             PrivSubmit(aRequestId, aClientId, command);
         }
     }
@@ -310,6 +318,19 @@ namespace HeatTreatFurnace::Communication
         else
         {
             mySimulator->SetFault(aCmd->fault(), aCmd->active());
+            PrivSendAck(aRequestId, aClientId, true);
+        }
+    }
+
+    void FurnaceMessageHandler::PrivHandleSetLidCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetLidCommand* aCmd)
+    {
+        if ((mySimulator == nullptr) || (aCmd == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Only available in the simulator");
+        }
+        else
+        {
+            mySimulator->SetLid(aCmd->open());
             PrivSendAck(aRequestId, aClientId, true);
         }
     }

@@ -1,4 +1,4 @@
-import { expect, scenario, test } from './furnace';
+import { expect, scenario, Simulator, test } from './furnace';
 
 const LOST = ['statusKiln', 'statusTarget', 'statusEnv', 'statusHeat'];
 
@@ -10,7 +10,7 @@ test(scenario('connection', 'Initial connection on page load'), async ({ operato
 
 test(scenario('connection', 'Manual disconnect'), async ({ operator }) => {
   await operator.open();
-  await operator.text('disconnectBtn').click();
+  await operator.disconnect();
   await expect(operator.connection).toHaveText('Disconnected');
   for (const id of LOST) await expect(operator.text(id)).toHaveText('N/A');
   await expect(operator.badge).toHaveText('OFFLINE');
@@ -26,8 +26,8 @@ test(scenario('connection', 'Manual disconnect'), async ({ operator }) => {
 
 test(scenario('connection', 'Manual reconnect after disconnect'), async ({ operator }) => {
   await operator.open();
-  await operator.text('disconnectBtn').click();
-  await operator.text('connectBtn').click();
+  await operator.disconnect();
+  await operator.connect();
   await operator.expectLive();
   await expect(operator.connectionBanner).toBeHidden();
 });
@@ -44,7 +44,7 @@ test(scenario('connection', 'Old readings never look live'), async ({ operator, 
   await expect(operator.page.locator('.dashboard-grid')).toHaveCSS('opacity', '0.45');
   await expect(operator.text('dashKiln')).toHaveText(/^\d/);
   const controls = operator.page.locator('.controls-section :is(button, input, select):enabled');
-  await expect(controls).toHaveCount(2);
+  await expect(controls).toHaveCount(1);
   for (const id of ['stopBtn', 'disconnectBtn']) await expect(operator.text(id)).toBeEnabled();
   for (const page of ['profiles', 'logs', 'preferences', 'debug', 'about']) {
     await operator.go(`#/${page}`);
@@ -127,7 +127,7 @@ test(scenario('connection', 'Cancel auto-reconnect by clicking Disconnect'), asy
   await operator.open();
   await sim.kill();
   await expect(operator.connection).toHaveText('Reconnecting...');
-  await operator.text('disconnectBtn').click();
+  await operator.disconnect();
   await sim.start();
   await operator.page.waitForTimeout(4000);
   await expect(operator.connection).toHaveText('Disconnected');
@@ -160,7 +160,7 @@ test(scenario('connection', 'Stop pressed while the connection is lost'), async 
   await expect(operator.badge).toHaveText('PROFILE: RUNNING');
 
   // Pressed after Disconnect, it connects by itself
-  await operator.text('disconnectBtn').click();
+  await operator.disconnect();
   await operator.text('stopBtn').click();
   await expect(operator.badge).toHaveText('PROFILE: STOPPED');
   await expect(operator.text('stopSentBanner')).toContainText('reached the furnace');
@@ -202,4 +202,60 @@ test(scenario('connection', 'Stop is repeated until the furnace confirms it'), a
   isCut = false;
   await expect(operator.badge).toHaveText('PROFILE: STOPPED');
   await expect(operator.commandError).toBeEmpty();
+});
+
+test(scenario('connection', 'Connect to a furnace at another address'), async ({ operator, sim }, info) => {
+  const other = new Simulator(info.outputPath('other'), 5400 + info.parallelIndex);
+  await other.start();
+  try {
+    await operator.open();
+    await operator.load();
+    await operator.openConnectionMenu();
+    await expect(operator.text('furnaceAddress')).toHaveValue(new URL(sim.url).host);
+    await expect(operator.text('addressResetBtn')).toBeHidden();
+
+    // Pasted from the address bar
+    await operator.setAddress(`${other.url}/#/logs`);
+    await expect(operator.text('furnaceAddress')).toHaveValue(new URL(other.url).host);
+    await operator.expectLive();
+    await expect(operator.badge).toHaveText('OFF');
+    await expect(operator.text('dashProfile')).toHaveText('--');
+
+    await operator.page.reload();
+    await operator.expectLive();
+    await expect(operator.badge).toHaveText('OFF');
+    await other.kill();
+    await expect(operator.connectionBanner).toContainText(`Trying ${new URL(other.url).host}`);
+
+    await operator.openConnectionMenu();
+    await operator.text('addressResetBtn').click();
+    await operator.expectLive();
+    await expect(operator.badge).toHaveText('PROFILE: LOADED');
+  } finally {
+    await other.kill();
+  }
+});
+
+test(scenario('connection', 'A mistyped address is refused'), async ({ operator, sim }) => {
+  await operator.open();
+  for (const address of ['', '   ', 'my furnace', 'http://', 'furnace:99999', 'me@furnace']) {
+    await operator.setAddress(address);
+    await expect(operator.text('addressMessage')).toContainText('Enter a name or IP address');
+  }
+  await expect(operator.connection).toHaveText('Connected');
+  await operator.setAddress(new URL(sim.url).host);
+  await expect(operator.text('addressMessage')).toBeEmpty();
+  await operator.expectLive();
+});
+
+test(scenario('connection', "A waiting Stop can't be sent to another furnace"), async ({ operator, sim }) => {
+  await operator.open();
+  await operator.run();
+  await sim.kill();
+  await expect(operator.connectionBanner).toContainText('Connection lost');
+  await operator.text('stopBtn').click();
+  await expect(operator.text('stopPending')).toBeVisible();
+  await operator.setAddress('192.168.1.50');
+  await expect(operator.text('addressMessage')).toContainText('A Stop is waiting');
+  await expect(operator.text('stopPending')).toBeVisible();
 });

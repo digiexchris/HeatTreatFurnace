@@ -17,6 +17,8 @@ namespace HeatTreatFurnace::Control
             return "power self-test";
         case State::ProfileRunning:
             return "Profile running";
+        case State::ProfilePaused:
+            return "Profile paused";
         case State::ProfileStopped:
             return "Profile stopped";
         case State::ProfileCompleted:
@@ -25,6 +27,8 @@ namespace HeatTreatFurnace::Control
             return "Manual idle";
         case State::ManualHolding:
             return "Manual holding";
+        case State::ManualPaused:
+            return "Manual paused";
         case State::Fault:
             return "Fault";
         default:
@@ -46,10 +50,12 @@ namespace HeatTreatFurnace::Control
             return "The cause of the fault is still present";
         case Result::SwitchedOffAtFurnace:
             return "Press ON at the furnace";
+        case Result::LidOpen:
+            return "The lid is open. Close it first";
         case Result::InvalidProfile:
             return "The profile is empty or has a target outside the limits";
         case Result::InvalidPosition:
-            return "The profile has no such segment or minute";
+            return "That is past the end of the profile";
         case Result::TargetOutOfRange:
             return "The temperature is outside the limits";
         case Result::CalibrationNotReady:

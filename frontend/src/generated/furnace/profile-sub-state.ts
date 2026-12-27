@@ -7,5 +7,6 @@ export enum ProfileSubState {
   Running = 2,
   Stopped = 3,
   Completed = 4,
-  Checking = 5
+  Checking = 5,
+  Paused = 6
 }

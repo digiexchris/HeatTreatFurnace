@@ -12,6 +12,7 @@ namespace HeatTreatFurnace::Furnace
     inline constexpr size_t MAX_PROFILE_SEGMENTS = 32;
     inline constexpr size_t MAX_PROFILE_NAME_LEN = 64;
     inline constexpr size_t MAX_PROFILE_DESC_LEN = 1024;
+    inline constexpr float DEFAULT_START_TEMP = 20.0F;
     /**
      * @brief A segment of the profile, describing how long to get to the target, and how long to hold it
 
@@ -39,6 +40,7 @@ namespace HeatTreatFurnace::Furnace
         etl::string<MAX_PROFILE_NAME_LEN> name;
         etl::string<MAX_PROFILE_DESC_LEN> description;
         etl::vector<ProfileSegment, MAX_PROFILE_SEGMENTS> segments;
+        float startTemp = DEFAULT_START_TEMP; ///< Where the first ramp starts
     };
 } //HeatTreatFurnace::Profile
 

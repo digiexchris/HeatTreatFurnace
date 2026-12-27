@@ -64,6 +64,30 @@
       color: var(--text-muted);
     }
     
+    .menu { position: relative; }
+    .menu summary { cursor: pointer; list-style: none; }
+    .menu-panel {
+      position: absolute;
+      left: 0;
+      top: 2rem;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      width: min(20rem, 80vw);
+      padding: 0.75rem;
+      font-size: 0.85rem;
+      background: var(--surface);
+      border: 1px solid var(--text-muted);
+      border-radius: 4px;
+      box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.6);
+    }
+    .menu-panel input { padding: 0.4rem; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
+    .menu-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .menu-note { color: var(--text-muted); }
+    .menu-error { color: var(--warning); }
+    .menu-error:empty { display: none; }
+
     .status-bar .connection .dot {
       width: 8px;
       height: 8px;
@@ -776,10 +800,26 @@
   <!-- Status Bar -->
   <header class="status-bar">
     <div class="logo">🔥 Furnace</div>
-    <div class="connection" id="connection">
-      <div class="dot"></div>
-      <span>Disconnected</span>
-    </div>
+    <details class="menu" id="connectionMenu" ontoggle="showAddress()">
+      <summary class="connection" id="connection" title="Connection settings">
+        <div class="dot"></div>
+        <span>Disconnected</span>
+      </summary>
+      <form class="menu-panel" onsubmit="event.preventDefault(); changeAddress()">
+        <label for="furnaceAddress">Furnace name or IP address</label>
+        <input type="text" id="furnaceAddress" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="furnace.local">
+        <div class="menu-row">
+          <button class="btn-small primary" type="submit" id="addressSaveBtn">Save and Connect</button>
+          <button class="btn-small" type="button" id="addressResetBtn" onclick="changeAddress(true)" hidden>Use This Page's Address</button>
+        </div>
+        <span class="menu-note">Saved in this browser only.</span>
+        <span class="menu-error" id="addressMessage" role="alert"></span>
+        <div class="menu-row">
+          <button class="btn-small" type="button" id="connectBtn" onclick="manualConnect()" disabled>Connect</button>
+          <button class="btn-small" type="button" id="disconnectBtn" onclick="disconnect()">Disconnect</button>
+        </div>
+      </form>
+    </details>
     <div class="temps">
       <div class="temp-item">
         <span class="temp-label">Kiln</span>
@@ -804,6 +844,7 @@
       <span id="timeScaleLabel" class="time-scale-label">1.0x</span>
       <button class="btn-small" title="Press ON at the furnace" onclick="sendCommand('press_button', { on: true })">ON</button>
       <button class="btn-small" title="Press OFF at the furnace" onclick="sendCommand('press_button', { on: false })">OFF</button>
+      <label title="Open the furnace's lid"><input type="checkbox" id="simulatedLid" onchange="sendCommand('set_lid', { open: this.checked })"> Lid open</label>
       <details style="position: relative;">
         <summary class="btn-small">Faults</summary>
         <div id="simulatedFaults" style="position: absolute; right: 0; top: 2rem; z-index: 200; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem; white-space: nowrap; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;"></div>
@@ -815,6 +856,7 @@
   <div class="banner" id="connectionBanner" role="alert" hidden>
     <span class="banner-title">⚠️ <span id="connectionTitle"></span></span>
     <span id="connectionMessage"></span>
+    <button class="btn-small" id="bannerConnectBtn" onclick="manualConnect()" hidden>Connect</button>
     <span id="stopPending" class="banner-text" hidden>
       <strong>The furnace has NOT stopped yet.</strong>
       <span>This page will send Stop <span id="stopPendingWhen"></span>, so keep it open. To stop now, press OFF at the furnace.
@@ -899,11 +941,6 @@
         <div class="control-input-group">
           <input type="number" id="tempInput" placeholder="Temp °C" min="20" max="1200">
           <button class="control-btn" id="tempSetBtn" onclick="setTemperature()">Set</button>
-        </div>
-        <div class="nav-divider"></div>
-        <div class="control-row">
-          <button class="control-btn" id="connectBtn" onclick="manualConnect()" disabled>🔌 Connect</button>
-          <button class="control-btn" id="disconnectBtn" onclick="disconnect()">⏹ Disconnect</button>
         </div>
       </div>
     </nav>

@@ -18,6 +18,7 @@ export { GetProfileRequest, GetProfileRequestT } from './furnace/get-profile-req
 export { HistoryPoint, HistoryPointT } from './furnace/history-point.js';
 export { HistoryRequest, HistoryRequestT } from './furnace/history-request.js';
 export { HistoryResponse, HistoryResponseT } from './furnace/history-response.js';
+export { JumpCommand, JumpCommandT } from './furnace/jump-command.js';
 export { ListLogsRequest, ListLogsRequestT } from './furnace/list-logs-request.js';
 export { ListProfilesRequest, ListProfilesRequestT } from './furnace/list-profiles-request.js';
 export { LoadCommand, LoadCommandT } from './furnace/load-command.js';
@@ -36,6 +37,7 @@ export { SavePreferencesRequest, SavePreferencesRequestT } from './furnace/save-
 export { SaveProfileRequest, SaveProfileRequestT } from './furnace/save-profile-request.js';
 export { ServerEnvelope, ServerEnvelopeT } from './furnace/server-envelope.js';
 export { ServerMessage } from './furnace/server-message.js';
+export { SetLidCommand, SetLidCommandT } from './furnace/set-lid-command.js';
 export { SetModeCommand, SetModeCommandT } from './furnace/set-mode-command.js';
 export { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from './furnace/set-simulated-fault-command.js';
 export { SetTempCommand, SetTempCommandT } from './furnace/set-temp-command.js';

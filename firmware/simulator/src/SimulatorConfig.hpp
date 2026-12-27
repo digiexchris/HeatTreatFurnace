@@ -13,6 +13,7 @@ namespace Simulator::Config
     // Simulated furnace. Full power levels off at about 1450 °C
     constexpr float HEATER_POWER = 0.5f; // degC/sec at full power, before losses
     constexpr float COOLING_COEFFICIENT = 0.00035f; // Heat loss in degC/sec per degC above ambient
+    constexpr float OPEN_LID_COOLING = 8.0f; ///< Times faster than with the lid closed
     constexpr float AMBIENT_TEMP = 20.0f; // degC
     constexpr float CASE_TEMP_FACTOR = 0.03f; // Case temp is this fraction of kiln temp above ambient
     constexpr float ELEMENT_CURRENT = 30.0f; // Amps

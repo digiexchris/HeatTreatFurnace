@@ -50,6 +50,12 @@ namespace HeatTreatFurnace::Test
             const std::string text = ProfileText(SEGMENT + "," + SEGMENT);
             REQUIRE(ParseProfile(text.c_str(), profile, error));
             CHECK(profile.description == "A test");
+            CHECK(profile.startTemp == doctest::Approx(20.0F));
+            REQUIRE(ParseProfile((R"({"start_temp":-5.5,"segments":[)" + SEGMENT + "]}").c_str(), profile, error));
+            CHECK(profile.startTemp == doctest::Approx(-5.5F));
+            CHECK_FALSE(ParseProfile((R"({"start_temp":"cold","segments":[)" + SEGMENT + "]}").c_str(), profile, error));
+            CHECK(error.find("\"start_temp\"") == 0);
+            REQUIRE(ParseProfile(text.c_str(), profile, error));
             REQUIRE(profile.segments.size() == 2);
             CHECK(profile.segments[1].target == doctest::Approx(500.0F));
             CHECK(profile.segments[1].rampTime == std::chrono::minutes(90));

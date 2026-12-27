@@ -1,6 +1,6 @@
 # Profile file format
 
-> Draft. Uploading and downloading profiles, and `unit`, `start_temp`, and `wait_within`, are planned but not in the controller yet.
+> Draft. `start_temp` works now, in °C. Uploading and downloading profiles, and `unit` and `wait_within`, are planned but not in the controller yet.
 
 You don't need this to use the furnace: the profile editor writes these files for you. Use it if you write profiles by hand or with another program, or if an upload was refused.
 

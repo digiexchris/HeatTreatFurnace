@@ -23,26 +23,8 @@ static getSizePrefixedRootAsStartCommand(bb:flatbuffers.ByteBuffer, obj?:StartCo
   return (obj || new StartCommand()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
-segment():number {
-  const offset = this.bb!.__offset(this.bb_pos, 4);
-  return offset ? this.bb!.readInt32(this.bb_pos + offset) : 0;
-}
-
-minute():number {
-  const offset = this.bb!.__offset(this.bb_pos, 6);
-  return offset ? this.bb!.readInt32(this.bb_pos + offset) : 0;
-}
-
 static startStartCommand(builder:flatbuffers.Builder) {
-  builder.startObject(2);
-}
-
-static addSegment(builder:flatbuffers.Builder, segment:number) {
-  builder.addFieldInt32(0, segment, 0);
-}
-
-static addMinute(builder:flatbuffers.Builder, minute:number) {
-  builder.addFieldInt32(1, minute, 0);
+  builder.startObject(0);
 }
 
 static endStartCommand(builder:flatbuffers.Builder):flatbuffers.Offset {
@@ -50,38 +32,24 @@ static endStartCommand(builder:flatbuffers.Builder):flatbuffers.Offset {
   return offset;
 }
 
-static createStartCommand(builder:flatbuffers.Builder, segment:number, minute:number):flatbuffers.Offset {
+static createStartCommand(builder:flatbuffers.Builder):flatbuffers.Offset {
   StartCommand.startStartCommand(builder);
-  StartCommand.addSegment(builder, segment);
-  StartCommand.addMinute(builder, minute);
   return StartCommand.endStartCommand(builder);
 }
 
 unpack(): StartCommandT {
-  return new StartCommandT(
-    this.segment(),
-    this.minute()
-  );
+  return new StartCommandT();
 }
 
 
-unpackTo(_o: StartCommandT): void {
-  _o.segment = this.segment();
-  _o.minute = this.minute();
-}
+unpackTo(_o: StartCommandT): void {}
 }
 
 export class StartCommandT implements flatbuffers.IGeneratedObject {
-constructor(
-  public segment: number = 0,
-  public minute: number = 0
-){}
+constructor(){}
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
-  return StartCommand.createStartCommand(builder,
-    this.segment,
-    this.minute
-  );
+  return StartCommand.createStartCommand(builder);
 }
 }

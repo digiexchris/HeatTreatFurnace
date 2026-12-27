@@ -15,11 +15,13 @@ namespace HeatTreatFurnace::Control
         ProfileReady,
         ProfileChecking,
         ProfileRunning,
+        ProfilePaused, ///< The lid is open. Carries on when it closes
         ProfileStopped,
         ProfileCompleted,
         ManualIdle,
         ManualChecking,
         ManualHolding,
+        ManualPaused,
         Fault
     };
 
@@ -37,7 +39,8 @@ namespace HeatTreatFurnace::Control
         SelectManual = 0x080U,
         ClearFault = 0x100U,
         CalibrateCurrent = 0x200U,
-        Configure = 0x400U
+        Configure = 0x400U,
+        Jump = 0x800U
     };
 
     using CommandSet = std::uint32_t;
@@ -47,8 +50,7 @@ namespace HeatTreatFurnace::Control
         std::uint32_t ticket = 0U; ///< Returned with the reply
         float targetTemp = 0.0F; ///< SetTemp only
         float current = 0.0F; ///< CalibrateCurrent only: the clamp meter reading, in amps
-        std::uint16_t segment = 0U; ///< Start only, 1-based. 0 means not given
-        std::uint16_t minute = 0U; ///< Start only, counted from the start of the profile. Ignored if a segment is given
+        std::uint32_t seconds = 0U; ///< Jump only, counted from the start of the profile
         CommandId id = CommandId::None;
     };
 
@@ -59,6 +61,7 @@ namespace HeatTreatFurnace::Control
         FaultActive,
         FaultCausePresent,
         SwitchedOffAtFurnace,
+        LidOpen,
         InvalidProfile,
         InvalidPosition,
         TargetOutOfRange,
@@ -106,6 +109,7 @@ namespace HeatTreatFurnace::Control
         bool isCaseValid = false;
         bool isK1Closed = false;
         bool isK2Closed = false;
+        bool isLidClosed = false;
     };
 
     /// What the control cycle wants the outputs to be
@@ -136,9 +140,9 @@ namespace HeatTreatFurnace::Control
     {
         double charge = 0.0; ///< Amp-seconds used by the run so far
         Millis elapsed{0}; ///< Time into the segment
-        float rampStartTemp = 0.0F;
         std::uint16_t segment = 0U; ///< Counted from 0
         bool isInProgress = false;
+        bool isMoved = false; ///< Start begins a new run here, instead of resuming the one in progress
     };
 
     struct Calibration

@@ -22,6 +22,7 @@ namespace HeatTreatFurnace::Control
         float targetTemp = 0.0F; ///< Only valid if hasTarget is set
         float power = 0.0F;
         std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress
+        std::uint16_t placeSegment = 0U; ///< 1-based, where the run is or would start. 0 if nothing is loaded
         std::uint16_t segmentCount = 0U;
         CommandSet allowed = 0U;
         FaultCode fault = FaultCode::None;
@@ -33,6 +34,9 @@ namespace HeatTreatFurnace::Control
         double holdCharge = 0.0; ///< Amp-seconds used by the latest manual hold
         std::uint32_t profileNumber = 0U; ///< Changes whenever a profile is loaded or cleared
         std::uint32_t runNumber = 0U; ///< Changes whenever a run begins, but not when it's resumed
+        std::uint32_t jumpNumber = 0U; ///< Changes with every jump
+        std::uint32_t holdNumber = 0U; ///< Changes whenever a manual hold begins, but not after a pause
+        Millis pauseTimeLeft{0}; ///< Before a pause turns into a stop
         std::uint32_t failedSsrChecks = 0U; ///< Since startup
         State state = State::Off;
         PowerSelfTest::Step selfTestStep = PowerSelfTest::Step::Idle;
@@ -40,6 +44,8 @@ namespace HeatTreatFurnace::Control
         bool isValid = false; ///< False until the first control cycle
         bool hasTarget = false;
         bool isWaitingForTemperature = false;
+        bool isLidClosed = true;
+        bool hasLidTimedOut = false; ///< The last run or hold was stopped because of it
     };
 
     /// Everything shared between the control task and the network task

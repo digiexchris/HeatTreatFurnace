@@ -120,3 +120,25 @@ Feature: WebSocket Connection Management
     Then the connection indicator should show "Disconnected"
     And auto-reconnect attempts should stop
     And the Connect button should be enabled
+
+  @connection @address
+  Scenario: Connect to a furnace at another address
+    Given the page came from one furnace
+    When I click the connection indicator
+    And I enter another furnace's name or IP address, and click "Save and Connect"
+    Then the page should connect to that furnace
+    And nothing from the first furnace should still be shown
+    And this browser should use that address the next time the page opens
+    And "Use This Page's Address" should go back to the first furnace
+
+  @connection @address
+  Scenario: A mistyped address is refused
+    When I enter an address that is empty or can't be right
+    Then I should see an example of a correct one
+    And the page should stay connected to the same furnace
+
+  @connection @address @stop
+  Scenario: A waiting Stop can't be sent to another furnace
+    Given I pressed Stop while the connection was lost
+    When I try to change the furnace's address
+    Then the change should be refused until the Stop is delivered or cancelled

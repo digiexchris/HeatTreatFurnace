@@ -45,6 +45,9 @@ export function cssEscape(value: string): string {
   return String(value).replace(/[^a-zA-Z0-9_-]/g, match => `\\${match}`);
 }
 
+/** °C, for a profile that doesn't say. The firmware uses the same */
+export const DEFAULT_START_TEMP = 20;
+
 interface Segment { target?: number; ramp_time?: Parameters<typeof timeToSeconds>[0]; dwell_time?: Parameters<typeof timeToSeconds>[0] }
 
 /** The planned temperature line, in minutes from the start and °C */

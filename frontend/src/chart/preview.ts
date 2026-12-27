@@ -1,14 +1,13 @@
 // Profile preview charts
 
 import { previewCharts, previewCache, ws } from '../state.js';
-import { getErrorMessage, buildCurve, formatPreviewTimeLabel, cssEscape } from '../utils.js';
+import { getErrorMessage, buildCurve, DEFAULT_START_TEMP, formatPreviewTimeLabel, cssEscape } from '../utils.js';
 import {
   encodeGetProfileRequest,
   sendRequest,
   DecodedProfileContentResponse,
 } from '../flatbuffers.js';
 
-const DEFAULT_START_TEMP = 20;
 
 declare const uPlot: typeof import('../types/uplot');
 

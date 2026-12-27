@@ -68,3 +68,22 @@ Feature: Safety
     When the UI is connected again
     Then it should say to press RESET at the furnace
     And if the ESP32 has been running normally, it should suggest checking the watchdog's wiring
+
+  @safety @lid
+  Scenario: Opening the lid pauses a run, and closing it carries on
+    Given a profile is running
+    When the lid opens
+    Then the heat should switch off at once
+    And the state should be "Paused", with the time left before the run stops
+    When the lid closes
+    Then the power self-test should run
+    And the profile should carry on from the same place without pressing Start
+    But a run stopped while the lid was open should need Start
+
+  @safety @lid
+  Scenario: A lid left open too long ends the run
+    Given a profile is paused because the lid is open
+    When the lid has been open for 15 minutes
+    Then the profile should be stopped, and keep its place
+    And closing the lid should not start the heat
+    And the hint should say why it stopped and how to carry on

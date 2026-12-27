@@ -67,7 +67,9 @@ namespace HeatTreatFurnace::Communication
         void BroadcastState();
 
     private:
-        void PrivHandleStartCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::StartCommand* aCmd);
+        void PrivHandleStartCommand(uint32_t aRequestId, uint32_t aClientId);
+        void PrivHandleJumpCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::JumpCommand* aCmd);
+        void PrivHandleSetLidCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetLidCommand* aCmd);
         void PrivHandleStopCommand(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleLoadCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::LoadCommand* aCmd);
         void PrivHandleUnloadCommand(uint32_t aRequestId, uint32_t aClientId);

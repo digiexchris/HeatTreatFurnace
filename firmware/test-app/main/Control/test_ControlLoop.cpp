@@ -20,7 +20,10 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.Get().profileLength == std::chrono::minutes(30));
 
             // Minute 17 is 2 minutes into the second segment, which starts at minute 15
-            REQUIRE(fixture.Start(0U, 17U) == Result::Accepted);
+            REQUIRE(fixture.Jump(17min) == Result::Accepted);
+            CHECK(fixture.Get().placeSegment == 2U);
+            CHECK(fixture.Get().segment == 0U);
+            REQUIRE(fixture.Start() == Result::Accepted);
             REQUIRE(fixture.RunUntil(State::ProfileRunning, std::chrono::seconds(10)));
             const Snapshot snapshot = fixture.Get();
             CHECK(snapshot.segment == 2U);
@@ -118,17 +121,244 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.Get().isWaitingForTemperature);
         }
 
-        TEST_CASE("Start positions are 1-based segments and minutes from the start of the profile")
+        TEST_CASE("A place part way into a ramp gives the target the profile planned, whatever the furnace's temperature")
+        {
+            Furnace::Profile profile = ControlFixture::TwoSegments();
+            profile.startTemp = 40.0F;
+            for (const float kiln : {20.0F, 90.0F, 300.0F})
+            {
+                CAPTURE(kiln);
+                ControlFixture fixture;
+                fixture.furnace.readings.kilnTemp = kiln;
+                fixture.Load(profile);
+                CHECK(fixture.Jump(30min) == Result::InvalidPosition);
+                CHECK(fixture.Jump(5min) == Result::Accepted);
+                CHECK(fixture.Get().state == State::ProfileReady);
+                CHECK_FALSE(fixture.furnace.k1);
+                fixture.Start();
+                REQUIRE(fixture.RunUntil(State::ProfileRunning, 5s));
+                CHECK(fixture.Get().targetTemp == doctest::Approx(70.0F).epsilon(0.01));
+            }
+        }
+
+        TEST_CASE("Starting at the beginning goes to the start temperature first")
+        {
+            ControlFixture fixture;
+            fixture.furnace.readings.kilnTemp = 100.0F;
+            fixture.Load(ControlFixture::TwoSegments());
+            fixture.Start();
+            fixture.RunUntil(State::ProfileRunning, 5s);
+            fixture.Run(5min);
+            CHECK(fixture.Get().targetTemp == doctest::Approx(20.0F));
+            CHECK(fixture.Get().power == doctest::Approx(0.0F));
+            CHECK(fixture.Get().profileElapsed == Millis{0});
+            CHECK(fixture.Get().isWaitingForTemperature);
+        }
+
+        TEST_CASE("A jump during a run goes there at once, in the same run, without testing the power again")
         {
             ControlFixture fixture;
             fixture.Load(ControlFixture::TwoSegments());
-            CHECK(fixture.Start(3U) == Result::InvalidPosition);
-            CHECK(fixture.Start(0U, 30U) == Result::InvalidPosition);
-            CHECK(fixture.Start(0U, 20U) == Result::Accepted);
+            fixture.Start();
             fixture.RunUntil(State::ProfileRunning, 5s);
+            fixture.Run(60s);
+            const Snapshot before = fixture.Get();
+            for (const auto& [time, target] : {std::pair{std::chrono::seconds(12min), 100.0F}, {std::chrono::seconds(20min), 125.0F}, {std::chrono::seconds(28min), 150.0F}, {0s, 20.0F}})
+            {
+                CAPTURE(time.count());
+                CHECK(fixture.Jump(time) == Result::Accepted);
+                CHECK(fixture.Get().state == State::ProfileRunning);
+                CHECK(fixture.Get().targetTemp == doctest::Approx(target).epsilon(0.01));
+            }
+            CHECK(fixture.Get().runNumber == before.runNumber);
+            CHECK(fixture.Get().place.charge >= before.place.charge);
+            CHECK(fixture.furnace.k1Closures == 1);
+            CHECK(fixture.Get().fault == FaultCode::None);
+        }
+
+        TEST_CASE("Start after moving a stopped run begins a new one, unless it's moved back")
+        {
+            ControlFixture fixture;
+            fixture.Load(ControlFixture::TwoSegments());
+            fixture.Start();
+            fixture.RunUntil(State::ProfileRunning, 5s);
+            fixture.Run(59900ms);
+            fixture.Send(CommandId::Stop);
+            const RunPlace place = fixture.Get().place;
+            CHECK(place.elapsed % 1000 != Millis{0}); // The page only knows whole seconds
+            fixture.Jump(20min);
+            CHECK(fixture.Get().place.isMoved);
+            fixture.Jump(std::chrono::duration_cast<std::chrono::seconds>(place.elapsed));
+            CHECK_FALSE(fixture.Get().place.isMoved);
+            CHECK(fixture.Get().place.elapsed == place.elapsed);
+            fixture.Start();
+            fixture.RunUntil(State::ProfileRunning, 5s);
+            CHECK(fixture.Get().runNumber == 1U);
+            CHECK(fixture.Get().place.charge >= place.charge);
+
+            fixture.Send(CommandId::Stop);
+            fixture.Jump(20min);
+            fixture.Start();
+            fixture.RunUntil(State::ProfileRunning, 5s);
+            CHECK(fixture.Get().runNumber == 2U);
+            CHECK(fixture.Get().place.charge < 100.0);
             CHECK(fixture.Get().segment == 2U);
-            CHECK(fixture.Get().segmentElapsed == Millis{5min});
-            CHECK(fixture.Get().targetTemp == doctest::Approx(125.0F));
+        }
+
+        TEST_CASE("A completed profile starts again from the beginning, or from a chosen place")
+        {
+            ControlFixture fixture;
+            fixture.Load(ControlFixture::MakeProfile({{20.0F, 0, 10}, {25.0F, 0, 10}}));
+            fixture.Start();
+            REQUIRE(fixture.RunUntil(State::ProfileCompleted, 1min));
+            CHECK(fixture.Get().profileElapsed == 20s);
+            CHECK(fixture.Get().place.elapsed == Millis{0});
+            fixture.Jump(12s);
+            CHECK(fixture.Get().state == State::ProfileReady);
+            CHECK(fixture.Get().placeSegment == 2U);
+            fixture.Start();
+            REQUIRE(fixture.RunUntil(State::ProfileCompleted, 1min));
+            fixture.Start();
+            REQUIRE(fixture.RunUntil(State::ProfileRunning, 5s));
+            CHECK(fixture.Get().segment == 1U);
+            CHECK(fixture.Get().runNumber == 3U);
+        }
+
+        TEST_CASE("An open lid stops the heat at once, and closing it carries on from the same place")
+        {
+            for (const bool isManual : {false, true})
+            {
+                CAPTURE(isManual);
+                ControlFixture fixture;
+                if (isManual)
+                {
+                    fixture.Send(CommandId::SelectManual);
+                    fixture.SetTemp(300.0F);
+                }
+                else
+                {
+                    fixture.Load(ControlFixture::TwoSegments());
+                    fixture.Start();
+                }
+                const State heating = isManual ? State::ManualHolding : State::ProfileRunning;
+                const State paused = isManual ? State::ManualPaused : State::ProfilePaused;
+                REQUIRE(fixture.RunUntil(heating, 5s));
+                fixture.Run(2min);
+                const Snapshot before = fixture.Get();
+
+                fixture.furnace.readings.isLidClosed = false;
+                fixture.loop.Cycle(ControlFixture::CYCLE);
+                CHECK_FALSE(fixture.furnace.ssr);
+                CHECK(fixture.Get().state == paused);
+                fixture.Run(ControlFixture::CYCLE); // K1 opens once the SSR has been off for a cycle
+                CHECK_FALSE(fixture.furnace.k1);
+                fixture.Run(14min);
+                CHECK(fixture.Get().state == paused);
+                CHECK(fixture.Get().fault == FaultCode::None);
+                CHECK(fixture.furnace.readings.isK2Closed);
+                CHECK(fixture.Get().profileElapsed == before.profileElapsed);
+                CHECK(fixture.Get().pauseTimeLeft <= 60s);
+
+                fixture.furnace.readings.isLidClosed = true;
+                fixture.Run(1900ms);
+                CHECK(fixture.Get().state == paused);
+                REQUIRE(fixture.RunUntil(heating, 5s));
+                CHECK(fixture.Get().runNumber == before.runNumber);
+                CHECK(fixture.Get().holdNumber == before.holdNumber);
+                CHECK(fixture.Get().holdCharge >= before.holdCharge);
+                CHECK(fixture.Get().place.charge >= before.place.charge);
+                CHECK_FALSE(fixture.Get().hasLidTimedOut);
+            }
+        }
+
+        TEST_CASE("A lid left open too long needs Start again, even if the switch chatters")
+        {
+            ControlFixture fixture;
+            fixture.Load(ControlFixture::TwoSegments());
+            fixture.Start();
+            fixture.RunUntil(State::ProfileRunning, 5s);
+            for (int i = 0; i < 15 * 60; ++i)
+            {
+                fixture.furnace.readings.isLidClosed = (i % 2) == 1;
+                fixture.Run(1s);
+            }
+            CHECK(fixture.Get().state == State::ProfileStopped);
+            CHECK(fixture.Get().hasLidTimedOut);
+            fixture.furnace.readings.isLidClosed = false;
+            fixture.Run(1s);
+            CHECK(fixture.Start() == Result::LidOpen);
+            fixture.furnace.readings.isLidClosed = true;
+            fixture.Run(1min);
+            CHECK(fixture.Get().state == State::ProfileStopped);
+            CHECK_FALSE(fixture.furnace.k1);
+            CHECK(fixture.Start() == Result::Accepted);
+            CHECK_FALSE(fixture.Get().hasLidTimedOut);
+        }
+
+        TEST_CASE("Opening the lid during the power check cancels it, and it starts again when the lid closes")
+        {
+            ControlFixture fixture;
+            fixture.Load(ControlFixture::TwoSegments());
+            fixture.Start();
+            fixture.Run(300ms);
+            REQUIRE(fixture.Get().state == State::ProfileChecking);
+            fixture.furnace.readings.isLidClosed = false;
+            fixture.Run(1s);
+            CHECK(fixture.Get().state == State::ProfilePaused);
+            CHECK(fixture.Get().selfTestStep == PowerSelfTest::Step::Idle);
+            fixture.furnace.readings.isLidClosed = true;
+            CHECK(fixture.RunUntil(State::ProfileRunning, 10s));
+
+            fixture.Send(CommandId::Stop);
+            fixture.Send(CommandId::Clear);
+            fixture.Load(ControlFixture::TwoSegments());
+            fixture.Start();
+            fixture.furnace.readings.isLidClosed = false;
+            fixture.Run(1s);
+            fixture.Send(CommandId::Stop);
+            CHECK(fixture.Get().state == State::ProfileReady);
+        }
+
+        TEST_CASE("Stop, switching off, and a fault end a pause for good")
+        {
+            for (int way = 0; way < 4; ++way)
+            {
+                CAPTURE(way);
+                ControlFixture fixture;
+                fixture.Load(ControlFixture::TwoSegments());
+                fixture.Start();
+                fixture.RunUntil(State::ProfileRunning, 5s);
+                fixture.furnace.readings.isLidClosed = false;
+                fixture.Run(1s);
+                CHECK(fixture.Jump(20min) == Result::Accepted);
+                CHECK(fixture.Get().state == State::ProfilePaused);
+                CHECK(fixture.Get().segment == 2U);
+                if (way == 0) { fixture.Send(CommandId::Stop); }
+                if (way == 1) { fixture.Send(CommandId::Off); }
+                if (way == 2) { fixture.furnace.readings.isK2Closed = false; }
+                if (way == 3) { fixture.furnace.readings.caseTemp = 90.0F; }
+                fixture.Run(1s);
+                const State expected[] = {State::ProfileStopped, State::Off, State::ProfileStopped, State::Fault};
+                CHECK(fixture.Get().state == expected[way]);
+                fixture.furnace.readings.isLidClosed = true;
+                fixture.Run(1min);
+                CHECK(fixture.Get().state == expected[way]);
+                CHECK_FALSE(fixture.furnace.k1);
+            }
+        }
+
+        TEST_CASE("Without a lid switch, the reading is ignored")
+        {
+            ControlConfig config;
+            config.isLidSwitchFitted = false;
+            ControlFixture fixture(config);
+            fixture.Load(ControlFixture::TwoSegments());
+            fixture.furnace.readings.isLidClosed = false;
+            // The simulated contact in K1's coil would still open it
+            fixture.furnace.k1Welded = false;
+            CHECK(fixture.Get().isLidClosed);
+            CHECK(fixture.Start() == Result::Accepted);
+            CHECK(fixture.Get().state == State::ProfileChecking);
         }
 
         TEST_CASE("Switching off at the furnace stops the run without a fault")
@@ -299,9 +529,9 @@ namespace HeatTreatFurnace::Test
                     if (pick(20) == 0)
                     {
                         Command command;
-                        command.id = static_cast<CommandId>(1U << static_cast<unsigned>(1 + pick(8)));
+                        command.id = static_cast<CommandId>(1U << static_cast<unsigned>(1 + pick(11)));
                         command.targetTemp = static_cast<float>(pick(1300));
-                        command.segment = static_cast<std::uint16_t>(pick(4));
+                        command.seconds = static_cast<std::uint32_t>(pick(2000));
                         (void)fixture.mailbox.Submit(command);
                     }
                     if (pick(60) == 0)
@@ -316,6 +546,10 @@ namespace HeatTreatFurnace::Test
                     {
                         fixture.furnace.readings.isK2Closed = false;
                     }
+                    if (pick(fixture.furnace.readings.isLidClosed ? 400 : 20) == 0)
+                    {
+                        fixture.furnace.readings.isLidClosed = !fixture.furnace.readings.isLidClosed;
+                    }
                     fixture.furnace.readings.caseTemp = (pick(400) == 0) ? 200.0F : 20.0F;
 
                     fixture.loop.Cycle(ControlFixture::CYCLE);
@@ -325,6 +559,7 @@ namespace HeatTreatFurnace::Test
                         const bool isTesting = snapshot.state == State::ProfileChecking || snapshot.state == State::ManualChecking;
                         CHECK((isTesting || snapshot.hasTarget));
                         CHECK(snapshot.fault == FaultCode::None);
+                        CHECK(fixture.furnace.readings.isLidClosed);
                         heatedCycles += snapshot.hasTarget ? 1 : 0;
                     }
                     if (snapshot.fault != FaultCode::None)

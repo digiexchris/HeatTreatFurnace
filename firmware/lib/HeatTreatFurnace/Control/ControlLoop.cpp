@@ -41,9 +41,10 @@ namespace HeatTreatFurnace::Control
         readings.current = myMeter.ToAmps(rawCurrent);
 
         PrivCheckSafety(readings, rawCurrent, anElapsed);
+        myMode.UpdateLid(readings.isLidClosed, anElapsed);
         PrivHandleCommands(readings);
 
-        if ((!readings.isK2Closed) && (myMode.IsChecking() || myMode.IsHeating()))
+        if ((!readings.isK2Closed) && (myMode.IsChecking() || myMode.IsHeating() || myMode.IsPaused()))
         {
             // Switched off at the furnace
             myMode.Stop();
@@ -191,7 +192,7 @@ namespace HeatTreatFurnace::Control
             {
                 // A result is good for one start only
                 mySelfTest.Reset();
-                myMode.OnCheckPassed(aReadings.kilnTemp);
+                myMode.OnCheckPassed();
             }
             else if (mySelfTest.GetStep() == PowerSelfTest::Step::Failed)
             {
@@ -268,6 +269,7 @@ namespace HeatTreatFurnace::Control
         snapshot.readings = aReadings;
         snapshot.profileName = progress.name;
         snapshot.segment = progress.segment;
+        snapshot.placeSegment = progress.placeSegment;
         snapshot.segmentCount = progress.segmentCount;
         snapshot.segmentElapsed = progress.segmentElapsed;
         snapshot.profileElapsed = progress.profileElapsed;
@@ -275,7 +277,10 @@ namespace HeatTreatFurnace::Control
         snapshot.targetTemp = myTarget.value_or(0.0F);
         snapshot.hasTarget = myTarget.has_value();
         snapshot.power = myPower;
-        snapshot.allowed = ModeController::GetAvailable(state, aReadings.isK2Closed);
+        snapshot.allowed = ModeController::GetAvailable(state, aReadings.isK2Closed, myMode.IsLidClosed());
+        snapshot.isLidClosed = myMode.IsLidClosed();
+        snapshot.pauseTimeLeft = myMode.GetPauseTimeLeft();
+        snapshot.hasLidTimedOut = myMode.HasLidTimedOut();
         snapshot.fault = mySafety.GetFault();
         snapshot.followingFault = mySafety.GetFollowingFault();
         snapshot.faultRecord = myFaultRecord;
@@ -283,6 +288,8 @@ namespace HeatTreatFurnace::Control
         snapshot.place = runner.GetPlace();
         snapshot.profileNumber = runner.GetProfileNumber();
         snapshot.runNumber = runner.GetRunNumber();
+        snapshot.jumpNumber = runner.GetJumpNumber();
+        snapshot.holdNumber = myMode.GetHoldNumber();
         snapshot.holdCharge = myMode.GetHoldCharge();
         snapshot.calibration = myMeter.GetCalibration();
         snapshot.failedSsrChecks = mySsrMonitor.GetFailureCount();

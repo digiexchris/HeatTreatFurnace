@@ -15,6 +15,7 @@ import {
   encodePressButtonCommand,
   encodeCalibrateCurrentCommand,
   encodeSetSimulatedFaultCommand,
+  encodeSetLidCommand,
 } from './flatbuffers.js';
 
 export function sendCommand(action: string, params: Record<string, unknown> = {}) {
@@ -32,10 +33,7 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
   
   switch (action) {
     case 'start':
-      encoded = encodeStartCommand(
-        params.segment as number | undefined,
-        params.minute as number | undefined
-      );
+      encoded = encodeStartCommand();
       break;
     case 'load':
       encoded = encodeLoadCommand(params.profile as string);
@@ -54,6 +52,9 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
       break;
     case 'press_button':
       encoded = encodePressButtonCommand(params.on === true);
+      break;
+    case 'set_lid':
+      encoded = encodeSetLidCommand(params.open === true);
       break;
     case 'calibrate_current':
       encoded = encodeCalibrateCurrentCommand(params.current as number);

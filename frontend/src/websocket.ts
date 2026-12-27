@@ -4,19 +4,20 @@ import {
   ws, setWs, setState, manualDisconnect, setManualDisconnect,
   reconnectTimeout, setReconnectTimeout,
   RECONNECT_INTERVAL_MS, SILENCE_TIMEOUT_MS, resetChartData,
-  setProfileCurve, setProfileCurveLocked, state,
+  state,
   setIsSimulator, setTimeScale, setSimulatedNow, isSimulator, timeScale,
   setIsOnline, stopPressedAt, setStopPressedAt,
 } from './state.js';
 import type { FurnaceState, FurnaceModeCode, ProfileSubStateCode, ManualSubStateCode, IncomingMessage } from './types/state.js';
 import { encodeSetTimeScaleCommand, encodeStopCommand, sendRequest, RequestTimeout } from './flatbuffers.js';
+import { getAddress, getSavedAddress, parseAddress, saveAddress } from './address.js';
 import { getErrorMessage } from './utils.js';
 import { log } from './views/debug.js';
 import { updateUI, showOffline, showCommandError, showStopSent } from './ui/statusbar.js';
-import { addChartPoint, loadChartHistory } from './chart/dashboard.js';
+import { addChartPoint, loadChartHistory, updateChartData } from './chart/dashboard.js';
 import { reloadView } from './router.js';
 import { loadProfileSelect } from './views/profiles.js';
-import { handleProfileCurveUpdate } from './chart/profile.js';
+import { forgetProfileCurve, handleProfileCurveUpdate } from './chart/profile.js';
 import {
   decodeServerMessage,
   resolvePendingRequest,
@@ -53,7 +54,7 @@ function restartSilenceTimer(socket: WebSocket) {
 export function connect() {
   if (manualDisconnect) return;
 
-  const wsUrl = `ws://${window.location.host}/ws`;
+  const wsUrl = `ws://${getAddress()}/ws`;
   log('sent', `Connecting to ${wsUrl}...`);
 
   clearTimers();
@@ -71,8 +72,7 @@ export function connect() {
     void loadProfileSelect();
     resetChartData();
     void loadChartHistory();
-    setProfileCurve(null);
-    setProfileCurveLocked(false);
+    forgetProfileCurve();
     reloadView();
   };
 
@@ -153,6 +153,44 @@ export function manualConnect() {
   connect();
 }
 
+export function showAddress() {
+  const input = document.getElementById('furnaceAddress') as HTMLInputElement | null;
+  if (input) input.value = getAddress();
+  const message = document.getElementById('addressMessage');
+  if (message) message.textContent = '';
+  const reset = document.getElementById('addressResetBtn');
+  if (reset) reset.hidden = getSavedAddress() === '';
+}
+
+/** An empty address goes back to the furnace that this page came from */
+export function changeAddress(isReset = false) {
+  const input = document.getElementById('furnaceAddress') as HTMLInputElement | null;
+  const message = document.getElementById('addressMessage');
+  if (!input || !message) return;
+  const address = isReset ? window.location.host : parseAddress(input.value);
+  if (address === null) {
+    message.textContent = 'Enter a name or IP address, such as furnace.local or 192.168.1.50.';
+    return;
+  }
+  if (stopPressedAt) {
+    // It would reach the wrong furnace
+    message.textContent = "A Stop is waiting to be sent to this furnace. Wait for it, or press Cancel Stop, before changing the address.";
+    return;
+  }
+  if (address !== getAddress()) {
+    // Nothing from the previous furnace may look like this one's
+    lastReading = null;
+    setState({} as FurnaceState);
+    resetChartData();
+    updateChartData();
+    updateUI();
+  }
+  saveAddress(address);
+  disconnect();
+  manualConnect();
+  showAddress();
+}
+
 function setConnected(connected: boolean) {
   const el = document.getElementById('connection');
   if (!el) return;
@@ -209,6 +247,8 @@ function updateSimulatorUI() {
   if (label) {
     label.textContent = `${timeScale.toFixed(1)}x`;
   }
+  const lid = document.getElementById('simulatedLid') as HTMLInputElement | null;
+  if (lid) lid.checked = state.lid_open;
   document.querySelectorAll<HTMLInputElement>('#simulatedFaults input').forEach((box, i) => {
     box.checked = ((state.simulated_faults >> i) & 1) !== 0;
   });
@@ -260,6 +300,12 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         energy_kwh: s.energyKwh,
         is_restored: s.isRestored,
         restored_kiln_temp: s.restoredKilnTemp,
+        place_s: s.placeS,
+        profile_length_s: s.profileLengthS,
+        place_segment: s.placeSegment,
+        lid_open: s.lidOpen,
+        pause_left_s: s.pauseLeftS,
+        lid_timed_out: s.lidTimedOut,
       };
       // Before the rest of the page, which uses the simulated time
       setIsSimulator(s.isSimulator);

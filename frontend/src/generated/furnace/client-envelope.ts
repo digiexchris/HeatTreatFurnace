@@ -12,12 +12,14 @@ import { GetLogRequest, GetLogRequestT } from '../furnace/get-log-request.js';
 import { GetPreferencesRequest, GetPreferencesRequestT } from '../furnace/get-preferences-request.js';
 import { GetProfileRequest, GetProfileRequestT } from '../furnace/get-profile-request.js';
 import { HistoryRequest, HistoryRequestT } from '../furnace/history-request.js';
+import { JumpCommand, JumpCommandT } from '../furnace/jump-command.js';
 import { ListLogsRequest, ListLogsRequestT } from '../furnace/list-logs-request.js';
 import { ListProfilesRequest, ListProfilesRequestT } from '../furnace/list-profiles-request.js';
 import { LoadCommand, LoadCommandT } from '../furnace/load-command.js';
 import { PressButtonCommand, PressButtonCommandT } from '../furnace/press-button-command.js';
 import { SavePreferencesRequest, SavePreferencesRequestT } from '../furnace/save-preferences-request.js';
 import { SaveProfileRequest, SaveProfileRequestT } from '../furnace/save-profile-request.js';
+import { SetLidCommand, SetLidCommandT } from '../furnace/set-lid-command.js';
 import { SetModeCommand, SetModeCommandT } from '../furnace/set-mode-command.js';
 import { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from '../furnace/set-simulated-fault-command.js';
 import { SetTempCommand, SetTempCommandT } from '../furnace/set-temp-command.js';
@@ -117,7 +119,7 @@ export class ClientEnvelopeT implements flatbuffers.IGeneratedObject {
 constructor(
   public requestId: number = 0,
   public messageType: ClientMessage = ClientMessage.NONE,
-  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProfileRequestT|SetModeCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
+  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|JumpCommandT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProfileRequestT|SetLidCommandT|SetModeCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
 ){}
 
 

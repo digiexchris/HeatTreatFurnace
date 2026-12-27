@@ -14,15 +14,30 @@ namespace HeatTreatFurnace::Test
     class TestClientEncoder
     {
     public:
-        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeStartCommand(uint32_t aRequestId, int aSegment = 0, int aMinute = 0)
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeStartCommand(uint32_t aRequestId)
         {
             flatbuffers::FlatBufferBuilder builder(64);
 
-            auto cmd = ::Furnace::CreateStartCommand(builder, aSegment, aMinute);
+            auto cmd = ::Furnace::CreateStartCommand(builder);
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
                 ::Furnace::ClientMessage::StartCommand,
+                cmd.Union());
+
+            builder.Finish(envelope);
+            return ToVector(builder);
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeJumpCommand(uint32_t aRequestId, uint32_t someSeconds)
+        {
+            flatbuffers::FlatBufferBuilder builder(64);
+
+            auto cmd = ::Furnace::CreateJumpCommand(builder, someSeconds);
+            auto envelope = ::Furnace::CreateClientEnvelope(
+                builder,
+                aRequestId,
+                ::Furnace::ClientMessage::JumpCommand,
                 cmd.Union());
 
             builder.Finish(envelope);
@@ -174,6 +189,12 @@ namespace HeatTreatFurnace::Test
             flatbuffers::FlatBufferBuilder builder(32);
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetSimulatedFaultCommand,
                           ::Furnace::CreateSetSimulatedFaultCommand(builder, aFault, anIsActive).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetLidCommand(uint32_t aRequestId, bool anIsOpen)
+        {
+            flatbuffers::FlatBufferBuilder builder(32);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetLidCommand, ::Furnace::CreateSetLidCommand(builder, anIsOpen).Union());
         }
 
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodePressButtonCommand(uint32_t aRequestId, ::Furnace::FurnaceButton aButton)

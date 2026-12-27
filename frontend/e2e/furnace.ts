@@ -96,6 +96,33 @@ export class Operator {
     return this.page.locator('button:visible', { hasText: name });
   }
 
+  async openConnectionMenu() {
+    if (await this.text('connectionMenu').getAttribute('open') !== null) return;
+    await this.text('connection').click();
+    // Filled in as it opens, which would overwrite anything typed sooner
+    await expect(this.text('furnaceAddress')).not.toHaveValue('');
+  }
+
+  async connect() {
+    await this.openConnectionMenu();
+    await this.text('connectBtn').click();
+  }
+
+  async disconnect() {
+    await this.openConnectionMenu();
+    await this.text('disconnectBtn').click();
+  }
+
+  async setAddress(address: string) {
+    await this.openConnectionMenu();
+    await this.text('furnaceAddress').fill(address);
+    await this.text('addressSaveBtn').click();
+  }
+
+  async setLid(isOpen: boolean) {
+    await this.text('simulatedLid').setChecked(isOpen);
+  }
+
   async pressOn() {
     await this.page.getByTitle('Press ON at the furnace').click();
     await expect(this.hint).not.toContainText('Press ON');

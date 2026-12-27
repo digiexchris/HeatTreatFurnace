@@ -12,12 +12,14 @@ export type ProfileSubStateCode =
   | 2 // RUNNING
   | 3 // STOPPED
   | 4 // COMPLETED
-  | 5; // CHECKING
+  | 5 // CHECKING
+  | 6; // PAUSED
 
 export type ManualSubStateCode =
   | 0 // OFF
   | 1 // ON
-  | 2; // CHECKING
+  | 2 // CHECKING
+  | 3; // PAUSED
 
 export interface FurnaceState {
   mode: FurnaceModeCode;
@@ -46,6 +48,12 @@ export interface FurnaceState {
   energy_kwh: number;
   is_restored: boolean;
   restored_kiln_temp: number;
+  place_s: number;
+  profile_length_s: number;
+  place_segment: number;
+  lid_open: boolean;
+  pause_left_s: number;
+  lid_timed_out: boolean;
 }
 
 // Bits of allowed_commands
@@ -61,6 +69,7 @@ export const Allowed = {
   ClearFault: 256,
   CalibrateCurrent: 512,
   Configure: 1024,
+  Jump: 2048,
 } as const;
 
 // In the order of the SimulatedFault enum
@@ -132,12 +141,14 @@ export const PROFILE_STATE_NAMES: Record<number, string> = {
   3: 'STOPPED',
   4: 'COMPLETED',
   5: 'CHECKING',
+  6: 'PAUSED',
 };
 
 export const MANUAL_STATE_NAMES: Record<number, string> = {
   0: 'OFF',
   1: 'ON',
   2: 'CHECKING',
+  3: 'PAUSED',
 };
 
 export function formatModeStatus(state: FurnaceState): string {
@@ -155,8 +166,13 @@ export function formatModeStatus(state: FurnaceState): string {
   }
 }
 
+export function isPaused(state: FurnaceState): boolean {
+  return (state.mode === 2 && state.profile_state === 6) || (state.mode === 3 && state.manual_state === 3);
+}
+
 export function statusClass(state: FurnaceState): string {
   if (state.mode === 1) return 'error';
+  if (isPaused(state)) return 'paused';
   if (state.mode === 2 && state.profile_state === 2) return 'running';
   return '';
 }

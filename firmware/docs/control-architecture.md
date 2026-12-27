@@ -54,14 +54,25 @@ That's about 34 erases per block per day, or 8 years of heating 24 hours a day. 
 | Profile: Ready | Ready (replaces) | Empty | Checking * | – | no change | Off | yes |
 | Profile: Checking | – | – | – | – | back to Ready, Stopped, or Completed | Off | yes, power off |
 | Profile: Running | – | – | – | – | Stopped | Off | yes, heat off |
+| Profile: Paused (lid open) | – | – | – | – | Stopped, or as for Checking | Off | yes |
 | Profile: Stopped | Ready | Empty | Checking, then resumes * | – | no change | Off | yes |
 | Profile: Completed | Ready | Empty | Checking, then restarts * | – | no change | Off | yes |
 | Manual: Idle | Profile: Ready | – | – | Checking * | no change | Off | yes |
 | Manual: Checking | – | – | – | updates target | Idle | Off | yes, power off |
 | Manual: Holding | – | – | – | updates target | Idle | Off | yes, heat off |
+| Manual: Paused (lid open) | – | – | – | – | Idle | Off | yes |
 | Fault | – | – | – | – | no change | no change | – |
 
-Changing a preference that affects control is accepted in every state except Checking, Running, and Holding. It takes effect at once, and keeps the calibration, any fault, and the place in the run. Other preferences, such as Wi-Fi, can be saved at any time.
+Changing a preference that affects control is accepted in every state except Checking, Running, Holding, and Paused. It takes effect at once, and keeps the calibration, any fault, and the place in the run. Other preferences, such as Wi-Fi, can be saved at any time.
+
+Start and Set temp marked * are also refused while the lid is open, with "The lid is open. Close it first."
+
+**Jump** sets the place in the profile, in seconds from its start. It's accepted in Profile: Ready, Stopped, Completed, Running, and Paused.
+
+- While Running or Paused, it's the same run, with no new self-test, and K1 doesn't move
+- While Stopped, a later Start begins a new run, unless the place has been moved back to where it stopped. Completed becomes Ready
+- Nothing heats until Start, and Start always begins at the current place
+- The ramp in step 1 begins at the profile's own start temperature (`start_temp`, 20°C if it doesn't say), so the planned line is the same wherever the run starts
 
 Calibrate Current is accepted only in Profile: Running and Manual: Holding. Clear Fault is accepted only in Fault.
 
@@ -74,7 +85,7 @@ Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (
 - Choosing Manual mode goes to Idle
 - Choosing the mode it's already in changes nothing, so a stray click can't stop a run
 - Off, Manual, and Fault keep both the loaded profile and its place, so a run can be stopped, held at a manual temperature, and resumed
-- The place is discarded by loading or clearing a profile, or by completing the run. Starting at a chosen segment or minute replaces it
+- The place is discarded by loading or clearing a profile, or by completing the run. Jump replaces it
 
 **Contactors:** separate from the modes. Heat needs both closed.
 
@@ -98,7 +109,7 @@ The loaded profile and its place survive a reboot, RESET, or power cut. Heating 
 | Saved | When |
 |---|---|
 | Copy of the loaded profile | When it's loaded or cleared. A copy, so editing or deleting the file can't change a run part way through |
-| Place, ramp start temperature, kiln temperature, energy used so far, name of the run log | Every minute while running (`Run_Save_Interval`), and on Stop, a fault, a mode change, or completion |
+| Place, whether it has been moved, kiln temperature, energy used so far, name of the run log | Every minute while running (`Run_Save_Interval`), and on Stop, a fault, a mode change, completion, or a jump while not running |
 
 - A sudden power loss costs at most a minute of progress. That part of the profile is repeated, never skipped
 - On a fault, the outputs open before anything is saved
@@ -282,7 +293,7 @@ While the kiln is below a set temperature, power is capped, so a cold furnace an
 - **Planned (Phase 4.5):** the user can start from any point in the profile, or jump to one while Running, forwards or back. A jump keeps K1 closed and needs no new self-test. The furnace goes to that point's target as fast as it can, and the profile clock waits until it's there
 - **Planned (Phase 4.5):** control and history use time since startup, never the time of day, so nothing depends on the internet. Dates come from NTP when the network has internet, otherwise from the first browser to connect. The firmware keeps UTC only; the page converts to local time
 
-### Lid switch (planned, Phase 4.5)
+### Lid switch
 
 Opening the lid stops the heat. Closing it carries on from the same place, with no Start needed.
 

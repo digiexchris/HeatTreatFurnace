@@ -26,6 +26,12 @@ namespace HeatTreatFurnace::Test
         void AddState(FurnaceStateData& aState) const override { aState.isSimulator = true; }
         void SetTimeScale(float aScale) override { timeScale = aScale; }
         void PressButton(bool anIsOn) override { button = anIsOn; }
+        void SetLid(bool anIsOpen) override
+        {
+            isLidOpen = anIsOpen;
+        }
+
+        bool isLidOpen = false;
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) override { fault = anIsActive ? std::optional(aFault) : std::nullopt; }
     };
 
@@ -228,14 +234,14 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.GetState() == State::Off);
         }
 
-        TEST_CASE("Start positions outside the range are refused, not wrapped")
+        TEST_CASE("A place past the end of the profile is refused, not wrapped")
         {
             HandlerFixture fixture;
             CHECK(fixture.Send(TestClientEncoder::EncodeLoadCommand(1, "MyProfile")).success);
 
-            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeStartCommand(2, -1)).success);
-            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeStartCommand(3, 65537)).success);
-            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeStartCommand(4, 1, 65536)).success);
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeJumpCommand(2, 10000000U)).success);
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeJumpCommand(3, 4294967295U)).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeJumpCommand(4, 0U)).success);
             CHECK(fixture.GetState() == State::ProfileReady);
         }
 
@@ -274,6 +280,8 @@ namespace HeatTreatFurnace::Test
 
             CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetSimulatedFaultCommand(3, ::Furnace::SimulatedFault::SsrStuckOn, true)).success);
 
+            CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetLidCommand(4, true)).success);
+
             FakeSimulatorControls controls;
             HandlerFixture simulator(&controls);
             CHECK(simulator.Send(TestClientEncoder::EncodeSetSimulatedFaultCommand(3, ::Furnace::SimulatedFault::SsrStuckOn, true)).success);
@@ -282,6 +290,10 @@ namespace HeatTreatFurnace::Test
             CHECK(simulator.Send(TestClientEncoder::EncodePressButtonCommand(2, ::Furnace::FurnaceButton::Off)).success);
             CHECK(controls.timeScale == doctest::Approx(10.0F));
             CHECK(controls.button == false);
+            CHECK(simulator.Send(TestClientEncoder::EncodeSetLidCommand(4, true)).success);
+            CHECK(controls.isLidOpen);
+            CHECK(simulator.Send(TestClientEncoder::EncodeSetLidCommand(5, false)).success);
+            CHECK_FALSE(controls.isLidOpen);
         }
 
         TEST_CASE("Invalid message sends error response")

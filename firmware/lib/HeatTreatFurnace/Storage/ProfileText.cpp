@@ -171,6 +171,7 @@ namespace HeatTreatFurnace::Storage
         bool isValid = reader.BeginObject();
         aProfile.description.clear();
         aProfile.segments.clear();
+        aProfile.startTemp = Furnace::DEFAULT_START_TEMP;
         anError.clear();
 
         while (reader.NextKey(key))
@@ -178,6 +179,14 @@ namespace HeatTreatFurnace::Storage
             if (key == "description")
             {
                 isValid = reader.ReadString(aProfile.description);
+            }
+            else if (key == "start_temp")
+            {
+                isValid = reader.ReadNumber(aProfile.startTemp);
+                if (!isValid)
+                {
+                    anError = "\"start_temp\" must be a number";
+                }
             }
             else if (key == "segments")
             {
@@ -208,7 +217,9 @@ namespace HeatTreatFurnace::Storage
     {
         etl::format_spec format;
         (void)format.precision(3U);
-        (void)aText.append("{\"segments\":[");
+        (void)aText.append("{\"start_temp\":");
+        (void)etl::to_string(aProfile.startTemp, aText, format, true);
+        (void)aText.append(",\"segments\":[");
         const char* separator = "";
 
         for (const Furnace::ProfileSegment& segment : aProfile.segments)
