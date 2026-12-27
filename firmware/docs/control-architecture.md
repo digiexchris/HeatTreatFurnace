@@ -262,7 +262,7 @@ Two settings compare the kiln with its target. Both default to 25°C, to be set 
 | `PID_Temp_Threshold` | The PID controls the power | The PID is not active and its integral is held at zero: full power when colder, subject to the low-temperature limit, or 0% when hotter |
 | `Profile_Wait` | The profile clock runs | The profile clock waits |
 
-- The first prevents windup while the kiln is far from the target. It must be wider than the PID's normal overshoot. -1 turns it off
+- The first prevents windup while the kiln is far from the target. It must be wider than the PID's normal overshoot. 0 turns it off
 - The second makes dwell time count only when the kiln is near temperature. It's at least 3°C, or 0 to never wait. A profile can set its own with `wait_within`, and otherwise follows the preference, including later changes to it
 - Both apply to the whole run, not only to resuming. A ramp faster than the furnace can follow takes longer than programmed
 - Entering the band starts the PID fresh. `PID_Band_Margin` is extra width for leaving either of them, so they don't flicker at the edge

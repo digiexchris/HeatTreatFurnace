@@ -416,7 +416,7 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
   - **DECIDED:** 301, 304, 402, and 403 also show "Switch off at the disconnect now." K2 should already have cut the power, except in 403, where K2 itself may be stuck. This is a second safeguard
 - [x] **Number the steps after a fault:** 1. Fix the cause. 2. Press Clear Fault. 3. Press ON at the furnace. 4. Set the mode to Profile and press Start to resume
 - [x] **Explain K1 and K2 where they appear:** "heater contactor (K1)", "main contactor (K2)"
-- [ ] **Preferences: use plain names, units, and a short explanation.** The page shows names from the config file, such as `MAX31855_Error_Grace_Count`, with no units. `Thermal_Runaway` 15 is minutes, `Sensor_Stale_Time` 2000 is milliseconds, and `Low_Temp_Max_Power` 50 is a percentage. Recommended: "Minutes at full power without a rise before a fault: 15 min"
+- [x] **Preferences: use plain names, units, and a short explanation.** The page shows names from the config file, such as `MAX31855_Error_Grace_Count`, with no units. `Thermal_Runaway` 15 is minutes, `Sensor_Stale_Time` 2000 is milliseconds, and `Low_Temp_Max_Power` 50 is a percentage. Recommended: "Minutes at full power without a rise before a fault: 15 min"
   - **DECIDED:** plain English on the page, with the technical detail behind a "?" beside each setting. It opens on a tap or a key press as well as on hover, because phones have no hover
   - For example, `MAX31855_Error_Grace_Count` becomes "Bad temperature readings allowed: 5". Behind the "?": "The MAX31855 thermocouple chip reports an error when a thermocouple is broken or shorted. This many errors within the time below is a fault. One bad reading is usually electrical noise. Setting name: MAX31855_Error_Grace_Count"
 - [x] **DECIDED: separate the profile wait from the full power catch-up.** `Profile_Wait` and `PID_Temp_Threshold`
@@ -428,11 +428,11 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
   - The dashboard says which value is in use while waiting, for example "Waiting for the furnace to get within 10°C of its target (set by this profile)"
   - The override is saved with the copy of the loaded profile, so a resumed run keeps it. Manual holds have no clock, so the wait doesn't affect them
   - Test each one changing without the other, wait off with catch-up on, and an override surviving a restart
-- [ ] **DECIDED: the user types in their line voltage,** with common values offered as examples: 120, 208, 230, 240, and 480 V. Any other value can be typed. It's used only to work out power and energy. This is the existing `Supply_Voltage` setting
+- [x] **DECIDED: the user types in their line voltage,** with common values offered as examples: 120, 208, 230, 240, and 480 V. Any other value can be typed. It's used only to work out power and energy. This is the existing `Supply_Voltage` setting
   - **DECIDED: until a line voltage is entered, leave out every figure that needs it:** kW, energy in run logs, on the Profiles page, and in the Last Run card, and the energy per minute graph. The last run's time stays. The Power card still shows the percentage. Only the Energy card stays, with "Enter your line voltage to track energy." and a link to Preferences
   - *Firmware:* `Supply_Voltage` is 240 by default and can't be empty, so the energy would be wrong for anyone on another voltage. Make it empty by default and allow empty. The firmware already counts amps × time and multiplies by the voltage only for display and logs, so entering the voltage during a run gives the energy for the whole run. Leave `kwh` blank in log rows until then
-- [ ] **Preferences: use the right kind of control.** On/off switches instead of 0 and 1, lists for choices such as Wi-Fi mode
-- [ ] **Preferences: put everyday settings first,** and safety, PID, and power circuit settings under "Advanced"
+- [x] **Preferences: use the right kind of control.** On/off switches instead of 0 and 1, lists for choices such as Wi-Fi mode
+- [x] **Preferences: put everyday settings first,** and safety, PID, and power circuit settings under "Advanced"
   - The PID group holds Kp, Ki, Kd, the integral limit, the full power catch-up, and the SSR cycle time. The gains stay per °C whatever the display unit, and the page says so. The mockup shows a sample of the preferences; the real page must have every one
   - **DECIDED:** the PID window can be any length above 0, **0.1 seconds by default**, to be confirmed on the real furnace in Phase 5. It exists already as `PID_Window`, with 5 s by default and 1 s as its minimum; call it "PID window, in seconds". The firmware work is in section H
   - **DECIDED: recommend a range under the box, and never enforce it:** "Recommended for your SSR: 0.1 to 1 seconds." Outside it, show a clear warning, with an icon and its own background, for as long as the value stays there. Saving still works. The "?" links to [choosing a PID window](docs/user/pid-window.md) in the wiki
@@ -454,7 +454,7 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
       | 3 mm | 0.1°C | 1°C | 2°C | 5°C | 10°C | 60°C |
 
     - **Lights may flicker** on the same supply at any window length; only the rate changes. People notice it most at about 9 times a second, close to a 0.1 s window. Compare lengths on the real furnace. The page's "?" says to try another window if it's annoying
-- [ ] About page: describe heat treatment instead of ceramics and glass, and link to the real repository. The links are still placeholders. The first paragraph looks like PIDKiln's wording, so rewrite it for the licence too
+- [x] About page: describe heat treatment instead of ceramics and glass, and link to the real repository. The links are still placeholders. The first paragraph looks like PIDKiln's wording, so rewrite it for the licence too
   - **DECIDED:** link to the GitHub wiki. Fixed text here doesn't assume the equipment: say "heat treatment controller", or "furnace, kiln, or oven"
 
 **D. Make it work on phones and tablets, and for everyone**
@@ -498,7 +498,7 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
   - At 10% away, show "Element current has changed by 10% since calibration. Recalibrate the current sensor." It could mean worn elements, a different line voltage, or a sensor problem; the wiki explains how to tell
   - It can be dismissed, and comes back only at the next 10% step: 20%, then 30%. It never stops a run. A preference turns it off for good
   - The 30% current limits, which are safety checks, stay on whatever that preference says. They compare against the reference
-- [ ] Mark changed preferences, and keep Save visible without scrolling through all 50
+- [x] Mark changed preferences, and keep Save visible without scrolling through all 50
 - [x] Hide empty sections on the System page
 - [ ] Put the kiln temperature and state in the browser tab's title, for example "512°C RUNNING"
 
@@ -514,7 +514,7 @@ The ESP32 has no battery-backed clock, so after a restart it doesn't know the ti
 - [ ] Number the run logs, so their order never depends on dates. Until a log's date is known, show "Date unknown"
 - [ ] **DECIDED: the furnace works in UTC, and the page shows local time.** Browsers know both, so the page sends UTC and converts everything it shows, including run logs, to the viewer's own time zone and daylight saving. The furnace never needs to know the time zone
   - Downloaded log files stay in UTC, marked with a "Z"
-  - Remove the GMT offset, daylight saving, and initial date and time preferences, which nothing would need
+  - *Done:* removed the GMT offset, daylight saving, and initial date and time preferences
 - [ ] A wrong clock on someone's phone can only put wrong dates on logs. Test with no internet, a restart in the middle of a run, a browser that connects hours later, and two browsers whose clocks disagree
 
 **G. Teach the simulator the new behaviour, and test it**
@@ -647,6 +647,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: profiles, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
 - [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
 - [ ] Outputs are set to off first thing at boot
+- [ ] Report the System page's details from the ESP32, with the names listed under Debug Info in `API.md`, and build the firmware version into its app with `GetFirmwareVersion`
 - [ ] Control task alone on core 1 at high priority; Wi-Fi, web server, files, and logs on core 0. Network loss never affects control
 - [ ] Start pulsing the external watchdog well within its 8 s timeout after boot, and show in the UI when its latch has tripped
 - [ ] Keep the K2 trip relay off at boot until the first control cycle finds no fault

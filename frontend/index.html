@@ -477,52 +477,33 @@
     .offline .temps, .offline .cards, .offline .chart-card, .offline .progress { filter: grayscale(1); opacity: 0.65; }
     
     /* Preferences View */
-    .prefs-section {
-      background: var(--surface);
-      border-radius: 8px;
-      margin-bottom: 1rem;
+    .prefs { display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); max-width: 720px; }
+    .pref-group { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+    .pref-group h2 { font-size: 1rem; }
+    .pref label { display: grid; gap: 4px; font-weight: 600; }
+    .pref label.switch { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; cursor: pointer; }
+    .pref input:not([type=checkbox]), .pref select {
+      width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
+      background: var(--surface-2); color: var(--text); font: inherit; font-size: 1rem; font-weight: 400;
     }
-    
-    .prefs-section-header {
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid var(--primary);
-      font-weight: 500;
+    .pref input[aria-invalid=true] { border: 2px solid var(--error); }
+    .pref-changed { color: var(--warning); font-size: 0.875rem; }
+    .pref .warning { padding: 10px 12px; border-radius: 8px; background: #ffb627; color: #1a1300; font-weight: 650; }
+    .pref-show { justify-self: start; min-height: 44px; }
+    .pref { display: grid; gap: 4px; grid-template-columns: minmax(0, 1fr); }
+    .pref .with-help { position: relative; }
+    .pref-help { display: none; grid-column: 1 / -1; padding: 10px 12px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 0.875rem; }
+    .pref-help a { color: inherit; }
+    .pref-more[aria-expanded=true] + .pref-help { display: block; }
+    @media (hover: hover) {
+      .pref-more[aria-expanded=false]:hover + .pref-help { display: block; position: absolute; z-index: 6; right: 0; top: 100%; width: min(560px, 100%); margin-top: 6px; }
     }
-    
-    .prefs-section-content {
-      padding: 1rem;
-    }
-    
-    .pref-row {
-      display: flex;
-      align-items: center;
-      margin-bottom: 0.75rem;
-    }
-    
-    .pref-row:last-child { margin-bottom: 0; }
-    
-    .pref-label {
-      width: 200px;
-      font-size: 0.875rem;
-      color: var(--text-muted);
-    }
-    
-    .pref-input {
-      flex: 1;
-      max-width: 300px;
-    }
-    
-    .pref-input input,
-    .pref-input select {
-      width: 100%;
-      padding: 0.5rem;
-      border: 1px solid var(--primary);
-      border-radius: 4px;
-      background: var(--bg);
-      color: var(--text);
-      font-family: inherit;
-      font-size: 0.875rem;
-    }
+    #view-preferences :is(input, select, button) { scroll-margin-bottom: 9rem; }
+    .prefs-bar { position: sticky; bottom: -1rem; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 1rem 0 -1rem; padding: 0.6rem 0; background: var(--bg); border-top: 1px solid var(--line); }
+    .prefs-bar[hidden], .pref .warning[hidden] { display: none; }
+    .prefs-bar .big { flex: 0 1 auto; width: auto; }
+    @media (max-width: 480px) { .prefs-bar .big { flex: 1 1 0; padding: 0 4px; font-size: 0.9rem; } }
+    .prefs-bar .field-note { flex: 1 1 100%; }
     
     /* System View */
     .system-grid { display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); }
@@ -584,7 +565,7 @@
     .with-help { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: end; }
     .with-help .field-note { grid-column: 1 / -1; }
     .help { position: relative; }
-    .help button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--text); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+    .help button, .pref-more { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--text); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
     .help [role=tooltip] {
       position: absolute; z-index: 6; right: 0; top: calc(100% + 6px); width: min(300px, 75vw); padding: 10px 12px; border-radius: 8px;
       background: var(--text); color: var(--bg); font-size: 0.875rem; visibility: hidden;
@@ -953,10 +934,10 @@
           <p>Settings for the furnace and this controller</p>
         </div>
         
-        <div id="prefsContent">
-          <p style="color: var(--text-muted)">Loading preferences...</p>
+        <div class="prefs" id="prefsContent">
+          <p class="caption">Loading preferences...</p>
         </div>
-        
+
         <div class="card" style="margin-top: 1rem;">
           <div class="card-title">Current sensor: <span id="calibrationStatus">--</span></div>
           <p class="caption">While heating, measure the element current with a clamp meter while the SSR is on, and enter it here. The sensor now reads <strong id="dashCurrent">-- A</strong>.</p>
@@ -966,10 +947,13 @@
           </div>
         </div>
 
-        <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
-          <button class="btn-small primary" onclick="savePreferences()">Save Preferences</button>
-          <button class="btn-small" onclick="loadPreferences()">Reload</button>
-          <button class="btn-small" onclick="downloadConfig()">Download Config</button>
+        <button class="btn-small" style="margin-top: 1rem;" onclick="downloadConfig()">Download Config</button>
+
+        <div class="prefs-bar" id="prefsBar" hidden>
+          <button class="big go" onclick="savePreferences()">Save Preferences</button>
+          <button class="big" id="prefsDiscard" onclick="discardPreferences()">Discard Changes</button>
+          <span id="prefsCount"></span>
+          <p class="field-note" id="prefsStatus" role="status"></p>
         </div>
       </div>
 
@@ -1012,17 +996,12 @@
         </div>
         
         <div class="about-content">
-          <h2>Furnace</h2>
-          <p>Furnace is an ESP32-based kiln controller. It can be used to manage ceramic, glass or softer metals melting. Everything to temperature 1200°C.</p>
+          <h2>Heat treatment controller</h2>
+          <p>An open source controller for a heat treating furnace, kiln, or oven, up to 1200°C (2192°F). It follows a profile of temperatures and times, or holds one temperature, and switches the heat off if something goes wrong.</p>
+          <p>It runs on an ESP32 and works without internet.</p>
           <p><strong>Version:</strong> <span id="aboutVersion">--</span></p>
-          <p>
-            <strong>Webpage:</strong> 
-            <a href="https://github.com/your-repo/furnace" target="_blank">GitHub</a>
-          </p>
-          <p>
-            <strong>Source:</strong> 
-            <a href="https://github.com/your-repo/furnace" target="_blank">Source Code</a>
-          </p>
+          <p><a href="https://github.com/digiexchris/HeatTreatFurnace/wiki" target="_blank" rel="noopener">User guide</a></p>
+          <p><a href="https://github.com/digiexchris/HeatTreatFurnace" target="_blank" rel="noopener">Source code</a></p>
         </div>
       </div>
 

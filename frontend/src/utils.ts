@@ -3,6 +3,7 @@
 import type { LastRunInfo } from './types/state.js';
 
 /** Give it to say() */
+export const WIKI = 'https://github.com/digiexchris/HeatTreatFurnace/wiki';
 export const NOT_CONNECTED = 'Not connected to the furnace. Wait for it to reconnect, or press Connect.';
 
 /** For example "1 h 5 min" */

@@ -100,7 +100,8 @@ namespace HeatTreatFurnace::Test
             CHECK(preferences.Set("Profile_Wait", "3", error));
             CHECK_FALSE(preferences.Set("Profile_Wait", "2.9", error));
             CHECK_FALSE(preferences.Set("Profile_Wait", "-1", error));
-            CHECK(preferences.Set("PID_Temp_Threshold", "-1", error));
+            CHECK_FALSE(preferences.Set("PID_Temp_Threshold", "-1", error));
+            CHECK(preferences.Set("PID_Temp_Threshold", "0", error));
             CHECK(preferences.GetControlSettings().config.bandWidth > 10000.0F);
         }
 

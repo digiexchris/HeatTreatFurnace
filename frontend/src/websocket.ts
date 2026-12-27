@@ -20,6 +20,7 @@ import { log, refreshSystem } from './views/system.js';
 import { recordRecent } from './chart/recent.js';
 import { updateUI, showOffline, showCommandError, showStopSent } from './ui/statusbar.js';
 import { addChartPoint, loadChartHistory, updateChartData } from './chart/dashboard.js';
+import { renamePreferences } from './views/preferences.js';
 import { reloadView } from './router.js';
 import { loadProfileSelect } from './views/profiles.js';
 import { forgetProfileCurve, handleProfileCurveUpdate } from './chart/profile.js';
@@ -334,6 +335,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
       if (setEquipment(s.equipment)) {
         nameSimulatedFaults();
         relabelChart();
+        renamePreferences();
       }
       showReading(newState);
       updateSimulatorUI();

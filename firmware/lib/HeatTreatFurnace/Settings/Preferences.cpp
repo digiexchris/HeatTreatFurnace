@@ -25,15 +25,11 @@ namespace HeatTreatFurnace::Settings
             {"NTP_Server1", "0.pool.ntp.org", 0.0F, MAX_TEXT, Kind::Text, false},
             {"NTP_Server2", "1.pool.ntp.org", 0.0F, MAX_TEXT, Kind::Text, false},
             {"NTP_Server3", "2.pool.ntp.org", 0.0F, MAX_TEXT, Kind::Text, false},
-            {"GMT_Offset_sec", "0", -50400.0F, 50400.0F, Kind::Whole, false},
-            {"Daylight_Offset_sec", "0", 0.0F, 7200.0F, Kind::Whole, false},
-            {"Initial_Date", "2025-01-01", 0.0F, 10.0F, Kind::Text, false},
-            {"Initial_Time", "00:00:00", 0.0F, 8.0F, Kind::Text, false},
             {"PID_Window", "100", 1.0F, 3600000.0F, Kind::Whole, true},
             {"PID_Kp", "20", 0.0F, NO_LIMIT, Kind::Real, true},
             {"PID_Ki", "0.2", 0.0F, NO_LIMIT, Kind::Real, true},
             {"PID_Kd", "0.1", 0.0F, NO_LIMIT, Kind::Real, true},
-            {"PID_Temp_Threshold", "25", -1.0F, 500.0F, Kind::Real, true},
+            {"PID_Temp_Threshold", "25", 1.0F, 500.0F, Kind::RealOrOff, true},
             {"Profile_Wait", "25", Furnace::MIN_WAIT_WITHIN, 500.0F, Kind::RealOrOff, true},
             {"Low_Temp_Threshold", "250", 0.0F, 1200.0F, Kind::Real, true},
             {"Low_Temp_Max_Power", "50", 1.0F, 100.0F, Kind::Real, true},
@@ -343,7 +339,7 @@ namespace HeatTreatFurnace::Settings
         config.maxKilnTemp = GetNumber("MAX_Temperature");
         config.maxCaseTemp = GetNumber("MAX_Housing_Temperature");
         const float band = GetNumber("PID_Temp_Threshold");
-        config.bandWidth = (band < 0.0F) ? ALWAYS_IN_BAND : band;
+        config.bandWidth = (band <= 0.0F) ? ALWAYS_IN_BAND : band;
         config.bandMargin = GetNumber("PID_Band_Margin");
         config.profileWait = GetNumber("Profile_Wait");
         config.lowTempThreshold = GetNumber("Low_Temp_Threshold");

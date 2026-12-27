@@ -195,9 +195,10 @@ export class Operator {
     const input = this.text(`pref_${name}`);
     await input.waitFor();
     if (await input.evaluate(el => el.tagName) === 'SELECT') await input.selectOption(value);
+    else if (await input.getAttribute('type') === 'checkbox') await input.setChecked(value === '1');
     else await input.fill(value);
     await this.button('Save Preferences').click();
-    await expect.poll(() => this.dialogs.at(-1)).toBe('Preferences saved!');
+    await expect(this.text('prefsStatus')).toHaveText(/^(Preferences saved|Nothing has changed)\.$/);
     await this.go('#/');
   }
 

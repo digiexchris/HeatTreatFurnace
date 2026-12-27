@@ -20,6 +20,7 @@ export function navigate() {
   document.querySelectorAll<HTMLElement>('.view').forEach(v => v.classList.remove('active'));
   const view = document.getElementById(`view-${viewId}`);
   if (view) view.classList.add('active');
+  document.querySelector('.content')?.scrollTo(0, 0);
 
   // Update nav (don't highlight for editor)
   document.querySelectorAll<HTMLElement>('.nav-item').forEach(n => {
@@ -34,10 +35,9 @@ export function navigate() {
   loadView(viewId);
 }
 
-// After connecting. Leaves the editor and changed preferences alone
+// After connecting
 export function reloadView() {
   const viewId = window.location.hash.slice(2).split('/')[0] || 'dashboard';
-  if (viewId === 'preferences' && arePreferencesChanged()) return;
   loadView(viewId);
 }
 
@@ -45,7 +45,8 @@ function loadView(viewId: string) {
   if (viewId === 'profiles') loadProfileList();
   if (viewId === 'editor') openEditor();
   if (viewId === 'logs') loadLogsList();
-  if (viewId === 'preferences') loadPreferences();
+  // What was typed is still there when coming back to the page
+  if (viewId === 'preferences' && !arePreferencesChanged()) loadPreferences();
   if (viewId === 'system') loadSystem();
   if (viewId === 'about') loadAboutInfo();
   if (viewId === 'dashboard' || viewId === '') {

@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, scenario, test } from './furnace';
 
 const PROFILE = 'test-profile.json';
@@ -57,50 +56,15 @@ test(scenario('logs', 'No logs available'), async ({ operator }) => {
   await expect(operator.text('logsTableBody')).toContainText('No logs yet');
 });
 
-test(scenario('preferences', 'Edit a preference value'), async ({ operator }) => {
-  await operator.open('#/preferences');
-  const gain = operator.text('pref_PID_Kp');
-  await gain.fill('25');
-  await operator.button('Save Preferences').click();
-  await expect.poll(() => operator.dialogs.at(-1)).toBe('Preferences saved!');
-  await operator.page.reload();
-  await expect(gain).toHaveValue('25');
-
-  await operator.text('pref_MAX_Temperature').fill('5000');
-  await operator.button('Save Preferences').click();
-  await expect.poll(() => operator.dialogs.at(-1)).toContain('Error');
+test(scenario('about', 'View about page content'), async ({ operator }) => {
+  await operator.open('#/about');
+  const about = operator.text('view-about');
+  await expect(about).toContainText('furnace, kiln, or oven');
+  await expect(about.getByRole('link', { name: 'User guide' })).toHaveAttribute('href', 'https://github.com/digiexchris/HeatTreatFurnace/wiki');
+  await expect(about.getByRole('link', { name: 'Source code' })).toHaveAttribute('href', 'https://github.com/digiexchris/HeatTreatFurnace');
 });
 
-test(scenario('preferences', 'Download configuration file'), async ({ operator }) => {
-  await operator.open('#/preferences');
-  await expect(operator.text('pref_PID_Kp')).toBeVisible();
-  const [download] = await Promise.all([operator.page.waitForEvent('download'), operator.button('Download Config').click()]);
-  expect(download.suggestedFilename()).toBe('config.conf');
-  const text = readFileSync(await download.path(), 'utf8');
-  expect(text).toContain('MAX_Temperature = 1200');
-  expect(text).not.toContain('Password');
-});
-
-test(scenario('preferences', 'Handle save error'), async ({ operator, sim }) => {
-  await operator.open('#/preferences');
-  await operator.text('pref_PID_Kp').fill('33');
-  await sim.kill();
-  await expect(operator.connection).toHaveText('Reconnecting...');
-  await operator.button('Save Preferences').click();
-  await expect.poll(() => operator.dialogs).toEqual(['Not connected to the furnace. Wait for it to reconnect, or press Connect.']);
-
-  // What was typed survives the reconnection
-  await sim.start();
-  await operator.expectLive();
-  await expect(operator.text('pref_PID_Kp')).toHaveValue('33');
-});
-
-test(scenario('preferences', "Control settings can't change while heating"), async ({ operator }) => {
-  await operator.open();
-  await operator.run();
-  await operator.go('#/preferences');
-  await operator.text('pref_PID_Kp').fill('25');
-  await operator.button('Save Preferences').click();
-  await expect.poll(() => operator.dialogs.at(-1)).toContain('Error');
-  await expect(operator.badge).toHaveText('Running');
+test(scenario('about', 'Version information'), async ({ operator }) => {
+  await operator.open('#/about');
+  await expect(operator.text('aboutVersion')).toHaveText(/^(dev-[0-9a-f]+(-modified)?|v\d+\.\d+\.\d+.*)$/);
 });

@@ -251,7 +251,17 @@ time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waitin
 
 #### Debug Info
 
-`GetDebugInfoRequest` returns a `DebugInfoResponse` with JSON. `VERSION` and `UPTIME_S` are always there; the rest depends on the hardware.
+`GetDebugInfoRequest` returns a `DebugInfoResponse` with JSON. `VERSION` and `UPTIME_S` are always there; the rest depends on the hardware. The System page leaves out what's missing.
+
+| Name | Meaning |
+|---|---|
+| `VERSION`, `UPTIME_S` | Firmware version, and seconds since startup |
+| `WIFI`, `IP_ADDRESS`, `MAC_ADDRESS` | Network, as text |
+| `CLOCK` | Where the time came from, as text |
+| `WATCHDOG` | State of the external watchdog, as text |
+| `TOTAL_KB`, `USED_KB` | Storage |
+| `FREE_HEAP`, `SMALLEST_HEAP`, `LARGEST_HEAP` | Memory in bytes: free now, least free since startup, and largest free block |
+| `CHIP_MODEL`, `CHIP_REV`, `CHIP_CORES`, `CPU_FREQ`, `SDK_VERSION` | The chip, its speed in MHz, and the ESP-IDF version |
 
 ---
 
