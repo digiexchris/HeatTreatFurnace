@@ -88,6 +88,8 @@ Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (
 - Every start runs the power self-test first
 - To stop: SSR to 0% first, then open K1 on the next cycle, so its contacts don't break the load current. A fault opens everything at once
 - Pressing ON never starts heating by itself
+- **How the firmware knows ON was pressed:** K2's feedback contact, on GPIO 39. It shows that K2 is really closed, not just that the button was pressed, so it also covers OFF, E-stop, and a trip. While it reads open, Start and starting a manual hold are left out of the allowed commands, so the UI disables their buttons and says to press ON
+- **Feedback level:** high means closed, for both K1 (GPIO 34) and K2. Each input needs an external pull-down, so a broken wire reads as open and blocks heating
 
 ### Recovery after a restart
 
@@ -354,7 +356,7 @@ Points to know:
 | Heater contactor K1 | 26 |
 | Fault trip for K2 | 32 |
 | Watchdog pulse | 27 |
-| K1 / K2 feedback (isolated, external pull resistors) | 34 / 39 |
+| K1 / K2 feedback (isolated, high = closed, external pull-downs) | 34 / 39 |
 | Element current (ADC1, usable alongside Wi-Fi) | 35 |
 | Watchdog latch tripped | 36 |
 

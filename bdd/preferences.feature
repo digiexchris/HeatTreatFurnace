@@ -48,3 +48,9 @@ Feature: Preferences Page
     Then an error message should be displayed
     And the preferences should not be saved
 
+  @preferences @heating
+  Scenario: Control settings can't change while heating
+    Given a program is running
+    When I change a control setting and click the "Save" button
+    Then the furnace should refuse it, with a reason
+    And the program should keep running

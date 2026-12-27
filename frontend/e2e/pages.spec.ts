@@ -161,3 +161,13 @@ test(scenario('preferences', 'Handle save error'), async ({ operator, sim }) => 
   await operator.expectLive();
   await expect(operator.text('pref_PID_Kp')).toHaveValue('33');
 });
+
+test(scenario('preferences', "Control settings can't change while heating"), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.go('#/preferences');
+  await operator.text('pref_PID_Kp').fill('25');
+  await operator.button('Save Preferences').click();
+  await expect.poll(() => operator.dialogs.at(-1)).toContain('Error');
+  await expect(operator.badge).toHaveText('PROFILE: RUNNING');
+});

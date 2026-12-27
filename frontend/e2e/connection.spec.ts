@@ -87,11 +87,11 @@ test(scenario('connection', 'Recover a run after a power cut'), async ({ operato
   await sim.start();
   await operator.expectLive();
   await expect(operator.badge).toHaveText('OFF');
-  await expect(operator.hint).toContainText('interrupted by a restart at 2 of 2');
+  await expect(operator.hint).toContainText('Previous run interrupted at step 2 of 2');
 
   await operator.setMode('profile');
   await expect(operator.badge).toHaveText('PROFILE: STOPPED');
-  await expect(operator.hint).toContainText('press ON at the furnace');
+  await expect(operator.hint).toContainText('Press ON at the furnace');
   await expect(operator.text('dashHeat')).toHaveText('0%');
   await operator.pressOn();
   await operator.start();

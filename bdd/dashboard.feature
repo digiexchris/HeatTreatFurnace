@@ -169,3 +169,11 @@ Feature: Dashboard View
     When the cause is gone and I click "Clear Fault"
     Then the overlay should disappear
     And the status badge should show "OFF"
+
+  @dashboard @current
+  Scenario: Calibrate the current sensor
+    Given the furnace is heating
+    And the element current is marked as uncalibrated
+    When I enter a clamp meter reading and click "Calibrate"
+    Then the element current should match the clamp meter
+    And it should no longer be marked as uncalibrated

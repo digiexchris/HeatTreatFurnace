@@ -64,12 +64,50 @@ Feature: Program Control
     When I click the "Start" button
     Then the program should continue from the same place
 
+  @program @stop @resume @manual-temp
+  Scenario: A stopped program keeps its place through a manual hold
+    Given a program was stopped partway through
+    When I hold a manual temperature for a while
+    And I go back to Profile mode and click the "Start" button
+    Then the program should continue from the same place
+
+  @program @stop @contactor
+  Scenario: Switching the furnace off at its OFF button stops the run
+    Given a program is currently running
+    When someone presses OFF at the furnace
+    Then the status badge should show "PROFILE: STOPPED"
+    And it should not be a fault
+    And the UI should say to press ON at the furnace
+
+  @program @mode
+  Scenario: Changing mode stops heating and keeps the program
+    Given a program is currently running
+    When I set the mode to "Off"
+    Then the heater should switch off
+    When I set the mode to "Profile"
+    Then the status badge should show "PROFILE: STOPPED"
+
+  @program @load @mode
+  Scenario: Loading a program switches to Profile mode
+    Given the mode is "Manual" and nothing is heating
+    When I load a program
+    Then the status badge should show "PROFILE: LOADED"
+    And nothing should start heating
+
+  @program @load @manual-temp
+  Scenario: Cannot load a program during a manual hold
+    Given the furnace is holding a manual temperature
+    Then the "Load" button in the sidebar should be disabled
+
   @program @start @contactor
   Scenario: Cannot start while the main contactor is open
     Given "test-program.json" is loaded
     And nobody has pressed ON at the furnace
     Then the UI should say to press ON at the furnace
-    And the furnace should refuse to start
+    And the "Start" button should be disabled
+    And in Manual mode the "Set" button should be disabled
+    When someone presses ON at the furnace
+    Then the "Start" button should be enabled
 
   @program @stop @danger-style
   Scenario: Stop button has danger styling
@@ -154,3 +192,16 @@ Feature: Program Control
     When segment 2 completes
     Then the step indicator should show "3 of 3"
 
+  @program @execution @low-temp
+  Scenario: Power is limited while the kiln is cold
+    Given the kiln is below 250°C
+    When it heats toward 500°C
+    Then the heater power should never be above 50%
+    And above 250°C it may go to 100%
+
+  @program @execution @waiting
+  Scenario: The profile clock waits for the kiln
+    Given a program ramps faster than the furnace can heat
+    When the kiln is more than 25°C below the target
+    Then the UI should say it's waiting for the kiln
+    And the program should continue by itself once the kiln is close

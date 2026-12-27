@@ -15,12 +15,17 @@ test(scenario('program-control', 'Load a program from Programs page'), async ({ 
 test(scenario('program-control', 'Cannot start while the main contactor is open'), async ({ operator }) => {
   await operator.open();
   await operator.load();
-  await expect(operator.hint).toContainText('press ON at the furnace');
-  if (await operator.text('startBtn').isEnabled()) {
-    await operator.text('startBtn').click();
-    await expect(operator.commandError).toContainText('ON');
-  }
-  await expect(operator.badge).toHaveText('PROFILE: LOADED');
+  await expect(operator.hint).toContainText('Press ON at the furnace');
+  await expect(operator.text('startBtn')).toBeDisabled();
+  await operator.setMode('manual');
+  await expect(operator.badge).toHaveText('MANUAL: OFF');
+  await expect(operator.text('tempSetBtn')).toBeDisabled();
+  await operator.pressOn();
+  await expect(operator.text('tempSetBtn')).toBeEnabled();
+  await operator.setMode('profile');
+  await expect(operator.text('startBtn')).toBeEnabled();
+  await operator.pressOff();
+  await expect(operator.text('startBtn')).toBeDisabled();
 });
 
 test(scenario('program-control', 'Start a loaded program'), async ({ operator }) => {
@@ -105,4 +110,85 @@ test(scenario('program-control', 'Program completes when all segments finish'), 
   const rows = (await (await download.createReadStream()).toArray()).join('').split('\n');
   expect(rows[0]).toContain(',');
   expect(rows.length).toBeGreaterThan(10);
+});
+
+test(scenario('program-control', 'A stopped program keeps its place through a manual hold'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setSpeed(100);
+  await expect(operator.text('dashStep')).toHaveText(/^2 of 2/, { timeout: 20000 });
+  await operator.text('stopBtn').click();
+  await operator.setSpeed(1);
+  await operator.hold(80);
+  await operator.setMode('profile');
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await operator.start();
+  await expect(operator.text('dashStep')).toHaveText(/^2 of 2/);
+});
+
+test(scenario('program-control', 'Switching the furnace off at its OFF button stops the run'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.pressOff();
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+  await expect(operator.overlay).toBeHidden();
+  await expect(operator.hint).toContainText('Press ON at the furnace');
+});
+
+test(scenario('program-control', 'Changing mode stops heating and keeps the program'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setMode('off');
+  await expect(operator.badge).toHaveText('OFF');
+  await expect(operator.text('dashHeat')).toHaveText('0%');
+  await expect(operator.text('dashCurrent')).toHaveText('0.0 A');
+  await operator.setMode('profile');
+  await expect(operator.badge).toHaveText('PROFILE: STOPPED');
+});
+
+test(scenario('program-control', 'Loading a program switches to Profile mode'), async ({ operator }) => {
+  await operator.open();
+  await operator.pressOn();
+  await operator.setMode('manual');
+  await expect(operator.badge).toHaveText('MANUAL: OFF');
+  await operator.load();
+  await operator.page.waitForTimeout(1000);
+  await expect(operator.badge).toHaveText('PROFILE: LOADED');
+  await expect(operator.text('dashHeat')).toHaveText('0%');
+});
+
+test(scenario('program-control', 'Cannot load a program during a manual hold'), async ({ operator }) => {
+  await operator.open();
+  await operator.pressOn();
+  await operator.hold(100);
+  await expect(operator.text('sidebarLoadBtn')).toBeDisabled();
+});
+
+test(scenario('program-control', 'Power is limited while the kiln is cold'), async ({ operator }) => {
+  await operator.open();
+  await operator.pressOn();
+  await operator.hold(500);
+  await operator.setSpeed(100);
+  let cold = 0;
+  await expect.poll(async () => {
+    const heat = await operator.number('dashHeat');
+    // Read last, so the kiln can only be hotter than when the power was read
+    if (await operator.number('dashKiln') < 250) {
+      cold++;
+      expect(heat).toBeLessThanOrEqual(50);
+    }
+    return heat;
+  }, { intervals: [100], timeout: 25000 }).toBe(100);
+  expect(cold).toBeGreaterThan(5);
+  expect(await operator.number('dashKiln')).toBeGreaterThanOrEqual(250);
+});
+
+test(scenario('program-control', 'The profile clock waits for the kiln'), async ({ operator }) => {
+  await operator.open();
+  await operator.pressOn();
+  await operator.load('hardening.json');
+  await operator.start();
+  await operator.setSpeed(100);
+  await expect(operator.hint).toContainText('Waiting for the kiln', { timeout: 15000 });
+  await expect(operator.hint).not.toContainText('Waiting for the kiln', { timeout: 15000 });
 });

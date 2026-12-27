@@ -70,18 +70,27 @@ namespace HeatTreatFurnace::Control
         return allowed;
     }
 
+    CommandSet ModeController::GetAvailable(State aState, bool anIsK2Closed)
+    {
+        CommandSet blocked = 0U;
+        if (!anIsK2Closed)
+        {
+            // Changing the target of a hold that's already heating doesn't start anything
+            blocked = ToBit(CommandId::Start) | ((aState == State::ManualIdle) ? ToBit(CommandId::SetTemp) : 0U);
+        }
+        return GetAllowed(aState) & ~blocked;
+    }
+
     Result ModeController::Apply(const Command& aCommand, const Furnace::Profile* aProfile, bool anIsK2Closed)
     {
         const bool isAllowed = (GetAllowed(myState) & ToBit(aCommand.id)) != 0U;
-        const bool startsHeating = (aCommand.id == CommandId::Start) ||
-                                   ((aCommand.id == CommandId::SetTemp) && (myState == State::ManualIdle));
         Result result = Result::Accepted;
 
         if (!isAllowed)
         {
             result = (myState == State::Fault) ? Result::FaultActive : Result::NotAllowedNow;
         }
-        else if (startsHeating && (!anIsK2Closed))
+        else if ((GetAvailable(myState, anIsK2Closed) & ToBit(aCommand.id)) == 0U)
         {
             result = Result::SwitchedOffAtFurnace;
         }

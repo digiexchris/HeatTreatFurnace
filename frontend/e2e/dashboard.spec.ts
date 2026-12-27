@@ -57,3 +57,16 @@ test(scenario('dashboard', 'Only Clear Fault clears a fault'), async ({ operator
   await expect(operator.overlay).toBeHidden();
   await expect(operator.badge).toHaveText('OFF');
 });
+
+test(scenario('dashboard', 'Calibrate the current sensor'), async ({ operator }) => {
+  await operator.open();
+  await operator.pressOn();
+  await operator.hold(200);
+  await expect(operator.text('calibrationStatus')).toHaveText('(uncalibrated)');
+  await operator.setSpeed(10);
+  await operator.page.waitForTimeout(3000);
+  await operator.text('clampCurrent').fill('33');
+  await operator.text('calibrateBtn').click();
+  await expect(operator.text('calibrationStatus')).toBeEmpty();
+  await expect.poll(() => operator.number('dashCurrent'), { intervals: [100] }).toBeCloseTo(33, 0);
+});

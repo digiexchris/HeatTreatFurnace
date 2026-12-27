@@ -97,7 +97,11 @@ export class Operator {
 
   async pressOn() {
     await this.page.getByTitle('Press ON at the furnace').click();
-    await expect(this.hint).not.toContainText('Main contactor is open');
+    await expect(this.hint).not.toContainText('Press ON');
+  }
+
+  async pressOff() {
+    await this.page.getByTitle('Press OFF at the furnace').click();
   }
 
   async load(name = 'test-program.json') {
@@ -120,6 +124,23 @@ export class Operator {
   async setMode(mode: 'off' | 'profile' | 'manual') {
     await this.page.selectOption('#modeSelect', mode);
     await this.page.click('#modeSetBtn');
+  }
+
+  async hold(target: number) {
+    await this.setMode('manual');
+    await this.text('tempInput').fill(String(target));
+    await this.text('tempSetBtn').click();
+    await expect(this.badge).toHaveText('MANUAL: ON');
+  }
+
+  async expectFault(code: number, timeout = 8000) {
+    await expect(this.badge).toHaveText('FAULT', { timeout });
+    await expect(this.text('errorMessage')).toContainText(String(code));
+    await expect(this.text('dashHeat')).toHaveText('0%');
+  }
+
+  async number(id: string) {
+    return parseFloat(await this.text(id).innerText());
   }
 
   async setSpeed(scale: number) {

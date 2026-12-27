@@ -27,6 +27,8 @@ namespace HeatTreatFurnace::Control
 
         /// The only list of what each state accepts. Used both to refuse commands and to tell the UI what to offer
         [[nodiscard]] static CommandSet GetAllowed(State aState);
+        /// The same, without those that would start heating while the furnace is switched off at its ON button
+        [[nodiscard]] static CommandSet GetAvailable(State aState, bool anIsK2Closed);
 
         /// Handles every command except ClearFault, CalibrateCurrent, and Configure. Load needs a profile
         Result Apply(const Command& aCommand, const Furnace::Profile* aProfile, bool anIsK2Closed);

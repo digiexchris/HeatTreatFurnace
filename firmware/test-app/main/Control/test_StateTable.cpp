@@ -163,13 +163,37 @@ namespace HeatTreatFurnace::Test
         TEST_CASE("Starting needs the furnace switched on, but nothing else does")
         {
             const Furnace::Profile profile = ControlFixture::TwoSegments();
-            ModeController mode{ControlConfig{}};
-            Command command;
-            command.id = CommandId::Load;
-            CHECK(mode.Apply(command, &profile, false) == OK);
-            command.id = CommandId::Start;
-            CHECK(mode.Apply(command, nullptr, false) == Result::SwitchedOffAtFurnace);
-            CHECK(mode.GetState() == State::ProfileReady);
+            const State states[] = {State::Off, State::ProfileEmpty, State::ProfileReady, State::ProfileChecking, State::ProfileRunning,
+                                    State::ProfileStopped, State::ProfileCompleted, State::ManualIdle, State::ManualChecking,
+                                    State::ManualHolding, State::Fault};
+            const CommandId ids[] = {CommandId::Load, CommandId::Clear, CommandId::Start, CommandId::SetTemp, CommandId::Stop,
+                                     CommandId::Off, CommandId::SelectProfile, CommandId::SelectManual};
+            for (const State state : states)
+            {
+                CAPTURE(static_cast<int>(state));
+                CHECK(ModeController::GetAvailable(state, true) == ModeController::GetAllowed(state));
+                for (const CommandId id : ids)
+                {
+                    CAPTURE(static_cast<int>(id));
+                    ModeController mode{ControlConfig{}};
+                    GoTo(mode, profile, state);
+                    Command command;
+                    command.id = id;
+                    command.targetTemp = 100.0F;
+                    const bool isAllowed = (ModeController::GetAllowed(state) & ToBit(id)) != 0U;
+                    const bool isOffered = (ModeController::GetAvailable(state, false) & ToBit(id)) != 0U;
+                    const bool startsHeating = id == CommandId::Start || (id == CommandId::SetTemp && state == State::ManualIdle);
+                    CHECK(isOffered == (isAllowed && !startsHeating));
+
+                    const Result result = mode.Apply(command, &profile, false);
+                    CHECK((result == OK) == isOffered);
+                    CHECK((result == Result::SwitchedOffAtFurnace) == (isAllowed && startsHeating));
+                    if (result != OK)
+                    {
+                        CHECK(mode.GetState() == state);
+                    }
+                }
+            }
         }
 
         TEST_CASE("Stopping a check goes back to where it started")

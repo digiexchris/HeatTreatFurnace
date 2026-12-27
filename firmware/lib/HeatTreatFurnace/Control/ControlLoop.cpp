@@ -275,7 +275,7 @@ namespace HeatTreatFurnace::Control
         snapshot.targetTemp = myTarget.value_or(0.0F);
         snapshot.hasTarget = myTarget.has_value();
         snapshot.power = myPower;
-        snapshot.allowed = ModeController::GetAllowed(state);
+        snapshot.allowed = ModeController::GetAvailable(state, aReadings.isK2Closed);
         snapshot.fault = mySafety.GetFault();
         snapshot.followingFault = mySafety.GetFollowingFault();
         snapshot.faultRecord = myFaultRecord;

@@ -94,18 +94,36 @@ function updateControls(s: FurnaceState) {
   if (hint) hint.textContent = getHint(s);
 }
 
+// What to do next, naming the buttons in the order to press them
 function getHint(s: FurnaceState): string {
-  if (s.mode === 1) return `Fault ${s.error_message || ''}`;
+  const on = s.main_contactor_closed ? '' : 'Press ON at the furnace, then ';
+  const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+  const step = s.step ? ` at step ${s.step}` : '';
+
+  if (s.mode === 1) return 'Fix the fault shown on the Dashboard, then press Clear Fault.';
   if (s.is_restored) {
-    return `A run was interrupted by a restart at ${s.step || 'an unknown step'}. The kiln was ${formatTemp(s.restored_kiln_temp)} then, and is ${formatTemp(s.kiln_temp)} now. `
-      + `To resume it, ${s.main_contactor_closed ? '' : 'press ON at the furnace, then '}${s.mode === 2 ? 'click Start' : 'choose Profile mode'}`;
+    const mode = s.mode === 2 ? '' : 'set the mode to Profile and ';
+    return `Previous run interrupted${step}. ${capital(`${on}${mode}press Start to resume.`)} `
+      + `The kiln was ${formatTemp(s.restored_kiln_temp)} and is now ${formatTemp(s.kiln_temp)}.`;
   }
-  if (!s.main_contactor_closed) return 'Main contactor is open: press ON at the furnace before heating';
+  if (s.mode === 0) {
+    return s.program_name ? `${s.program_name} is loaded. Set the mode to Profile to use it.`
+      : 'Load a program, or set the mode to Manual to hold a temperature.';
+  }
   if ((s.mode === 2 && s.profile_state === 5) || (s.mode === 3 && s.manual_state === 2)) {
-    return `Testing the contactor and SSR before heating${s.self_test_step ? `: step ${s.self_test_step} of 4` : ''}`;
+    return `Testing the contactor and SSR${s.self_test_step ? `, step ${s.self_test_step} of 4` : ''}. Heating starts if they pass.`;
   }
-  if (s.waiting_for_temperature) return 'Profile clock paused until the kiln is near its target';
-  return '';
+  if (s.mode === 3) {
+    return s.manual_state === 1 ? 'Holding the temperature. Press Stop to switch the heat off.'
+      : capital(`${on}enter a temperature and press Set.`);
+  }
+  switch (s.profile_state) {
+    case 1: return capital(`${on}press Start to run the program.`);
+    case 2: return s.waiting_for_temperature ? 'Waiting for the kiln to get close to its target. The program continues by itself.' : '';
+    case 3: return `Run stopped${step}. ${capital(`${on}press Start to resume.`)}`;
+    case 4: return `Program finished. ${capital(`${on}press Start to run it again, or load another.`)}`;
+    default: return 'Load a program to begin.';
+  }
 }
 
 let errorTimeout: number | null = null;

@@ -239,6 +239,117 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 **Done when:** in a browser, you can create, load, run at high speed, stop, resume, and complete a program, and see an injected fault shut the heater off.
 
+## Phase 4.5: UI design and wording review
+
+Recommendations from looking at every page and state in a browser, at desktop and phone size. **Nothing here is built except the ticked items.** Delete or change anything you don't want.
+
+**Already done, as you asked**
+
+- [x] Start is disabled until ON has been pressed. In Manual, so is Set. The firmware takes this from K2's feedback contact and leaves those commands out of the allowed list
+- [x] The hint above the controls says what to do next in every state, for example "Previous run interrupted at step 2 of 2. Press ON at the furnace, then press Start to resume."
+
+**First step, on hold until the user says the plan is ready**
+
+- [ ] **DECIDED: rename "program" to "profile" everywhere:** screen text, code, message format, the `programs/` folder, docs, and tests. "Clear" becomes "Unload Profile", and the chart's `ProgramProfile` becomes `ProfileCurve`. "Program" stays where it means software. Do it in its own commit before the wording changes. The tables below still say "program" until then
+
+**A. Could mislead someone: fix first**
+
+- [ ] **Old readings look live when the connection is lost.** The header shows N/A, but the dashboard cards keep the last temperatures and status, and the control buttons stay lit. Grey the cards, show "Last reading 14:32", and disable every control except Connect
+- [ ] **A fault hides the lost connection.** The fault panel covers the "connection lost" message, with Clear Fault still lit. Show connection problems in a banner across the top of every page, separate from the chart
+- [ ] **A fault is only explained on the Dashboard.** On other pages there's just a small red badge. Use the same banner for faults, with the message and Clear Fault
+- [ ] **A program preview leaves out the first ramp.** It draws the line starting at the first target, so hardening.json appears to start at 800°C. Start it from the kiln's current temperature, as the dashboard does
+- [ ] **Disabled buttons look usable.** Start stays green when disabled, and small buttons such as Calibrate and Clear Fault don't change at all. Make every disabled button plain grey
+- [ ] **On a phone it can't be operated.** The page is wider than the screen, temperatures are hidden from the header, menu items lose their icons as well as their names, and the controls overlap the content. See D
+
+**B. Layout, most useful first**
+
+- [ ] **Put the hint, Start, and Stop together at the top of the Dashboard,** with the state in large type. The hint is the most useful text on the page, but it's small, grey, and squeezed against the mode box in the corner
+- [ ] **Show only the controls for the current mode:** program choice, Start, and Clear in Profile; temperature and Set in Manual. At present all of them always show, and half are disabled
+- [ ] **Replace the mode list and Set Mode button with three buttons:** Off, Profile, Manual. The current one is highlighted. One click instead of three, and the list can no longer show a mode the furnace isn't in. In a fault the list goes blank
+- [ ] **Keep Stop visible on every page,** always enabled, in the same place
+- [ ] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
+- [ ] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the program waits for the kiln
+- [ ] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
+- [ ] **Move the simulator controls to their own strip** below the header. They squeeze the header and push the status off the edge of the screen
+- [ ] **Move Connect and Disconnect out of the main controls,** into the connection indicator. It reconnects by itself, so they're rarely needed
+- [ ] Fix overlaps: Set Mode runs over the page content, long program names spill out of their card, and the preview's legend covers the next row
+- [ ] Editor line numbers run across the page instead of down it
+
+**C. Wording**
+
+Rules: say what happened, then what to do. Name the button exactly as it's labelled. Say "at the furnace" for physical buttons. Use one name for each thing.
+
+| Where | Now | Recommended |
+|---|---|---|
+| Case temperature | "Housing" on the card, "Case" on the chart | "Case" everywhere |
+| Room temperature | "Env", "Environment" | "Room" |
+| Header target | "→" | "Target" |
+| Manual status | MANUAL: OFF / ON | MANUAL: READY / HOLDING |
+| Self-test status | CHECKING | SELF-TEST |
+| Unload button | "Clear", close to "Clear Fault" | "Unload Profile" |
+| Manual temperature button | "Set" | "Hold Temperature" |
+| Program list | "Load program..." | "Choose a program..." |
+| Finish time | "ETA" | "Finishes" |
+| Program names | "hardening.json", size in bytes | "hardening", total time, and highest temperature |
+| Programs page | "Manage firing programs" | "Heat treatment programs" |
+| Any command while offline | "Not connected" | "Not connected to the furnace. Wait for it to reconnect, or press Connect." |
+| Load with nothing chosen | nothing visible; only in the debug log | "Choose a program first." |
+| Set with no temperature | nothing visible; only in the debug log | "Enter a temperature first." |
+| Late command | "Not available in the current state" | "That can't be done now. If the furnace is heating, press Stop first." |
+| Command during a fault | "A fault is active; clear it first" | "Fix the fault, then press Clear Fault." |
+| Clear Fault refused | "The cause of the fault is still present" | "The fault is still there. Fix it, then press Clear Fault again." |
+| Program refused | "The program is empty or has a target outside the limits" | "This program has a target outside your temperature limits. Edit it, or change the limits in Preferences." |
+| Temperature refused | "The temperature is outside the limits" | "Enter a temperature between 20°C and 1200°C." using the real limits |
+| Update refused | "Set the mode to Off before updating the firmware" | "Set the mode to Off, then press Upload Firmware again." |
+| Delete a program | "Delete program "x"?" | "Delete "x"? This can't be undone." |
+| Lost connection | "Waiting for reconnection..." | "Reconnecting by itself. The furnace keeps running its program." After Disconnect: "Press Connect to reconnect." |
+
+- [ ] **Say what to check for each fault,** and move the readings to a smaller second line. For example:
+  - *Now:* "301 SSR stuck on: current while commanded off (power self-test step 3, kiln 206.7 °C, case 25.6 °C, 30.0 A)"
+  - *Recommended:* "**SSR stuck on.** Current is flowing while the SSR is switched off. Isolate the furnace at its disconnect, then replace the SSR." Smaller: "Code 301, self-test step 3, kiln 206.7°C, case 25.6°C, 30.0 A"
+- [ ] **Number the steps after a fault:** 1. Fix the cause. 2. Press Clear Fault. 3. Press ON at the furnace. 4. Set the mode to Profile and press Start to resume
+- [ ] **Explain K1 and K2 where they appear:** "heater contactor (K1)", "main contactor (K2)"
+- [ ] **Preferences: use plain names, units, and a short explanation.** The page shows names from the config file, such as `MAX31855_Error_Grace_Count`, with no units. `Thermal_Runaway` 15 is minutes, `Sensor_Stale_Time` 2000 is milliseconds, and `Low_Temp_Max_Power` 50 is a percentage. Recommended: "Minutes at full power without a rise before a fault: 15 min"
+- [ ] **Preferences: use the right kind of control.** On/off switches instead of 0 and 1, lists for choices such as Wi-Fi mode, and a time zone list instead of seconds from GMT
+- [ ] **Preferences: put everyday settings first,** and safety, PID, and power circuit settings under "Advanced"
+- [ ] About page: describe heat treatment instead of ceramics and glass, and link to the real repository. The links are still placeholders. The first paragraph looks like PIDKiln's wording, so rewrite it for the licence too
+
+**D. Phones and accessibility**
+
+- [ ] Phone layout: kiln temperature, target, state, and Stop fixed at the top; the menu along the bottom with names; cards in one column
+- [ ] Touch targets at least 44 pixels high. The small buttons are about 22, and Delete sits right beside Edit
+- [ ] White on the red and orange buttons has a contrast of about 2.8 to 1. The usual minimum is 4.5 to 1. Use darker red and orange, or dark text
+- [ ] Don't rely on colour alone: "Case" and "Env" are two similar greys on the chart
+- [ ] Label every input for screen readers, and show clearly which control has the keyboard focus
+
+**E. Smaller improvements**
+
+- [ ] Save and error messages in the page instead of browser pop-ups
+- [ ] View a run log as a chart with its energy and result. It's raw text in a pop-up, cut off at 2,000 characters
+- [ ] Mark changed preferences, and keep Save visible without scrolling through all 50
+- [ ] Hide empty sections on the Debug page
+- [ ] Put the kiln temperature and state in the browser tab's title, for example "512°C RUNNING"
+
+**DECIDE**
+
+- Do A, B, C, and D now, and move E to Phase 6? *Default: yes*
+- "Room" instead of "Env", and "Unload" instead of "Clear"? *Default: yes*
+- Stay with dark only, or follow the device's light or dark setting? *Default: dark only*
+
+**Done when:** you've approved the wording, every state has been checked at desktop and phone size, and the `bdd/` scenarios use the new labels.
+
+## Phase 4.6: Hardware simulator
+
+A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both thermocouple chips, the current transformer, the watchdog, and the furnace buttons. Its console sets conditions and shows what the main ESP32 is doing. **Paused until Phase 4.5 is done.** A first draft of its furnace model and commands is in `build/handover/FurnaceBench`. It hasn't been compiled or tested.
+
+- [ ] Furnace model shared with the PC simulator, so both behave the same
+- [ ] Console: set temperatures, break any part, press buttons, cut the power; show SSR duty, contactors, watchdog pulses, and sensor reads
+- [ ] Pretend to be two MAX31855 chips on one bus. Check first that an ESP32 releases the shared data line while it isn't selected; if not, each needs a buffer chip
+- [ ] A 60 Hz signal for the current sensor input. Needs the current transformer's rating, burden resistor, and bias voltage
+- [ ] Warn when K1 moves while the SSR is on
+- [ ] Wiring guide, keeping GPIO 12 to 15 free on the main ESP32 for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
+- [ ] Unit tests on the PC, and a build in CI
+
 ## Phase 5: ESP32 application
 
 - [ ] Replace the demo in `firmware/esp32/main`; fix its CMake files, which name a missing `Log.cpp` and `../components`
@@ -248,6 +359,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [x] Fix the library's `LogBackend::ShouldLog`, which was inverted: it rejected the messages its comment says to keep
 - [ ] Partition table with two app slots for updates plus storage; add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
+  - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
 - [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
 - [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: programs, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
 - [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
@@ -273,7 +385,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 | Heater contactor K1 | 26 |
 | Fault trip for K2 | 32 |
 | Watchdog pulse | 27 |
-| K1 / K2 feedback (isolated, external pull resistors) | 34 / 39 |
+| K1 / K2 feedback (isolated, high = closed, external pull-downs) | 34 / 39 |
 | Element current (ADC1) | 35 |
 | Watchdog latch tripped | 36 |
 
@@ -329,4 +441,4 @@ The software cutoff does not replace an independent hardware over-temperature cu
 
 ## Order
 
-Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4 run in sequence. Phase 5 needs Phases 1 to 3. Phase 6 needs Phase 4. Update documentation alongside each phase, and use Phase 7 to catch what remains.
+Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4.6 run in sequence, and Phase 5 follows them. Phase 6 needs Phase 4. Update documentation alongside each phase, and use Phase 7 to catch what remains.
