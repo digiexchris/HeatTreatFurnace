@@ -2,8 +2,8 @@
 
 import {
   ws, setWs, setState, manualDisconnect, setManualDisconnect,
-  reconnectTimeout, setReconnectTimeout, reconnectStartTime, setReconnectStartTime,
-  RECONNECT_TIMEOUT_MS, RECONNECT_INTERVAL_MS, resetChartData,
+  reconnectTimeout, setReconnectTimeout,
+  RECONNECT_INTERVAL_MS, SILENCE_TIMEOUT_MS, resetChartData,
   setProgramProfile, setProgramProfileLocked, state,
   setIsSimulator, setTimeScale, setSimulatedNow, isSimulator, timeScale,
 } from './state.js';
@@ -14,6 +14,7 @@ import { log } from './views/debug.js';
 import { updateUI, showCommandError } from './ui/statusbar.js';
 import { Allowed } from './types/state.js';
 import { addChartPoint, loadChartHistory } from './chart/dashboard.js';
+import { reloadView } from './router.js';
 import { loadProgramSelect } from './views/programs.js';
 import { handleProgramProfileUpdate } from './chart/profile.js';
 import {
@@ -23,25 +24,46 @@ import {
   DecodedState,
 } from './flatbuffers.js';
 
+let silenceTimeout: number | null = null;
+
+function clearTimers() {
+  if (reconnectTimeout !== null) window.clearTimeout(reconnectTimeout);
+  if (silenceTimeout !== null) window.clearTimeout(silenceTimeout);
+  setReconnectTimeout(null);
+  silenceTimeout = null;
+}
+
+// Forget the socket instead of waiting for it to close, which can take minutes if the furnace has lost power
+function dropConnection(socket: WebSocket, reason: string) {
+  if (ws !== socket) return;
+  setWs(null);
+  clearTimers();
+  socket.close();
+  setConnected(false);
+  log('error', `${reason} - reconnecting in ${RECONNECT_INTERVAL_MS / 1000}s...`);
+  setReconnectTimeout(window.setTimeout(connect, RECONNECT_INTERVAL_MS));
+}
+
+function restartSilenceTimer(socket: WebSocket) {
+  if (silenceTimeout !== null) window.clearTimeout(silenceTimeout);
+  silenceTimeout = window.setTimeout(() => dropConnection(socket, 'No answer'), SILENCE_TIMEOUT_MS);
+}
+
 export function connect() {
   if (manualDisconnect) return;
-
-  if (reconnectStartTime && Date.now() - reconnectStartTime > RECONNECT_TIMEOUT_MS) {
-    log('error', 'Reconnect timeout - giving up after 30s');
-    setReconnectStartTime(null);
-    setConnected(false);
-    return;
-  }
 
   const wsUrl = `ws://${window.location.host}/ws`;
   log('sent', `Connecting to ${wsUrl}...`);
 
+  clearTimers();
   const socket = new WebSocket(wsUrl);
   socket.binaryType = 'arraybuffer';
   setWs(socket);
+  restartSilenceTimer(socket);
 
   socket.onopen = () => {
-    setReconnectStartTime(null);
+    if (ws !== socket) return;
+    restartSilenceTimer(socket);
     setConnected(true);
     log('ack', 'Connected (FlatBuffers mode)');
     void loadProgramSelect();
@@ -49,31 +71,15 @@ export function connect() {
     void loadChartHistory();
     setProgramProfile(null);
     setProgramProfileLocked(false);
+    reloadView();
   };
 
-  socket.onclose = () => {
-    setConnected(false);
-    if (!manualDisconnect) {
-      if (!reconnectStartTime) {
-        setReconnectStartTime(Date.now());
-      }
-
-      const startTime = reconnectStartTime ?? Date.now();
-      if (Date.now() - startTime < RECONNECT_TIMEOUT_MS) {
-        const elapsed = Math.round((Date.now() - startTime) / 1000);
-        log('error', `Disconnected - reconnecting in 3s... (${elapsed}s elapsed)`);
-        setReconnectTimeout(window.setTimeout(connect, RECONNECT_INTERVAL_MS));
-      } else {
-        log('error', 'Reconnect timeout - giving up after 30s');
-        setReconnectStartTime(null);
-        setConnected(false);
-      }
-    }
-  };
-
+  socket.onclose = () => dropConnection(socket, 'Disconnected');
   socket.onerror = () => log('error', 'WebSocket error');
 
   socket.onmessage = (e: MessageEvent) => {
+    if (ws !== socket) return;
+    restartSilenceTimer(socket);
     try {
       if (e.data instanceof ArrayBuffer) {
         const msg = decodeServerMessage(e.data);
@@ -92,21 +98,16 @@ export function connect() {
 
 export function disconnect() {
   setManualDisconnect(true);
-  setReconnectStartTime(null);
-  if (reconnectTimeout !== null) {
-    window.clearTimeout(reconnectTimeout);
-    setReconnectTimeout(null);
-  }
-  if (ws) {
-    ws.close();
-    setWs(null);
-  }
+  clearTimers();
+  const socket = ws;
+  setWs(null);
+  socket?.close();
   setConnected(false);
 }
 
 export function manualConnect() {
   setManualDisconnect(false);
-  setReconnectStartTime(null);
+  setConnected(false);
   connect();
 }
 
@@ -115,23 +116,13 @@ function setConnected(connected: boolean) {
   if (!el) return;
   el.classList.toggle('connected', connected);
 
-  let statusText = 'Disconnected';
-  if (connected) {
-    statusText = 'Connected';
-  } else if (!manualDisconnect && reconnectStartTime !== null) {
-    statusText = 'Reconnecting...';
-  }
   const span = el.querySelector('span');
-  if (span) span.textContent = statusText;
+  if (span) span.textContent = connected ? 'Connected' : manualDisconnect ? 'Disconnected' : 'Reconnecting...';
 
   const connectBtn = document.getElementById('connectBtn') as HTMLButtonElement | null;
   const disconnectBtn = document.getElementById('disconnectBtn') as HTMLButtonElement | null;
-  if (connectBtn) {
-    connectBtn.disabled = connected || (!manualDisconnect && reconnectStartTime !== null);
-  }
-  if (disconnectBtn) {
-    disconnectBtn.disabled = !connected && (manualDisconnect || reconnectStartTime === null);
-  }
+  if (connectBtn) connectBtn.disabled = !manualDisconnect;
+  if (disconnectBtn) disconnectBtn.disabled = manualDisconnect;
 
   const chartOverlay = document.getElementById('chartConnectionLost');
   if (chartOverlay) {

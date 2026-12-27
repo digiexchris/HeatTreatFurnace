@@ -45,15 +45,19 @@ Feature: WebSocket Connection Management
     And the Disconnect button should be enabled
     And the Connect button should be disabled
 
-  @connection @auto-reconnect @timeout
-  Scenario: Auto-reconnect timeout after 30 seconds
+  @connection @auto-reconnect
+  Scenario: Keep reconnecting however long it takes
     Given the WebSocket is attempting to reconnect
-    And the server remains unavailable
-    When 30 seconds have elapsed
-    Then the connection indicator should show "Disconnected"
-    And the Connect button should be enabled
-    And the Disconnect button should be disabled
-    And the log should show "Reconnect timeout - giving up after 30s"
+    When the server remains unavailable for several minutes
+    Then the connection indicator should still show "Reconnecting..."
+    And the UI should try again every 3 seconds
+
+  @connection @auto-reconnect @silent
+  Scenario: The furnace goes silent without closing the connection
+    Given the WebSocket is connected
+    When nothing arrives from the server for 10 seconds
+    Then the connection indicator should show "Reconnecting..."
+    And the status bar should show "N/A" for all temperatures
 
   @connection @auto-reconnect @success
   Scenario: Successful auto-reconnect
@@ -64,6 +68,15 @@ Feature: WebSocket Connection Management
     And the loaded program profile should be restored if one was loaded
     And the status bar should display current temperatures
 
+  @connection @recovery
+  Scenario: Recover a run after a power cut
+    Given a program is running
+    When the power is cut and comes back
+    Then the status badge should show "OFF"
+    And the UI should say a run was interrupted, with its step and the kiln temperature
+    And nothing should heat until someone presses ON at the furnace, chooses Profile, and clicks "Start"
+    And the program should then continue from its saved place
+
   @connection @disconnect-during-reconnect
   Scenario: Cancel auto-reconnect by clicking Disconnect
     Given the WebSocket is attempting to reconnect
@@ -71,4 +84,3 @@ Feature: WebSocket Connection Management
     Then the connection indicator should show "Disconnected"
     And auto-reconnect attempts should stop
     And the Connect button should be enabled
-

@@ -7,7 +7,7 @@ import { navigate, initRouter } from './router.js';
 import { connect, disconnect, manualConnect, sendTimeScale } from './websocket.js';
 
 // Commands
-import { sendCommand, loadProgram, clearProgram, setTemperature, setMode, reboot, calibrateCurrent, initSimulatedFaults } from './commands.js';
+import { sendCommand, loadProgram, clearProgram, setTemperature, setMode, calibrateCurrent, initSimulatedFaults } from './commands.js';
 
 // Chart functions
 import { loadChartHistory, resetZoom, toggleAutoScroll, centerOnProgram } from './chart/dashboard.js';
@@ -57,7 +57,6 @@ declare global {
     loadProgram: typeof loadProgram;
     clearProgram: typeof clearProgram;
     setTemperature: typeof setTemperature;
-    reboot: typeof reboot;
     createProgram: typeof createProgram;
     editProgram: typeof editProgram;
     saveProgram: typeof saveProgram;
@@ -91,7 +90,6 @@ Object.assign(window, {
   loadProgram,
   clearProgram,
   setTemperature,
-  reboot,
   createProgram,
   editProgram,
   saveProgram,

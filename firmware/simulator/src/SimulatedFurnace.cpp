@@ -89,15 +89,6 @@ namespace Simulator
             const float normal = Config::AMBIENT_TEMP + (myKilnTemp - Config::AMBIENT_TEMP) * Config::CASE_TEMP_FACTOR;
             myReadings.caseTemp = PrivHas(SimulatedFault::CaseOverheated) ? Config::OVERHEATED_CASE_TEMP : normal;
         }
-
-        myRateTime += anElapsed;
-        if (myRateTime >= std::chrono::minutes(1))
-        {
-            const float hours = static_cast<float>(myRateTime.count()) / 3600000.0f;
-            myTempChange = (myReadings.kilnTemp - myRateStartTemp) / hours;
-            myRateStartTemp = myReadings.kilnTemp;
-            myRateTime = Millis{0};
-        }
     }
 
     bool SimulatedFurnace::PrivIsPowered() const

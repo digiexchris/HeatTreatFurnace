@@ -13,7 +13,10 @@
 #include <algorithm>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <thread>
 #include <chrono>
 #include <csignal>
 #include <cstring>
@@ -21,22 +24,22 @@
 
 namespace
 {
-    Simulator::uWebSocketsTransport* gTransport = nullptr;
+    volatile std::sig_atomic_t gIsStopRequested = 0;
 
     void SignalHandler(int /*signal*/)
     {
-        if (gTransport != nullptr)
-        {
-            gTransport->RequestStop();
-        }
+        gIsStopRequested = 1;
     }
+
+    using Clock = std::chrono::steady_clock;
 
     struct TickContext
     {
         Simulator::SimulationRunner* runner;
         HeatTreatFurnace::App::FurnaceApp* app;
         Simulator::uWebSocketsTransport* transport;
-        std::chrono::steady_clock::time_point lastBroadcast;
+        Clock::time_point lastBroadcast;
+        std::optional<Clock::time_point> rebootTime;
     };
 
     void OnTick(void* aUserData)
@@ -46,8 +49,13 @@ namespace
         ctx->runner->Tick();
         ctx->app->Update(ctx->runner->GetTimeMs());
 
+        const auto now = Clock::now();
+        if (gIsStopRequested != 0 || (ctx->rebootTime && now >= *ctx->rebootTime))
+        {
+            ctx->transport->RequestStop();
+        }
+
         // Broadcast state periodically
-        auto now = std::chrono::steady_clock::now();
         auto sinceLastBroadcast = std::chrono::duration_cast<std::chrono::milliseconds>(now - ctx->lastBroadcast);
         if (sinceLastBroadcast.count() >= Simulator::Config::STATE_BROADCAST_INTERVAL_MS &&
             ctx->transport->GetClientCount() > 0)
@@ -55,6 +63,96 @@ namespace
             ctx->app->GetMessageHandler().BroadcastState();
             ctx->lastBroadcast = now;
         }
+    }
+
+    Simulator::uWebSocketsTransport::HttpReply Refuse(std::string_view aStatus, std::string_view aReason)
+    {
+        return {aStatus, R"({"success":false,"error":")" + std::string(aReason) + "\"}"};
+    }
+
+    Simulator::uWebSocketsTransport::HttpReply HandlePost(TickContext& aContext, std::string_view aPath, std::string_view aBody)
+    {
+        constexpr char IMAGE_MAGIC = '\xE9'; // First byte of every ESP32 firmware image
+
+        if (aPath == "/api/stop")
+        {
+            return aContext.app->Stop() ? Simulator::uWebSocketsTransport::HttpReply{"200 OK", R"({"success":true})"}
+                                        : Refuse("503 Service Unavailable", "Too many commands are waiting; try again");
+        }
+        if (aPath != "/update-firmware")
+        {
+            return Refuse("404 Not Found", "Not found");
+        }
+
+        const etl::string_view refusal = aContext.app->GetUpdateRefusal();
+        if (!refusal.empty())
+        {
+            return Refuse("409 Conflict", {refusal.data(), refusal.size()});
+        }
+        if (aBody.empty() || aBody.front() != IMAGE_MAGIC)
+        {
+            return Refuse("400 Bad Request", "This isn't an ESP32 firmware file");
+        }
+
+        std::cout << "[Simulator] Rebooting, as after a firmware update" << std::endl;
+        aContext.rebootTime = Clock::now() + Simulator::Config::REBOOT_DELAY;
+        return {"200 OK", R"({"success":true,"message":"Update successful. The furnace is rebooting"})"};
+    }
+
+    struct Hardware
+    {
+        uint16_t port;
+        Simulator::SimulatorFileStore& files;
+        Simulator::SimulatorSystemInfo& systemInfo;
+        Simulator::SimulationRunner& runner;
+        Simulator::FilesystemAssetProvider& assetProvider;
+        HeatTreatFurnace::Log::LogService& logger;
+    };
+
+    enum class Outcome
+    {
+        Stopped,
+        Rebooted,
+        Failed
+    };
+
+    /// Run the firmware from power-up until a firmware update reboots it or the simulator stops
+    Outcome Boot(const Hardware& aHardware)
+    {
+        namespace App = HeatTreatFurnace::App;
+        Simulator::SimulationRunner& runner = aHardware.runner;
+        Simulator::uWebSocketsTransport transport(aHardware.port);
+        if (aHardware.assetProvider.IsValid())
+        {
+            transport.SetAssetProvider(&aHardware.assetProvider);
+        }
+
+        // Everything outside the control loop, as on the ESP32
+        const auto history = std::make_unique<etl::circular_buffer<HeatTreatFurnace::Storage::HistoryPoint, Simulator::Config::HISTORY_POINTS>>();
+        const auto app = std::make_unique<App::FurnaceApp>(App::FurnaceApp::Platform{
+            aHardware.files, *history, Simulator::Config::HISTORY_INTERVAL, transport, aHardware.systemInfo, aHardware.logger, &runner});
+        app->Load();
+
+        // Run the firmware's control loop against a simulated furnace. Simulated time may have run ahead before a restart
+        const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
+        runner.Start(app->GetMailbox(), app->GetControlSettings(), std::max<int64_t>(now.count(), app->GetLatestTimeMs()));
+        app->Restore(runner.GetLoop());
+
+        TickContext context{&runner, app.get(), &transport, Clock::now(), std::nullopt};
+        transport.SetMessageHandler(&app->GetMessageHandler());
+        transport.SetPostHandler([&context](std::string_view aPath, std::string_view aBody) { return HandlePost(context, aPath, aBody); });
+        transport.SetTickCallback(OnTick, &context);
+
+        if (!transport.Start())
+        {
+            return Outcome::Failed;
+        }
+
+        // Blocks until RequestStop is called
+        transport.Run();
+        app->Flush();
+
+        return (context.rebootTime && gIsStopRequested == 0) ? Outcome::Rebooted : Outcome::Stopped;
     }
 }
 
@@ -120,46 +218,6 @@ int main(int argc, char* argv[])
         std::cerr << "[Simulator] HTTP asset serving will be disabled" << std::endl;
     }
 
-    // Initialize WebSocket transport
-    Simulator::uWebSocketsTransport transport(port);
-    gTransport = &transport;
-
-    // Configure asset provider for HTTP serving
-    if (assetProvider.IsValid())
-    {
-        transport.SetAssetProvider(&assetProvider);
-    }
-
-    // Everything outside the control loop, as on the ESP32
-    const auto history = std::make_unique<etl::circular_buffer<HeatTreatFurnace::Storage::HistoryPoint, Simulator::Config::HISTORY_POINTS>>();
-    const auto app = std::make_unique<HeatTreatFurnace::App::FurnaceApp>(HeatTreatFurnace::App::FurnaceApp::Platform{
-        files, *history, Simulator::Config::HISTORY_INTERVAL, transport, systemInfo, logger, &runner});
-    app->Load();
-
-    // Run the firmware's control loop against a simulated furnace. Simulated time may have run ahead before a restart
-    const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
-    runner.Start(app->GetMailbox(), app->GetControlSettings(), std::max<int64_t>(now.count(), app->GetLatestTimeMs()));
-    app->Restore(runner.GetLoop());
-
-    // Connect transport to message handler
-    transport.SetMessageHandler(&app->GetMessageHandler());
-
-    // Set up tick context for periodic updates
-    TickContext tickCtx{
-        &runner,
-        app.get(),
-        &transport,
-        std::chrono::steady_clock::now()
-    };
-    transport.SetTickCallback(OnTick, &tickCtx);
-
-    // Start server
-    if (!transport.Start())
-    {
-        std::cerr << "[Simulator] Failed to start server" << std::endl;
-        return 1;
-    }
-
     std::cout << "[Simulator] Running on http://localhost:" << port << std::endl;
     std::cout << "[Simulator] WebSocket endpoint: ws://localhost:" << port << Simulator::Config::WS_PATH << std::endl;
     std::cout << "[Simulator] Programs directory: " << programsDir.c_str() << std::endl;
@@ -169,12 +227,20 @@ int main(int argc, char* argv[])
     }
     std::cout << "[Simulator] Press Ctrl+C to stop" << std::endl;
 
-    // Run the event loop (blocks until RequestStop is called)
-    transport.Run();
+    const Hardware hardware{port, files, systemInfo, runner, assetProvider, logger};
+    Outcome outcome = Boot(hardware);
+    while (outcome == Outcome::Rebooted)
+    {
+        runner.RunWithoutFirmware(Simulator::Config::BOOT_TIME);
+        std::this_thread::sleep_for(Simulator::Config::BOOT_TIME);
+        outcome = Boot(hardware);
+    }
 
-    // Cleanup
-    app->Flush();
-    gTransport = nullptr;
+    if (outcome == Outcome::Failed)
+    {
+        std::cerr << "[Simulator] Failed to start server" << std::endl;
+        return 1;
+    }
 
     std::cout << "[Simulator] Stopped" << std::endl;
     return 0;

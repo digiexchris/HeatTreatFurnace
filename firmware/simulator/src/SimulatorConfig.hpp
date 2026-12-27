@@ -20,6 +20,10 @@ namespace Simulator::Config
     constexpr float THERMOCOUPLE_TIME = 10.0f; // Seconds to settle after being moved
     constexpr std::chrono::milliseconds CONTACTOR_DELAY{100}; // Time K1 takes to move
 
+    // Reboot after a firmware update
+    constexpr std::chrono::milliseconds REBOOT_DELAY{300}; // Time for the reply to reach the browser
+    constexpr std::chrono::milliseconds BOOT_TIME{2000};
+
     // Timing configuration
     constexpr uint32_t TICK_INTERVAL_MS = 100; // Main loop tick interval
     constexpr uint32_t STATE_BROADCAST_INTERVAL_MS = 500; // How often to broadcast state
@@ -31,6 +35,7 @@ namespace Simulator::Config
     constexpr size_t MAX_PATH_LENGTH = 256;
     constexpr size_t MAX_ASSET_SIZE = 1 * 1024 * 1024; // 1MB max for web assets
     constexpr size_t MAX_CLIENTS = 8; // Max WebSocket clients
+    constexpr size_t MAX_UPLOAD_SIZE = 1536 * 1024; // One firmware slot on a 4 MB ESP32
 
     // Storage
     constexpr uint64_t STORAGE_SIZE = 960 * 1024; // The space on a 4 MB ESP32 after the firmware

@@ -98,7 +98,7 @@ function getHint(s: FurnaceState): string {
   if (s.mode === 1) return `Fault ${s.error_message || ''}`;
   if (s.is_restored) {
     return `A run was interrupted by a restart at ${s.step || 'an unknown step'}. The kiln was ${formatTemp(s.restored_kiln_temp)} then, and is ${formatTemp(s.kiln_temp)} now. `
-      + (s.mode === 2 ? 'Start resumes it' : 'Choose Profile mode to resume it');
+      + `To resume it, ${s.main_contactor_closed ? '' : 'press ON at the furnace, then '}${s.mode === 2 ? 'click Start' : 'choose Profile mode'}`;
   }
   if (!s.main_contactor_closed) return 'Main contactor is open: press ON at the furnace before heating';
   if ((s.mode === 2 && s.profile_state === 5) || (s.mode === 3 && s.manual_state === 2)) {

@@ -1,26 +1,11 @@
 Feature: System Controls
   As a user managing the kiln controller
   I want access to system-level controls
-  So that I can reboot the device and manage connections
+  So that I can manage the connection, and stop the furnace from a script
 
   Background:
     Given the HeatTreatFurnace frontend is loaded in a browser
     And the WebSocket is connected
-
-  @system @reboot
-  Scenario: Reboot device with confirmation
-    When I click the "Reboot" button
-    Then a confirmation dialog should appear asking "Reboot the device?"
-    When I confirm the reboot
-    Then a reboot command should be sent to the server
-    And the connection should be lost as the device restarts
-
-  @system @reboot @cancel
-  Scenario: Cancel reboot
-    When I click the "Reboot" button
-    And I cancel the confirmation dialog
-    Then no reboot command should be sent
-    And the device should continue operating normally
 
   @system @connect
   Scenario: Connect button when disconnected
@@ -49,3 +34,13 @@ Feature: System Controls
     Given the WebSocket is disconnected manually
     Then the Disconnect button should be disabled
 
+  @system @http @stop
+  Scenario: Stop over HTTP
+    Given a program is running
+    When a script sends POST /api/stop
+    Then the program should stop
+
+  @system @http @security
+  Scenario: Other websites can't control the furnace
+    When a page on another website sends a POST to the furnace
+    Then the furnace should refuse it

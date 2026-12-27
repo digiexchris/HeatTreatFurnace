@@ -121,6 +121,22 @@ The simulator broadcasts furnace state to all connected clients at regular inter
 
 Saving or deleting a program in the UI changes the files in `--programs-dir`. Everything else goes in `--data-dir`, under `logs/` and `state/`. To try recovery after a power cut, pass `--data-dir`, kill the simulator during a run, and start it again: choose Profile mode, press ON, then Start.
 
+### Firmware update
+
+Uploading a `.bin` file on the Debug page restarts the firmware and drops K2, while the kiln keeps its heat and cools for two seconds. Faults you switched on stay on.
+
+### Browser Tests
+
+`frontend/e2e/` runs the main scenarios in `bdd/` against this simulator. Each test title is a scenario's name.
+
+```bash
+cmake --build --preset simulator
+cd frontend && npm ci && npm run build
+npm run e2e
+```
+
+Outside the dev container, install the browser first: `npx playwright install --with-deps --only-shell chromium`.
+
 ## Configuration
 
 Set the PID, limits, and timing in the UI under Preferences. Edit `src/SimulatorConfig.hpp` to adjust:
@@ -153,5 +169,5 @@ Set the PID, limits, and timing in the UI under Preferences. Edit `src/Simulator
 
 ## Limitations
 
-- No firmware upload/reboot endpoints
+- A firmware upload is checked and followed by a reboot, but the same firmware keeps running
 - Wi-Fi, time server, login, and debug log preferences are stored but do nothing

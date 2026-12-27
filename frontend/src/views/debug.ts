@@ -115,21 +115,22 @@ export async function uploadFirmware() {
   status.innerHTML = '<span style="color: var(--info)">Uploading...</span>';
 
   try {
-    const fd = new FormData();
-    fd.append('update', file);
-
-    const res = await window.fetch('/update-firmware', { method: 'POST', body: fd });
+    const res = await window.fetch('/update-firmware', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    });
 
     if (res.ok) {
-      status.innerHTML = '<span style="color: var(--success)">Upload complete! Device restarting...</span>';
-      window.setTimeout(() => {
-        status.innerHTML += '<br><span style="color: var(--text-muted)">Refresh page in a few seconds.</span>';
-      }, 2000);
+      const data = await res.json();
+      status.innerHTML = `<span style="color: var(--success)">${escapeHtml(data.message)}</span>`
+        + '<br><span style="color: var(--text-muted)">Reload this page once it reconnects, in case the UI has changed too.</span>';
     } else {
-      throw new Error(`Upload failed: ${res.status}`);
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Upload failed: ${res.status}`);
     }
   } catch (err) {
-    status.innerHTML = `<span style="color: var(--error)">Error: ${getErrorMessage(err)}</span>`;
+    status.innerHTML = `<span style="color: var(--error)">Error: ${escapeHtml(getErrorMessage(err))}</span>`;
   }
 }
 

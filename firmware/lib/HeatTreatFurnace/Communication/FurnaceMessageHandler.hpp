@@ -43,6 +43,9 @@ namespace HeatTreatFurnace::Communication
     class FurnaceMessageHandler : public IMessageHandler
     {
     public:
+        /// For commands from elsewhere, whose replies aren't sent to a client
+        static constexpr std::uint32_t NO_TICKET = 0xFFFFFFFFU;
+
         FurnaceMessageHandler(
             Control::Mailbox& aMailbox,
             ITransport& aTransport,

@@ -78,6 +78,7 @@ export const SIMULATED_FAULTS = [
 export interface EditorState {
   filename: string;
   isNew: boolean;
+  savedContent: string;
 }
 
 export interface ChartMarker {

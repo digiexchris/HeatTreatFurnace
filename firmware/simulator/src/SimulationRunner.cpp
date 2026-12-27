@@ -11,7 +11,22 @@ namespace Simulator
         int64_t aStartTimeMs)
     {
         myLoop.emplace(myFurnace, aMailbox, someSettings.config, someSettings.pid);
-        myTimeMs = aStartTimeMs;
+        myTimeMs = std::max(myTimeMs, aStartTimeMs);
+    }
+
+    void SimulationRunner::RunWithoutFirmware(Millis aTime)
+    {
+        constexpr Millis STEP{Config::TICK_INTERVAL_MS};
+
+        myLoop.reset();
+        myFurnace.SetSsr(false);
+        myFurnace.SetK1(false);
+        myFurnace.SetK2Hold(false);
+        for (Millis time{0}; time < aTime; time += STEP)
+        {
+            myFurnace.Advance(STEP);
+        }
+        myTimeMs += aTime.count();
     }
 
     void SimulationRunner::Tick()

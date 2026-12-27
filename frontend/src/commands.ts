@@ -2,7 +2,6 @@
 
 import { ws } from './state.js';
 import { log } from './views/debug.js';
-import { getErrorMessage } from './utils.js';
 import { showCommandError } from './ui/statusbar.js';
 import { SIMULATED_FAULTS } from './types/state.js';
 import {
@@ -140,17 +139,5 @@ export function setMode() {
     return;
   }
   sendCommand('set_mode', { mode });
-}
-
-export async function reboot() {
-  if (!window.confirm('Reboot the device?')) return;
-  log('sent', 'POST /api/reboot');
-  try {
-    const res = await window.fetch('/api/reboot', { method: 'POST' });
-    const data = await res.json();
-    log('ack', JSON.stringify(data));
-  } catch (err) {
-    log('error', getErrorMessage(err));
-  }
 }
 

@@ -4,13 +4,16 @@ import { chart } from './state.js';
 import { initChart } from './chart/dashboard.js';
 import { loadProgramList } from './views/programs.js';
 import { loadLogsList } from './views/logs.js';
-import { loadPreferences } from './views/preferences.js';
+import { arePreferencesChanged, loadPreferences } from './views/preferences.js';
 import { loadDebugInfo } from './views/debug.js';
 import { loadAboutInfo } from './views/about.js';
 
 export function navigate() {
-  const hash = window.location.hash.slice(2) || '';
-  const viewId = hash.split('/')[0] || 'dashboard';
+  const requested = window.location.hash.slice(2).split('/')[0] || 'dashboard';
+  const isKnown = document.getElementById(`view-${requested}`) !== null;
+  if (!isKnown || !window.location.hash) window.history.replaceState(null, '', '#/');
+  const hash = window.location.hash.slice(2);
+  const viewId = isKnown ? requested : 'dashboard';
 
   // Update views
   document.querySelectorAll<HTMLElement>('.view').forEach(v => v.classList.remove('active'));
@@ -27,7 +30,17 @@ export function navigate() {
     );
   });
 
-  // Load data for view
+  loadView(viewId);
+}
+
+// After connecting. Leaves the editor and changed preferences alone
+export function reloadView() {
+  const viewId = window.location.hash.slice(2).split('/')[0] || 'dashboard';
+  if (viewId === 'preferences' && arePreferencesChanged()) return;
+  loadView(viewId);
+}
+
+function loadView(viewId: string) {
   if (viewId === 'programs') loadProgramList();
   if (viewId === 'logs') loadLogsList();
   if (viewId === 'preferences') loadPreferences();

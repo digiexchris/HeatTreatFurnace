@@ -553,6 +553,39 @@ namespace HeatTreatFurnace::Test
             CHECK(world.files.Has(Folder::Programs, "new.json"));
         }
 
+        TEST_CASE("Firmware updates are refused unless the mode is Off")
+        {
+            World world;
+            CHECK(world.boot->app.GetUpdateRefusal().empty());
+
+            world.StartRun();
+            CHECK_FALSE(world.boot->app.GetUpdateRefusal().empty());
+            REQUIRE(world.boot->RunUntil(State::ProfileRunning, 1min));
+
+            // Stop from outside the message handler. Nobody is waiting for the reply
+            world.boot->transport.ClearSentMessages();
+            CHECK(world.boot->app.Stop());
+            world.boot->Run(200ms);
+            CHECK(world.boot->Get().state == State::ProfileStopped);
+            CHECK(world.boot->transport.GetSentMessages().empty());
+            CHECK_FALSE(world.boot->app.GetUpdateRefusal().empty());
+            for (int i = 0; i < 20; i++)
+            {
+                CHECK(world.boot->app.Stop());
+                world.boot->Run(200ms);
+            }
+
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetModeCommand(1, ::Furnace::FurnaceMode::Manual)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetTempCommand(2, 100.0F)) == "");
+            CHECK(world.boot->Get().state == State::ManualChecking);
+            REQUIRE(world.boot->RunUntil(State::ManualHolding, 1min));
+
+            world.furnace.readings.caseTemp = 90.0F;
+            world.boot->Run(200ms);
+            CHECK(world.boot->Get().state == State::Fault);
+            CHECK_FALSE(world.boot->app.GetUpdateRefusal().empty());
+        }
+
         TEST_CASE("Debug details and the temperature change are reported")
         {
             World world;

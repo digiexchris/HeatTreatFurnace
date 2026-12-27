@@ -15,7 +15,7 @@ export let preferences: PreferencesMap = {};
 export function setPreferences(prefs: PreferencesMap) { preferences = prefs; }
 
 // Editor state
-export let editorState: EditorState = { filename: '', isNew: false };
+export let editorState: EditorState = { filename: '', isNew: false, savedContent: '' };
 export function setEditorState(newState: EditorState) { editorState = newState; }
 
 // Chart instance
@@ -64,11 +64,9 @@ export function setManualDisconnect(v: boolean) { manualDisconnect = v; }
 export let reconnectTimeout: number | null = null;
 export function setReconnectTimeout(v: number | null) { reconnectTimeout = v; }
 
-export let reconnectStartTime: number | null = null;
-export function setReconnectStartTime(v: number | null) { reconnectStartTime = v; }
-
-export const RECONNECT_TIMEOUT_MS = 30000;
 export const RECONNECT_INTERVAL_MS = 3000;
+// The furnace sends its state twice a second, so a longer silence means it's gone without closing the connection
+export const SILENCE_TIMEOUT_MS = 10000;
 
 // WebSocket log state
 export let wsLogEnabled = false;

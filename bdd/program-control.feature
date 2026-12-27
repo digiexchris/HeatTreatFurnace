@@ -10,17 +10,17 @@ Feature: Program Control
   @program @load
   Scenario: Load a program from sidebar
     Given no program is currently loaded
-    When I select "program1.json" from the program dropdown in the sidebar
+    When I select "test-program.json" from the program dropdown in the sidebar
     And I click the "Load" button in the sidebar
-    Then the status bar should show "program1.json" as the loaded program
+    Then the dashboard should show "test-program.json" as the loaded program
     And the status badge should show "PROFILE: LOADED"
     And the chart should display the program profile
 
   @program @load @programs-page
   Scenario: Load a program from Programs page
     Given I am on the Programs view
-    When I click the "Load" button for "program1.json"
-    Then the status bar should show "program1.json" as the loaded program
+    When I click the "Load" button for "test-program.json"
+    Then the dashboard should show "test-program.json" as the loaded program
     And the status badge should show "PROFILE: LOADED"
 
   @program @load @disabled-while-running
@@ -33,9 +33,11 @@ Feature: Program Control
 
   @program @start
   Scenario: Start a loaded program
-    Given "program1.json" is loaded
+    Given "test-program.json" is loaded
+    And I have pressed ON at the furnace
     When I click the "Start" button
-    Then the status badge should show "PROFILE: RUNNING"
+    Then the power self-test should run
+    And the status badge should show "PROFILE: RUNNING"
     And the Start button should become disabled
     And the Start button should change to normal button color
     And the Stop button should be enabled
@@ -51,10 +53,23 @@ Feature: Program Control
     Given a program is currently running
     When I click the "Stop" button
     Then the status badge should show "PROFILE: STOPPED"
-    And the target temperature should reset to 0
+    And no target temperature should be shown
     And the Start button should be re-enabled
     And the Start button should return to green styling
     And all Load buttons should be re-enabled
+
+  @program @stop @resume
+  Scenario: Resume a stopped program
+    Given a program was stopped partway through
+    When I click the "Start" button
+    Then the program should continue from the same place
+
+  @program @start @contactor
+  Scenario: Cannot start while the main contactor is open
+    Given "test-program.json" is loaded
+    And nobody has pressed ON at the furnace
+    Then the UI should say to press ON at the furnace
+    And the furnace should refuse to start
 
   @program @stop @danger-style
   Scenario: Stop button has danger styling
@@ -62,10 +77,10 @@ Feature: Program Control
 
   @program @clear
   Scenario: Clear/unload a loaded program
-    Given "program1.json" is loaded
+    Given "test-program.json" is loaded
     And the program is not running
     When I click the "Clear" button
-    Then the status bar should show no loaded program
+    Then the dashboard should show no loaded program
     And the chart should remove the program profile overlay
 
   @program @clear @disabled-while-running
@@ -76,6 +91,7 @@ Feature: Program Control
   @program @manual-temp
   Scenario: Set manual target temperature
     Given no program is running
+    And I have pressed ON at the furnace
     When I set the mode to "Manual"
     And I enter "500" in the temperature input
     And I click the "Set" button
@@ -84,7 +100,7 @@ Feature: Program Control
 
   @program @execution @segments
   Scenario: Program follows segment schedule
-    Given "program1.json" is loaded with multiple segments
+    Given "test-program.json" is loaded with multiple segments
     When I start the program
     Then the target temperature should follow the program schedule
     And during ramp phases the target should gradually change
@@ -127,7 +143,7 @@ Feature: Program Control
     Given a program is running
     When all segments have completed
     Then the status badge should show "PROFILE: COMPLETED"
-    And the target temperature should reset to 0
+    And no target temperature should be shown
     And the kiln should begin cooling toward ambient temperature
 
   @program @execution @step-indicator

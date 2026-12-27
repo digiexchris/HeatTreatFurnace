@@ -4,17 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "generate": "flatc --ts --gen-object-api -o src/generated ../proto/furnace.fbs && node -e \"const fs=require('fs'),p=require('path'),d='src/generated';const walk=(dir)=>fs.readdirSync(dir).forEach(f=>{const fp=p.join(dir,f);fs.statSync(fp).isDirectory()?walk(fp):fp.endsWith('.ts')&&!fs.readFileSync(fp,'utf8').startsWith('// @ts-nocheck')&&fs.writeFileSync(fp,'// @ts-nocheck\\n'+fs.readFileSync(fp,'utf8'))});walk(d)\"",
+    "generate": "rm -rf src/generated && flatc --ts --gen-object-api -o src/generated ../proto/furnace.fbs && node -e \"const fs=require('fs'),p=require('path'),d='src/generated';const walk=(dir)=>fs.readdirSync(dir).forEach(f=>{const fp=p.join(dir,f);fs.statSync(fp).isDirectory()?walk(fp):fp.endsWith('.ts')&&!fs.readFileSync(fp,'utf8').startsWith('// @ts-nocheck')&&fs.writeFileSync(fp,'// @ts-nocheck\\n'+fs.readFileSync(fp,'utf8'))});walk(d)\"",
     "build": "npm run generate && node build.js",
     "watch": "node build.js --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
+    "e2e": "playwright test"
   },
   "dependencies": {
-    "flatbuffers": "23.5.26",
-    "multer": "^2.0.2"
+    "flatbuffers": "23.5.26"
   },
   "devDependencies": {
-    "@types/multer": "^2.0.0",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.20.8",
     "esbuild": "^0.27.0",
     "typescript": "5.9.3"
   }

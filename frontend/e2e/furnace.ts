@@ -1,0 +1,167 @@
+import { test as base, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const BINARY = process.env.SIMULATOR ?? join(ROOT, 'build/simulator/firmware/simulator/furnace_simulator');
+
+/** The simulator, with its own copies of the programs and saved data */
+export class Simulator {
+  readonly url: string;
+  readonly programsDir: string;
+  private process: ChildProcess | null = null;
+
+  constructor(private readonly dir: string, private readonly port: number) {
+    this.url = `http://localhost:${port}`;
+    this.programsDir = join(dir, 'programs');
+    mkdirSync(dir, { recursive: true });
+    cpSync(join(ROOT, 'firmware/simulator/programs'), this.programsDir, { recursive: true });
+  }
+
+  async start() {
+    if (!existsSync(BINARY)) throw new Error(`Build the simulator first: ${BINARY} is missing`);
+    const log = openSync(join(this.dir, 'simulator.log'), 'a');
+    this.process = spawn(BINARY, [
+      '-p', String(this.port), '-d', this.programsDir, '-w', join(ROOT, 'frontend/dist'), '-s', join(this.dir, 'data'),
+    ], { stdio: ['ignore', log, log] });
+    await expect.poll(() => fetch(this.url).then(r => r.status, () => 0), { intervals: [50] }).toBe(200);
+    if (this.process.exitCode !== null) throw new Error(`Port ${this.port} is in use`);
+  }
+
+  /** Without warning, as in a power cut */
+  async kill() {
+    const child = this.process;
+    this.process = null;
+    if (!child || child.exitCode !== null) return;
+    const exit = new Promise(resolve => child.once('exit', resolve));
+    child.kill('SIGKILL');
+    await exit;
+  }
+
+  post(path: string, init: RequestInit = {}) {
+    return fetch(this.url + path, { method: 'POST', ...init });
+  }
+
+  program(name: string) {
+    return readFileSync(join(this.programsDir, name), 'utf8');
+  }
+
+  hasProgram(name: string) {
+    return readdirSync(this.programsDir).includes(name);
+  }
+}
+
+/** The web page, in the operator's terms */
+export class Operator {
+  readonly dialogs: string[] = [];
+  readonly errors: string[] = [];
+  /** What to do with the next dialogs: accept, optionally with an answer, or dismiss */
+  answer: { accept: boolean; text?: string } = { accept: true };
+
+  constructor(readonly page: Page, private readonly sim: Simulator) {
+    page.on('pageerror', error => this.errors.push(String(error)));
+    page.on('dialog', dialog => {
+      this.dialogs.push(dialog.message());
+      void (this.answer.accept ? dialog.accept(this.answer.text) : dialog.dismiss());
+    });
+  }
+
+  get badge() { return this.page.locator('#statusBadge'); }
+  get connection() { return this.page.locator('#connection span'); }
+  get hint() { return this.page.locator('#controlHint'); }
+  get commandError() { return this.page.locator('#commandError'); }
+  get overlay() { return this.page.locator('#errorOverlay'); }
+  text(id: string) { return this.page.locator(`#${id}`); }
+
+  async open(hash = '#/') {
+    await this.page.goto(`${this.sim.url}/${hash}`);
+    await this.expectLive();
+  }
+
+  async expectLive() {
+    await expect(this.connection).toHaveText('Connected');
+    await expect(this.text('statusKiln')).toHaveText(/^-?\d+\.\d°C$/);
+  }
+
+  go(hash: string) {
+    return this.page.evaluate(h => { window.location.hash = h; }, hash);
+  }
+
+  button(name: string) {
+    return this.page.locator('button:visible', { hasText: name });
+  }
+
+  async pressOn() {
+    await this.page.getByTitle('Press ON at the furnace').click();
+    await expect(this.hint).not.toContainText('Main contactor is open');
+  }
+
+  async load(name = 'test-program.json') {
+    await this.page.selectOption('#programSelect', name);
+    await this.page.click('#sidebarLoadBtn');
+    await expect(this.badge).toHaveText('PROFILE: LOADED');
+  }
+
+  async start() {
+    await this.page.click('#startBtn');
+    await expect(this.badge).toHaveText('PROFILE: RUNNING');
+  }
+
+  async run() {
+    await this.pressOn();
+    await this.load();
+    await this.start();
+  }
+
+  async setMode(mode: 'off' | 'profile' | 'manual') {
+    await this.page.selectOption('#modeSelect', mode);
+    await this.page.click('#modeSetBtn');
+  }
+
+  async setSpeed(scale: number) {
+    await this.page.locator('#timeScaleSlider').fill(String(scale));
+    await expect(this.text('timeScaleLabel')).toHaveText(`${scale}.0x`);
+  }
+
+  async setFault(name: string, isActive: boolean) {
+    const menu = this.page.locator('details', { hasText: 'Faults' });
+    if (await menu.getAttribute('open') === null) await menu.locator('summary').click();
+    await this.page.getByLabel(name).setChecked(isActive);
+    await menu.locator('summary').click();
+  }
+
+  row(table: string, name: string) {
+    return this.page.locator(`#${table} tr`, { has: this.page.getByRole('cell', { name, exact: true }) });
+  }
+}
+
+export const test = base.extend<{ sim: Simulator; operator: Operator }>({
+  sim: async ({}, use, info) => {
+    const sim = new Simulator(info.outputPath('simulator'), 5300 + info.parallelIndex);
+    await sim.start();
+    await use(sim);
+    await sim.kill();
+  },
+  operator: async ({ page, sim }, use) => {
+    const operator = new Operator(page, sim);
+    await use(operator);
+    expect(operator.errors).toEqual([]);
+  },
+});
+
+const scenarios = new Set(readdirSync(join(ROOT, 'bdd')).filter(name => name.endsWith('.feature'))
+  .flatMap(name => [...readFileSync(join(ROOT, 'bdd', name), 'utf8').matchAll(/^\s*Scenario(?: Outline)?: (.+)$/gm)]
+    .map(match => `${name.replace('.feature', '')}: ${match[1].trim()}`)));
+
+/** The title of a scenario in bdd/. Fails if there's no such scenario, so the two can't drift apart */
+export function scenario(feature: string, name: string): string {
+  const title = `${feature}: ${name}`;
+  if (!scenarios.has(title)) throw new Error(`No scenario "${name}" in bdd/${feature}.feature`);
+  return title;
+}
+
+export { expect };

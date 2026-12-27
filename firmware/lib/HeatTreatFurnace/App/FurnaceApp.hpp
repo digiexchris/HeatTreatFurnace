@@ -43,6 +43,12 @@ namespace HeatTreatFurnace::App
         /// Write everything that's waiting. Call before a planned restart
         void Flush();
 
+        /// Stop heating, for callers that aren't connected to the message handler. Returns false if the queue is full
+        [[nodiscard]] bool Stop();
+
+        /// Why a firmware update isn't allowed now, or empty if it is
+        [[nodiscard]] etl::string_view GetUpdateRefusal() const;
+
         [[nodiscard]] Control::Mailbox& GetMailbox() &;
         [[nodiscard]] Control::ControlSettings GetControlSettings() const;
         [[nodiscard]] Communication::FurnaceMessageHandler& GetMessageHandler() &;

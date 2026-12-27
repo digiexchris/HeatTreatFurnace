@@ -190,7 +190,6 @@ table PressButtonCommand { button: FurnaceButton; }
 // Simulator-only: Switch a simulated fault on or off
 table SetSimulatedFaultCommand { fault: SimulatedFault; active: bool; }
 
-// Note: Reboot uses HTTP POST /api/reboot
 // Note: Firmware upload uses HTTP POST /update-firmware
 
 table HistoryRequest {

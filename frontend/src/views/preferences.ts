@@ -58,6 +58,10 @@ export async function loadPreferences() {
   }
 }
 
+export function arePreferencesChanged(): boolean {
+  return [...document.querySelectorAll<HTMLInputElement>('[id^="pref_"]')].some(el => el.value !== el.defaultValue);
+}
+
 // The saved preferences, without passwords
 export function downloadConfig() {
   const text = Object.entries(preferences).filter(([key]) => !key.includes('Password'))

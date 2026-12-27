@@ -222,7 +222,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [x] Implement `SetTimeScaleCommand`, currently acknowledged and ignored
 - [x] Set program start, end, and current time; simulated time currently starts at 1970
 - [x] Exit on Ctrl+C, saving everything first, and refuse to share a port with another copy
-- [ ] Add `/api/stop`, `/api/reboot`, and `/update-firmware` (simulated). `/logs/:name` isn't needed: the UI downloads logs over the WebSocket
+- [x] Add `/api/stop` and `/update-firmware` (simulated). Updates are refused outside Off; requests from other websites are refused. `/logs/:name` isn't needed: the UI downloads logs over the WebSocket
 
 **Frontend**
 
@@ -231,10 +231,11 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [x] Show the fault code, message, and readings with a Clear Fault button, the self-test progress and result, and when a profile is waiting for temperature
 - [x] Show command failures to the user, not only in the debug log
 - [x] Report temperature change per hour, matching the label; the simulator sends it per second
-- [ ] Keep reconnecting after 30 seconds, so the UI recovers after a reboot
-- [ ] Delete stale generated files (pause, resume, clear-error, program-status), after adding the Clear Fault message and the unused `multer` dependency
+- [x] Keep reconnecting after 30 seconds, so the UI recovers after a restart. Also treat 10 seconds of silence as a lost connection, as a power cut doesn't close it
+- [x] Delete the stale generated files (pause, resume, clear-error, program-status) and the unused `multer` dependency. `npm run generate` now starts from an empty folder
 - [x] Stop tracking `node_modules` (568 files)
-- [ ] Automate the main `bdd/` scenarios with Playwright against the simulator
+- [x] Automate the main `bdd/` scenarios with Playwright against the simulator: `npm run e2e`, also in CI
+- [x] Load the page's data once connected, and don't ask to discard changes when there are none
 
 **Done when:** in a browser, you can create, load, run at high speed, stop, resume, and complete a program, and see an injected fault shut the heater off.
 
@@ -259,6 +260,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [ ] Wi-Fi station mode with access-point fallback for first setup
 - [ ] Serve gzipped frontend files from flash
 - [ ] Firmware update with rollback, refused unless the furnace is OFF
+- [ ] HTTP endpoints as in `API.md`: use `GetUpdateRefusal`, tell the browser the update succeeded before rebooting, and refuse requests from other websites, including WebSocket connections
 - [ ] Require login for control, preferences, and firmware update; no shipped default password
 
 **ACCEPTED:** pins, set in Kconfig. These are placeholders to confirm before wiring:

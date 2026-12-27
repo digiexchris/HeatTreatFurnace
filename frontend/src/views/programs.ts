@@ -90,7 +90,7 @@ export function createProgram() {
 }
 
 export async function editProgram(name: string, isNew = false) {
-  setEditorState({ filename: name, isNew });
+  setEditorState({ filename: name, isNew, savedContent: '' });
 
   const textarea = document.getElementById('editorContent') as HTMLTextAreaElement | null;
   const filenameEl = document.getElementById('editorFilename');
@@ -113,6 +113,8 @@ export async function editProgram(name: string, isNew = false) {
     }
   }
 
+  // As the browser stores it, with its own line endings
+  setEditorState({ filename: name, isNew, savedContent: isNew ? '' : textarea.value });
   updateEditorStatus();
   window.location.hash = '#/editor';
   textarea.focus();
@@ -197,7 +199,7 @@ export async function saveProgram() {
 export function cancelEdit() {
   const textarea = document.getElementById('editorContent') as HTMLTextAreaElement | null;
   const content = textarea ? textarea.value : '';
-  if (content && !window.confirm('Discard changes?')) return;
+  if (content !== editorState.savedContent && !window.confirm('Discard changes?')) return;
   window.location.hash = '#/programs';
 }
 

@@ -22,7 +22,6 @@ A TypeScript SPA that provides the complete Furnace user interface.
 **Retained HTTP Endpoints:**
 - `GET /logs/:name` - Direct file download
 - `POST /api/stop` - Emergency stop (HTTP fallback for safety)
-- `POST /api/reboot` - Device restart
 - `POST /update-firmware` - Firmware upload
 
 **All other API communication uses FlatBuffers over WebSocket.**

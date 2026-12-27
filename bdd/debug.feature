@@ -10,7 +10,7 @@ Feature: Debug Page
 
   @debug @system-info
   Scenario: View system information
-    Then I should see system information including:
+    Then I should see system information including, on an ESP32:
       | field          | description                    |
       | CHIP_ID        | ESP32 chip identifier          |
       | CHIP_MODEL     | ESP32 model name               |
@@ -53,9 +53,16 @@ Feature: Debug Page
     And I click the "Upload" button
     Then a confirmation dialog should appear
     When I confirm the upload
-    Then the firmware should be uploaded to the device
-    And a progress indicator should be shown
-    And the device should restart after successful upload
+    Then the UI should say the update was successful and the furnace is rebooting
+    And the device should restart by itself
+    And the UI should reconnect
+
+  @debug @firmware-update @refused
+  Scenario: Refuse an unsuitable firmware upload
+    When I upload a file that isn't ESP32 firmware
+    Then the UI should say so, and the device should not restart
+    When the mode isn't Off
+    Then the UI should say to set it to Off first
 
   @debug @firmware-update @cancel
   Scenario: Cancel firmware upload

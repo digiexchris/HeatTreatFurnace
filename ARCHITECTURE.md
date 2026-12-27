@@ -102,8 +102,7 @@ A small number of HTTP endpoints are retained for specific use cases:
 |----------|---------|
 | `GET /logs/:file` | Direct file download |
 | `POST /api/stop` | Emergency stop (safety fallback), usable from simple automated systems using tooling such as curl, as well as the frontend |
-| `POST /api/reboot` | Device restart |
-| `POST /update-firmware` | Firmware upload |
+| `POST /update-firmware` | Firmware upload, then a restart |
 
 ---
 

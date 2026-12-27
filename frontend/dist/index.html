@@ -868,7 +868,6 @@
           <button class="control-btn" id="connectBtn" onclick="manualConnect()" disabled>🔌 Connect</button>
           <button class="control-btn" id="disconnectBtn" onclick="disconnect()">⏹ Disconnect</button>
         </div>
-        <button class="control-btn danger" onclick="reboot()">🔄 Reboot</button>
       </div>
     </nav>
 
@@ -1137,18 +1136,12 @@
             </div>
           </div>
           <div class="editor-hint">
-            Format: <code>target_temp:ramp_minutes:dwell_minutes</code> &nbsp;|&nbsp; 
-            Lines starting with <code>#</code> are comments &nbsp;|&nbsp;
+            Each segment has a <code>target</code> in °C, a <code>ramp_time</code>, and a <code>dwell_time</code>. Times use <code>hours</code>, <code>minutes</code>, and <code>seconds</code> &nbsp;|&nbsp;
             Max file size: 10KB
           </div>
           <div class="editor-wrapper">
             <div class="editor-lines" id="editorLines">1</div>
-            <textarea class="editor-textarea" id="editorContent" placeholder="# My firing program
-# Bisque cone 06
-93:60:60
-260:120:0
-537:120:30
-1000:180:15" spellcheck="false"></textarea>
+            <textarea class="editor-textarea" id="editorContent" spellcheck="false"></textarea>
           </div>
           <div class="editor-status">
             <span id="editorLineCount">0 lines</span>

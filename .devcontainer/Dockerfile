@@ -43,6 +43,11 @@ RUN curl -fsSL -o /tmp/codeql.zip "https://github.com/github/codeql-cli-binaries
     && rm -rf /tmp/packs /tmp/packs.zip
 ENV PATH="/opt/codeql:${PATH}"
 
+# Must match @playwright/test in frontend/package.json
+ARG PLAYWRIGHT_VERSION=1.66.1
+RUN npx -y playwright@${PLAYWRIGHT_VERSION} install --with-deps --only-shell chromium \
+    && rm -rf /var/lib/apt/lists/* ~/.npm
+
 RUN echo "source /opt/esp/idf/export.sh > /dev/null 2>&1" >> ~/.bashrc
 
 ENTRYPOINT [ "/opt/esp/entrypoint.sh" ]

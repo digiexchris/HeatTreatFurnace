@@ -29,7 +29,6 @@ Only the following HTTP endpoints are available:
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
 | POST | `/api/stop` | Emergency stop (HTTP fallback for safety) |
-| POST | `/api/reboot` | Reboot device |
 | POST | `/update-firmware` | Firmware upload |
 
 All other API operations use FlatBuffers over WebSocket.
@@ -228,52 +227,34 @@ time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh
 
 ## HTTP API
 
-The simulator doesn't have these yet.
+For scripts, and for the UI's firmware upload. Failures return an error status and `{ "success": false, "error": "reason" }`. Browsers' requests from other websites get `403`.
 
-#### Stop Program (HTTP)
+#### Stop
 
-```
-POST /api/stop
-Content-Type: application/json
-```
-
-**Description:**
-- Stops the current program gracefully (same as WebSocket `stop` command)  
-- Useful for automation or one-click “panic stop” links
-
-**Response:**
-```json
-{ "success": true, "status": 4 }
+```bash
+curl -X POST http://furnace/api/stop
 ```
 
-If no program is running, the endpoint still succeeds but the status stays at `READY`.
+Stops heating, as the Stop button does: a profile keeps its place, and a manual hold ends. It succeeds even if nothing is heating.
 
-#### Reboot Device
-```
-POST /api/reboot
-```
-
-**Response:**
-```json
-{ "success": true, "message": "Rebooting..." }
-```
-
-Note: Connection will be lost after response is sent.
+**Response:** `{ "success": true }`, or `503` if too many commands are waiting. Stopping takes effect within one control cycle, 100 ms.
 
 #### Upload Firmware
+
+```bash
+curl --data-binary @furnace.bin -H "Content-Type: application/octet-stream" http://furnace/update-firmware
 ```
-POST /update-firmware
-Content-Type: multipart/form-data
-```
 
-**Body:**
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `update` | file | Yes | Firmware binary file (.bin) |
+The body is the `.bin` file itself, not a form.
 
-**Response:** `200 OK` on success, device restarts automatically
+| Response | Meaning |
+|---|---|
+| `200` | `{ "success": true, "message": "Update successful. The furnace is rebooting" }`, sent before it reboots. K2 drops out, so someone must press ON at the furnace before it can heat again |
+| `400` | Not an ESP32 firmware file |
+| `409` | The mode isn't Off |
+| `413` | Too large |
 
-**Warning:** Device will restart after successful upload. Do not interrupt the upload process.
+The simulator checks the file and reboots, but keeps running the same firmware.
 
 ## Program File Format
 

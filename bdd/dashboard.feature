@@ -145,25 +145,27 @@ Feature: Dashboard View
     Then the profile should anchor to the NEW start time
     And the profile should NOT remain at the old start time
 
-  @dashboard @error
-  Scenario: Error overlay displays when in ERROR mode
-    Given the backend enters an ERROR mode
-    And the error_message is "Thermocouple read failure"
-    Then an error overlay should appear over the chart
-    And the overlay should display the error message "Thermocouple read failure"
-    And the overlay should instruct the user to select a mode
+  @dashboard @fault
+  Scenario: Fault overlay shows what went wrong
+    Given a program is running
+    When the kiln thermocouple fails
+    Then the heater should switch off
+    And the status badge should show "FAULT"
+    And an overlay should show the fault code and message
+    And the overlay should say how to continue
 
-  @dashboard @error
-  Scenario: Error overlay persists on page reload
-    Given the backend is in ERROR mode with message "Case overtemperature"
+  @dashboard @fault
+  Scenario: Fault overlay persists on page reload
+    Given the furnace is in the Fault state
     When I reload the page
-    Then the error overlay should still be visible
-    And the error message should be "Case overtemperature"
+    Then the overlay should still show the same fault
 
-  @dashboard @error
-  Scenario: Selecting a mode clears the error
-    Given the error overlay is visible
-    When I set the mode to "Off"
-    Then the error overlay should disappear
+  @dashboard @fault
+  Scenario: Only Clear Fault clears a fault
+    Given the furnace is in the Fault state
+    Then Start and Load should be disabled
+    And choosing any mode should leave it in the Fault state
+    And "Clear Fault" should be refused, with a reason, while the cause is still there
+    When the cause is gone and I click "Clear Fault"
+    Then the overlay should disappear
     And the status badge should show "OFF"
-

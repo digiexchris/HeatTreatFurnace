@@ -63,6 +63,19 @@ namespace HeatTreatFurnace::App
         myHistory.Flush();
     }
 
+    bool FurnaceApp::Stop()
+    {
+        Control::Command command;
+        command.id = Control::CommandId::Stop;
+        command.ticket = Communication::FurnaceMessageHandler::NO_TICKET;
+        return myMailbox.Submit(command);
+    }
+
+    etl::string_view FurnaceApp::GetUpdateRefusal() const
+    {
+        return (myMailbox.GetSnapshot().state == Control::State::Off) ? etl::string_view() : etl::string_view("Set the mode to Off before updating the firmware");
+    }
+
     Control::Mailbox& FurnaceApp::GetMailbox() &
     {
         return myMailbox;

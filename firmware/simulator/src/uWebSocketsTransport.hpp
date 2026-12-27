@@ -8,6 +8,9 @@
 #include <etl/unordered_map.h>
 #include <cstdint>
 #include <atomic>
+#include <functional>
+#include <string>
+#include <string_view>
 
 namespace Simulator
 {
@@ -47,6 +50,16 @@ namespace Simulator
          * @param aProvider Pointer to asset provider (null to disable HTTP serving)
          */
         void SetAssetProvider(HeatTreatFurnace::Communication::IWebAssetProvider* aProvider);
+
+        struct HttpReply
+        {
+            std::string_view status;
+            std::string json;
+        };
+
+        /// Gets the path and body of each POST. Requests from other websites are refused before they get here
+        using PostHandler = std::function<HttpReply(std::string_view aPath, std::string_view aBody)>;
+        void SetPostHandler(PostHandler aHandler) { myPostHandler = std::move(aHandler); }
 
         /**
          * @brief Start the WebSocket server
@@ -90,6 +103,8 @@ namespace Simulator
         [[nodiscard]] size_t GetClientCount() const { return myClients.size(); }
 
     private:
+        void PrivAddPostRoute();
+
         using WebSocket = uWS::WebSocket<false, true, PerSocketData>;
 
         uint16_t myPort;
@@ -111,5 +126,7 @@ namespace Simulator
         TickCallback myTickCallback;
         void* myTickUserData;
         struct us_timer_t* myTickTimer;
+
+        PostHandler myPostHandler;
     };
 } // namespace Simulator

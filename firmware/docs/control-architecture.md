@@ -27,7 +27,7 @@ One control task runs every 100 ms, using real elapsed time. Each layer answers 
 - Control uses real elapsed time, so a late cycle causes no PID or profile error
 - History lives in RAM: 24 hours at 30 seconds is 2,880 points, about 46 KB at 16 bytes each (time, kiln, target, case, power, current). It's saved to flash in batches every 5 minutes, so a power cut loses at most 5 minutes
 - Logs and run metrics (current, power, energy) are batched the same way. The control task never writes to flash itself: it hands data to a task on core 0
-- Firmware updates are only allowed in Off
+- Firmware updates are only allowed in Off. The ESP32 confirms the update to the UI and then reboots itself. There's no reboot command: use RESET at the furnace
 - Watchdog timeouts are well above the longest pause
 
 **Flash wear isn't a concern at these rates.** Estimated for 4 MB flash with two 1.5 MB app slots, about 180 free 4 KB blocks, and 100,000 erases per block:

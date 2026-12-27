@@ -34,8 +34,6 @@ namespace Simulator
 
         void Advance(Millis anElapsed);
 
-        /// Average over the last simulated minute, in °C per hour
-
     private:
         [[nodiscard]] bool PrivIsPowered() const;
         [[nodiscard]] bool PrivHas(::Furnace::SimulatedFault aFault) const;
@@ -44,9 +42,6 @@ namespace Simulator
         float myKilnTemp = Config::AMBIENT_TEMP; ///< What the kiln really is, whatever the sensor says
         uint32_t myFaults = 0U;
         Millis myK1Time{0};
-        Millis myRateTime{0};
-        float myRateStartTemp = Config::AMBIENT_TEMP;
-        float myTempChange = 0.0f;
         bool mySsr = false;
         bool myK1 = false;
         bool myK2Hold = false;

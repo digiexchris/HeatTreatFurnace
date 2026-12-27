@@ -2,6 +2,7 @@
 #include <etl/string.h>
 #include <iostream>
 #include <cstring>
+#include <memory>
 
 namespace Simulator
 {
@@ -103,6 +104,8 @@ namespace Simulator
             });
         }
 
+        PrivAddPostRoute();
+
         // WebSocket endpoint
         myApp->ws<PerSocketData>(Config::WS_PATH, {
             .compression = uWS::DISABLED,
@@ -150,6 +153,49 @@ namespace Simulator
         });
 
         return myIsRunning;
+    }
+
+    void uWebSocketsTransport::PrivAddPostRoute()
+    {
+        myApp->post("/*", [this](auto* res, auto* req) {
+            struct Upload
+            {
+                std::string path;
+                std::string body;
+                bool isTooLarge = false;
+            };
+
+            // Browsers always send the origin with a POST, so another website can't use a visitor's browser to do this
+            const std::string_view origin = req->getHeader("origin");
+            const std::string_view host = req->getHeader("host");
+            if (!origin.empty() && origin != "http://" + std::string(host) && origin != "https://" + std::string(host))
+            {
+                res->writeStatus("403 Forbidden");
+                res->writeHeader("Content-Type", "application/json");
+                res->end(R"({"success":false,"error":"Requests from other websites aren't allowed"})", true);
+                return;
+            }
+
+            auto upload = std::make_shared<Upload>();
+            upload->path = req->getUrl();
+            res->onAborted([]() {});
+            res->onData([this, res, upload](std::string_view aChunk, bool anIsLast) {
+                upload->isTooLarge = upload->isTooLarge || upload->body.size() + aChunk.size() > Config::MAX_UPLOAD_SIZE;
+                if (!upload->isTooLarge)
+                {
+                    upload->body.append(aChunk);
+                }
+                if (anIsLast)
+                {
+                    const HttpReply reply = upload->isTooLarge
+                        ? HttpReply{"413 Payload Too Large", R"({"success":false,"error":"The file is too large"})"}
+                        : (myPostHandler ? myPostHandler(upload->path, upload->body) : HttpReply{"404 Not Found", "{}"});
+                    res->writeStatus(reply.status);
+                    res->writeHeader("Content-Type", "application/json");
+                    res->end(reply.json);
+                }
+            });
+        });
     }
 
     void uWebSocketsTransport::Stop()

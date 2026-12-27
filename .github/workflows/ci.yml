@@ -29,6 +29,22 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang ninja-build ccache libssl-dev zlib1g-dev
       - run: cmake --preset simulator
       - run: cmake --build --preset simulator
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Browser tests, using the committed frontend/dist
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+          npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-tests
+          path: build/e2e
 
   frontend:
     runs-on: ubuntu-24.04
