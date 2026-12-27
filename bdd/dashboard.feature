@@ -18,7 +18,34 @@ Feature: Dashboard View
 
   @dashboard @stats-cards
   Scenario: Dashboard shows statistics cards
-    Then I should see cards for power, case temperature, profile time, and energy
+    Then I should see cards for power, case temperature, profile time, run time, energy, and the profile's last run
+    And in Manual mode, I should see power, case temperature, time held, and energy
+
+  @dashboard @stats-cards @energy
+  Scenario: Power in kW and energy need a line voltage and a calibrated current sensor
+    Given no line voltage has been entered
+    Then the power card should show only a percentage
+    And the energy card should say "Enter your line voltage to track energy." with a link to Preferences
+    When I enter the line voltage
+    Then the energy card should ask me to calibrate the current sensor
+    When I calibrate it while the furnace is heating
+    Then the power card should also show kW
+    And the energy card should show kWh, what it covers, and since when
+
+  @dashboard @stats-cards @last-run
+  Scenario: The last run of a profile is shown once it's over
+    Given a profile that has never been run
+    Then the last run card should say "Not run yet"
+    When I run it, stop it before the end, and clear it
+    Then the last run card and the Profiles page should show how long it took and when it was
+    And after I edit the profile, they should say "before the last edit"
+
+  @dashboard @stats-cards @last-run
+  Scenario: Run time keeps counting while the furnace catches up
+    Given a profile is running
+    When the profile waits for the furnace
+    Then the run time should be longer than the profile time
+    And it should say how much of it was catching up
 
   @dashboard @chart
   Scenario: Temperature chart displays history

@@ -61,7 +61,8 @@ namespace HeatTreatFurnace::Test
         MockTransport mockTransport;
         MockStateProvider mockStateProvider;
         MemoryFileStore files;
-        Storage::ProfileStore profiles{files};
+        Storage::LastRunStore lastRuns{files, logger};
+        Storage::ProfileStore profiles{files, lastRuns};
         Settings::PreferencesStore preferences{files, logger};
         Storage::LogStore logs{files, logger};
         etl::circular_buffer<Storage::HistoryPoint, 10> historyBuffer;

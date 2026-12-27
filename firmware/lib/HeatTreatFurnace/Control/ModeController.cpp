@@ -251,6 +251,7 @@ namespace HeatTreatFurnace::Control
             if (!myIsHoldPaused)
             {
                 myHoldCharge = 0.0;
+                myHoldTime = Millis{0};
                 myHoldNumber = Text::Next(myHoldNumber);
             }
             myIsHoldPaused = false;
@@ -358,20 +359,33 @@ namespace HeatTreatFurnace::Control
         return myRunner;
     }
 
-    void ModeController::AddCharge(double anAmount)
+    void ModeController::AddUsage(Millis anElapsed, double aCharge, bool anIsWaiting)
     {
-        if (myState == State::ProfileRunning)
+        const bool isProfileActive = (myState == State::ProfileRunning) || (myState == State::ProfilePaused) || (myState == State::ProfileChecking);
+        if (isProfileActive)
         {
-            myRunner.AddCharge(anAmount);
-        }
-        else if (myState == State::ManualHolding)
-        {
-            myHoldCharge += anAmount;
+            const bool isRunning = myState == State::ProfileRunning;
+            myRunner.AddRunTime(anElapsed, isRunning && anIsWaiting);
         }
         else
         {
-            // Not heating
+            myRunner.AddStoppedTime(anElapsed);
         }
+
+        if (myState == State::ProfileRunning)
+        {
+            myRunner.AddCharge(aCharge);
+        }
+        if ((myState == State::ManualHolding) || (myIsHoldPaused && ((myState == State::ManualPaused) || (myState == State::ManualChecking))))
+        {
+            myHoldTime += anElapsed;
+            myHoldCharge += (myState == State::ManualHolding) ? aCharge : 0.0;
+        }
+    }
+
+    Millis ModeController::GetHoldTime() const
+    {
+        return myHoldTime;
     }
 
     double ModeController::GetHoldCharge() const

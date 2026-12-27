@@ -136,6 +136,8 @@
     .cards { display: grid; gap: 0.6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
     .cards > div { padding: 12px 14px; border-radius: 8px; background: var(--surface); }
     .cards dd:not(.caption) { font-size: 1.25rem; }
+    .cards dd { overflow-wrap: anywhere; }
+    .cards a { color: var(--info); }
     .chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.5rem; }
 
     /* Tablet: pages down the side */
@@ -148,7 +150,7 @@
       .temps b { font-size: 3rem; }
       .actions { flex-direction: row-reverse; gap: 12px; }
       .lid { font-size: 1.05rem; padding: 4px 18px; }
-      .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .dashboard-grid { grid-template: "act progress" "chart chart" "cards cards" / minmax(0, 1fr) minmax(0, 1fr); }
       .dashboard-grid:has(.progress[hidden]) { grid-template: "act" "chart" "cards" / minmax(0, 1fr); }
     }
@@ -189,6 +191,11 @@
       .progress { grid-area: progress; }
       .chart-card { grid-area: chart; }
       .cards { grid-area: cards; }
+    }
+
+    /* Phone: only the columns that matter most */
+    @media (max-width: 699px) {
+      .profiles-table .size { display: none; }
     }
 
     /* Simulator Controls */
@@ -888,8 +895,14 @@
           <dl class="cards">
             <div><dt>Power</dt><dd id="dashHeat">--</dd></div>
             <div><dt>Case</dt><dd id="dashCase">--</dd></div>
-            <div><dt>Profile Time</dt><dd id="dashPlace">--</dd><dd class="caption" id="dashPlaceTotal"></dd></div>
-            <div><dt id="dashEnergyTitle">Energy, This Profile</dt><dd id="dashEnergy">--</dd></div>
+            <div id="cardHeld" hidden><dt>Time Held</dt><dd id="dashHeld">--</dd></div>
+            <div id="cardPlace"><dt>Profile Time</dt><dd id="dashPlace">--</dd><dd class="caption" id="dashPlaceTotal"></dd></div>
+            <div id="cardRunTime"><dt>Run Time</dt><dd id="dashRunTime">--</dd><dd class="caption" id="dashRunWaiting"></dd></div>
+            <div>
+              <dt id="dashEnergyTitle">Energy</dt><dd id="dashEnergy">--</dd><dd class="caption" id="dashEnergyNote"></dd>
+              <dd class="caption" id="dashEnergyHelp" hidden><span id="dashEnergyMissing"></span> <a href="#/preferences">Open Preferences</a></dd>
+            </div>
+            <div id="cardLastRun"><dt>Last Run</dt><dd id="dashLastRun">--</dd><dd class="caption" id="dashLastRunNote"></dd></div>
           </dl>
           </div>
         </div>
@@ -911,12 +924,13 @@
           <thead>
             <tr>
               <th>Name</th>
-              <th>Size</th>
+              <th class="size">Size</th>
+              <th>Last Run</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody id="profilesTableBody">
-            <tr><td colspan="3" style="color: var(--text-muted)">Loading...</td></tr>
+            <tr><td colspan="4" style="color: var(--text-muted)">Loading...</td></tr>
           </tbody>
         </table>
       </div>

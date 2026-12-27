@@ -75,6 +75,13 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `error_message` | string | Fault code and description, when there is a fault |
 | `self_test_step` | ubyte | 1 to 4 during the power self-test, otherwise 0 |
 | `energy_kwh` | float | Energy used by the current or last run, or manual hold. An estimate from the element current and `Supply_Voltage` |
+| `voltage_known` | bool | `Supply_Voltage` has been entered. Without it, every kW and kWh is 0 |
+| `power_kw` | float | Average power now. 0 until the current sensor is calibrated |
+| `start_ms` | long | When the run or manual hold began, or 0 if unknown |
+| `run_time_s`, `run_waiting_s` | uint | Real time since the run's first start, and the part of it spent waiting for the furnace |
+| `run_ended` | bool | Stopped for over an hour, so Start begins a new run |
+| `hold_time_s` | uint | Real time since the manual hold began, or how long it lasted |
+| `last_run` | LastRun | The loaded profile's last run that is over: `time_s`, `has_energy`, `energy_kwh`, `end_ms` (0 if unknown), and `edited` if the profile was saved again since. Missing if there hasn't been one. Also in each `ProfileInfo` |
 | `is_restored` | bool | A run was interrupted by a restart and can be resumed: select Profile mode, then start |
 | `restored_kiln_temp` | float | Kiln temperature when that run was last saved (°C) |
 | `place_s` | uint | The place in the loaded profile, in seconds from its start. Start begins here |
@@ -119,7 +126,7 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 |-------|------|----------|-------------|
 | `seconds` | uint | Yes | Seconds from the start of the profile. Refused at or past its end |
 
-A jump during a run, or while paused, stays in the same run. After Stop, Start begins a new run unless the place has been moved back to where it stopped.
+A jump during a run, or while paused, stays in the same run. After Stop, Start carries on with the same run, unless the new place is in the first 5% of the profile.
 
 #### Set Lid (simulator only)
 

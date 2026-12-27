@@ -1,4 +1,5 @@
 #include "MessageCodec.hpp"
+#include "Communication/SnapshotConverter.hpp"
 #include <algorithm>
 #include <etl/vector.h>
 
@@ -30,6 +31,16 @@ namespace HeatTreatFurnace::Communication
             if (aText != nullptr)
             {
                 offset = aBuilder.CreateString(aText);
+            }
+            return offset;
+        }
+
+        flatbuffers::Offset<::Furnace::LastRun> CreateLastRun(flatbuffers::FlatBufferBuilder& aBuilder, const std::optional<LastRunData>& aRun)
+        {
+            flatbuffers::Offset<::Furnace::LastRun> offset;
+            if (aRun.has_value())
+            {
+                offset = ::Furnace::CreateLastRun(aBuilder, aRun->timeSeconds, aRun->hasEnergy, aRun->energy, aRun->endTimeMs, aRun->isEdited);
             }
             return offset;
         }
@@ -114,6 +125,8 @@ namespace HeatTreatFurnace::Communication
         auto stepOffset = CreateOptionalString(builder, aState.step.empty() ? nullptr : aState.step.c_str());
         auto errorMessageOffset = CreateOptionalString(builder, aState.errorMessage.empty() ? nullptr : aState.errorMessage.c_str());
 
+        const auto lastRunOffset = CreateLastRun(builder, aState.lastRun);
+
         ::Furnace::StateBuilder stateBuilder(builder);
         stateBuilder.add_mode(aState.mode);
         stateBuilder.add_profile_state(aState.profileState);
@@ -162,6 +175,17 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_pause_left_s(aState.pauseLeftSeconds);
         stateBuilder.add_lid_timed_out(aState.hasLidTimedOut);
         stateBuilder.add_lid_switch_fitted(aState.isLidSwitchFitted);
+        stateBuilder.add_start_ms(aState.startTimeMs);
+        stateBuilder.add_run_time_s(aState.runSeconds);
+        stateBuilder.add_run_waiting_s(aState.runWaitingSeconds);
+        stateBuilder.add_hold_time_s(aState.holdSeconds);
+        stateBuilder.add_run_ended(aState.isRunEnded);
+        stateBuilder.add_voltage_known(aState.isVoltageKnown);
+        stateBuilder.add_power_kw(aState.powerKw);
+        if (lastRunOffset.o != 0)
+        {
+            stateBuilder.add_last_run(lastRunOffset);
+        }
         auto state = stateBuilder.Finish();
 
         auto envelope = ::Furnace::CreateServerEnvelope(
@@ -177,6 +201,7 @@ namespace HeatTreatFurnace::Communication
     size_t MessageCodec::EncodeProfileListResponse(
         uint32_t aRequestId,
         const Storage::ProfileList& aProfiles,
+        float aVoltage,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
         flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
@@ -186,7 +211,13 @@ namespace HeatTreatFurnace::Communication
         {
             const auto name = builder.CreateString(profile.name.c_str());
             const auto description = builder.CreateString(profile.description.c_str());
-            profiles.push_back(::Furnace::CreateProfileInfo(builder, name, profile.size, description));
+            std::optional<LastRunData> lastRun;
+            if (profile.lastRun.has_value())
+            {
+                lastRun = Describe(*profile.lastRun, aVoltage);
+            }
+            const auto lastRunOffset = CreateLastRun(builder, lastRun);
+            profiles.push_back(::Furnace::CreateProfileInfo(builder, name, profile.size, description, lastRunOffset));
         }
         auto profilesVector = builder.CreateVector(profiles.data(), profiles.size());
         auto response = ::Furnace::CreateProfileListResponse(builder, profilesVector);

@@ -223,6 +223,8 @@ namespace HeatTreatFurnace::Test
             REQUIRE(world.boot->RunUntil(State::ManualHolding, 10s));
             world.boot->Run(3min);
             // The hold's own energy, not the run's
+            CHECK(world.boot->app.GetCurrentState().energy == 0.0F);
+            CHECK(world.boot->Preferences(R"({"Supply_Voltage":240})") == "");
             CHECK(world.boot->app.GetCurrentState().energy == doctest::Approx(world.boot->Get().holdCharge * 240.0 / 3.6e6));
 
             world.Restart();
@@ -255,9 +257,9 @@ namespace HeatTreatFurnace::Test
             CHECK(world.boot->Get().profileElapsed == 600s);
             CHECK(world.boot->Get().place.isMoved);
             world.Resume();
-            CHECK(world.boot->Get().runNumber == 2);
+            CHECK(world.boot->Get().runNumber == 1); // Still the same run
             CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(7)) == "");
-            CHECK(world.GetLogNames().size() == 2);
+            CHECK(world.GetLogNames().size() == 1);
         }
 
         TEST_CASE("Jumps and an open lid are in the run's log, which stays in one piece")
@@ -384,14 +386,17 @@ namespace HeatTreatFurnace::Test
             CHECK(writes <= 12);
             CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
             const int stopped = world.files.writes["run-place"];
-            world.boot->Run(1h);
+            world.boot->Run(59min);
             CHECK(world.files.writes["run-place"] == stopped);
+            world.boot->Run(1h);
+            CHECK(world.files.writes["run-place"] == stopped + 1); // The run is over
             CHECK(world.files.writes["run-profile"] == 1);
         }
 
         TEST_CASE("Energy in the log and state match the current")
         {
             World world;
+            CHECK(world.boot->Preferences(R"({"Supply_Voltage":240})") == "");
             world.StartRun();
             REQUIRE(world.boot->RunUntil(State::ProfileCompleted, 2h));
             const float energy = world.boot->app.GetCurrentState().energy;
@@ -404,6 +409,161 @@ namespace HeatTreatFurnace::Test
                 last.erase(0, last.find(',') + 1);
             }
             CHECK(std::stof(last) == doctest::Approx(energy).epsilon(0.01));
+        }
+
+        TEST_CASE("The last run is saved once a run is over, however it ends")
+        {
+            enum class End { Completed, Cleared, Loaded, Restarted, LeftForAnHour };
+            for (const End end : {End::Completed, End::Cleared, End::Loaded, End::Restarted, End::LeftForAnHour})
+            {
+                CAPTURE(static_cast<int>(end));
+                World world;
+                CHECK(world.boot->Preferences(R"({"Supply_Voltage":240})") == "");
+                world.StartRun();
+                CHECK_FALSE(world.boot->app.GetCurrentState().lastRun.has_value());
+                world.boot->Run(4min);
+                CHECK(world.boot->Send(TestClientEncoder::EncodeCalibrateCurrentCommand(9, 28.0F)) == "");
+                world.boot->Run(1min);
+                if (end == End::Completed)
+                {
+                    REQUIRE(world.boot->RunUntil(State::ProfileCompleted, 2h));
+                }
+                else
+                {
+                    CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+                }
+                const FurnaceStateData run = world.boot->app.GetCurrentState();
+                CHECK(run.energy > 0.0F);
+                CHECK(run.runSeconds >= 300);
+                const std::int64_t stopTime = world.timeMs;
+                if (end != End::Completed)
+                {
+                    world.boot->Run(10s);
+                    CHECK_FALSE(world.boot->app.GetCurrentState().lastRun.has_value()); // It could still carry on
+                }
+                switch (end)
+                {
+                case End::Cleared:
+                    CHECK(world.boot->Send(TestClientEncoder::EncodeUnloadCommand(6)) == "");
+                    CHECK(world.boot->Send(TestClientEncoder::EncodeLoadCommand(7, "test")) == "");
+                    break;
+                case End::Loaded:
+                    CHECK(world.boot->Send(TestClientEncoder::EncodeLoadCommand(7, "test")) == "");
+                    break;
+                case End::Restarted:
+                    CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(6, 0)) == "");
+                    CHECK(world.boot->Send(TestClientEncoder::EncodeStartCommand(7)) == "");
+                    REQUIRE(world.boot->RunUntil(State::ProfileRunning, 10s));
+                    break;
+                case End::LeftForAnHour:
+                    world.boot->Run(1h);
+                    CHECK(world.boot->app.GetCurrentState().isRunEnded);
+                    break;
+                case End::Completed:
+                default:
+                    break;
+                }
+                world.boot->Run(1s);
+
+                world.Restart();
+                const std::optional<LastRunData> last = world.boot->app.GetCurrentState().lastRun;
+                REQUIRE(last.has_value());
+                CHECK(last->timeSeconds == doctest::Approx(run.runSeconds).epsilon(0.01));
+                CHECK(last->hasEnergy);
+                CHECK(last->energy == doctest::Approx(run.energy).epsilon(0.01));
+                CHECK(std::abs(last->endTimeMs - stopTime) <= 1500);
+                CHECK_FALSE(last->isEdited);
+            }
+        }
+
+        TEST_CASE("The last run is listed, marked when the profile is edited, and deleted with it")
+        {
+            World world;
+            const auto list = [&world]()
+            {
+                const auto* profiles = world.boot->Ask(TestClientEncoder::EncodeListProfilesRequest(1))->message_as_ProfileListResponse()->profiles();
+                REQUIRE(profiles->size() == 1);
+                return profiles->Get(0)->last_run();
+            };
+            const std::string text = world.files.At(Folder::Profiles, "test.json");
+            CHECK(list() == nullptr);
+            world.StartRun();
+            world.boot->Run(2min);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeUnloadCommand(6)) == "");
+            REQUIRE(list() != nullptr);
+            CHECK(list()->time_s() == doctest::Approx(120).epsilon(0.05));
+            CHECK_FALSE(list()->has_energy()); // No line voltage or calibration
+            CHECK_FALSE(list()->edited());
+
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSaveProfileRequest(7, "test", text.c_str())) == "");
+            CHECK(list()->edited());
+            world.Restart();
+            CHECK(list()->edited());
+
+            CHECK(world.boot->Send(TestClientEncoder::EncodeDeleteProfileRequest(8, "test")) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSaveProfileRequest(9, "test", text.c_str())) == "");
+            CHECK(list() == nullptr);
+
+            // Deleted while it's loaded, so there's nothing to keep the figures for
+            world.StartRun();
+            CHECK(world.boot->Send(TestClientEncoder::EncodeDeleteProfileRequest(8, "test")) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeUnloadCommand(6)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSaveProfileRequest(9, "test", text.c_str())) == "");
+            CHECK(list() == nullptr);
+
+            world.StartRun();
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeUnloadCommand(6)) == "");
+            world.files.At(Folder::State, "last-runs").replace(12, 1, "x");
+            world.Restart();
+            CHECK(list() == nullptr);
+        }
+
+        TEST_CASE("A run's start time and totals survive a restart, and a hold has its own")
+        {
+            World world;
+            world.StartRun();
+            const std::int64_t start = world.boot->app.GetCurrentState().startTimeMs;
+            CHECK(std::abs(start - world.timeMs) <= 1000);
+            world.boot->Run(5min);
+            world.Restart();
+            CHECK(world.boot->app.GetCurrentState().runSeconds >= 240);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetModeCommand(6, ::Furnace::FurnaceMode::Manual)) == "");
+            CHECK(world.boot->app.GetCurrentState().startTimeMs == 0);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetTempCommand(7, 90.0F)) == "");
+            REQUIRE(world.boot->RunUntil(State::ManualHolding, 10s));
+            world.boot->Run(1min);
+            CHECK(std::abs(world.boot->app.GetCurrentState().startTimeMs - (world.timeMs - 60000)) <= 1000);
+            CHECK(world.boot->app.GetCurrentState().holdSeconds == 60);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(8)) == "");
+            world.Resume();
+            CHECK(world.boot->app.GetCurrentState().startTimeMs == start);
+        }
+
+        TEST_CASE("Power in kW needs the line voltage and a calibration, and logs leave out energy without a voltage")
+        {
+            World world;
+            world.StartRun();
+            world.boot->Run(4min);
+            CHECK(world.boot->app.GetCurrentState().heatPercent > 0);
+            CHECK(world.boot->app.GetCurrentState().powerKw == 0.0F);
+            CHECK_FALSE(world.boot->app.GetCurrentState().isVoltageKnown);
+            CHECK(world.boot->Preferences(R"({"Supply_Voltage":"abc"})") != "");
+            CHECK(world.boot->Preferences(R"({"Supply_Voltage":0})") != "");
+            CHECK(world.boot->Preferences(R"({"Supply_Voltage":200})") == "");
+            CHECK(world.boot->app.GetCurrentState().powerKw == 0.0F);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeCalibrateCurrentCommand(9, 25.0F)) == "");
+            const float percent = world.boot->Get().power;
+            CHECK(world.boot->app.GetCurrentState().powerKw == doctest::Approx(percent / 100.0F * 5.0F).epsilon(0.02));
+            CHECK(world.boot->app.GetCurrentState().isVoltageKnown);
+            CHECK(world.boot->Preferences(R"({"Supply_Voltage":""})") == "");
+            CHECK(world.boot->app.GetCurrentState().energy == 0.0F);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            const std::string& log = world.files.At(Folder::Logs, world.GetLogNames().at(0));
+            const std::string first = log.substr(log.find(",start,"), 80);
+            CHECK(first.find(",,0,0\n") != std::string::npos);
         }
 
         TEST_CASE("Old logs are deleted to stay within the limits, but never the current ones")

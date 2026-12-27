@@ -309,10 +309,10 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - While a run or manual hold is paused, the state beside the temperature changes to "Paused" with a pause icon. The hint says "Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the run stops in 12 min.", counting down
   - Start and Hold Temperature are disabled while it's open, with "The lid is open. Close it first." Stop, Off, and Jump still work
   - *Built:* the lid in the firmware library, message format, simulator controls, and run log, and the Paused state and hints on the page. The lid panel and the lid in the history are built too; the chart's tooltip shows it. Tested: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
-  - **Proposed:** a "Lid switch fitted" preference, on by default and only changeable in Off, for equipment without one
+  - **DECIDED:** a "Lid switch fitted" preference, on by default, for equipment without one. Like every preference that affects control, it can't be changed while heating, testing, or paused. *Built* (`Lid_Switch_Fitted`); its plain name comes with section C
   - **DECIDED: after 15 minutes open, the run ends as if Stop had been pressed:** Stopped for a profile, Ready for a manual hold. K1 and the SSR are already off from the moment the lid opened; this only cancels the automatic restart. "Minutes the lid can stay open during a run" in Preferences, from 1 to 120 (`Lid_Open_Limit`). It can't be disabled, or closing the lid days later could start heating. The hint then says why it stopped and how to carry on
 - [ ] **DECIDED: change the dashboard chart and cards**
-  - *Built so far:* the Power (percentage only), Case, Profile Time, and Energy cards. Still to do: kW, Time Held, Run Time, Last Run, and the "since" line. Until the System page exists, element current, Board Temp, K1, and K2 are on the Debug page
+  - *Built:* all the cards. Until the System page exists, element current, Board Temp, K1, and K2 are on the Debug page
   - Case temperature gets its own scale on the right, up to double its highest reading, rounded up to an even number. It has a dotted line, so it doesn't rely on colour
   - **DECIDED:** no names beside the lines. A legend under the chart shows each line's colour and style, and each scale has a title: "Furnace °C" on the left, "Case °C" on the right. The run log chart does the same. The case entry just says "Case"; the title on the right shows which scale it uses
   - *Chart, built:* everything below for the dashboard. The run log chart is in section E
@@ -335,11 +335,12 @@ Recommendations from looking at every page and state in a browser, at desktop an
     - Leave out "since" while the time isn't known
   - **DECIDED: show the time and energy of the last run of each profile,** on the Profiles page and in the Last Run card: "3 h 40 min, 14.8 kWh", or "Not run yet". The time is real time, including catching up. Just the last run, not an average. This replaces estimating energy before a run
     - **DECIDED:** a run stopped before the end counts too, because that's a normal way to use a profile
-    - *Proposed:* a run is over when it completes, the profile is cleared, another is loaded, or a new run begins. Ignore runs with under 5 minutes of heating, so a false start doesn't replace a real figure
+    - **DECIDED:** a run is over when it completes, the profile is cleared, another is loaded, it's started again from near the beginning (the first 5% of the profile), or it has been stopped for an hour. There's no minimum length
+    - After that hour, the place is kept, and Start from there begins a new run. The hour starts again if the furnace restarts
     - **DECIDED:** time in Manual never counts towards a profile's run, before it or after it. A hold can't be linked to a profile: there may be several in a row, or no profile at all
     - Save the figures separately from the profile and its logs, so they aren't in downloads and survive deleting a log. Saving changes to a profile keeps them, marked "before the last edit". Deleting the profile deletes them
     - Without a line voltage or a calibrated current sensor, show the time alone
-  - **Proposed:** jumping while running keeps the same run, its log, and its totals. So does Stop, then Start from the same place. Pressing Start from a different place begins a new run
+  - **DECIDED:** moving around the profile keeps the same run, its log, and its totals, both while running and after Stop
 - [ ] **DECIDED: a System page, replacing Debug**
   - Status, each with an icon and words: K1, K2, SSR, lid, both thermocouples, current sensor, watchdog, last fault, Wi-Fi, IP address, clock source, firmware version, time since startup, and free storage and memory
   - Graphs: element current as on and off pulses over the last minute, temperature over the last hour, energy used per minute, and Board Temp
@@ -550,7 +551,7 @@ Each item needs a control in the simulator's strip on the page, a unit test, and
   - **Carry the remainder over,** so the average power is right at every length. *Bug found in the current code:* leftover time is rounded instead. With a 2 s window, 12% becomes 15% and 96% becomes 100%. With a 0.1 s window, 72% becomes 50%. Test every whole percentage at 0.05, 0.1, 0.5, 1, 2, 5, and 60 s
   - **DECIDED: check the SSR's current only on pulses of about 60 ms or more:** the SSR's switching time, 20 ms, plus 2 mains cycles of measuring, up to 40 ms. Shorter pulses count as neither a pass nor a failure
   - **DECIDED: check at least every 5 s.** If no pulse was long enough, hold the SSR on or off for one check, and take the time back from the next windows so the average power stays the same. No on check is possible at 0%, and no off check at 100%
-  - *Repeat checks:* a check that fails now repeats every `PID_Window`, so at 0.1 s three failures would trip in 0.3 s. While the SSR isn't switching, repeat every 5 s instead. *Proposed:* while it's switching, count at most one check of each kind per second
+  - *Repeat checks:* a check that fails now repeats every `PID_Window`, so at 0.1 s three failures would trip in 0.3 s. While the SSR isn't switching, repeat every 5 s instead. **DECIDED:** while it's switching, count at most one check of each kind per second
   - **DECIDED: no safety margin is added to the times.** The user enters what the datasheet says, and changes it if it doesn't work
 
     | Preference | Default | Where it comes from |
@@ -561,10 +562,10 @@ Each item needs a control in the simulator's strip on the page, a unit test, and
     - The datasheet figures are from web search results, except the Crouzet, so check them against the real parts
     - Fault 303, too much current, doesn't wait at all
   - Remove the rule that the SSR's time must be less than half the window
-  - *Long windows, proposed:* a new power only takes effect at the next window, except 0%. With a window of minutes, the furnace could stay at full power long after the PID asked for less. When the PID lowers the power, end the pulse early instead of waiting
+  - **DECIDED:** a new power takes effect at the next window. A pulse is never cut short, except when heating stops altogether. Kilns are slow enough for that not to matter
   - The library works out the pulses, so the simulator can test them. Only the timer itself is ESP32 code
   - No phase-angle control, which switches part way through each half cycle. It needs a zero-crossing detector and a random-turn-on SSR, and causes electrical interference
-  - **DC heaters aren't supported (proposed).** The planned current transformer can't measure DC, and an AC SSR can't switch it off. Say so in the hardware guide
+  - **DECIDED: DC heaters aren't supported.** The planned current transformer can't measure DC, and an AC SSR can't switch it off. Say so in the hardware guide
   - Send the page one SSR report per window or per second, whichever is longer. Below 1 s, the System page draws the current while on and the average power for each second, because single pulses would merge
   - Store the setting in milliseconds as now, and change `config.conf`, `API.md`, and the tests to the new default
 

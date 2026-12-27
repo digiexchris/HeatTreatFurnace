@@ -21,6 +21,14 @@ export type ManualSubStateCode =
   | 2 // CHECKING
   | 3; // PAUSED
 
+/** The last run of a profile that is over */
+export interface LastRunInfo {
+  seconds: number;
+  energyKwh: number | null; // Unknown without a line voltage and a calibrated current sensor
+  endMs: number; // 0 if unknown
+  isEdited: boolean;
+}
+
 export interface FurnaceState {
   mode: FurnaceModeCode;
   profile_state: ProfileSubStateCode;
@@ -50,6 +58,14 @@ export interface FurnaceState {
   restored_kiln_temp: number;
   place_s: number;
   stopped_place_s: number | null;
+  start_ms: number; // Of the run or hold, 0 if unknown
+  run_time_s: number;
+  run_waiting_s: number;
+  hold_time_s: number;
+  run_ended: boolean;
+  voltage_known: boolean;
+  power_kw: number;
+  last_run: LastRunInfo | null;
   profile_length_s: number;
   place_segment: number;
   lid_open: boolean;

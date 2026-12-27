@@ -2,6 +2,7 @@
 #define HEATTREATFURNACE_STORAGE_RUN_RECORDER_HPP
 
 #include "Control/Mailbox.hpp"
+#include "Storage/LastRunStore.hpp"
 #include "Storage/LogStore.hpp"
 
 namespace HeatTreatFurnace::Storage
@@ -24,10 +25,10 @@ namespace HeatTreatFurnace::Storage
         {
             Control::Millis saveInterval{std::chrono::minutes(1)};
             Control::Millis rowInterval{std::chrono::seconds(10)}; ///< 0 turns the logs off
-            float voltage = 240.0F;
+            float voltage = 0.0F; ///< 0 if it isn't known, which leaves out the energy
         };
 
-        RunRecorder(IFileStore& aStore, LogStore& someLogs, const Control::Mailbox& aMailbox, Log::LogService& aLogger);
+        RunRecorder(IFileStore& aStore, LogStore& someLogs, LastRunStore& someLastRuns, const Control::Mailbox& aMailbox, Log::LogService& aLogger);
 
         void SetOptions(const Options& someOptions);
 
@@ -40,8 +41,11 @@ namespace HeatTreatFurnace::Storage
         /// Write everything that's waiting. Call before a planned restart
         void Flush(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
 
-        /// Energy used by the run or manual hold, in kWh
+        /// Energy used by the run or manual hold, in kWh. 0 if the line voltage isn't known
         [[nodiscard]] float GetEnergy(const Control::Snapshot& aSnapshot) const;
+
+        /// When the run or manual hold began, in milliseconds since 1970, or 0 if unknown
+        [[nodiscard]] std::int64_t GetStartTimeMs(const Control::Snapshot& aSnapshot) const;
 
         /// Kiln temperature when the run was saved, if it was restored and hasn't been resumed yet
         [[nodiscard]] std::optional<float> GetRestoredTemp() const;
@@ -58,11 +62,15 @@ namespace HeatTreatFurnace::Storage
         void PrivStartLog(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs, const etl::string_view& aTitle);
         void PrivAddRow(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs, const etl::string_view& anEvent);
         void PrivWriteRows();
-        [[nodiscard]] float PrivToEnergy(double aCharge) const;
+        /// Save the figures of a run once it's over
+        void PrivUpdateLastRun(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
+        void PrivUpdateStartTimes(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
+        [[nodiscard]] static bool PrivIsManual(Control::State aState);
         [[nodiscard]] static bool PrivIsHeating(Control::State aState);
 
         IFileStore& myStore;
         LogStore& myLogs;
+        LastRunStore& myLastRuns;
         const Control::Mailbox& myMailbox;
         Log::LogService& myLogger;
         Options myOptions;
@@ -76,6 +84,12 @@ namespace HeatTreatFurnace::Storage
         Control::Millis myWriteTime{0}; ///< When rows were last written
         Control::Millis mySaveTime{0}; ///< When the place was last saved, or tried
         std::optional<float> myRestoredTemp;
+        LastRun myOpenRun; ///< Only valid while myIsRunOpen is set
+        etl::string<Furnace::MAX_PROFILE_NAME_LEN> myOpenRunName;
+        std::int64_t myRunStartMs = 0; ///< Since 1970, or 0 if unknown
+        std::int64_t myHoldStartMs = 0;
+        std::uint32_t myOpenRunNumber = 0U;
+        std::uint32_t myTimedHoldNumber = 0U;
         std::uint32_t myProfileChecksum = 0U;
         std::uint32_t myProfileNumber = 0U;
         std::uint32_t myRunNumber = 0U;
@@ -83,6 +97,9 @@ namespace HeatTreatFurnace::Storage
         std::uint32_t myJumpNumber = 0U;
         std::uint32_t mySegment = 0U;
         Control::State myState = Control::State::Off;
+        bool myIsRunOpen = false;
+        bool myCanFindRunStart = false; ///< Not after a restart, when some of the time may be missing
+        bool myWasEnded = false;
         bool myIsPlaceDue = false;
         bool myHasWriteFailed = false;
     };

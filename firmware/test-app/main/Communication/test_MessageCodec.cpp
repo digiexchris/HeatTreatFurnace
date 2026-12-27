@@ -205,7 +205,7 @@ namespace HeatTreatFurnace::Test
         {
             etl::vector<uint8_t, MAX_MESSAGE_SIZE> buffer;
 
-            auto size = MessageCodec::EncodeProfileListResponse(100, {}, buffer);
+            auto size = MessageCodec::EncodeProfileListResponse(100, {}, 0.0F, buffer);
 
             REQUIRE(size > 0);
 

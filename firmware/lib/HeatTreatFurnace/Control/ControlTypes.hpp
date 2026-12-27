@@ -140,9 +140,13 @@ namespace HeatTreatFurnace::Control
     {
         double charge = 0.0; ///< Amp-seconds used by the run so far
         Millis elapsed{0}; ///< Time into the segment
+        Millis runTime{0}; ///< Real time from the run's first start to now, or to when it stopped
+        Millis waitTime{0}; ///< The part of it spent waiting for the kiln
+        Millis stoppedTime{0}; ///< Since it stopped, or 0
         std::uint16_t segment = 0U; ///< Counted from 0
         bool isInProgress = false;
-        bool isMoved = false; ///< Start begins a new run here, instead of resuming the one in progress
+        bool isMoved = false; ///< The place was moved after the run stopped
+        bool isEnded = false; ///< Stopped for so long that Start begins a new run
     };
 
     struct Calibration

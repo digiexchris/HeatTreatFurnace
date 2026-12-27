@@ -24,6 +24,7 @@ test(scenario('profiles-page', 'View list of profiles'), async ({ operator }) =>
   await operator.open('#/profiles');
   const row = operator.row('profilesTableBody', PROFILE);
   await expect(row).toContainText(/\d+ B/);
+  await expect(row).toContainText('Not run yet');
   await expect(row.locator('button')).toHaveText(['Load', 'Edit', 'Delete', 'Preview']);
 });
 

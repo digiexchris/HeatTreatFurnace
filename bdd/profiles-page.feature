@@ -15,6 +15,7 @@ Feature: Profiles Page
       | column      | description                    |
       | Name        | Profile filename               |
       | Size        | File size in bytes             |
+      | Last Run    | How long it took, and its energy, or "Not run yet" |
     And each profile row should have Load, Preview, Edit, and Delete buttons
 
   @profiles @preview

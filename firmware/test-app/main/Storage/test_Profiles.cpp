@@ -1,6 +1,9 @@
 #include <doctest/doctest.h>
 
 #include "MemoryFileStore.hpp"
+#include "mocks/LogBackend.hpp"
+
+#include <doctest/trompeloeil.hpp>
 #include "Storage/ProfileStore.hpp"
 
 #include <fstream>
@@ -31,7 +34,11 @@ namespace HeatTreatFurnace::Test
         struct ProfileFixture
         {
             MemoryFileStore files;
-            std::unique_ptr<ProfileStore> store = std::make_unique<ProfileStore>(files);
+            MockLogBackend backend{Log::LogLevel::None};
+            std::unique_ptr<trompeloeil::expectation> allowLog = NAMED_ALLOW_CALL(backend, WriteLog(trompeloeil::_, trompeloeil::_, trompeloeil::_));
+            Log::LogService logger{&backend};
+            LastRunStore lastRuns{files, logger};
+            std::unique_ptr<ProfileStore> store = std::make_unique<ProfileStore>(files, lastRuns);
             ErrorText error;
 
             bool Save(const char* aName, const std::string& aText = ProfileText(SEGMENT))

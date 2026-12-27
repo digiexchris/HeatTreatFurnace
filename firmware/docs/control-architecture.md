@@ -70,9 +70,11 @@ Start and Set temp marked * are also refused while the lid is open, with "The li
 **Jump** sets the place in the profile, in seconds from its start. It's accepted in Profile: Ready, Stopped, Completed, Running, and Paused.
 
 - While Running or Paused, it's the same run, with no new self-test, and K1 doesn't move
-- While Stopped, a later Start begins a new run, unless the place has been moved back to where it stopped. Completed becomes Ready
+- While Stopped, a later Start carries on with the same run from the new place, unless that's in the first 5% of the profile, which begins a new one. Going back to exactly where it stopped always resumes. Completed becomes Ready
 - Nothing heats until Start, and Start always begins at the current place
 - The ramp in step 1 begins at the profile's own start temperature (`start_temp`, 20°C if it doesn't say), so the planned line is the same wherever the run starts
+
+**A run** lasts from Start until it completes, the profile is cleared or another is loaded, it's started again from near the beginning, or it has been stopped for an hour. Then its real time and energy are saved as that profile's last run. After an hour the place is kept, but Start begins a new run. Time and energy in Manual never count towards it. The run time includes waiting, pauses, and any stop it carried on from.
 
 Calibrate Current is accepted only in Profile: Running and Manual: Holding. Clear Fault is accepted only in Fault.
 
@@ -162,9 +164,9 @@ A pulse shorter than the settling time plus one measurement is too short to judg
 - If interrupts stop too, the ESP32's interrupt watchdog resets the chip, which turns the SSR off. The external watchdog drops K2 after about 8 s, whatever the ESP32 is doing
 - The current is judged only on pulses of about 60 ms or more: `SSR_Switch_Time`, 20 ms from the datasheet, plus 2 mains cycles of measuring. Shorter ones count as neither a pass nor a failure
 - After 5 seconds without a check, the firmware holds the SSR on or off for long enough to make one, then takes that time back from later windows
-- While the SSR is switching, at most one check of each kind counts per second (proposed), so a very short window can't trip on one brief disturbance
+- While the SSR is switching, at most one check of each kind counts per second, so a very short window can't trip on one brief disturbance
 - Pulses are a whole number of mains cycles, and the remainder is carried over, so the average power stays right
-- When the PID lowers the power, the pulse ends early instead of waiting for the next window (proposed)
+- A new power takes effect at the next window. A pulse is only cut short when heating stops altogether
 
 **One failed check isn't a fault.** It logs a warning and adds one to a counter. `SSR_Check_Fail_Limit` failures in a row, 3 by default, are a fault (301 or 302). A passed check resets the counter.
 

@@ -2,6 +2,7 @@
 #define HEATTREATFURNACE_STORAGE_PROFILE_STORE_HPP
 
 #include "Storage/IFileStore.hpp"
+#include "Storage/LastRunStore.hpp"
 #include "Storage/ProfileText.hpp"
 
 namespace HeatTreatFurnace::Storage
@@ -16,6 +17,7 @@ namespace HeatTreatFurnace::Storage
         etl::string<Furnace::MAX_PROFILE_NAME_LEN> name; ///< File name
         etl::string<MAX_LISTED_DESCRIPTION> description;
         std::uint32_t size = 0U;
+        std::optional<LastRun> lastRun;
     };
 
     using ProfileList = etl::vector<ProfileInfo, MAX_PROFILES>;
@@ -25,7 +27,7 @@ namespace HeatTreatFurnace::Storage
     class ProfileStore
     {
     public:
-        explicit ProfileStore(IFileStore& aStore);
+        ProfileStore(IFileStore& aStore, LastRunStore& someLastRuns);
 
         /// Sorted by name
         void List(ProfileList& aProfiles);
@@ -45,6 +47,7 @@ namespace HeatTreatFurnace::Storage
         [[nodiscard]] bool PrivCanAdd(const Name& aName);
 
         IFileStore& myStore;
+        LastRunStore& myLastRuns;
         FileList myFiles; ///< Too large for a task's stack, like the next two
         ProfileContent myContent;
         Furnace::Profile myProfile;

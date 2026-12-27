@@ -19,6 +19,7 @@ export { HistoryPoint, HistoryPointT } from './furnace/history-point.js';
 export { HistoryRequest, HistoryRequestT } from './furnace/history-request.js';
 export { HistoryResponse, HistoryResponseT } from './furnace/history-response.js';
 export { JumpCommand, JumpCommandT } from './furnace/jump-command.js';
+export { LastRun, LastRunT } from './furnace/last-run.js';
 export { ListLogsRequest, ListLogsRequestT } from './furnace/list-logs-request.js';
 export { ListProfilesRequest, ListProfilesRequestT } from './furnace/list-profiles-request.js';
 export { LoadCommand, LoadCommandT } from './furnace/load-command.js';

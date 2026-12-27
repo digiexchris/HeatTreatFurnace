@@ -15,6 +15,7 @@ namespace HeatTreatFurnace::Settings
     {
         Whole,
         Real,
+        OptionalReal, ///< Empty if it isn't known, which reads as 0
         Text,
         Secret ///< Text that is never sent to the browser
     };

@@ -61,6 +61,15 @@ enum MarkerType : byte {
 // Server → Client Messages
 // ============================================
 
+// The last run of a profile that is over
+table LastRun {
+  time_s: uint;  // Real time
+  has_energy: bool;  // False without a line voltage or a calibrated current sensor
+  energy_kwh: float;
+  end_ms: long;  // Since 1970, or 0 if unknown
+  edited: bool;  // The profile was saved again since
+}
+
 table State {
   mode: FurnaceMode;
   profile_state: ProfileSubState;
@@ -105,6 +114,15 @@ table State {
   lid_switch_fitted: bool;  // If not, lid_open is always false
   has_stopped_place: bool;  // A stopped run can be resumed from stopped_place_s, even if the place has been moved since
   stopped_place_s: uint;
+  // The latest run of the loaded profile, or the manual hold. All 0 if there hasn't been one
+  start_ms: long;  // Since 1970, or 0 if unknown
+  run_time_s: uint;  // Real time since the first start, or how long it took
+  run_waiting_s: uint;  // The part of it spent waiting for the furnace
+  hold_time_s: uint;
+  run_ended: bool;  // Stopped for so long that Start begins a new run
+  voltage_known: bool;  // Without it, every kW and kWh is 0
+  power_kw: float;  // Average power now, if the current sensor is calibrated
+  last_run: LastRun;  // Of the loaded profile, or missing
 }
 
 table Ack {
@@ -140,6 +158,7 @@ table ProfileInfo {
   name: string;
   size: uint;
   description: string;
+  last_run: LastRun;
 }
 
 table ProfileListResponse {

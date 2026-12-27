@@ -49,6 +49,7 @@ add_library(HeatTreatFurnace
         Storage/HistoryStore.cpp
         Storage/IFileStore.cpp
         Storage/LogStore.cpp
+        Storage/LastRunStore.cpp
         Storage/ProfileStore.cpp
         Storage/ProfileText.cpp
         Storage/RunRecorder.cpp

@@ -3,6 +3,7 @@
 
 import * as flatbuffers from 'flatbuffers';
 
+import { LastRun, LastRunT } from '../furnace/last-run.js';
 
 
 export class ProfileInfo implements flatbuffers.IUnpackableObject<ProfileInfoT> {
@@ -42,8 +43,13 @@ description(optionalEncoding?:any):string|Uint8Array|null {
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
+lastRun(obj?:LastRun):LastRun|null {
+  const offset = this.bb!.__offset(this.bb_pos, 10);
+  return offset ? (obj || new LastRun()).__init(this.bb!.__indirect(this.bb_pos + offset), this.bb!) : null;
+}
+
 static startProfileInfo(builder:flatbuffers.Builder) {
-  builder.startObject(3);
+  builder.startObject(4);
 }
 
 static addName(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset) {
@@ -58,24 +64,22 @@ static addDescription(builder:flatbuffers.Builder, descriptionOffset:flatbuffers
   builder.addFieldOffset(2, descriptionOffset, 0);
 }
 
+static addLastRun(builder:flatbuffers.Builder, lastRunOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(3, lastRunOffset, 0);
+}
+
 static endProfileInfo(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createProfileInfo(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, size:number, descriptionOffset:flatbuffers.Offset):flatbuffers.Offset {
-  ProfileInfo.startProfileInfo(builder);
-  ProfileInfo.addName(builder, nameOffset);
-  ProfileInfo.addSize(builder, size);
-  ProfileInfo.addDescription(builder, descriptionOffset);
-  return ProfileInfo.endProfileInfo(builder);
-}
 
 unpack(): ProfileInfoT {
   return new ProfileInfoT(
     this.name(),
     this.size(),
-    this.description()
+    this.description(),
+    (this.lastRun() !== null ? this.lastRun()!.unpack() : null)
   );
 }
 
@@ -84,6 +88,7 @@ unpackTo(_o: ProfileInfoT): void {
   _o.name = this.name();
   _o.size = this.size();
   _o.description = this.description();
+  _o.lastRun = (this.lastRun() !== null ? this.lastRun()!.unpack() : null);
 }
 }
 
@@ -91,18 +96,22 @@ export class ProfileInfoT implements flatbuffers.IGeneratedObject {
 constructor(
   public name: string|Uint8Array|null = null,
   public size: number = 0,
-  public description: string|Uint8Array|null = null
+  public description: string|Uint8Array|null = null,
+  public lastRun: LastRunT|null = null
 ){}
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const name = (this.name !== null ? builder.createString(this.name!) : 0);
   const description = (this.description !== null ? builder.createString(this.description!) : 0);
+  const lastRun = (this.lastRun !== null ? this.lastRun!.pack(builder) : 0);
 
-  return ProfileInfo.createProfileInfo(builder,
-    name,
-    this.size,
-    description
-  );
+  ProfileInfo.startProfileInfo(builder);
+  ProfileInfo.addName(builder, name);
+  ProfileInfo.addSize(builder, this.size);
+  ProfileInfo.addDescription(builder, description);
+  ProfileInfo.addLastRun(builder, lastRun);
+
+  return ProfileInfo.endProfileInfo(builder);
 }
 }

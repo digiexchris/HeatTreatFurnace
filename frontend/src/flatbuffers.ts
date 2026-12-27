@@ -42,6 +42,8 @@ import { GetLogRequest } from './generated/furnace/get-log-request.js';
 import { State } from './generated/furnace/state.js';
 import { Ack } from './generated/furnace/ack.js';
 import { HistoryResponse } from './generated/furnace/history-response.js';
+import { LastRun } from './generated/furnace/last-run.js';
+import type { LastRunInfo } from './types/state.js';
 import { ProfileListResponse } from './generated/furnace/profile-list-response.js';
 import { ProfileContentResponse } from './generated/furnace/profile-content-response.js';
 import { PreferencesResponse } from './generated/furnace/preferences-response.js';
@@ -120,6 +122,14 @@ export interface DecodedState {
   restoredKilnTemp: number;
   placeS: number;
   stoppedPlaceS: number | null;
+  startMs: number;
+  runTimeS: number;
+  runWaitingS: number;
+  holdTimeS: number;
+  runEnded: boolean;
+  voltageKnown: boolean;
+  powerKw: number;
+  lastRun: LastRunInfo | null;
   profileLengthS: number;
   placeSegment: number;
   lidOpen: boolean;
@@ -164,6 +174,7 @@ export interface DecodedProfileInfo {
   name: string;
   size: number;
   description: string;
+  lastRun: LastRunInfo | null;
 }
 
 export interface DecodedProfileListResponse {
@@ -529,6 +540,14 @@ function decodeState(state: State): DecodedState {
     restoredKilnTemp: state.restoredKilnTemp(),
     placeS: state.placeS(),
     stoppedPlaceS: state.hasStoppedPlace() ? state.stoppedPlaceS() : null,
+    startMs: Number(state.startMs()),
+    runTimeS: state.runTimeS(),
+    runWaitingS: state.runWaitingS(),
+    holdTimeS: state.holdTimeS(),
+    runEnded: state.runEnded(),
+    voltageKnown: state.voltageKnown(),
+    powerKw: state.powerKw(),
+    lastRun: decodeLastRun(state.lastRun()),
     profileLengthS: state.profileLengthS(),
     placeSegment: state.placeSegment(),
     lidOpen: state.lidOpen(),
@@ -590,6 +609,15 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
   };
 }
 
+function decodeLastRun(run: LastRun | null): LastRunInfo | null {
+  return run && {
+    seconds: run.timeS(),
+    energyKwh: run.hasEnergy() ? run.energyKwh() : null,
+    endMs: Number(run.endMs()),
+    isEdited: run.edited(),
+  };
+}
+
 function decodeProfileListResponse(resp: ProfileListResponse, requestId: number): DecodedProfileListResponse {
   const profiles: DecodedProfileInfo[] = [];
   const len = resp.profilesLength();
@@ -601,6 +629,7 @@ function decodeProfileListResponse(resp: ProfileListResponse, requestId: number)
         name: prog.name() || '',
         size: prog.size(),
         description: prog.description() || '',
+        lastRun: decodeLastRun(prog.lastRun()),
       });
     }
   }

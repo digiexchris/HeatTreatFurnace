@@ -1,11 +1,38 @@
 // Utility functions
 
+import type { LastRunInfo } from './types/state.js';
+
 /** For example "1 h 5 min" */
 export function formatDuration(seconds: number): string {
   if (seconds > 0 && seconds < 60) return `${Math.round(seconds)} s`;
   const minutes = Math.round(seconds / 60);
   const hours = Math.floor(minutes / 60);
   return [hours ? `${hours} h` : '', minutes % 60 || !hours ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
+}
+
+/** For example "3 h 40 min, 14.8 kWh". The energy is left out if it isn't known */
+export function formatLastRun(run: LastRunInfo): string {
+  return formatDuration(run.seconds) + (run.energyKwh === null ? '' : `, ${run.energyKwh.toFixed(1)} kWh`);
+}
+
+/** "today", "yesterday", or a date */
+export function formatDay(ms: number, nowMs: number): string {
+  const day = new Date(ms);
+  const now = new Date(nowMs);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (day.toDateString() === now.toDateString()) return 'today';
+  if (day.toDateString() === yesterday.toDateString()) return 'yesterday';
+  return day.toLocaleDateString([], { month: 'long', day: 'numeric', year: day.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+}
+
+/** When it was and whether the profile has changed since, such as "yesterday, before the last edit" */
+export function describeLastRun(run: LastRunInfo, nowMs: number): string {
+  return [run.endMs ? formatDay(run.endMs, nowMs) : '', run.isEdited ? 'before the last edit' : ''].filter(Boolean).join(', ');
+}
+
+/** A profile's name without its file extension */
+export function toTitle(name: string): string {
+  return name.replace(/\.json$/, '');
 }
 
 export function formatTemp(val: number | undefined): string {

@@ -3,18 +3,30 @@
 
 #include "Communication/Generated/furnace_generated.h"
 #include <etl/string.h>
+#include <optional>
 
 namespace HeatTreatFurnace::Communication
 {
     /**
      * @brief Struct holding current furnace state for FlatBuffers State message
      */
+    struct LastRunData
+    {
+        int64_t endTimeMs = 0; ///< Since 1970, or 0 if unknown
+        uint32_t timeSeconds = 0U;
+        float energy = 0.0f; ///< kWh, only valid if hasEnergy is set
+        bool hasEnergy = false;
+        bool isEdited = false;
+    };
+
     struct FurnaceStateData
     {
         // Largest first, so that nothing is lost to padding
         int64_t progStartMs = 0;
         int64_t progEndMs = 0;
         int64_t currTimeMs = 0;
+        int64_t startTimeMs = 0; ///< Of the run or manual hold, or 0 if unknown
+        std::optional<LastRunData> lastRun; ///< Of the loaded profile
         etl::string<64> profileName;
         etl::string<64> step;
         etl::string<256> errorMessage;
@@ -28,6 +40,10 @@ namespace HeatTreatFurnace::Communication
         float elementCurrent = 0.0f;
         uint32_t simulatedFaults = 0U;
         float energy = 0.0f; ///< kWh
+        float powerKw = 0.0f; ///< Only valid if the voltage is known and the current is calibrated
+        uint32_t runSeconds = 0U;
+        uint32_t runWaitingSeconds = 0U;
+        uint32_t holdSeconds = 0U;
         float restoredKilnTemp = 0.0f;
         uint32_t placeSeconds = 0U;
         uint32_t stoppedPlaceSeconds = 0U; ///< Only valid if hasStoppedPlace is set
@@ -47,6 +63,8 @@ namespace HeatTreatFurnace::Communication
         bool isRestored = false;
         uint8_t placeSegment = 0U;
         bool hasStoppedPlace = false;
+        bool isRunEnded = false;
+        bool isVoltageKnown = false;
         bool isLidSwitchFitted = false;
         bool isLidOpen = false;
         bool hasLidTimedOut = false;

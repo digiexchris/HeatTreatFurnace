@@ -248,7 +248,7 @@ namespace HeatTreatFurnace::Control
         myTotals.time += anElapsed;
         myTotals.charge += charge;
         myTotals.power += static_cast<double>(myPower) * seconds;
-        myMode.AddCharge(charge);
+        myMode.AddUsage(anElapsed, charge, !myRegulator.IsInBand());
     }
 
     void ControlLoop::PrivPublish(const Readings& aReadings)
@@ -293,6 +293,7 @@ namespace HeatTreatFurnace::Control
         snapshot.jumpNumber = runner.GetJumpNumber();
         snapshot.holdNumber = myMode.GetHoldNumber();
         snapshot.holdCharge = myMode.GetHoldCharge();
+        snapshot.holdTime = myMode.GetHoldTime();
         snapshot.calibration = myMeter.GetCalibration();
         snapshot.failedSsrChecks = mySsrMonitor.GetFailureCount();
         snapshot.state = state;

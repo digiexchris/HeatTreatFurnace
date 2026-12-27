@@ -1,7 +1,7 @@
 // Profiles view
 
-import { ws, editorState, setEditorState, isLoadAllowed, previewCache } from '../state.js';
-import { escapeHtml, escapeJs, escapeAttr, getErrorMessage } from '../utils.js';
+import { ws, editorState, setEditorState, isLoadAllowed, previewCache, furnaceNow } from '../state.js';
+import { escapeHtml, escapeJs, escapeAttr, getErrorMessage, describeLastRun, formatLastRun } from '../utils.js';
 import { applyProfileLoadButtons } from '../ui/statusbar.js';
 import { togglePreview } from '../chart/preview.js';
 import {
@@ -47,11 +47,14 @@ export async function loadProfileList() {
     tbody.innerHTML = resp.profiles.map((f) => {
       const attrName = escapeAttr(f.name);
       const jsName = escapeJs(f.name);
+      const when = f.lastRun ? describeLastRun(f.lastRun, furnaceNow ?? Date.now()) : '';
+      const lastRun = f.lastRun ? `${formatLastRun(f.lastRun)}${when ? `<br><span class="caption">${escapeHtml(when)}</span>` : ''}` : 'Not run yet';
       const description = escapeHtml(f.description || 'No description provided.');
       return `
             <tr>
               <td>${escapeHtml(f.name)}</td>
-              <td>${f.size} B</td>
+              <td class="size">${f.size} B</td>
+              <td>${lastRun}</td>
               <td class="actions">
                 <button class="btn-small primary profile-load-btn"${disableAttr} onclick="sendCommand('load', {profile:'${jsName}'})">Load</button>
                 <button class="btn-small" onclick="editProfile('${jsName}')">Edit</button>
@@ -60,12 +63,12 @@ export async function loadProfileList() {
               </td>
             </tr>
             <tr class="profile-description-row" data-description="${attrName}">
-              <td colspan="3">
+              <td colspan="4">
                 <div class="profile-description">${description}</div>
               </td>
             </tr>
             <tr class="profile-preview-row" data-preview="${attrName}">
-              <td colspan="3">
+              <td colspan="4">
                 <div class="profile-preview">
                   <div class="profile-preview-header">
                     <span>Profile Preview</span>

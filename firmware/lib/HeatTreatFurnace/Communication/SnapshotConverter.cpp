@@ -135,6 +135,10 @@ namespace HeatTreatFurnace::Communication
         aState.progEndMs = 0;
         aState.step.clear();
         aState.placeSeconds = ToSeconds(aSnapshot.profileElapsed);
+        aState.runSeconds = ToSeconds(aSnapshot.place.runTime);
+        aState.runWaitingSeconds = ToSeconds(aSnapshot.place.waitTime);
+        aState.isRunEnded = aSnapshot.place.isEnded;
+        aState.holdSeconds = ToSeconds(aSnapshot.holdTime);
         aState.hasStoppedPlace = aSnapshot.stoppedAt.has_value();
         aState.stoppedPlaceSeconds = ToSeconds(aSnapshot.stoppedAt.value_or(Control::Millis{0}));
         aState.profileLengthSeconds = ToSeconds(aSnapshot.profileLength);
@@ -161,5 +165,16 @@ namespace HeatTreatFurnace::Communication
         {
             FillError(aSnapshot, aState.errorMessage);
         }
+    }
+
+    LastRunData Describe(const Storage::LastRun& aRun, float aVoltage)
+    {
+        LastRunData data;
+        data.endTimeMs = aRun.endTimeMs;
+        data.timeSeconds = ToSeconds(aRun.time);
+        data.hasEnergy = aRun.isCurrentCalibrated && (aVoltage > 0.0F);
+        data.energy = data.hasEnergy ? Storage::ToEnergy(aRun.charge, aVoltage) : 0.0F;
+        data.isEdited = aRun.isEdited;
+        return data;
     }
 }

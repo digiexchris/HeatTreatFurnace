@@ -176,10 +176,10 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.Get().fault == FaultCode::None);
         }
 
-        TEST_CASE("Start after moving a stopped run begins a new one, unless it's moved back")
+        TEST_CASE("Moving a stopped run keeps the same run, unless it's moved back to near the beginning")
         {
             ControlFixture fixture;
-            fixture.Load(ControlFixture::TwoSegments());
+            fixture.Load(ControlFixture::TwoSegments()); // 30 minutes long, so the beginning is the first 90 s
             fixture.Start();
             fixture.RunUntil(State::ProfileRunning, 5s);
             fixture.Run(59900ms);
@@ -193,16 +193,122 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.Get().place.elapsed == place.elapsed);
             fixture.Start();
             fixture.RunUntil(State::ProfileRunning, 5s);
-            CHECK(fixture.Get().runNumber == 1U);
-            CHECK(fixture.Get().place.charge >= place.charge);
+            CHECK(fixture.Get().runNumber == 1U); // Where it stopped, though that's near the beginning
 
-            fixture.Send(CommandId::Stop);
-            fixture.Jump(20min);
+            for (const auto& [time, run] : {std::pair{std::chrono::seconds(20min), 1U}, {91s, 1U}, {90s, 2U}, {0s, 3U}})
+            {
+                CAPTURE(time.count());
+                const RunPlace before = fixture.Get().place;
+                fixture.Send(CommandId::Stop);
+                fixture.Jump(time);
+                fixture.Start();
+                fixture.RunUntil(State::ProfileRunning, 5s);
+                CHECK(fixture.Get().runNumber == run);
+                CHECK((fixture.Get().place.runTime >= before.runTime) == (run == 1U));
+                CHECK(((run != 1U) || (fixture.Get().place.charge >= before.charge)));
+                fixture.Run(2min);
+            }
+
+            // Not a restart, because it never stopped
+            fixture.Jump(0s);
+            CHECK(fixture.Get().runNumber == 3U);
+        }
+
+        TEST_CASE("Run time is real time since the first start, and counts waiting, pauses, and stops it carried on from")
+        {
+            ControlFixture fixture;
+            fixture.Load(ControlFixture::TwoSegments());
             fixture.Start();
             fixture.RunUntil(State::ProfileRunning, 5s);
-            CHECK(fixture.Get().runNumber == 2U);
-            CHECK(fixture.Get().place.charge < 100.0);
-            CHECK(fixture.Get().segment == 2U);
+            fixture.Run(5min);
+            CHECK(fixture.Get().place.runTime >= Millis(5min));
+            CHECK(fixture.Get().place.runTime <= Millis(5min) + 5s);
+            CHECK(fixture.Get().place.waitTime == Millis{0});
+
+            fixture.Jump(20min); // Too hot to reach at once, so the clock waits
+            fixture.Run(1min);
+            const RunPlace waiting = fixture.Get().place;
+            CHECK(waiting.waitTime >= 50s);
+            CHECK(waiting.waitTime <= 61s);
+
+            fixture.furnace.readings.isLidClosed = false;
+            fixture.Run(5min);
+            CHECK(fixture.Get().place.runTime == waiting.runTime + 5min);
+            CHECK(fixture.Get().place.waitTime == waiting.waitTime);
+            fixture.furnace.readings.isLidClosed = true;
+            REQUIRE(fixture.RunUntil(State::ProfileRunning, 10s));
+
+            fixture.Send(CommandId::Stop);
+            const RunPlace stopped = fixture.Get().place;
+            fixture.Run(20min);
+            CHECK(fixture.Get().place.runTime - stopped.runTime <= 100ms);
+            CHECK(fixture.Get().place.stoppedTime >= Millis(20min));
+            fixture.Start();
+            REQUIRE(fixture.RunUntil(State::ProfileRunning, 10s));
+            CHECK(fixture.Get().place.runTime >= stopped.runTime + 20min);
+            CHECK(fixture.Get().place.stoppedTime == Millis{0});
+            CHECK(fixture.Get().runNumber == 1U);
+        }
+
+        TEST_CASE("A run stopped for an hour is over, even in Manual, but keeps its place")
+        {
+            for (const bool isManual : {false, true})
+            {
+                CAPTURE(isManual);
+                ControlFixture fixture;
+                fixture.Load(ControlFixture::TwoSegments());
+                fixture.Start();
+                fixture.RunUntil(State::ProfileRunning, 5s);
+                fixture.Run(5min);
+                fixture.Send(CommandId::Stop);
+                const RunPlace before = fixture.Get().place;
+                if (isManual)
+                {
+                    fixture.Send(CommandId::SelectManual);
+                    fixture.SetTemp(60.0F);
+                }
+                fixture.Run(59min);
+                CHECK_FALSE(fixture.Get().place.isEnded);
+                fixture.Run(2min);
+                CHECK(fixture.Get().place.isEnded);
+                CHECK(fixture.Get().place.elapsed == before.elapsed);
+                CHECK(fixture.Get().place.charge == doctest::Approx(before.charge));
+                fixture.Send(CommandId::SelectProfile);
+                CHECK(fixture.Get().state == State::ProfileStopped);
+                fixture.Start();
+                REQUIRE(fixture.RunUntil(State::ProfileRunning, 5s));
+                CHECK(fixture.Get().runNumber == 2U);
+                CHECK(fixture.Get().profileElapsed >= before.elapsed);
+                CHECK(fixture.Get().place.runTime < 1s);
+                CHECK(fixture.Get().place.charge < before.charge);
+                CHECK_FALSE(fixture.Get().place.isEnded);
+            }
+        }
+
+        TEST_CASE("Time held runs from Hold Temperature until it stops, through a pause, and starts again with the next hold")
+        {
+            ControlFixture fixture;
+            fixture.Send(CommandId::SelectManual);
+            fixture.SetTemp(100.0F);
+            REQUIRE(fixture.RunUntil(State::ManualHolding, 5s));
+            fixture.Run(2min);
+            fixture.SetTemp(120.0F);
+            fixture.furnace.readings.isLidClosed = false;
+            fixture.Run(3min);
+            fixture.furnace.readings.isLidClosed = true;
+            REQUIRE(fixture.RunUntil(State::ManualHolding, 10s));
+            CHECK(fixture.Get().holdTime >= Millis(5min));
+            CHECK(fixture.Get().holdTime <= Millis(5min) + 10s);
+            fixture.furnace.readings.isLidClosed = false;
+            fixture.Run(1s);
+            fixture.Send(CommandId::Stop);
+            const Millis held = fixture.Get().holdTime;
+            fixture.furnace.readings.isLidClosed = true;
+            fixture.Run(5min);
+            CHECK(fixture.Get().holdTime == held);
+            fixture.SetTemp(100.0F);
+            REQUIRE(fixture.RunUntil(State::ManualHolding, 5s));
+            CHECK(fixture.Get().holdTime < 1s);
         }
 
         TEST_CASE("A completed profile starts again from the beginning, or from a chosen place")

@@ -190,6 +190,14 @@ export class Operator {
     await menu.locator('summary').click();
   }
 
+  async setPreference(name: string, value: string) {
+    await this.go('#/preferences');
+    await this.text(`pref_${name}`).fill(value);
+    await this.button('Save Preferences').click();
+    await expect.poll(() => this.dialogs.at(-1)).toBe('Preferences saved!');
+    await this.go('#/');
+  }
+
   row(table: string, name: string) {
     return this.page.locator(`#${table} tr`, { has: this.page.getByRole('cell', { name, exact: true }) });
   }

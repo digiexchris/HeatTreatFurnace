@@ -3,7 +3,7 @@
 import { state, isLoadAllowed, setIsLoadAllowed, isOnline, manualDisconnect, profileCurve, stopPressedAt } from '../state.js';
 import { Allowed, formatModeStatus, isActive, isPaused, statusIcon } from '../types/state.js';
 import type { FurnaceState } from '../types/state.js';
-import { formatDuration, formatTemp } from '../utils.js';
+import { describeLastRun, formatDuration, formatLastRun, formatTemp, toTitle } from '../utils.js';
 import { getSavedAddress } from '../address.js';
 import { findStep } from '../chart/plan.js';
 import { updateJump } from '../chart/jump.js';
@@ -21,10 +21,7 @@ export function updateUI() {
   setHidden('statusTargetGroup', target === '--');
   showStatus(statusIcon(s), formatModeStatus(s));
 
-  setText('dashHeat', `${s.heat_percent || 0}%`);
-  setText('dashCase', formatTemp(s.case_temp));
-  setText('dashEnergyTitle', s.mode === 3 ? 'Energy, This Hold' : 'Energy, This Profile');
-  setText('dashEnergy', `${(s.energy_kwh || 0).toFixed(2)} kWh`);
+  updateCards(s);
   updateProgress(s);
 
   setText('dashCurrent', `${(s.element_current || 0).toFixed(1)} A`);
@@ -39,6 +36,39 @@ export function updateUI() {
   setHidden('connectionBanner', true);
   updateFaultBanner(s);
   updateControls(s);
+}
+
+function updateCards(s: FurnaceState) {
+  const isManual = s.mode === 3;
+  const canMeasure = s.voltage_known && s.current_calibrated;
+  const percent = `${s.heat_percent || 0}%`;
+  setText('dashHeat', canMeasure && s.heat_percent > 0 ? `${percent}, ${s.power_kw.toFixed(1)} kW` : percent);
+  setText('dashCase', formatTemp(s.case_temp));
+
+  setHidden('cardPlace', isManual);
+  setHidden('cardRunTime', isManual);
+  setHidden('cardLastRun', isManual);
+  setHidden('cardHeld', !isManual);
+
+  const hasRun = s.run_time_s > 0;
+  setText('dashRunTime', hasRun ? formatDuration(s.run_time_s) : '--');
+  setText('dashRunWaiting', s.run_waiting_s >= 60 ? `${formatDuration(s.run_waiting_s)} of it catching up` : '');
+  setText('dashHeld', s.hold_time_s > 0 ? formatDuration(s.hold_time_s) : '--');
+
+  const last = s.profile_name ? s.last_run : null;
+  setText('dashLastRun', last ? formatLastRun(last) : s.profile_name ? 'Not run yet' : '--');
+  setText('dashLastRunNote', last && s.profile_name ? [toTitle(s.profile_name), describeLastRun(last, new Date(s.curr_time).getTime())].filter(Boolean).join(', ') : '');
+
+  const hasStarted = isManual ? s.hold_time_s > 0 : hasRun;
+  setText('dashEnergyTitle', !hasStarted ? 'Energy' : isManual ? 'Energy, This Hold' : 'Energy, This Profile');
+  setText('dashEnergy', canMeasure ? `${s.energy_kwh.toFixed(s.energy_kwh < 1 ? 2 : 1)} kWh` : '--');
+  setHidden('dashEnergyHelp', canMeasure);
+  setText('dashEnergyMissing', s.voltage_known ? 'Calibrate the current sensor to track energy.' : 'Enter your line voltage to track energy.');
+  const since = s.start_ms ? formatTime(new Date(s.start_ms).toISOString()) : '';
+  let note = `Counts from when you press ${isManual ? 'Hold Temperature' : 'Start'}`;
+  if (hasStarted && isManual) note = since && `Since ${since}, when Hold Temperature was pressed`;
+  else if (hasStarted) note = [toTitle(s.profile_name || ''), since && `since ${since}`].filter(Boolean).join(', ');
+  setText('dashEnergyNote', canMeasure ? note : '');
 }
 
 function showStatus(iconName: string, text: string) {

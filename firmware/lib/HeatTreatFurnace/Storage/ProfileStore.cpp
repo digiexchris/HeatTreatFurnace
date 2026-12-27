@@ -14,8 +14,9 @@ namespace HeatTreatFurnace::Storage
         constexpr const char* BAD_NAME = "Use up to 59 letters, digits, spaces, and . _ - in the name";
     }
 
-    ProfileStore::ProfileStore(IFileStore& aStore)
-        : myStore(aStore)
+    ProfileStore::ProfileStore(IFileStore& aStore, LastRunStore& someLastRuns)
+        : myStore(aStore),
+          myLastRuns(someLastRuns)
     {
     }
 
@@ -32,6 +33,7 @@ namespace HeatTreatFurnace::Storage
             if (isJson && isNameValid && (!aProfiles.full()))
             {
                 profile.size = file.size;
+                profile.lastRun = myLastRuns.Find(etl::string_view(profile.name));
                 if (ReadAll(myStore, Folder::Profiles, etl::string_view(file.name), myContent))
                 {
                     Text::JsonReader reader{etl::string_view(myContent)};
@@ -111,6 +113,10 @@ namespace HeatTreatFurnace::Storage
         {
             isSaved = myStore.Write(Folder::Profiles, etl::string_view(name), aContent);
             anError = isSaved ? "" : "The profile couldn't be written. The storage may be full";
+            if (isSaved)
+            {
+                myLastRuns.MarkEdited(etl::string_view(name));
+            }
         }
 
         return isSaved;
@@ -123,6 +129,10 @@ namespace HeatTreatFurnace::Storage
         if (PrivMakeName(aName, name))
         {
             isRemoved = myStore.Remove(Folder::Profiles, etl::string_view(name));
+            if (isRemoved)
+            {
+                myLastRuns.Remove(etl::string_view(name));
+            }
         }
         anError = isRemoved ? "" : "Profile not found, or it can't be deleted";
         return isRemoved;

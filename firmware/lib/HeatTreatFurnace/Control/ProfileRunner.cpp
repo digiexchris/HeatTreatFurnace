@@ -13,7 +13,7 @@ namespace HeatTreatFurnace::Control
         myIsCompleted = false;
         myIsMoved = false;
         myStoppedAt.reset();
-        myCharge = 0.0;
+        PrivResetRun();
         myProfileNumber = Text::Next(myProfileNumber);
     }
 
@@ -43,7 +43,10 @@ namespace HeatTreatFurnace::Control
             if (aPlace.isInProgress)
             {
                 myIsMoved = aPlace.isMoved;
+                myIsEnded = aPlace.isEnded;
                 myCharge = aPlace.charge;
+                myRunTime = aPlace.runTime;
+                myWaitTime = aPlace.waitTime;
                 myIsInProgress = true;
                 myRunNumber = Text::Next(myRunNumber);
             }
@@ -55,21 +58,24 @@ namespace HeatTreatFurnace::Control
     void ProfileRunner::Begin()
     {
         Rewind();
-        if ((!myIsInProgress) || myIsMoved)
+        const bool isRestart = myIsMoved && PrivIsNearBeginning();
+        if ((!myIsInProgress) || myIsEnded || isRestart)
         {
-            myCharge = 0.0;
+            PrivResetRun();
             myRunNumber = Text::Next(myRunNumber);
             myIsInProgress = true;
         }
+        myRunTime += myStoppedTime;
+        myStoppedTime = Millis{0};
         myIsMoved = false;
         myStoppedAt.reset();
     }
 
-    void ProfileRunner::Jump(const Position& aPosition, bool anIsSameRun)
+    void ProfileRunner::Jump(const Position& aPosition, bool anIsHeating)
     {
         const Position previous = myPosition;
         myPosition = aPosition;
-        if (myIsInProgress && (!anIsSameRun))
+        if (myIsInProgress && (!anIsHeating))
         {
             if (!myIsMoved)
             {
@@ -192,11 +198,7 @@ namespace HeatTreatFurnace::Control
             progress.stoppedAt = PrivGetTime(myIsMoved ? *myStoppedAt : myPosition);
         }
 
-        for (const Furnace::ProfileSegment& segment : myProfile.segments)
-        {
-            progress.profileLength += PrivGetLength(segment);
-        }
-
+        progress.profileLength = PrivGetProfileLength();
         return progress;
     }
 
@@ -204,6 +206,10 @@ namespace HeatTreatFurnace::Control
     {
         RunPlace place;
         place.charge = myCharge;
+        place.runTime = myRunTime;
+        place.waitTime = myWaitTime;
+        place.stoppedTime = myStoppedTime;
+        place.isEnded = myIsEnded;
         place.isInProgress = myIsInProgress;
         place.isMoved = myIsMoved;
         if (!myIsCompleted)
@@ -223,6 +229,28 @@ namespace HeatTreatFurnace::Control
     void ProfileRunner::AddCharge(double anAmount)
     {
         myCharge += anAmount;
+    }
+
+    void ProfileRunner::AddRunTime(Millis anElapsed, bool anIsWaiting)
+    {
+        if (myIsInProgress)
+        {
+            myRunTime += anElapsed;
+            if (anIsWaiting)
+            {
+                myWaitTime += anElapsed;
+            }
+        }
+    }
+
+    void ProfileRunner::AddStoppedTime(Millis anElapsed)
+    {
+        constexpr Millis LONGEST_STOP = std::chrono::hours(1);
+        if (myIsInProgress && (!myIsEnded))
+        {
+            myStoppedTime += anElapsed;
+            myIsEnded = myStoppedTime.count() >= LONGEST_STOP.count();
+        }
     }
 
     std::uint32_t ProfileRunner::GetProfileNumber() const
@@ -250,6 +278,31 @@ namespace HeatTreatFurnace::Control
             index = PrivGetNext(index);
         }
         return time;
+    }
+
+    Millis ProfileRunner::PrivGetProfileLength() const
+    {
+        Millis length{0};
+        for (const Furnace::ProfileSegment& segment : myProfile.segments)
+        {
+            length += PrivGetLength(segment);
+        }
+        return length;
+    }
+
+    bool ProfileRunner::PrivIsNearBeginning() const
+    {
+        const Millis beginning = PrivGetProfileLength() / 20; // 5%
+        return PrivGetTime(myPosition).count() <= beginning.count();
+    }
+
+    void ProfileRunner::PrivResetRun()
+    {
+        myCharge = 0.0;
+        myRunTime = Millis{0};
+        myWaitTime = Millis{0};
+        myStoppedTime = Millis{0};
+        myIsEnded = false;
     }
 
     float ProfileRunner::PrivGetTarget() const

@@ -359,7 +359,8 @@ namespace HeatTreatFurnace::Communication
     void FurnaceMessageHandler::PrivHandleListProfilesRequest(uint32_t aRequestId, uint32_t aClientId)
     {
         myStores.profiles.List(myProfiles);
-        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProfileListResponse(aRequestId, myProfiles, myEncodeBuffer));
+        const float voltage = myStores.preferences.Get().GetNumber("Supply_Voltage");
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProfileListResponse(aRequestId, myProfiles, voltage, myEncodeBuffer));
     }
 
     void FurnaceMessageHandler::PrivHandleGetProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProfileRequest* aReq)

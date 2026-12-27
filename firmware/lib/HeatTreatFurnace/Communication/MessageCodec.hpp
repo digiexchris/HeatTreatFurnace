@@ -88,12 +88,14 @@ namespace HeatTreatFurnace::Communication
          * @brief Encode a ProfileListResponse
          * @param aRequestId Request ID to echo back
          * @param aProfiles Profiles to list
+         * @param aVoltage Line voltage for the last runs' energy, or 0 if unknown
          * @param aOutBuffer Output buffer for encoded message
          * @return Size of encoded message, 0 on failure
          */
         static size_t EncodeProfileListResponse(
             uint32_t aRequestId,
             const Storage::ProfileList& aProfiles,
+            float aVoltage,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /// Encode a profile's file name and text. Returns 0 on failure

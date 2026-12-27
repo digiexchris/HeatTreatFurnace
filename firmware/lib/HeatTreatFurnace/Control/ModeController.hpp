@@ -65,10 +65,12 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] const ProfileRunner& GetRunner() const&;
         void GetRunner() const&& = delete;
 
-        /// Count element current, in amp-seconds, towards the run or manual hold
-        void AddCharge(double anAmount);
+        /// Count real time, and element current in amp-seconds, towards the run or manual hold. Call every cycle
+        void AddUsage(Millis anElapsed, double aCharge, bool anIsWaiting);
         /// Amp-seconds used by the latest manual hold
         [[nodiscard]] double GetHoldCharge() const;
+        /// Real time since it began, or how long it lasted
+        [[nodiscard]] Millis GetHoldTime() const;
         /// Changes whenever a manual hold begins, but not after a pause. 0 until the first one
         [[nodiscard]] std::uint32_t GetHoldNumber() const;
         [[nodiscard]] bool IsManual() const;
@@ -88,6 +90,7 @@ namespace HeatTreatFurnace::Control
         ProfileRunner myRunner;
         ControlConfig myConfig;
         double myHoldCharge = 0.0;
+        Millis myHoldTime{0};
         std::uint32_t myHoldNumber = 0U;
         Millis myLidOpenTime{0};
         Millis myLidClosedTime{0};

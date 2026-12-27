@@ -8,7 +8,7 @@ test(scenario('safety', 'The power self-test finds a failed part before heating'
     await operator.setFault(fault, true);
     await operator.text('startBtn').click();
     await operator.expectFault(code);
-    expect(await operator.number('dashEnergy')).toBe(0);
+    await expect(operator.text('dashRunTime')).toHaveText('--');
     await operator.setFault(fault, false);
     await operator.text('clearFaultBtn').click();
     await expect(operator.badge).toHaveText('Off');

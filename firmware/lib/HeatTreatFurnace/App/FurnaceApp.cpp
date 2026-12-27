@@ -10,13 +10,14 @@ namespace HeatTreatFurnace::App
         : Communication::IStateProvider(),
           mySimulator(aPlatform.simulator),
           myLogger(aPlatform.logger),
-          myProfiles(aPlatform.files),
+          myLastRuns(aPlatform.files, aPlatform.logger),
+          myProfiles(aPlatform.files, myLastRuns),
           myPreferences(aPlatform.files, aPlatform.logger),
           myLogs(aPlatform.files, aPlatform.logger),
           myHistory(aPlatform.files, aPlatform.history, aPlatform.historyInterval, aPlatform.logger),
           mySafetyStorage(aPlatform.files),
           mySafetyRecorder(mySafetyStorage, aPlatform.logger),
-          myRunRecorder(aPlatform.files, myLogs, myMailbox, aPlatform.logger),
+          myRunRecorder(aPlatform.files, myLogs, myLastRuns, myMailbox, aPlatform.logger),
           myMessageHandler(myMailbox, aPlatform.transport, *this,
                            Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, aPlatform.systemInfo},
                            aPlatform.logger, aPlatform.simulator)
@@ -28,6 +29,7 @@ namespace HeatTreatFurnace::App
         myPreferences.Load();
         PrivApplyPreferences();
         myHistory.Load();
+        myLastRuns.Load();
     }
 
     void FurnaceApp::Restore(Control::ControlLoop& aLoop)
@@ -105,6 +107,22 @@ namespace HeatTreatFurnace::App
         Communication::FillState(snapshot, myTimeMs, state);
         state.tempChange = myTempChange;
         state.energy = myRunRecorder.GetEnergy(snapshot);
+        state.startTimeMs = myRunRecorder.GetStartTimeMs(snapshot);
+
+        const float voltage = myPreferences.Get().GetNumber("Supply_Voltage");
+        constexpr float PERCENT = 100.0F;
+        constexpr float WATTS_PER_KW = 1000.0F;
+        state.isVoltageKnown = voltage > 0.0F;
+        if (snapshot.calibration.isCalibrated)
+        {
+            state.powerKw = ((snapshot.power / PERCENT) * snapshot.calibration.normalCurrent * voltage) / WATTS_PER_KW;
+        }
+
+        const std::optional<Storage::LastRun> lastRun = myLastRuns.Find(etl::string_view(snapshot.profileName));
+        if (lastRun.has_value())
+        {
+            state.lastRun = Communication::Describe(*lastRun, voltage);
+        }
         state.isRestored = restoredTemp.has_value();
         state.restoredKilnTemp = restoredTemp.value_or(0.0F);
         if (mySimulator != nullptr)

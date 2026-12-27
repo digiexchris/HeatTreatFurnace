@@ -33,6 +33,7 @@ namespace HeatTreatFurnace::Control
         Totals totals;
         RunPlace place; ///< Of the loaded profile
         double holdCharge = 0.0; ///< Amp-seconds used by the latest manual hold
+        Millis holdTime{0}; ///< Real time since it began, or how long it lasted
         std::uint32_t profileNumber = 0U; ///< Changes whenever a profile is loaded or cleared
         std::uint32_t runNumber = 0U; ///< Changes whenever a run begins, but not when it's resumed
         std::uint32_t jumpNumber = 0U; ///< Changes with every jump

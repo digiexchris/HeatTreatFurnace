@@ -4,6 +4,7 @@
 import * as flatbuffers from 'flatbuffers';
 
 import { FurnaceMode } from '../furnace/furnace-mode.js';
+import { LastRun, LastRunT } from '../furnace/last-run.js';
 import { ManualSubState } from '../furnace/manual-sub-state.js';
 import { ProfileSubState } from '../furnace/profile-sub-state.js';
 
@@ -222,8 +223,48 @@ stoppedPlaceS():number {
   return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
 }
 
+startMs():bigint {
+  const offset = this.bb!.__offset(this.bb_pos, 80);
+  return offset ? this.bb!.readInt64(this.bb_pos + offset) : BigInt('0');
+}
+
+runTimeS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 82);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+runWaitingS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 84);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+holdTimeS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 86);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+runEnded():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 88);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+voltageKnown():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 90);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+powerKw():number {
+  const offset = this.bb!.__offset(this.bb_pos, 92);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
+lastRun(obj?:LastRun):LastRun|null {
+  const offset = this.bb!.__offset(this.bb_pos, 94);
+  return offset ? (obj || new LastRun()).__init(this.bb!.__indirect(this.bb_pos + offset), this.bb!) : null;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(38);
+  builder.startObject(46);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -378,53 +419,43 @@ static addStoppedPlaceS(builder:flatbuffers.Builder, stoppedPlaceS:number) {
   builder.addFieldInt32(37, stoppedPlaceS, 0);
 }
 
+static addStartMs(builder:flatbuffers.Builder, startMs:bigint) {
+  builder.addFieldInt64(38, startMs, BigInt('0'));
+}
+
+static addRunTimeS(builder:flatbuffers.Builder, runTimeS:number) {
+  builder.addFieldInt32(39, runTimeS, 0);
+}
+
+static addRunWaitingS(builder:flatbuffers.Builder, runWaitingS:number) {
+  builder.addFieldInt32(40, runWaitingS, 0);
+}
+
+static addHoldTimeS(builder:flatbuffers.Builder, holdTimeS:number) {
+  builder.addFieldInt32(41, holdTimeS, 0);
+}
+
+static addRunEnded(builder:flatbuffers.Builder, runEnded:boolean) {
+  builder.addFieldInt8(42, +runEnded, +false);
+}
+
+static addVoltageKnown(builder:flatbuffers.Builder, voltageKnown:boolean) {
+  builder.addFieldInt8(43, +voltageKnown, +false);
+}
+
+static addPowerKw(builder:flatbuffers.Builder, powerKw:number) {
+  builder.addFieldFloat32(44, powerKw, 0.0);
+}
+
+static addLastRun(builder:flatbuffers.Builder, lastRunOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(45, lastRunOffset, 0);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, profileNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number, placeS:number, profileLengthS:number, placeSegment:number, lidOpen:boolean, pauseLeftS:number, lidTimedOut:boolean, lidSwitchFitted:boolean, hasStoppedPlace:boolean, stoppedPlaceS:number):flatbuffers.Offset {
-  State.startState(builder);
-  State.addMode(builder, mode);
-  State.addProfileState(builder, profileState);
-  State.addManualState(builder, manualState);
-  State.addProfileName(builder, profileNameOffset);
-  State.addKilnTemp(builder, kilnTemp);
-  State.addSetTemp(builder, setTemp);
-  State.addEnvTemp(builder, envTemp);
-  State.addCaseTemp(builder, caseTemp);
-  State.addHeatPercent(builder, heatPercent);
-  State.addTempChange(builder, tempChange);
-  State.addStep(builder, stepOffset);
-  State.addProgStartMs(builder, progStartMs);
-  State.addProgEndMs(builder, progEndMs);
-  State.addCurrTimeMs(builder, currTimeMs);
-  State.addErrorMessage(builder, errorMessageOffset);
-  State.addIsSimulator(builder, isSimulator);
-  State.addTimeScale(builder, timeScale);
-  State.addAllowedCommands(builder, allowedCommands);
-  State.addFaultCode(builder, faultCode);
-  State.addWaitingForTemperature(builder, waitingForTemperature);
-  State.addHeaterContactorClosed(builder, heaterContactorClosed);
-  State.addMainContactorClosed(builder, mainContactorClosed);
-  State.addElementCurrent(builder, elementCurrent);
-  State.addCurrentCalibrated(builder, currentCalibrated);
-  State.addSimulatedFaults(builder, simulatedFaults);
-  State.addSelfTestStep(builder, selfTestStep);
-  State.addEnergyKwh(builder, energyKwh);
-  State.addIsRestored(builder, isRestored);
-  State.addRestoredKilnTemp(builder, restoredKilnTemp);
-  State.addPlaceS(builder, placeS);
-  State.addProfileLengthS(builder, profileLengthS);
-  State.addPlaceSegment(builder, placeSegment);
-  State.addLidOpen(builder, lidOpen);
-  State.addPauseLeftS(builder, pauseLeftS);
-  State.addLidTimedOut(builder, lidTimedOut);
-  State.addLidSwitchFitted(builder, lidSwitchFitted);
-  State.addHasStoppedPlace(builder, hasStoppedPlace);
-  State.addStoppedPlaceS(builder, stoppedPlaceS);
-  return State.endState(builder);
-}
 
 unpack(): StateT {
   return new StateT(
@@ -465,7 +496,15 @@ unpack(): StateT {
     this.lidTimedOut(),
     this.lidSwitchFitted(),
     this.hasStoppedPlace(),
-    this.stoppedPlaceS()
+    this.stoppedPlaceS(),
+    this.startMs(),
+    this.runTimeS(),
+    this.runWaitingS(),
+    this.holdTimeS(),
+    this.runEnded(),
+    this.voltageKnown(),
+    this.powerKw(),
+    (this.lastRun() !== null ? this.lastRun()!.unpack() : null)
   );
 }
 
@@ -509,6 +548,14 @@ unpackTo(_o: StateT): void {
   _o.lidSwitchFitted = this.lidSwitchFitted();
   _o.hasStoppedPlace = this.hasStoppedPlace();
   _o.stoppedPlaceS = this.stoppedPlaceS();
+  _o.startMs = this.startMs();
+  _o.runTimeS = this.runTimeS();
+  _o.runWaitingS = this.runWaitingS();
+  _o.holdTimeS = this.holdTimeS();
+  _o.runEnded = this.runEnded();
+  _o.voltageKnown = this.voltageKnown();
+  _o.powerKw = this.powerKw();
+  _o.lastRun = (this.lastRun() !== null ? this.lastRun()!.unpack() : null);
 }
 }
 
@@ -551,7 +598,15 @@ constructor(
   public lidTimedOut: boolean = false,
   public lidSwitchFitted: boolean = false,
   public hasStoppedPlace: boolean = false,
-  public stoppedPlaceS: number = 0
+  public stoppedPlaceS: number = 0,
+  public startMs: bigint = BigInt('0'),
+  public runTimeS: number = 0,
+  public runWaitingS: number = 0,
+  public holdTimeS: number = 0,
+  public runEnded: boolean = false,
+  public voltageKnown: boolean = false,
+  public powerKw: number = 0.0,
+  public lastRun: LastRunT|null = null
 ){}
 
 
@@ -559,46 +614,56 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const profileName = (this.profileName !== null ? builder.createString(this.profileName!) : 0);
   const step = (this.step !== null ? builder.createString(this.step!) : 0);
   const errorMessage = (this.errorMessage !== null ? builder.createString(this.errorMessage!) : 0);
+  const lastRun = (this.lastRun !== null ? this.lastRun!.pack(builder) : 0);
 
-  return State.createState(builder,
-    this.mode,
-    this.profileState,
-    this.manualState,
-    profileName,
-    this.kilnTemp,
-    this.setTemp,
-    this.envTemp,
-    this.caseTemp,
-    this.heatPercent,
-    this.tempChange,
-    step,
-    this.progStartMs,
-    this.progEndMs,
-    this.currTimeMs,
-    errorMessage,
-    this.isSimulator,
-    this.timeScale,
-    this.allowedCommands,
-    this.faultCode,
-    this.waitingForTemperature,
-    this.heaterContactorClosed,
-    this.mainContactorClosed,
-    this.elementCurrent,
-    this.currentCalibrated,
-    this.simulatedFaults,
-    this.selfTestStep,
-    this.energyKwh,
-    this.isRestored,
-    this.restoredKilnTemp,
-    this.placeS,
-    this.profileLengthS,
-    this.placeSegment,
-    this.lidOpen,
-    this.pauseLeftS,
-    this.lidTimedOut,
-    this.lidSwitchFitted,
-    this.hasStoppedPlace,
-    this.stoppedPlaceS
-  );
+  State.startState(builder);
+  State.addMode(builder, this.mode);
+  State.addProfileState(builder, this.profileState);
+  State.addManualState(builder, this.manualState);
+  State.addProfileName(builder, profileName);
+  State.addKilnTemp(builder, this.kilnTemp);
+  State.addSetTemp(builder, this.setTemp);
+  State.addEnvTemp(builder, this.envTemp);
+  State.addCaseTemp(builder, this.caseTemp);
+  State.addHeatPercent(builder, this.heatPercent);
+  State.addTempChange(builder, this.tempChange);
+  State.addStep(builder, step);
+  State.addProgStartMs(builder, this.progStartMs);
+  State.addProgEndMs(builder, this.progEndMs);
+  State.addCurrTimeMs(builder, this.currTimeMs);
+  State.addErrorMessage(builder, errorMessage);
+  State.addIsSimulator(builder, this.isSimulator);
+  State.addTimeScale(builder, this.timeScale);
+  State.addAllowedCommands(builder, this.allowedCommands);
+  State.addFaultCode(builder, this.faultCode);
+  State.addWaitingForTemperature(builder, this.waitingForTemperature);
+  State.addHeaterContactorClosed(builder, this.heaterContactorClosed);
+  State.addMainContactorClosed(builder, this.mainContactorClosed);
+  State.addElementCurrent(builder, this.elementCurrent);
+  State.addCurrentCalibrated(builder, this.currentCalibrated);
+  State.addSimulatedFaults(builder, this.simulatedFaults);
+  State.addSelfTestStep(builder, this.selfTestStep);
+  State.addEnergyKwh(builder, this.energyKwh);
+  State.addIsRestored(builder, this.isRestored);
+  State.addRestoredKilnTemp(builder, this.restoredKilnTemp);
+  State.addPlaceS(builder, this.placeS);
+  State.addProfileLengthS(builder, this.profileLengthS);
+  State.addPlaceSegment(builder, this.placeSegment);
+  State.addLidOpen(builder, this.lidOpen);
+  State.addPauseLeftS(builder, this.pauseLeftS);
+  State.addLidTimedOut(builder, this.lidTimedOut);
+  State.addLidSwitchFitted(builder, this.lidSwitchFitted);
+  State.addHasStoppedPlace(builder, this.hasStoppedPlace);
+  State.addStoppedPlaceS(builder, this.stoppedPlaceS);
+  State.addStartMs(builder, this.startMs);
+  State.addRunTimeS(builder, this.runTimeS);
+  State.addRunWaitingS(builder, this.runWaitingS);
+  State.addHoldTimeS(builder, this.holdTimeS);
+  State.addRunEnded(builder, this.runEnded);
+  State.addVoltageKnown(builder, this.voltageKnown);
+  State.addPowerKw(builder, this.powerKw);
+  State.addLastRun(builder, lastRun);
+
+  return State.endState(builder);
 }
 }

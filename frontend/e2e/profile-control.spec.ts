@@ -98,11 +98,12 @@ test(scenario('profile-control', 'Resume a stopped profile'), async ({ operator 
 
 test(scenario('profile-control', 'Profile completes when all segments finish'), async ({ operator }) => {
   await operator.open();
+  await operator.setPreference('Supply_Voltage', '240');
   await operator.run();
   await operator.setSpeed(100);
   await expect(operator.badge).toHaveText('Finished', { timeout: 25000 });
   await expect(operator.text('statusTarget')).toHaveText('--');
-  expect(parseFloat(await operator.text('dashEnergy').innerText())).toBeGreaterThan(0.1);
+  await expect(operator.text('dashLastRun')).toHaveText(/\d+ min$/);
 
   await operator.go('#/logs');
   const log = operator.page.locator('#logsTableBody tr', { hasText: 'test-profile.csv' });

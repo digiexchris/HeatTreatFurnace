@@ -38,7 +38,7 @@ namespace HeatTreatFurnace::Settings
             {"LOG_Window", "10", 0.0F, 3600.0F, Kind::Whole, false},
             {"LOG_Files_Limit", "40", 1.0F, 60.0F, Kind::Whole, false},
             {"Run_Save_Interval", "60", 10.0F, 3600.0F, Kind::Whole, false},
-            {"Supply_Voltage", "240", 1.0F, 500.0F, Kind::Real, false},
+            {"Supply_Voltage", "", 1.0F, 500.0F, Kind::OptionalReal, false},
             {"DBG_Serial", "1", 0.0F, 1.0F, Kind::Whole, false},
             {"DBG_Syslog", "0", 0.0F, 1.0F, Kind::Whole, false},
             {"DBG_Syslog_Srv", "", 0.0F, MAX_TEXT, Kind::Text, false},
@@ -92,6 +92,10 @@ namespace HeatTreatFurnace::Settings
             float number = 0.0F;
             const bool isNumber = Text::ToNumber(aValue, number);
             bool isValid = isNumber && (number >= aDefinition.min) && (number <= aDefinition.max);
+            if (aDefinition.kind == Kind::OptionalReal)
+            {
+                isValid = isValid || aValue.empty();
+            }
             if (aDefinition.kind == Kind::Whole)
             {
                 std::int64_t whole = 0;
@@ -112,7 +116,7 @@ namespace HeatTreatFurnace::Settings
 
         [[nodiscard]] bool IsNumber(Kind aKind)
         {
-            return (aKind == Kind::Whole) || (aKind == Kind::Real);
+            return (aKind == Kind::Whole) || (aKind == Kind::Real) || (aKind == Kind::OptionalReal);
         }
     }
 
@@ -301,7 +305,8 @@ namespace HeatTreatFurnace::Settings
             (void)aJson.append(separator);
             Text::AppendJsonString(aJson, etl::string_view(definition.name));
             (void)aJson.append(":");
-            if (IsNumber(definition.kind))
+            const bool isEmpty = myValues.at(index).empty();
+            if (IsNumber(definition.kind) && (!isEmpty))
             {
                 (void)aJson.append(myValues.at(index));
             }

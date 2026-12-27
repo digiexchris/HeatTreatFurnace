@@ -94,6 +94,8 @@ async function timeOnChart(operator: Operator, x: number) {
   return hours * 60 + minutes;
 }
 const minutesBetween = (from: number, to: number) => (to - from + 1440) % 1440;
+/** Either way round, even across midnight */
+const minutesApart = (a: number, b: number) => Math.min(minutesBetween(a, b), minutesBetween(b, a));
 
 test(scenario('dashboard', 'Chart zoom controls'), async ({ operator }) => {
   await operator.open();
@@ -104,7 +106,7 @@ test(scenario('dashboard', 'Chart zoom controls'), async ({ operator }) => {
   for (let i = 0; i < 4; i++) await operator.page.mouse.wheel(0, -100);
   // Long enough for new readings, which mustn't move it
   await operator.page.waitForTimeout(1500);
-  expect(Math.abs(await timeOnChart(operator, 0.2) - pointed)).toBeLessThanOrEqual(2);
+  expect(minutesApart(await timeOnChart(operator, 0.2), pointed)).toBeLessThanOrEqual(2);
   expect(minutesBetween(await timeOnChart(operator, 0.02), await timeOnChart(operator, 0.98))).toBeLessThan(whole * 0.6);
 
   for (let i = 0; i < 8; i++) await operator.page.mouse.wheel(0, 100);
@@ -120,8 +122,8 @@ test(scenario('dashboard', 'Chart zoom controls'), async ({ operator }) => {
   await operator.page.mouse.up();
   await operator.page.waitForTimeout(1500);
   await expect(operator.text('jumpMenu')).toBeHidden();
-  expect(Math.abs(await timeOnChart(operator, 0.02) - left)).toBeLessThanOrEqual(3);
-  expect(Math.abs(await timeOnChart(operator, 0.98) - right)).toBeLessThanOrEqual(3);
+  expect(minutesApart(await timeOnChart(operator, 0.02), left)).toBeLessThanOrEqual(3);
+  expect(minutesApart(await timeOnChart(operator, 0.98), right)).toBeLessThanOrEqual(3);
 });
 
 test(scenario('dashboard', 'Move along the chart at the same zoom'), async ({ operator }) => {
@@ -324,6 +326,73 @@ test(scenario('dashboard', 'Only Clear Fault clears a fault'), async ({ operator
   await operator.text('clearFaultBtn').click();
   await expect(operator.faultBanner).toBeHidden();
   await expect(operator.badge).toHaveText('Off');
+});
+
+test(scenario('dashboard', 'Dashboard shows statistics cards'), async ({ operator }) => {
+  await operator.open();
+  const titles = operator.page.locator('.cards dt:visible');
+  await expect(titles).toHaveText(['Power', 'Case', 'Profile Time', 'Run Time', 'Energy', 'Last Run']);
+  await operator.setMode('manual');
+  await expect(titles).toHaveText(['Power', 'Case', 'Time Held', 'Energy']);
+  await operator.pressOn();
+  await operator.hold(200);
+  await expect(operator.text('dashHeld')).toHaveText(/^\d+ (s|min)$/);
+});
+
+test(scenario('dashboard', 'Power in kW and energy need a line voltage and a calibrated current sensor'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setSpeed(10);
+  await expect(operator.text('dashHeat')).toHaveText(/^[1-9]\d*%$/);
+  await expect(operator.text('dashEnergyHelp')).toHaveText('Enter your line voltage to track energy. Open Preferences');
+  await operator.setPreference('Supply_Voltage', '240');
+  await expect(operator.text('dashEnergyHelp')).toContainText('Calibrate the current sensor to track energy.');
+  await expect(operator.text('dashHeat')).toHaveText(/%$/);
+  await operator.text('dashEnergyHelp').getByRole('link').click();
+  await operator.page.waitForTimeout(3000); // It averages the current first
+  await operator.text('clampCurrent').fill('30');
+  await operator.text('calibrateBtn').click();
+  await expect(operator.text('calibrationStatus')).toHaveText('Calibrated');
+  await operator.go('#/');
+  await expect(operator.text('dashHeat')).toHaveText(/^\d+%, \d\.\d kW$/);
+  await expect(operator.text('dashEnergy')).toHaveText(/^\d\.\d+ kWh$/);
+  await expect(operator.text('dashEnergyTitle')).toHaveText('Energy, This Profile');
+  await expect(operator.text('dashEnergyNote')).toHaveText(/^test-profile, since \d/);
+  await operator.setPreference('Supply_Voltage', '');
+  await expect(operator.text('dashEnergyHelp')).toContainText('Enter your line voltage');
+});
+
+test(scenario('dashboard', "The last run of a profile is shown once it's over"), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await expect(operator.text('dashLastRun')).toHaveText('Not run yet');
+  await operator.setSpeed(100);
+  await expect(operator.text('dashRunTime')).toHaveText(/^[3-9] min$/);
+  await operator.setSpeed(1);
+  await operator.text('stopBtn').click();
+  await expect(operator.text('dashLastRun')).toHaveText('Not run yet');
+  await operator.text('sidebarClearBtn').click();
+  await operator.load();
+  await expect(operator.text('dashLastRun')).toHaveText(/^\d+ min$/);
+  await expect(operator.text('dashLastRunNote')).toHaveText('test-profile, today');
+  await operator.go('#/profiles');
+  const row = operator.row('profilesTableBody', 'test-profile.json');
+  await expect(row).toContainText(/\d+ mintoday/);
+  await row.getByText('Edit').click();
+  await operator.button('Save').click();
+  await expect(row).toContainText('today, before the last edit');
+});
+
+test(scenario('dashboard', 'Run time keeps counting while the furnace catches up'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.text('jumpOpenBtn').click();
+  await operator.text('jumpTemp').fill('200');
+  await operator.text('jumpPasses').getByRole('button').first().click();
+  await operator.page.waitForTimeout(550);
+  await operator.text('jumpBtn').click();
+  await operator.setSpeed(100);
+  await expect(operator.text('dashRunWaiting')).toHaveText(/ min of it catching up$/);
 });
 
 test(scenario('dashboard', 'Calibrate the current sensor'), async ({ operator }) => {
