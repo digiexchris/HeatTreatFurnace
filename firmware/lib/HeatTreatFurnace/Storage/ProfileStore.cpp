@@ -99,7 +99,7 @@ namespace HeatTreatFurnace::Storage
         }
         else if (aContent.size() > MAX_PROFILE_SIZE)
         {
-            anError = "The profile is larger than 10 KB";
+            anError = "This profile is larger than 10 KB";
         }
         else if (!ParseProfile(aContent, myProfile, anError))
         {

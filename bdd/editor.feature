@@ -1,7 +1,7 @@
 Feature: Profile Editor
   As a user creating or modifying firing profiles
-  I want a full-featured text editor
-  So that I can write and edit profile files
+  I want a form and a graph of the same profile
+  So that I can write profiles without learning a file format
 
   Background:
     Given the HeatTreatFurnace frontend is loaded in a browser
@@ -12,89 +12,129 @@ Feature: Profile Editor
     Given I am on the Profiles view
     When I click the "Edit" button for "test-profile.json"
     Then I should be on the Editor view
-    And the URL hash should be "#/editor"
-
-  @editor @display
-  Scenario: Editor displays profile content
-    Given I am editing "test-profile.json"
-    Then the editor should display the profile JSON content
-    And the filename "test-profile.json" should be shown in the toolbar
-    And the editor should use a monospace font
-
-  @editor @line-numbers
-  Scenario: Editor shows line numbers
-    Given I am editing a profile
-    Then line numbers should be displayed on the left side
-    And line numbers should scroll with the content
-
-  @editor @save
-  Scenario: Save changes to a profile
-    Given I am editing "test-profile.json"
-    And I have made changes to the content
-    When I click the "Save" button
-    Then the changes should be saved to the server
-    And I should be navigated back to the Profiles view
-
-  @editor @save @refused
-  Scenario: Refuse a profile with a mistake in it
-    Given I have entered a segment with a negative time
-    When I click the "Save" button
-    Then a message should say what is wrong
-    And I should remain on the Editor view
-
-  @editor @save @limits
-  Scenario: A profile that's too hot can be saved but not loaded
-    Given I have saved a profile with a target above the maximum temperature
-    When I load it
-    Then the furnace should refuse it and say why
-
-  @editor @cancel
-  Scenario: Cancel editing without changes
-    Given I am editing "test-profile.json"
-    And I have not made any changes
-    When I click the "Cancel" button
-    Then I should be navigated back to the Profiles view
-
-  @editor @cancel @with-changes
-  Scenario: Cancel editing with unsaved changes
-    Given I am editing "test-profile.json"
-    And I have made changes to the content
-    When I click the "Cancel" button
-    Then a confirmation dialog should appear asking to discard changes
-    When I confirm discarding changes
-    Then I should be navigated back to the Profiles view
-
-  @editor @cancel @keep-editing
-  Scenario: Keep editing after cancel prompt
-    Given I am editing "test-profile.json"
-    And I have made changes to the content
-    When I click the "Cancel" button
-    And I cancel the discard confirmation dialog
-    Then I should remain on the Editor view
-    And my changes should still be present
-
-  @editor @status-bar
-  Scenario: Editor status bar shows file info
-    Given I am editing a profile
-    Then the editor status bar should show the line count
-    And the editor status bar should show the byte count
-
-  @editor @validation
-  Scenario: File size validation
-    Given I am editing a profile
-    When the content exceeds 10KB
-    Then a warning should be displayed
-    And the Save button should be disabled
+    And the form should show the profile's name, description, start temperature, and steps
+    And the graph should show a point at the end of each ramp and dwell
 
   @editor @new-profile
   Scenario: Create a new profile
     Given I am on the Profiles view
     When I click the "New Profile" button
-    Then a prompt should ask for the profile filename
-    When I enter "my_profile.json" as the filename
-    Then I should be on the Editor view
-    And the editor should contain a template JSON structure with:
-      | field       | value                           |
-      | description | "Profile description"           |
-      | segments    | Array with one sample segment   |
+    Then the editor should have one step, and an empty name
+    And saving should be blocked until I enter a name
+    When I enter a name and save
+    Then the profile should be in the list
 
+  @editor @save
+  Scenario: Save changes to a profile
+    Given I am editing "test-profile.json"
+    When I change a target and click "Save Profile"
+    Then the change should be saved on the furnace
+    And I should be navigated back to the Profiles view
+
+  @editor @steps
+  Scenario: Add, remove, and reorder steps
+    Given I am editing a profile
+    When I add a step, move it up, and remove another
+    Then the graph should follow
+    And the last step can't be removed
+
+  @editor @validation
+  Scenario: Mistakes are explained beside the box
+    Given I am editing a profile
+    When I enter a temperature outside my limits, or a time that isn't a whole number
+    Then a message beside the box should say what to enter
+    And the Save Profile button should be disabled until it's fixed
+
+  @editor @graph
+  Scenario: Drag a point on the graph
+    Given I am editing a profile
+    When I drag a point up and to the right
+    Then the target and time in the form should change
+    And the points on either side should stay where they are
+    And the point should stop at its neighbours and at the temperature limits
+
+  @editor @graph @keyboard
+  Scenario: Move a point with the keyboard
+    Given a point on the graph is selected
+    When I press the arrow keys
+    Then the target should change by 5 degrees, or the time by 5 minutes
+
+  @editor @units
+  Scenario: Edit a profile in °F
+    Given I am editing a profile that is in °C
+    When I choose °F for the profile
+    Then every number in the form should be converted
+    And the profile should be saved in °F, with the same temperatures
+
+  @editor @wait
+  Scenario: A profile can have its own wait setting
+    Given I am editing a profile that uses the default from Preferences
+    When I turn the default off and enter 10 degrees
+    Then the profile should be saved with its own value
+    When I turn the default back on
+    Then the profile should be saved without one
+
+  @editor @start-temperature
+  Scenario: Explain the start temperature
+    Given I am editing a profile
+    When I press the "?" beside the start temperature
+    Then it should say to choose more than the highest room temperature
+
+  @editor @replace
+  Scenario: Ask before replacing another profile
+    Given I am editing a profile
+    When I give it the name of another profile and click "Save Profile"
+    Then the button should ask me to confirm replacing it
+    And the other profile should stay as it was until I do
+
+  @editor @copy
+  Scenario: Saving under a new name keeps the original
+    Given I am editing "test-profile.json"
+    When I change its name and save
+    Then both profiles should be in the list
+
+  @editor @upload
+  Scenario: Upload a profile
+    Given I am on the Profiles view
+    When I upload a profile from my computer
+    Then it should open in the editor to look over
+    And nothing should be stored on the furnace until I click "Save Profile"
+
+  @editor @upload @refused
+  Scenario: Refuse a bad upload with the exact problem
+    Given I am on the Profiles view
+    When I upload a file with a mistake in it
+    Then a message should say exactly what is wrong, the same as the furnace would
+    And it should link to the file format
+
+  @editor @download
+  Scenario: Download a profile
+    Given I am on the Profiles view
+    When I click the "Download" button for "test-profile.json"
+    Then the file should be saved to my computer, as it is on the furnace
+
+  @editor @save @connection
+  Scenario: Saving without a connection keeps the changes
+    Given I have changed a profile
+    And the connection is lost
+    When I click "Save Profile"
+    Then a message on the page should say it wasn't saved
+    And my changes should still be there
+
+  @editor @cancel
+  Scenario: Cancel editing without changes
+    Given I am editing "test-profile.json"
+    And I have not made any changes
+    When I click the "Discard Changes" button
+    Then I should be navigated back to the Profiles view
+
+  @editor @cancel @keep-editing
+  Scenario: Keep editing after cancel prompt
+    Given I am editing "test-profile.json"
+    And I have made changes
+    When I click the "Discard Changes" button
+    And I cancel the discard confirmation dialog
+    Then I should remain on the Editor view
+    And my changes should still be present
+    When I click it again and confirm
+    Then I should be navigated back to the Profiles view

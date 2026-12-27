@@ -213,7 +213,7 @@ namespace HeatTreatFurnace::Control
     PowerRequest ControlLoop::PrivRegulate(const Readings& aReadings, Millis anElapsed)
     {
         PowerRequest request;
-        myTarget = myMode.Update(myRegulator.IsInBand() ? anElapsed : Millis{0});
+        myTarget = myMode.Update(anElapsed, aReadings.kilnTemp);
 
         if (myTarget.has_value() && aReadings.isK1Closed && aReadings.isK2Closed)
         {
@@ -248,7 +248,7 @@ namespace HeatTreatFurnace::Control
         myTotals.time += anElapsed;
         myTotals.charge += charge;
         myTotals.power += static_cast<double>(myPower) * seconds;
-        myMode.AddUsage(anElapsed, charge, !myRegulator.IsInBand());
+        myMode.AddUsage(anElapsed, charge);
     }
 
     void ControlLoop::PrivPublish(const Readings& aReadings)
@@ -299,7 +299,7 @@ namespace HeatTreatFurnace::Control
         snapshot.state = state;
         snapshot.selfTestStep = mySelfTest.GetStep();
         snapshot.outputs = myOutputs.GetOutputs();
-        snapshot.isWaitingForTemperature = (state == State::ProfileRunning) && (!myRegulator.IsInBand());
+        snapshot.isWaitingForTemperature = myMode.IsWaiting();
         myMailbox.Publish(snapshot);
     }
 }

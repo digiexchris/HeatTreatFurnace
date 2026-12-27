@@ -3,6 +3,7 @@
 import { chart } from './state.js';
 import { initChart } from './chart/dashboard.js';
 import { loadProfileList } from './views/profiles.js';
+import { openEditor } from './views/editor.js';
 import { loadLogsList } from './views/logs.js';
 import { arePreferencesChanged, loadPreferences } from './views/preferences.js';
 import { loadDebugInfo } from './views/debug.js';
@@ -42,6 +43,7 @@ export function reloadView() {
 
 function loadView(viewId: string) {
   if (viewId === 'profiles') loadProfileList();
+  if (viewId === 'editor') openEditor();
   if (viewId === 'logs') loadLogsList();
   if (viewId === 'preferences') loadPreferences();
   if (viewId === 'debug') loadDebugInfo();

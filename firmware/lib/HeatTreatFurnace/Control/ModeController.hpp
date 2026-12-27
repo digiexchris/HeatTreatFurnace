@@ -53,12 +53,15 @@ namespace HeatTreatFurnace::Control
 
         /**
          * @brief Get the target for this cycle
-         * @param anElapsed Time to move the profile clock on by, or zero while the kiln is outside the temperature band
+         * @param anElapsed Time to move the profile clock on by. It waits while the kiln is too far from the target
+         * @param aKilnTemp Measured kiln temperature
          * @return The target, or no value if nothing should heat
          */
-        std::optional<float> Update(Millis anElapsed);
+        std::optional<float> Update(Millis anElapsed, float aKilnTemp);
 
         [[nodiscard]] State GetState() const;
+        /// True while the profile clock waits for the kiln to get closer to its target
+        [[nodiscard]] bool IsWaiting() const;
         [[nodiscard]] bool IsChecking() const;
         [[nodiscard]] bool IsHeating() const;
         [[nodiscard]] ProfileRunner::Progress GetProgress() const;
@@ -66,7 +69,7 @@ namespace HeatTreatFurnace::Control
         void GetRunner() const&& = delete;
 
         /// Count real time, and element current in amp-seconds, towards the run or manual hold. Call every cycle
-        void AddUsage(Millis anElapsed, double aCharge, bool anIsWaiting);
+        void AddUsage(Millis anElapsed, double aCharge);
         /// Amp-seconds used by the latest manual hold
         [[nodiscard]] double GetHoldCharge() const;
         /// Real time since it began, or how long it lasted
@@ -82,6 +85,7 @@ namespace HeatTreatFurnace::Control
         void PrivPause();
         Result PrivSetTemp(float aTarget);
         void PrivSelectProfile();
+        void PrivUpdateWaiting(float aKilnTemp);
         [[nodiscard]] bool PrivIsTargetValid(float aTarget) const;
         [[nodiscard]] bool PrivIsProfileValid(const Furnace::Profile& aProfile) const;
         [[nodiscard]] static bool PrivIsProfileState(State aState);
@@ -97,6 +101,7 @@ namespace HeatTreatFurnace::Control
         float myManualTarget = 0.0F;
         bool myIsLidClosed = true;
         bool myHasLidTimedOut = false;
+        bool myIsWaiting = true;
         bool myIsHoldPaused = false; ///< Heating again continues the same hold
         State myState = State::Off;
         State myStateBeforeCheck = State::Off;

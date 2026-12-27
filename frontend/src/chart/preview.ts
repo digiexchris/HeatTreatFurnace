@@ -1,7 +1,8 @@
 // Profile preview charts
 
 import { previewCharts, previewCache, ws } from '../state.js';
-import { getErrorMessage, buildCurve, DEFAULT_START_TEMP, formatPreviewTimeLabel, cssEscape } from '../utils.js';
+import { getErrorMessage, formatPreviewTimeLabel, cssEscape } from '../utils.js';
+import { buildCurve, parseProfile } from '../profile.js';
 import {
   encodeGetProfileRequest,
   sendRequest,
@@ -25,10 +26,7 @@ export async function fetchProfileContent(name: string): Promise<string> {
 
 export function buildProfilePreviewData(content: string): [number[], number[]] | null {
   try {
-    const profile = JSON.parse(content);
-    const segments = Array.isArray(profile.segments) ? profile.segments : [];
-    if (!segments.length) return null;
-    const { minutes, temps } = buildCurve(segments, profile.start_temp ?? DEFAULT_START_TEMP);
+    const { minutes, temps } = buildCurve(parseProfile(content));
     return [minutes, temps];
   } catch {
     return null;

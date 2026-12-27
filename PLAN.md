@@ -271,17 +271,18 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [x] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
 - [x] **DECIDED: the chart keeps showing the temperature history in every state,** including Off and Manual with nothing set. Changing mode never clears it; only the profile line goes away
 - [x] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the profile waits for the kiln
-- [ ] **DECIDED: replace the text editor with a form and a graph.** See the mockup. Both edit the same profile, so a change in one shows in the other
+- [x] **DECIDED: replace the text editor with a form and a graph.** See the mockup. Both edit the same profile, so a change in one shows in the other
   - *Form:* name, description, and for each step its target, ramp time, and dwell time. Add and remove steps, and move them up and down
   - *Graph:* drag a point up or down to change its temperature, and left or right to change its time. Arrow keys do the same. The graph can't add or remove points; the form does that
   - A point stops at the neighbours on its left and right, and at the temperature limits. **The other points stay where they are,** so moving one later shortens what follows it. Only the last point can make the profile longer
   - Mistakes are shown beside the box they're in, and saving is blocked until they're fixed
-- [ ] **DECIDED: download and upload profiles.** Download saves the profile's file to the computer. Upload checks a file, then opens it in the editor to look over; nothing is stored until Save Profile
+- [x] **DECIDED: download and upload profiles.** Download saves the profile's file to the computer. Upload checks a file, then opens it in the editor to look over; nothing is stored until Save Profile
   - A bad file is refused with the exact problem, such as "Step 2 has a target of 1500°C. Your limits are 20 to 1200°C.", and a link to the format in the wiki
-  - Refuse names it doesn't know, such as a misspelt `wait_within`. The firmware ignores them today, so a typing mistake would go unnoticed
+  - Refuse names it doesn't know, such as a misspelt `wait_within`. A typing mistake would otherwise go unnoticed
+  - Saving under a new name makes a copy, and the original stays as it is
   - The firmware makes the final check on saving, as it does now. The page and firmware must agree: test both with the same set of good and bad files
-  - [ ] **Automated test of the browser's validator.** Keep one folder of good and bad profile files, each with the answer expected. The browser tests and the firmware's unit tests both run through it, so CI fails if the two ever disagree. Include missing and wrong units, limits in °C and °F, unknown names, and files too large or cut short
-  - [ ] **The firmware also refuses unknown names and a missing unit.** It already checks the format on every save and load, and the temperature limits on load, wherever the file came from. Test by sending bad files straight to it, skipping the page
+  - [x] **Automated test of the browser's validator.** Keep one folder of good and bad profile files, each with the answer expected. The browser tests and the firmware's unit tests both run through it, so CI fails if the two ever disagree. Include missing and wrong units, limits in °C and °F, unknown names, and files too large or cut short
+  - [x] **The firmware also refuses unknown names and a missing unit.** It already checks the format on every save and load, and the temperature limits on load, wherever the file came from. Test by sending bad files straight to it, skipping the page
   - **DECIDED:** a file that doesn't say which unit it's in is refused, with the line to add. Never guess: 500 could be either
   - **DECIDED:** the page checks everything in the browser before sending anything to the furnace, so mistakes show at once
   - Ask before replacing a profile with the same name
@@ -416,7 +417,7 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
 - [ ] **Preferences: use plain names, units, and a short explanation.** The page shows names from the config file, such as `MAX31855_Error_Grace_Count`, with no units. `Thermal_Runaway` 15 is minutes, `Sensor_Stale_Time` 2000 is milliseconds, and `Low_Temp_Max_Power` 50 is a percentage. Recommended: "Minutes at full power without a rise before a fault: 15 min"
   - **DECIDED:** plain English on the page, with the technical detail behind a "?" beside each setting. It opens on a tap or a key press as well as on hover, because phones have no hover
   - For example, `MAX31855_Error_Grace_Count` becomes "Bad temperature readings allowed: 5". Behind the "?": "The MAX31855 thermocouple chip reports an error when a thermocouple is broken or shorted. This many errors within the time below is a fault. One bad reading is usually electrical noise. Setting name: MAX31855_Error_Grace_Count"
-- [ ] **DECIDED: separate the profile wait from the full power catch-up.** `PID_Temp_Threshold` does both now
+- [x] **DECIDED: separate the profile wait from the full power catch-up.** `Profile_Wait` and `PID_Temp_Threshold`
   - "Wait for the furnace when it's behind or ahead by": 25°C by default, at least 3°C. Outside it the profile clock waits. **0 turns the wait off**, and the "?" explains that dwells then count down even if the furnace hasn't reached temperature
   - "Use full power when it's colder than the target by": 25°C by default, under Advanced. Outside it the PID hands over to full power, or to no heat when too hot
   - **A profile can override the wait** with an optional `"wait_within"` in its file, in the same unit as its targets. 0 turns the wait off for that profile. Without it, the preference applies. The same limits are checked when it's saved and loaded

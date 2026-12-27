@@ -25,7 +25,7 @@ test(scenario('profiles-page', 'View list of profiles'), async ({ operator }) =>
   const row = operator.row('profilesTableBody', PROFILE);
   await expect(row).toContainText(/\d+ B/);
   await expect(row).toContainText('Not run yet');
-  await expect(row.locator('button')).toHaveText(['Load', 'Edit', 'Delete', 'Preview']);
+  await expect(row.locator('button')).toHaveText(['Load', 'Edit', 'Download', 'Delete', 'Preview']);
 });
 
 test(scenario('profiles-page', 'Toggle preview off'), async ({ operator }) => {
@@ -49,75 +49,6 @@ test(scenario('profiles-page', 'Delete a profile'), async ({ operator, sim }) =>
   await expect(row).toHaveCount(0);
   expect(operator.dialogs).toHaveLength(2);
   expect(sim.hasProfile(PROFILE)).toBe(false);
-});
-
-test(scenario('editor', 'Create a new profile'), async ({ operator, sim }) => {
-  await operator.open('#/profiles');
-  operator.answer = { accept: true, text: 'my_profile.json' };
-  await operator.button('New Profile').click();
-  await expect(operator.text('view-editor')).toBeVisible();
-  await expect(operator.text('editorContent')).toHaveValue(/"segments"/);
-  await operator.button('Save').click();
-  await expect(operator.row('profilesTableBody', 'my_profile.json')).toBeVisible();
-  expect(JSON.parse(sim.profile('my_profile.json')).segments).toHaveLength(1);
-});
-
-test(scenario('editor', 'Save changes to a profile'), async ({ operator, sim }) => {
-  await operator.open('#/profiles');
-  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
-  const editor = operator.text('editorContent');
-  await expect(editor).toHaveValue(/simple test/);
-  await editor.fill('{"segments":[{"target":90,"ramp_time":{"minutes":9},"dwell_time":{"minutes":1}}]}');
-  await operator.button('Save').click();
-  await expect(operator.text('view-profiles')).toBeVisible();
-  expect(sim.profile(PROFILE)).toContain('90');
-});
-
-test(scenario('editor', 'Refuse a profile with a mistake in it'), async ({ operator, sim }) => {
-  await operator.open('#/profiles');
-  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
-  await expect(operator.text('view-editor')).toBeVisible();
-  const original = sim.profile(PROFILE);
-  await operator.text('editorContent').fill('{"segments":[{"target":90,"ramp_time":{"minutes":-9},"dwell_time":{"minutes":1}}]}');
-  await operator.button('Save').click();
-  await expect.poll(() => operator.dialogs.at(-1) ?? '').toMatch(/Error saving: .*egment 1/);
-  await expect(operator.text('view-editor')).toBeVisible();
-  expect(sim.profile(PROFILE)).toBe(original);
-});
-
-test(scenario('editor', "A profile that's too hot can be saved but not loaded"), async ({ operator }) => {
-  await operator.open('#/profiles');
-  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
-  await expect(operator.text('view-editor')).toBeVisible();
-  await operator.text('editorContent').fill('{"segments":[{"target":1250,"ramp_time":{"minutes":9},"dwell_time":{"minutes":1}}]}');
-  await operator.button('Save').click();
-  await operator.row('profilesTableBody', PROFILE).getByText('Load', { exact: true }).click();
-  await expect(operator.commandError).not.toBeEmpty();
-  await expect(operator.badge).toHaveText('Off');
-});
-
-test(scenario('editor', 'Cancel editing without changes'), async ({ operator }) => {
-  await operator.open('#/profiles');
-  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
-  await expect(operator.text('view-editor')).toBeVisible();
-  await operator.button('Cancel').click();
-  await expect(operator.text('view-profiles')).toBeVisible();
-  expect(operator.dialogs).toEqual([]);
-});
-
-test(scenario('editor', 'Keep editing after cancel prompt'), async ({ operator }) => {
-  await operator.open('#/profiles');
-  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
-  await expect(operator.text('view-editor')).toBeVisible();
-  await operator.text('editorContent').fill('changed');
-  operator.answer = { accept: false };
-  await operator.button('Cancel').click();
-  await expect(operator.text('view-editor')).toBeVisible();
-  await expect(operator.text('editorContent')).toHaveValue('changed');
-  operator.answer = { accept: true };
-  await operator.button('Cancel').click();
-  await expect(operator.text('view-profiles')).toBeVisible();
-  expect(operator.dialogs).toHaveLength(2);
 });
 
 test(scenario('logs', 'No logs available'), async ({ operator }) => {

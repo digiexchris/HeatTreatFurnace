@@ -1,6 +1,6 @@
 // Global application state
 
-import type { FurnaceState, EditorState, ChartData, ProfileCurve, PreferencesMap } from './types/state.js';
+import type { FurnaceState, ChartData, ProfileCurve, PreferencesMap } from './types/state.js';
 import { createChartData } from './chart/data.js';
 
 // WebSocket connection
@@ -14,10 +14,6 @@ export function setState(newState: FurnaceState) { state = newState; }
 // Preferences
 export let preferences: PreferencesMap = {};
 export function setPreferences(prefs: PreferencesMap) { preferences = prefs; }
-
-// Editor state
-export let editorState: EditorState = { filename: '', isNew: false, savedContent: '' };
-export function setEditorState(newState: EditorState) { editorState = newState; }
 
 // Chart instance
 declare const uPlot: typeof import('./types/uplot');

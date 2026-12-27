@@ -65,6 +65,7 @@ Profiles are stored as JSON files in the `profiles/` directory. Format:
 ```json
 {
   "description": "Optional description",
+  "unit": "C",
   "segments": [
     {
       "target": 100,

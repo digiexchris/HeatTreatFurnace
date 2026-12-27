@@ -23,7 +23,7 @@ namespace HeatTreatFurnace::Control
         /// Forget the PID history. Call whenever nothing is heating
         void Reset();
 
-        /// True if the kiln was within the band at the last update, so the profile clock may run
+        /// True if the kiln was within the band at the last update, so the PID was in control
         [[nodiscard]] bool IsInBand() const;
 
     private:

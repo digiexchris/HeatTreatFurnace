@@ -379,6 +379,7 @@
     
     .profiles-table .actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
 
@@ -564,95 +565,64 @@
     }
     
     /* Editor View */
-    .editor-container {
-      display: flex;
-      flex-direction: column;
-      height: calc(100vh - var(--status-height) - 3rem);
-      max-height: 100%;
+    .editor-form { display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); padding-bottom: 1rem; }
+    .editor-column { display: grid; gap: 0.9rem; align-content: start; grid-template-columns: minmax(0, 1fr); }
+    .editor-form h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
+    .editor-form h2 { font-size: 1rem; }
+    .editor-form label { display: grid; gap: 4px; font-weight: 600; }
+    .editor-form input:not([type=checkbox]), .editor-form textarea {
+      width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
+      background: var(--surface-2); color: var(--text); font: inherit; font-size: 1rem; font-weight: 400;
     }
-    
-    .editor-toolbar {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      padding: 0.75rem 1rem;
-      background: var(--surface);
-      border-radius: 8px 8px 0 0;
-      border-bottom: 1px solid var(--primary);
+    .editor-form textarea { padding: 8px 12px; resize: vertical; }
+    .editor-form input[aria-invalid=true] { border: 2px solid var(--error); }
+    .editor-form .fields { display: grid; gap: 0.8rem; grid-template-columns: minmax(0, 1fr); }
+    .field-note { font-size: 0.875rem; color: var(--text-soft); }
+    .field-note:empty { display: none; }
+    .field-note.problem { color: var(--error); font-weight: 650; }
+    .with-help { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: end; }
+    .with-help .field-note { grid-column: 1 / -1; }
+    .help { position: relative; }
+    .help button { width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--text); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+    .help [role=tooltip] {
+      position: absolute; z-index: 6; right: 0; top: calc(100% + 6px); width: min(300px, 75vw); padding: 10px 12px; border-radius: 8px;
+      background: var(--text); color: var(--bg); font-size: 0.875rem; visibility: hidden;
     }
-    
-    .editor-toolbar .filename {
-      font-weight: 600;
-      font-size: 1rem;
+    .help:hover [role=tooltip], .help:focus-within [role=tooltip] { visibility: visible; }
+    .unit-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+    .unit-switch .modes { grid-template-columns: repeat(2, 60px); }
+    .editor-form .switch { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; cursor: pointer; }
+    .switch input { flex: none; width: 24px; height: 24px; accent-color: var(--accent); }
+    .step { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .step-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+    .step-actions { display: flex; gap: 6px; }
+    .step-actions button { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+    .step-head, .step-target, .step > .field-note { grid-column: 1 / -1; }
+    .step fieldset { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; border: 0; min-width: 0; }
+    .step legend { font-weight: 600; }
+    .step fieldset label { font-size: 0.875rem; font-weight: 400; color: var(--text-soft); }
+    .editor-form button:disabled { opacity: 1; color: #8d8d96; background: #2a2a31; border-color: #2a2a31; cursor: not-allowed; }
+    #editorGraph { display: block; width: 100%; height: 220px; }
+    #editorGraph text { font-size: 13px; fill: var(--text-soft); }
+    #editorGraph .value { fill: var(--text); font-weight: 700; }
+    #editorGraph .grid { stroke: var(--primary); }
+    #editorGraph .line { fill: none; stroke: #6fd0ee; stroke-width: 3; stroke-linejoin: round; }
+    #editorGraph .handle { fill: var(--surface); stroke: #6fd0ee; stroke-width: 3; pointer-events: none; }
+    #editorGraph .hit { fill: transparent; cursor: grab; touch-action: none; outline: none; }
+    #editorGraph .hit:focus-visible + .handle { stroke: var(--text); stroke-width: 5; }
+    .editor-error { color: var(--error); font-weight: 650; }
+    .editor-error:empty { display: none; }
+    @media (min-width: 1000px) {
+      .editor-form { grid-template-columns: minmax(0, 1fr) minmax(340px, 42%); }
+      .editor-form > h1 { grid-column: 1 / -1; }
+      .editor-side { position: sticky; top: 0; }
+      #editorGraph { height: 300px; }
     }
-    
-    .editor-toolbar .actions {
-      margin-left: auto;
-      display: flex;
-      gap: 0.5rem;
-    }
-    
-    .editor-hint {
-      padding: 0.5rem 1rem;
-      background: var(--surface-2);
-      font-size: 0.75rem;
-      color: var(--text-muted);
-    }
-    
-    .editor-hint code {
-      background: var(--primary);
-      padding: 0.1rem 0.3rem;
-      border-radius: 3px;
-      font-family: 'SF Mono', 'Fira Code', monospace;
-    }
-    
-    .editor-wrapper {
-      flex: 1;
-      display: flex;
-      background: var(--surface);
-      border-radius: 0 0 8px 8px;
-      overflow: hidden;
-    }
-    
-    .editor-lines {
-      padding: 1rem 0.75rem;
-      background: var(--surface-2);
-      color: var(--text-muted);
-      font-family: 'SF Mono', 'Fira Code', monospace;
-      font-size: 0.875rem;
-      line-height: 1.5;
-      text-align: right;
-      user-select: none;
-      min-width: 40px;
-    }
-    
-    .editor-textarea {
-      flex: 1;
-      padding: 1rem;
-      border: none;
-      background: var(--bg);
-      color: var(--text);
-      font-family: 'SF Mono', 'Fira Code', monospace;
-      font-size: 0.875rem;
-      line-height: 1.5;
-      resize: none;
-      outline: none;
-    }
-    
-    .editor-textarea::placeholder {
-      color: var(--text-muted);
-    }
-    
-    .editor-status {
-      padding: 0.5rem 1rem;
-      background: var(--surface);
-      border-top: 1px solid var(--primary);
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      display: flex;
-      gap: 1.5rem;
-    }
-    
+
+    .notice { display: grid; gap: 4px; margin-bottom: 1rem; padding: 14px 16px; border-radius: 8px; }
+    .notice.bad { background: #5a1a1e; color: #fff; }
+    .notice a { color: inherit; }
+
     /* Chart */
     .chart-head button { min-height: 32px; }
     .chart-slide { display: grid; place-items: center; min-width: 44px; }
@@ -721,6 +691,8 @@
     <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
     <symbol id="icon-earlier" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
     <symbol id="icon-later" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="icon-up" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+    <symbol id="icon-down" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
     <symbol id="icon-ok" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
     <symbol id="icon-warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.5"/></symbol>
     <symbol id="icon-cut" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M6 13a9 9 0 0 1 12 0M12 18v.5M4 3l16 18"/></symbol>
@@ -916,9 +888,12 @@
         </div>
         
         <div style="margin-bottom: 1rem;">
-          <button class="btn-small primary" onclick="createProfile()">+ New Profile</button>
-          <button class="btn-small" onclick="loadProfileList()">↻ Refresh</button>
+          <button class="btn-small primary" onclick="createProfile()">New Profile</button>
+          <button class="btn-small" onclick="document.getElementById('profileUpload').click()">Upload</button>
+          <input type="file" id="profileUpload" accept=".json,application/json" hidden>
+          <button class="btn-small" onclick="loadProfileList()">Refresh</button>
         </div>
+        <div id="profilesError" role="alert"></div>
         
         <table class="profiles-table">
           <thead>
@@ -1066,27 +1041,52 @@
 
       <!-- Editor View -->
       <div class="view" id="view-editor">
-        <div class="editor-container">
-          <div class="editor-toolbar">
-            <span class="filename" id="editorFilename">profile.txt</span>
-            <div class="actions">
-              <button class="btn-small primary" onclick="saveProfile()">💾 Save</button>
-              <button class="btn-small" onclick="cancelEdit()">✕ Cancel</button>
+        <form class="editor-form" id="editorForm" autocomplete="off">
+          <h1 id="editorTitle">New profile</h1>
+          <div class="editor-column">
+            <div class="card fields">
+              <label>Name<input id="editorName" maxlength="64" aria-describedby="editorNameNote"></label>
+              <p class="field-note" id="editorNameNote"></p>
+              <div class="unit-switch">
+                <b>This profile's unit</b>
+                <div class="modes" role="group" aria-label="Unit for this profile">
+                  <button type="button" id="editorUnitC" onclick="setEditorUnit('C')">°C</button>
+                  <button type="button" id="editorUnitF" onclick="setEditorUnit('F')">°F</button>
+                </div>
+              </div>
+              <p class="field-note">This profile is edited and saved in <span class="unit-name">°C</span>. Changing it converts the numbers.</p>
+              <label>Description<textarea id="editorDescription" maxlength="1000" rows="2"></textarea></label>
+              <div class="with-help">
+                <label><span>Start temperature, <span class="unit-name">°C</span></span><input id="editorStart" inputmode="decimal" aria-describedby="editorStartNote editorStartHelp"></label>
+                <span class="help"><button type="button" aria-label="About the start temperature" aria-describedby="editorStartHelp">?</button><span role="tooltip" id="editorStartHelp">This value should be greater than your highest room temperature, or there is a chance the furnace will not turn on, because it will not be able to cool to that temperature.</span></span>
+                <p class="field-note" id="editorStartNote"></p>
+              </div>
+            </div>
+            <div class="editor-column" id="editorSteps"></div>
+            <button type="button" class="big" id="editorAdd">Add Step</button>
+            <div class="card fields">
+              <h2>Waiting for the furnace</h2>
+              <label class="switch"><input type="checkbox" role="switch" id="editorDefaultWait"><span id="editorDefaultWaitText"></span></label>
+              <div id="editorWaitBox">
+                <label><span>Wait when it's behind or ahead by, <span class="unit-name">°C</span></span><input id="editorWait" inputmode="decimal" aria-describedby="editorWaitNote"></label>
+                <p class="field-note" id="editorWaitNote"></p>
+              </div>
             </div>
           </div>
-          <div class="editor-hint">
-            Each segment has a <code>target</code> in °C, a <code>ramp_time</code>, and a <code>dwell_time</code>. Times use <code>hours</code>, <code>minutes</code>, and <code>seconds</code> &nbsp;|&nbsp;
-            Max file size: 10KB
+          <div class="editor-column editor-side">
+            <div class="card">
+              <h2 id="editorSummary"></h2>
+              <svg id="editorGraph" role="group" aria-label="Profile"></svg>
+              <p class="field-note">Drag a point to change its temperature or time. The other points stay where they are.</p>
+            </div>
+            <p class="editor-error" id="editorError" role="alert"></p>
+            <div class="control">
+              <button type="button" class="big go" id="editorSave" onclick="saveProfile()">Save Profile</button>
+              <button type="button" class="big" onclick="cancelEdit()">Discard Changes</button>
+            </div>
+            <p class="field-note" id="editorSaveNote"></p>
           </div>
-          <div class="editor-wrapper">
-            <div class="editor-lines" id="editorLines">1</div>
-            <textarea class="editor-textarea" id="editorContent" spellcheck="false"></textarea>
-          </div>
-          <div class="editor-status">
-            <span id="editorLineCount">0 lines</span>
-            <span id="editorByteCount">0 bytes</span>
-          </div>
-        </div>
+        </form>
       </div>
   </main>
   </div>

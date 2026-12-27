@@ -56,6 +56,9 @@ namespace HeatTreatFurnace::Control
         /// Move the clock on by the elapsed time and return the target. Pass zero to hold the clock
         float Advance(Millis anElapsed);
 
+        /// The target at the current place
+        [[nodiscard]] float GetTarget() const;
+
         /// Position for a time counted from the start of the profile. Returns false if it's past the end
         [[nodiscard]] bool FindTime(Millis aTime, Position& aPosition) const;
 
@@ -81,7 +84,6 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] std::uint32_t GetJumpNumber() const;
 
     private:
-        [[nodiscard]] float PrivGetTarget() const;
         [[nodiscard]] Millis PrivGetProfileLength() const;
         [[nodiscard]] bool PrivIsNearBeginning() const;
         void PrivResetRun();

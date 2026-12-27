@@ -18,8 +18,9 @@ namespace HeatTreatFurnace::Control
         float minKilnTemp = -10.0F;
         float maxKilnTemp = 1200.0F;
         float maxCaseTemp = 70.0F;
-        float bandWidth = 25.0F;
-        float bandMargin = 2.0F;
+        float bandWidth = 25.0F; ///< Outside it, the PID hands over to full power or none
+        float profileWait = 25.0F; ///< Outside it, the profile clock waits. 0 never waits. A profile can have its own
+        float bandMargin = 2.0F; ///< Extra width for leaving either of them, so they don't flicker
         float lowTempThreshold = 250.0F;
         float lowTempMaxPower = 50.0F;
         float maxOffCurrent = 0.5F;

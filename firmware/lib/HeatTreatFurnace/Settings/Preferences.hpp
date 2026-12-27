@@ -16,6 +16,7 @@ namespace HeatTreatFurnace::Settings
         Whole,
         Real,
         OptionalReal, ///< Empty if it isn't known, which reads as 0
+        RealOrOff, ///< A number, or 0 to turn it off
         Text,
         Secret ///< Text that is never sent to the browser
     };
@@ -39,7 +40,7 @@ namespace HeatTreatFurnace::Settings
     {
     public:
         static constexpr std::size_t MAX_VALUE = 64U;
-        static constexpr std::size_t COUNT = 48U;
+        static constexpr std::size_t COUNT = 49U;
         using ErrorText = etl::string<120>;
 
         /// Starts with the defaults

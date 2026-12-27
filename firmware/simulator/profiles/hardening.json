@@ -1,5 +1,6 @@
 {
   "description": "Basic hardening heat treatment - heat to austenitizing, hold, then quench",
+  "unit": "C",
   "segments": [
     {
       "target": 800,

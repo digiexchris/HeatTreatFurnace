@@ -79,38 +79,3 @@ export function cssEscape(value: string): string {
   }
   return String(value).replace(/[^a-zA-Z0-9_-]/g, match => `\\${match}`);
 }
-
-/** °C, for a profile that doesn't say. The firmware uses the same */
-export const DEFAULT_START_TEMP = 20;
-
-export interface Segment { target?: number; ramp_time?: Parameters<typeof timeToSeconds>[0]; dwell_time?: Parameters<typeof timeToSeconds>[0] }
-
-/** The planned temperature line, in minutes from the start and °C */
-export function buildCurve(segments: Segment[], startTemp: number): { minutes: number[]; temps: number[] } {
-  const minutes = [0];
-  const temps = [startTemp];
-  let elapsed = 0;
-  let temp = startTemp;
-  const add = () => { minutes.push(elapsed / 60); temps.push(temp); };
-  for (const segment of segments) {
-    const target = segment.target ?? temp;
-    const ramp = timeToSeconds(segment.ramp_time);
-    const isMoving = ramp > 0 || target !== temp;
-    elapsed += ramp;
-    temp = target;
-    if (isMoving) add();
-    const dwell = timeToSeconds(segment.dwell_time);
-    elapsed += dwell;
-    if (dwell > 0) add();
-  }
-  return { minutes, temps };
-}
-
-export function timeToSeconds(field: { hours?: number; minutes?: number; seconds?: number } | null | undefined): number {
-  if (!field) return 0;
-  const hours = Number(field.hours) || 0;
-  const minutes = Number(field.minutes) || 0;
-  const seconds = Number(field.seconds) || 0;
-  return hours * 3600 + minutes * 60 + seconds;
-}
-

@@ -53,8 +53,8 @@ namespace HeatTreatFurnace::Test
                 break;
             case State::ProfileCompleted:
                 GoTo(aMode, aProfile, State::ProfileRunning);
-                aMode.Update(std::chrono::hours(10));
-                aMode.Update(std::chrono::hours(10));
+                aMode.Update(std::chrono::hours(10), aMode.GetRunner().GetTarget());
+                aMode.Update(std::chrono::hours(10), aMode.GetRunner().GetTarget());
                 break;
             case State::ManualIdle:
                 send(CommandId::SelectManual);

@@ -76,7 +76,7 @@ namespace HeatTreatFurnace::Test
             mockStateProvider.Reset();
             mockTransport.SetMessageHandler(&handler);
             files.files[{Folder::Profiles, "MyProfile.json"}] =
-                R"({"segments":[{"target":500,"ramp_time":{"minutes":30},"dwell_time":{"hours":1}}]})";
+                R"({"unit":"C","segments":[{"target":500,"ramp_time":{"minutes":30},"dwell_time":{"hours":1}}]})";
         }
 
         void Post(const Message& aMessage, uint32_t aClient = CLIENT)

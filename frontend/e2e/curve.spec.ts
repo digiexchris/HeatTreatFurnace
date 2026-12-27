@@ -1,29 +1,30 @@
 import { test, expect } from '@playwright/test';
-import { buildCurve } from '../src/utils';
+import { buildCurve } from '../src/profile';
 import { buildProfilePreviewData } from '../src/chart/preview';
 import { describeJump, findPasses, getTempAt, Timeline } from '../src/chart/plan';
 import { addPoint, createChartData, MAX_POINTS } from '../src/chart/data';
 import type { ChartPoint } from '../src/chart/data';
-const t = (hours: number, minutes: number) => ({ hours, minutes, seconds: 0 });
+const step = (target: number, ramp: number, dwell: number) => ({ target, ramp: ramp * 60, dwell: dwell * 60 });
+const curveOf = (...steps: ReturnType<typeof step>[]) => buildCurve({ startTemp: 20, steps });
 test('curve', () => {
-  expect(buildCurve([{ target: 800, ramp_time: t(0, 40), dwell_time: t(0, 20) }, { target: 850, ramp_time: t(0, 10), dwell_time: t(0, 30) }], 20))
+  expect(curveOf(step(800, 40, 20), step(850, 10, 30)))
     .toEqual({ minutes: [0, 40, 60, 70, 100], temps: [20, 800, 800, 850, 850] });
-  expect(buildCurve([{ target: 100, ramp_time: t(0, 0), dwell_time: t(0, 5) }], 20)).toEqual({ minutes: [0, 0, 5], temps: [20, 100, 100] });
-  expect(buildCurve([{ target: 20, ramp_time: t(0, 0), dwell_time: t(0, 5) }], 20)).toEqual({ minutes: [0, 5], temps: [20, 20] });
+  expect(curveOf(step(100, 0, 5))).toEqual({ minutes: [0, 0, 5], temps: [20, 100, 100] });
+  expect(curveOf(step(20, 0, 5))).toEqual({ minutes: [0, 5], temps: [20, 20] });
 });
 
 test("a preview starts at the profile's own start temperature", () => {
-  const segments = [{ target: 800, ramp_time: t(0, 40), dwell_time: t(0, 20) }];
-  expect(buildProfilePreviewData(JSON.stringify({ start_temp: 150, segments }))).toEqual([[0, 40, 60], [150, 800, 800]]);
-  expect(buildProfilePreviewData(JSON.stringify({ segments }))).toEqual([[0, 40, 60], [20, 800, 800]]);
+  const segments = [{ target: 800, ramp_time: { minutes: 40 }, dwell_time: { minutes: 20 } }];
+  expect(buildProfilePreviewData(JSON.stringify({ unit: 'C', start_temp: 150, segments }))).toEqual([[0, 40, 60], [150, 800, 800]]);
+  expect(buildProfilePreviewData(JSON.stringify({ unit: 'C', segments }))).toEqual([[0, 40, 60], [20, 800, 800]]);
 });
 
 /** Two peaks: 20 to 800 in 40 min, 20 min there, down to 300 in 10 min, 30 min there, up to 600 at once, 10 min there */
 const TWO_PEAKS = [[800, 40, 20], [300, 10, 30], [600, 0, 10]] as const;
-const { minutes: times, temps } = buildCurve(TWO_PEAKS.map(([target, ramp, dwell]) => ({ target, ramp_time: t(0, ramp), dwell_time: t(0, dwell) })), 20);
+const { minutes: times, temps } = curveOf(...TWO_PEAKS.map(([target, ramp, dwell]) => step(target, ramp, dwell)));
 const curve = {
   name: 'two-peaks.json', times, temps, durationMinutes: 110,
-  segments: TWO_PEAKS.map(([target, ramp, dwell]) => ({ target, ramp: ramp * 60, dwell: dwell * 60 })),
+  segments: TWO_PEAKS.map(([target, ramp, dwell]) => step(target, ramp, dwell)),
 };
 const point = (time: number, place: number | null, more: Partial<ChartPoint> = {}): ChartPoint =>
   ({ time, kiln: 100, target: 100, case: 25, power: 50, place, isWaiting: false, isLidOpen: false, ...more });

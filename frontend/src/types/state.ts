@@ -1,3 +1,5 @@
+import type { Step } from '../profile.js';
+
 // Application state types
 
 export type FurnaceModeCode =
@@ -103,25 +105,12 @@ export const SIMULATED_FAULTS = [
   'Kiln thermocouple out of place',
 ];
 
-export interface EditorState {
-  filename: string;
-  isNew: boolean;
-  savedContent: string;
-}
-
-/** Times in seconds */
-export interface CurveSegment {
-  target: number;
-  ramp: number;
-  dwell: number;
-}
-
 export interface ProfileCurve {
   name: string;
   durationMinutes: number;
   times: number[];
   temps: number[];
-  segments: CurveSegment[];
+  segments: Step[];
 }
 
 /** One entry in each list per point, oldest first */

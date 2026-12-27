@@ -63,6 +63,7 @@ target_include_directories(test_app PRIVATE
 )
 
 target_compile_definitions(test_app PRIVATE
+        PROFILE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../testdata/profiles"
         CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../frontend/config.conf"
 )
 

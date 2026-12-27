@@ -134,7 +134,7 @@ namespace HeatTreatFurnace::Control
             }
         }
 
-        return PrivGetTarget();
+        return GetTarget();
     }
 
     bool ProfileRunner::FindTime(Millis aTime, Position& aPosition) const
@@ -305,7 +305,7 @@ namespace HeatTreatFurnace::Control
         myIsEnded = false;
     }
 
-    float ProfileRunner::PrivGetTarget() const
+    float ProfileRunner::GetTarget() const
     {
         const Furnace::ProfileSegment& segment = myProfile.segments[myPosition.segment];
         const Millis rampTime = segment.rampTime;

@@ -67,6 +67,7 @@ namespace HeatTreatFurnace::Test
             CHECK(config.maxCaseTemp == expected.maxCaseTemp);
             CHECK(config.bandWidth == expected.bandWidth);
             CHECK(config.bandMargin == expected.bandMargin);
+            CHECK(config.profileWait == expected.profileWait);
             CHECK(config.lowTempThreshold == expected.lowTempThreshold);
             CHECK(config.lowTempMaxPower == expected.lowTempMaxPower);
             CHECK(config.maxOffCurrent == expected.maxOffCurrent);
@@ -95,6 +96,10 @@ namespace HeatTreatFurnace::Test
             }
             CHECK(preferences.Set("MAX_Temperature", "1000", error));
             CHECK(preferences.GetControlSettings().config.maxTargetTemp == 1000.0F);
+            CHECK(preferences.Set("Profile_Wait", "0", error));
+            CHECK(preferences.Set("Profile_Wait", "3", error));
+            CHECK_FALSE(preferences.Set("Profile_Wait", "2.9", error));
+            CHECK_FALSE(preferences.Set("Profile_Wait", "-1", error));
             CHECK(preferences.Set("PID_Temp_Threshold", "-1", error));
             CHECK(preferences.GetControlSettings().config.bandWidth > 10000.0F);
         }

@@ -2,6 +2,7 @@
 #define HEAT_TREAT_FURNACE_PROFILE_HPP
 
 #include <chrono>
+#include <optional>
 #include <string>
 #include <vector>
 #include <etl/string.h>
@@ -13,6 +14,8 @@ namespace HeatTreatFurnace::Furnace
     inline constexpr size_t MAX_PROFILE_NAME_LEN = 64;
     inline constexpr size_t MAX_PROFILE_DESC_LEN = 1024;
     inline constexpr float DEFAULT_START_TEMP = 20.0F;
+    /// The profile clock can't wait for the temperature to be closer than this
+    inline constexpr float MIN_WAIT_WITHIN = 3.0F;
     /**
      * @brief A segment of the profile, describing how long to get to the target, and how long to hold it
 
@@ -32,6 +35,13 @@ namespace HeatTreatFurnace::Furnace
         std::chrono::seconds dwellTime = std::chrono::seconds(0);
     };
 
+    /// The unit a profile is written in. Everything in memory is in °C
+    enum class TempUnit : std::uint8_t
+    {
+        Celsius,
+        Fahrenheit
+    };
+
     /**
      * @brief Temperature profile to follow
      */
@@ -41,6 +51,9 @@ namespace HeatTreatFurnace::Furnace
         etl::string<MAX_PROFILE_DESC_LEN> description;
         etl::vector<ProfileSegment, MAX_PROFILE_SEGMENTS> segments;
         float startTemp = DEFAULT_START_TEMP; ///< Where the first ramp starts
+        /// How close the furnace must be before the clock runs, and 0 to never wait. No value follows the preference
+        std::optional<float> waitWithin;
+        TempUnit unit = TempUnit::Celsius; ///< For messages
     };
 } //HeatTreatFurnace::Profile
 

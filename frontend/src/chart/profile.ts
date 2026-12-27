@@ -4,8 +4,8 @@ import {
   ws, state,
   setProfileCurve,
 } from '../state.js';
-import { getErrorMessage, buildCurve, timeToSeconds, DEFAULT_START_TEMP } from '../utils.js';
-import type { Segment } from '../utils.js';
+import { getErrorMessage } from '../utils.js';
+import { buildCurve, parseProfile } from '../profile.js';
 import { updateChartData } from './dashboard.js';
 import { updateJump } from './jump.js';
 import {
@@ -27,31 +27,11 @@ export async function loadProfileCurve(profileName: string | null) {
       return;
     }
     const resp = await sendRequest(ws, encodeGetProfileRequest(profileName)) as DecodedProfileContentResponse;
-    const content = resp.content;
-
-    const profile = JSON.parse(content);
-    const segments = profile.segments || [];
-
-    if (!segments.length) {
-      setProfileCurve(null);
-      updateChartData();
-      return;
-    }
-
-    const { minutes: times, temps } = buildCurve(segments, profile.start_temp ?? DEFAULT_START_TEMP);
+    const profile = parseProfile(resp.content);
+    const { minutes: times, temps } = buildCurve(profile);
     const durationMinutes = times[times.length - 1];
 
-    setProfileCurve({
-      name: profileName,
-      durationMinutes,
-      times,
-      temps,
-      segments: segments.map((segment: Segment) => ({
-        target: segment.target ?? 0,
-        ramp: timeToSeconds(segment.ramp_time),
-        dwell: timeToSeconds(segment.dwell_time),
-      })),
-    });
+    setProfileCurve({ name: profileName, durationMinutes, times, temps, segments: profile.steps });
 
     console.log('Loaded profile line:', profileName, 'duration:', durationMinutes, 'min', 'points:', times.length);
     updateChartData();

@@ -4,6 +4,8 @@
 
 #include <etl/algorithm.h>
 
+#include <cmath>
+
 namespace HeatTreatFurnace::Control
 {
     ModeController::ModeController(const ControlConfig& aConfig)
@@ -306,7 +308,7 @@ namespace HeatTreatFurnace::Control
         }
     }
 
-    std::optional<float> ModeController::Update(Millis anElapsed)
+    std::optional<float> ModeController::Update(Millis anElapsed, float aKilnTemp)
     {
         std::optional<float> target;
 
@@ -316,7 +318,8 @@ namespace HeatTreatFurnace::Control
         }
         else if (myState == State::ProfileRunning)
         {
-            const float profileTarget = myRunner.Advance(anElapsed);
+            PrivUpdateWaiting(aKilnTemp);
+            const float profileTarget = myRunner.Advance(myIsWaiting ? Millis{0} : anElapsed);
             if (myRunner.IsCompleted())
             {
                 myState = State::ProfileCompleted;
@@ -331,7 +334,23 @@ namespace HeatTreatFurnace::Control
             // Every other state has no target, so no heat
         }
 
+        // A run always begins by waiting, unless the kiln is already close enough
+        myIsWaiting = myIsWaiting || (myState != State::ProfileRunning);
+
         return target;
+    }
+
+    void ModeController::PrivUpdateWaiting(float aKilnTemp)
+    {
+        const float width = myRunner.GetProfile().waitWithin.value_or(myConfig.profileWait);
+        const float margin = myIsWaiting ? 0.0F : myConfig.bandMargin;
+        // A width of 0 means never wait
+        myIsWaiting = (width > 0.0F) && (std::fabs(myRunner.GetTarget() - aKilnTemp) > (width + margin));
+    }
+
+    bool ModeController::IsWaiting() const
+    {
+        return (myState == State::ProfileRunning) && myIsWaiting;
     }
 
     State ModeController::GetState() const
@@ -359,13 +378,13 @@ namespace HeatTreatFurnace::Control
         return myRunner;
     }
 
-    void ModeController::AddUsage(Millis anElapsed, double aCharge, bool anIsWaiting)
+    void ModeController::AddUsage(Millis anElapsed, double aCharge)
     {
         const bool isProfileActive = (myState == State::ProfileRunning) || (myState == State::ProfilePaused) || (myState == State::ProfileChecking);
         if (isProfileActive)
         {
             const bool isRunning = myState == State::ProfileRunning;
-            myRunner.AddRunTime(anElapsed, isRunning && anIsWaiting);
+            myRunner.AddRunTime(anElapsed, isRunning && myIsWaiting);
         }
         else
         {

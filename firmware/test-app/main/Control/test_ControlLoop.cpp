@@ -121,6 +121,39 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.Get().isWaitingForTemperature);
         }
 
+        TEST_CASE("The wait is separate from the PID's band, and a profile can have its own")
+        {
+            struct Case
+            {
+                float preference;
+                std::optional<float> own;
+                float kiln;
+                bool isWaiting;
+            };
+            // The target is 200, the PID's band is 25, and leaving takes 2 more
+            for (const Case& item : {Case{25.0F, std::nullopt, 176.0F, false}, Case{25.0F, std::nullopt, 174.0F, true},
+                                     Case{10.0F, std::nullopt, 189.0F, true}, Case{10.0F, std::nullopt, 191.0F, false},
+                                     Case{25.0F, 10.0F, 189.0F, true}, Case{10.0F, 40.0F, 161.0F, false}, Case{10.0F, 40.0F, 241.0F, true},
+                                     Case{0.0F, std::nullopt, 20.0F, false}, Case{25.0F, 0.0F, 20.0F, false}, Case{0.0F, 25.0F, 20.0F, true}})
+            {
+                CAPTURE(item.preference);
+                CAPTURE(item.kiln);
+                ControlConfig config;
+                config.profileWait = item.preference;
+                ControlFixture fixture(config);
+                fixture.furnace.heatRate = 0.0F;
+                fixture.furnace.readings.kilnTemp = item.kiln;
+                Furnace::Profile profile = ControlFixture::MakeProfile({{200.0F, 0, 60}});
+                profile.waitWithin = item.own;
+                fixture.Load(profile);
+                fixture.Start();
+                REQUIRE(fixture.RunUntil(State::ProfileRunning, 5s));
+                fixture.Run(30s);
+                CHECK(fixture.Get().isWaitingForTemperature == item.isWaiting);
+                CHECK((fixture.Get().segmentElapsed == Millis{0}) == item.isWaiting);
+            }
+        }
+
         TEST_CASE("A place part way into a ramp gives the target the profile planned, whatever the furnace's temperature")
         {
             Furnace::Profile profile = ControlFixture::TwoSegments();
@@ -183,6 +216,10 @@ namespace HeatTreatFurnace::Test
             fixture.Start();
             fixture.RunUntil(State::ProfileRunning, 5s);
             fixture.Run(59900ms);
+            if (fixture.Get().place.elapsed % 1000 == Millis{0})
+            {
+                fixture.Run(ControlFixture::CYCLE);
+            }
             fixture.Send(CommandId::Stop);
             const RunPlace place = fixture.Get().place;
             CHECK(place.elapsed % 1000 != Millis{0}); // The page only knows whole seconds

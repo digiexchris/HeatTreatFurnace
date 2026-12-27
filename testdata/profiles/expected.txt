@@ -1,0 +1,44 @@
+good-celsius.json	ok 25 10 650 850.5
+good-fahrenheit.json	ok 25 10 650 1200
+good-smallest.json	ok 20 - 500
+good-never-waits.json	ok 20 0 500
+good-smallest-wait-fahrenheit.json	ok 20 3 500
+good-32-steps.json	ok 20 - 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500 500
+empty.json	This isn't valid JSON
+not-json.json	This isn't valid JSON
+list.json	This isn't valid JSON
+extra-comma.json	This isn't valid JSON
+cut-short.json	This isn't valid JSON
+too-large.json	This profile is larger than 10 KB
+no-unit.json	This profile doesn't say which unit it's in. Add "unit": "C" or "unit": "F" to it
+unit-lower-case.json	"unit" must be "C" or "F"
+unit-word.json	"unit" must be "C" or "F"
+unit-number.json	"unit" must be "C" or "F"
+unknown-name.json	Unknown setting "wait_witin"
+unknown-name-in-step.json	Step 2: unknown setting "targt"
+unknown-name-in-time.json	Step 1: "ramp_time" must have whole hours, minutes, and seconds, up to 1000 hours
+time-negative.json	Step 1: "ramp_time" must have whole hours, minutes, and seconds, up to 1000 hours
+time-not-whole.json	Step 1: "ramp_time" must have whole hours, minutes, and seconds, up to 1000 hours
+time-too-long.json	Step 1: "ramp_time" must have whole hours, minutes, and seconds, up to 1000 hours
+time-is-a-number.json	Step 1: "ramp_time" must have whole hours, minutes, and seconds, up to 1000 hours
+dwell-is-text.json	Step 1: "dwell_time" must have whole hours, minutes, and seconds, up to 1000 hours
+no-target.json	Step 1 needs a "target"
+no-ramp.json	Step 2 needs a "ramp_time"
+no-dwell.json	Step 1 needs a "dwell_time"
+target-is-text.json	Step 2: "target" must be a number
+step-is-a-number.json	Step 2 must be an object
+no-steps.json	This profile has no steps. Add one in the editor
+no-segments.json	This profile has no steps. Add one in the editor
+segments-not-a-list.json	"segments" must be a list
+33-steps.json	This profile has more than 32 steps
+description-is-a-number.json	"description" must be text
+start-is-text.json	"start_temp" must be a number
+wait-is-text.json	"wait_within" must be a number
+wait-too-small.json	"wait_within" must be 0, or at least 3°C
+wait-too-small-fahrenheit.json	"wait_within" must be 0, or at least 5.4°F
+wait-negative.json	"wait_within" must be 0, or at least 3°C
+target-too-hot.json	Step 2 has a target of 1500°C. Your limits are 20 to 1200°C
+target-too-hot-fahrenheit.json	Step 1 has a target of 2192.5°F. Your limits are 68 to 2192°F
+target-too-cold-fahrenheit.json	Step 1 has a target of 67°F. Your limits are 68 to 2192°F
+target-too-cold.json	Step 1 has a target of 19°C. Your limits are 20 to 1200°C
+start-too-cold.json	The start temperature is -5.5°C. Your limits are 20 to 1200°C

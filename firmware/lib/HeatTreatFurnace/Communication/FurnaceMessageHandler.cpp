@@ -1,5 +1,7 @@
 #include "FurnaceMessageHandler.hpp"
 
+#include "Storage/ProfileText.hpp"
+
 #include <etl/algorithm.h>
 #include <etl/iterator.h>
 
@@ -215,7 +217,13 @@ namespace HeatTreatFurnace::Communication
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "LoadCommand received for: {}", profileName);
 
         Storage::ErrorText error;
-        if (!myStores.profiles.Load(profileName, myProfile, error))
+        const Control::ControlConfig config = myStores.preferences.Get().GetControlSettings().config;
+        bool isValid = myStores.profiles.Load(profileName, myProfile, error);
+        if (isValid)
+        {
+            isValid = Storage::CheckLimits(myProfile, config.minTargetTemp, config.maxTargetTemp, error);
+        }
+        if (!isValid)
         {
             PrivSendAck(aRequestId, aClientId, false, error.c_str());
             return;

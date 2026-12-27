@@ -291,6 +291,7 @@ Profiles are JSON files containing an array of segments.
 ```json
 {
   "description": "Profile description text",
+  "unit": "C",
   "start_temp": 20,
   "segments": [
     {
@@ -307,12 +308,16 @@ Profiles are JSON files containing an array of segments.
 }
 ```
 
-`start_temp` is optional: the temperature in °C that the first ramp starts from, 20 by default. The furnace goes there first, as fast as it can.
+[docs/user/profile-format.md](docs/user/profile-format.md) has the full format, with its limits and messages. The page and the firmware check every file the same way, and refuse names they don't know.
+
+- `unit` is required: `"C"` or `"F"`, for every temperature in the file
+- `start_temp` is optional: the temperature that the first ramp starts from, 20°C by default. The furnace goes there first, as fast as it can
+- `wait_within` is optional: how close the furnace must be to its target before the profile's clock runs, at least 3°C, or 0 to never wait. Without it, the `Profile_Wait` preference applies
 
 **Segment Fields:**
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `target` | number | Yes | Target temperature in °C (20-1200) |
+| `target` | number | Yes | Target temperature, from 20°C to the `MAX_Temperature` preference |
 | `ramp_time` | object | Yes | Time to reach target temperature |
 | `dwell_time` | object | Yes | Time to hold at target temperature |
 
@@ -327,6 +332,7 @@ Profiles are JSON files containing an array of segments.
 ```json
 {
   "description": "Cone 06 bisque firing",
+  "unit": "C",
   "segments": [
     {
       "target": 93,

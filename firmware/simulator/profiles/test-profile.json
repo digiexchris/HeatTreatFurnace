@@ -1,5 +1,6 @@
 {
   "description": "A simple test heat treatment profile with two segments",
+  "unit": "C",
   "segments": [
     {
       "target": 100,

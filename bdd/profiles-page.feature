@@ -16,7 +16,7 @@ Feature: Profiles Page
       | Name        | Profile filename               |
       | Size        | File size in bytes             |
       | Last Run    | How long it took, and its energy, or "Not run yet" |
-    And each profile row should have Load, Preview, Edit, and Delete buttons
+    And each profile row should have Load, Edit, Download, Delete, and Preview buttons
 
   @profiles @preview
   Scenario: Preview a profile
@@ -44,8 +44,7 @@ Feature: Profiles Page
   Scenario: Edit a profile
     When I click the "Edit" button for "test-profile.json"
     Then I should be navigated to the Editor view
-    And the editor should display the profile content
-    And the filename should be shown in the toolbar
+    And the editor should display the profile
 
   @profiles @delete
   Scenario: Delete a profile
@@ -59,11 +58,3 @@ Feature: Profiles Page
     When I click the "Delete" button for "test-profile.json"
     And I cancel the confirmation dialog
     Then "test-profile.json" should still be in the list
-
-  @profiles @create
-  Scenario: Create a new profile
-    When I click the "New Profile" button
-    Then a prompt should ask for the profile filename
-    When I enter "my_profile.json" as the filename
-    Then I should be navigated to the Editor view
-    And the editor should contain a template JSON structure

@@ -111,7 +111,7 @@ namespace HeatTreatFurnace::Test
             World()
             {
                 files.files[{Folder::Profiles, "test.json"}] =
-                    R"({"segments":[{"target":100,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}},{"target":150,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}}]})";
+                    R"({"unit":"C","segments":[{"target":100,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}},{"target":150,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}}]})";
                 Restart();
             }
 

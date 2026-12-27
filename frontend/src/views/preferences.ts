@@ -9,6 +9,11 @@ import {
   DecodedPreferencesResponse,
 } from '../flatbuffers.js';
 
+export async function fetchPreferences(socket: WebSocket) {
+  const resp = await sendRequest(socket, encodeGetPreferencesRequest()) as DecodedPreferencesResponse;
+  setPreferences(JSON.parse(resp.json));
+}
+
 export async function loadPreferences() {
   const container = document.getElementById('prefsContent');
   if (!container) return;
@@ -17,14 +22,13 @@ export async function loadPreferences() {
       container.innerHTML = '<p style="color:var(--text-muted)">Not connected</p>';
       return;
     }
-    const resp = await sendRequest(ws, encodeGetPreferencesRequest()) as DecodedPreferencesResponse;
-    setPreferences(JSON.parse(resp.json));
+    await fetchPreferences(ws);
 
     const sections: Record<string, string[]> = {
       WiFi: ['WiFi_SSID', 'WiFi_Password', 'WiFi_Mode', 'WiFi_Retry_cnt'],
       'HTTP Server': ['Auth_Username', 'Auth_Password', 'HTTP_Local_JS'],
       Time: ['NTP_Server1', 'NTP_Server2', 'NTP_Server3', 'GMT_Offset_sec', 'Daylight_Offset_sec', 'Initial_Date', 'Initial_Time'],
-      PID: ['PID_Window', 'PID_Kp', 'PID_Ki', 'PID_Kd', 'PID_Temp_Threshold', 'PID_Band_Margin', 'PID_Integral_Limit', 'Low_Temp_Threshold', 'Low_Temp_Max_Power'],
+      PID: ['PID_Window', 'PID_Kp', 'PID_Ki', 'PID_Kd', 'PID_Temp_Threshold', 'Profile_Wait', 'PID_Band_Margin', 'PID_Integral_Limit', 'Low_Temp_Threshold', 'Low_Temp_Max_Power'],
       'Runs and Logs': ['Run_Save_Interval', 'Supply_Voltage', 'LOG_Window', 'LOG_Files_Limit'],
       Safety: ['MIN_Temperature', 'MAX_Temperature', 'MAX_Housing_Temperature', 'Thermal_Runaway', 'Alarm_Timeout', 'MAX31855_Error_Grace_Count', 'MAX31855_Error_Window', 'Sensor_Stale_Time'],
       'Power Circuit': ['SSR_Settle_Time', 'Contactor_Settle_Time', 'SSR_Check_Fail_Limit', 'Current_Off_Threshold', 'Current_Min', 'Current_Max', 'Current_Tolerance'],

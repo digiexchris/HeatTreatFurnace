@@ -1,5 +1,6 @@
 {
   "description": "Basic normalizing heat treatment for steel - heat to austenitizing temperature and air cool",
+  "unit": "C",
   "segments": [
     {
       "target": 850,

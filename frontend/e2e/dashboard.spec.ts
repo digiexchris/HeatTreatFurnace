@@ -481,7 +481,7 @@ for (const [name, width, height] of [['phone', 360, 640], ['phone sideways', 844
     await operator.run();
     await operator.setLid(true);
     await expect(operator.badge).toHaveText('Paused');
-    for (const page of ['', 'profiles', 'logs', 'preferences', 'debug', 'about']) {
+    for (const page of ['', 'profiles', 'logs', 'preferences', 'debug', 'about', 'editor']) {
       await operator.go(`#/${page}`);
       await expect(operator.text(`view-${page || 'dashboard'}`)).toBeVisible();
       for (const id of ['stopBtn', 'statusKiln', 'statusBadge', 'lidPanel']) await expect(operator.text(id)).toBeInViewport({ ratio: 1 });

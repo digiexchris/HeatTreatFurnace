@@ -7,6 +7,7 @@
 #include "Storage/ProfileStore.hpp"
 
 #include <fstream>
+#include <sstream>
 #include <memory>
 #include <sstream>
 
@@ -20,15 +21,7 @@ namespace HeatTreatFurnace::Test
 
         std::string ProfileText(const std::string& someSegments)
         {
-            return R"({"description":"A test","segments":[)" + someSegments + "]}";
-        }
-
-        std::string GetError(const std::string& aText)
-        {
-            Furnace::Profile profile;
-            ErrorText error;
-            (void)ParseProfile(etl::string_view(aText.data(), aText.size()), profile, error);
-            return error.c_str();
+            return R"({"description":"A test","unit":"C","segments":[)" + someSegments + "]}";
         }
 
         struct ProfileFixture
@@ -58,36 +51,44 @@ namespace HeatTreatFurnace::Test
             REQUIRE(ParseProfile(text.c_str(), profile, error));
             CHECK(profile.description == "A test");
             CHECK(profile.startTemp == doctest::Approx(20.0F));
-            REQUIRE(ParseProfile((R"({"start_temp":-5.5,"segments":[)" + SEGMENT + "]}").c_str(), profile, error));
-            CHECK(profile.startTemp == doctest::Approx(-5.5F));
-            CHECK_FALSE(ParseProfile((R"({"start_temp":"cold","segments":[)" + SEGMENT + "]}").c_str(), profile, error));
-            CHECK(error.find("\"start_temp\"") == 0);
-            REQUIRE(ParseProfile(text.c_str(), profile, error));
             REQUIRE(profile.segments.size() == 2);
             CHECK(profile.segments[1].target == doctest::Approx(500.0F));
             CHECK(profile.segments[1].rampTime == std::chrono::minutes(90));
             CHECK(profile.segments[1].dwellTime == std::chrono::seconds(310));
         }
 
-        TEST_CASE("Mistakes are explained")
+        TEST_CASE("Good and bad files give the same answers as on the web page")
         {
-            CHECK(GetError("hello").find("not valid JSON") != std::string::npos);
-            CHECK(GetError("{}").find("no segments") != std::string::npos);
-            CHECK(GetError(ProfileText(SEGMENT + R"(,{"target":"hot"})")).find("Segment 2: \"target\"") == 0);
-            CHECK(GetError(ProfileText(R"({"target":5})")).find("Segment 1: needs") == 0);
-            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":60})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"minuts":5}})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"minutes":-5}})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"minutes":1.5}})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"hours":1001}})")).find("\"ramp_time\" must have") != std::string::npos);
-
-            std::string many = SEGMENT;
-            for (std::size_t i = 1; i < Furnace::MAX_PROFILE_SEGMENTS; ++i)
+            std::ifstream expected(std::string(PROFILE_TEST_DIR) + "/expected.txt");
+            std::string line;
+            int count = 0;
+            while (std::getline(expected, line))
             {
-                many += "," + SEGMENT;
+                const std::string name = line.substr(0, line.find('\t'));
+                CAPTURE(name);
+                std::ifstream file(std::string(PROFILE_TEST_DIR) + "/" + name);
+                const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+
+                ProfileFixture fixture;
+                Furnace::Profile profile;
+                const bool isValid = fixture.Save("a", text) && fixture.store->Load("a", profile, fixture.error) &&
+                                     CheckLimits(profile, 20.0F, 1200.0F, fixture.error);
+                std::string answer = fixture.error.c_str();
+                if (isValid)
+                {
+                    std::ostringstream values;
+                    values << "ok " << profile.startTemp << ' ';
+                    profile.waitWithin.has_value() ? values << *profile.waitWithin : values << '-';
+                    for (const auto& segment : profile.segments)
+                    {
+                        values << ' ' << segment.target;
+                    }
+                    answer = values.str();
+                }
+                CHECK(answer == line.substr(line.find('\t') + 1));
+                ++count;
             }
-            CHECK(GetError(ProfileText(many)).empty());
-            CHECK(GetError(ProfileText(many + "," + SEGMENT)).find("more than 32") != std::string::npos);
+            CHECK(count > 40);
         }
 
         TEST_CASE("The largest profile survives being written and read back")
@@ -97,6 +98,7 @@ namespace HeatTreatFurnace::Test
             {
                 profile.segments.push_back({1199.875F, std::chrono::hours(1000), std::chrono::hours(999) + std::chrono::minutes(59) + std::chrono::seconds(59)});
             }
+            profile.waitWithin = 12.5F;
             etl::string<6000> text;
             WriteProfile(profile, text);
             REQUIRE_FALSE(text.is_truncated());
@@ -105,6 +107,7 @@ namespace HeatTreatFurnace::Test
             ErrorText error;
             REQUIRE(ParseProfile(text, copy, error));
             REQUIRE(copy.segments.size() == profile.segments.size());
+            CHECK(copy.waitWithin == 12.5F);
             CHECK(copy.segments[31].target == doctest::Approx(1199.875F));
             CHECK(copy.segments[31].rampTime == profile.segments[31].rampTime);
             CHECK(copy.segments[31].dwellTime == profile.segments[31].dwellTime);
