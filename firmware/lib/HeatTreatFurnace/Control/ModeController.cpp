@@ -14,7 +14,7 @@ namespace HeatTreatFurnace::Control
 
     bool ModeController::Restore(const Furnace::Profile& aProfile, const RunPlace& aPlace)
     {
-        bool isRestored = PrivIsProgramValid(aProfile);
+        bool isRestored = PrivIsProfileValid(aProfile);
         if (isRestored)
         {
             isRestored = myRunner.Restore(aProfile, aPlace);
@@ -152,8 +152,8 @@ namespace HeatTreatFurnace::Control
             }
             else if (!myRunner.IsInProgress())
             {
-                const ProfileRunner::Position startOfProgram;
-                myRunner.Begin(startOfProgram, aKilnTemp);
+                const ProfileRunner::Position startOfProfile;
+                myRunner.Begin(startOfProfile, aKilnTemp);
             }
             else
             {
@@ -285,7 +285,7 @@ namespace HeatTreatFurnace::Control
 
     Result ModeController::PrivLoad(const Furnace::Profile* aProfile)
     {
-        const bool isValid = (aProfile != nullptr) && PrivIsProgramValid(*aProfile);
+        const bool isValid = (aProfile != nullptr) && PrivIsProfileValid(*aProfile);
 
         if (isValid)
         {
@@ -293,7 +293,7 @@ namespace HeatTreatFurnace::Control
             myState = State::ProfileReady;
         }
 
-        return isValid ? Result::Accepted : Result::InvalidProgram;
+        return isValid ? Result::Accepted : Result::InvalidProfile;
     }
 
     Result ModeController::PrivStart(const Command& aCommand)
@@ -316,8 +316,8 @@ namespace HeatTreatFurnace::Control
         }
 
         // The limits may have changed since it was loaded
-        const bool isProgramValid = PrivIsProgramValid(myRunner.GetProfile());
-        if (isValid && isProgramValid)
+        const bool isProfileValid = PrivIsProfileValid(myRunner.GetProfile());
+        if (isValid && isProfileValid)
         {
             // Applied only once the self-test passes, so cancelling it leaves the old place alone
             myStartPosition.reset();
@@ -330,9 +330,9 @@ namespace HeatTreatFurnace::Control
         }
 
         Result result = isValid ? Result::Accepted : Result::InvalidPosition;
-        if (!isProgramValid)
+        if (!isProfileValid)
         {
-            result = Result::InvalidProgram;
+            result = Result::InvalidProfile;
         }
         return result;
     }
@@ -379,7 +379,7 @@ namespace HeatTreatFurnace::Control
         return (aTarget >= myConfig.minTargetTemp) && (aTarget <= myConfig.maxTargetTemp);
     }
 
-    bool ModeController::PrivIsProgramValid(const Furnace::Profile& aProfile) const
+    bool ModeController::PrivIsProfileValid(const Furnace::Profile& aProfile) const
     {
         bool isValid = !aProfile.segments.empty();
 

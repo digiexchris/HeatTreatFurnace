@@ -44,12 +44,12 @@ namespace HeatTreatFurnace::Test
             return ToVector(builder);
         }
 
-        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeLoadCommand(uint32_t aRequestId, const char* aProgram)
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeLoadCommand(uint32_t aRequestId, const char* aProfile)
         {
             flatbuffers::FlatBufferBuilder builder(128);
 
-            auto programOffset = builder.CreateString(aProgram);
-            auto cmd = ::Furnace::CreateLoadCommand(builder, programOffset);
+            auto profileOffset = builder.CreateString(aProfile);
+            auto cmd = ::Furnace::CreateLoadCommand(builder, profileOffset);
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
@@ -105,15 +105,15 @@ namespace HeatTreatFurnace::Test
             return ToVector(builder);
         }
 
-        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeListProgramsRequest(uint32_t aRequestId)
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeListProfilesRequest(uint32_t aRequestId)
         {
             flatbuffers::FlatBufferBuilder builder(32);
 
-            auto req = ::Furnace::CreateListProgramsRequest(builder);
+            auto req = ::Furnace::CreateListProfilesRequest(builder);
             auto envelope = ::Furnace::CreateClientEnvelope(
                 builder,
                 aRequestId,
-                ::Furnace::ClientMessage::ListProgramsRequest,
+                ::Furnace::ClientMessage::ListProfilesRequest,
                 req.Union());
 
             builder.Finish(envelope);
@@ -150,11 +150,11 @@ namespace HeatTreatFurnace::Test
             return ToVector(builder);
         }
 
-        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeGetProgramRequest(uint32_t aRequestId, const char* aName)
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeGetProfileRequest(uint32_t aRequestId, const char* aName)
         {
             flatbuffers::FlatBufferBuilder builder(128);
             const auto name = builder.CreateString(aName);
-            return Finish(builder, aRequestId, ::Furnace::ClientMessage::GetProgramRequest, ::Furnace::CreateGetProgramRequest(builder, name).Union());
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::GetProfileRequest, ::Furnace::CreateGetProfileRequest(builder, name).Union());
         }
 
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeClearFaultCommand(uint32_t aRequestId)
@@ -214,19 +214,19 @@ namespace HeatTreatFurnace::Test
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::SavePreferencesRequest, ::Furnace::CreateSavePreferencesRequest(builder, json).Union());
         }
 
-        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSaveProgramRequest(uint32_t aRequestId, const char* aName, const char* aContent)
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSaveProfileRequest(uint32_t aRequestId, const char* aName, const char* aContent)
         {
             flatbuffers::FlatBufferBuilder builder(1024);
             const auto name = builder.CreateString(aName);
             const auto content = builder.CreateString(aContent);
-            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SaveProgramRequest, ::Furnace::CreateSaveProgramRequest(builder, name, content).Union());
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SaveProfileRequest, ::Furnace::CreateSaveProfileRequest(builder, name, content).Union());
         }
 
-        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeDeleteProgramRequest(uint32_t aRequestId, const char* aName)
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeDeleteProfileRequest(uint32_t aRequestId, const char* aName)
         {
             flatbuffers::FlatBufferBuilder builder(128);
             const auto name = builder.CreateString(aName);
-            return Finish(builder, aRequestId, ::Furnace::ClientMessage::DeleteProgramRequest, ::Furnace::CreateDeleteProgramRequest(builder, name).Union());
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::DeleteProfileRequest, ::Furnace::CreateDeleteProfileRequest(builder, name).Union());
         }
 
     private:

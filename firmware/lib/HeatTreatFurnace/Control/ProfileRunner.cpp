@@ -6,13 +6,13 @@ namespace HeatTreatFurnace::Control
 {
     void ProfileRunner::Load(const Furnace::Profile& aProfile)
     {
-        const Position startOfProgram;
+        const Position startOfProfile;
         myProfile = aProfile;
-        myPosition = startOfProgram;
+        myPosition = startOfProfile;
         myIsInProgress = false;
         myIsCompleted = false;
         myCharge = 0.0;
-        myProgramNumber = Text::Next(myProgramNumber);
+        myProfileNumber = Text::Next(myProfileNumber);
     }
 
     void ProfileRunner::Clear()
@@ -162,17 +162,17 @@ namespace HeatTreatFurnace::Control
         {
             progress.segment = static_cast<std::uint16_t>(PrivGetNext(myPosition.segment));
             progress.segmentElapsed = myPosition.elapsed;
-            progress.programElapsed = myPosition.elapsed;
+            progress.profileElapsed = myPosition.elapsed;
         }
 
         std::size_t index = 0U;
         for (const Furnace::ProfileSegment& segment : myProfile.segments)
         {
             const Millis length = PrivGetLength(segment);
-            progress.programLength += length;
+            progress.profileLength += length;
             if (myIsInProgress && (index < myPosition.segment))
             {
-                progress.programElapsed += length;
+                progress.profileElapsed += length;
             }
             index = PrivGetNext(index);
         }
@@ -201,9 +201,9 @@ namespace HeatTreatFurnace::Control
         myCharge += anAmount;
     }
 
-    std::uint32_t ProfileRunner::GetProgramNumber() const
+    std::uint32_t ProfileRunner::GetProfileNumber() const
     {
-        return myProgramNumber;
+        return myProfileNumber;
     }
 
     std::uint32_t ProfileRunner::GetRunNumber() const

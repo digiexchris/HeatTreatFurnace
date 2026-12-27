@@ -1,7 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "MemoryFileStore.hpp"
-#include "Storage/ProgramStore.hpp"
+#include "Storage/ProfileStore.hpp"
 
 #include <fstream>
 #include <memory>
@@ -15,7 +15,7 @@ namespace HeatTreatFurnace::Test
     {
         const std::string SEGMENT = R"({"target":500,"ramp_time":{"hours":1,"minutes":30},"dwell_time":{"minutes":5,"seconds":10}})";
 
-        std::string Program(const std::string& someSegments)
+        std::string ProfileText(const std::string& someSegments)
         {
             return R"({"description":"A test","segments":[)" + someSegments + "]}";
         }
@@ -24,31 +24,31 @@ namespace HeatTreatFurnace::Test
         {
             Furnace::Profile profile;
             ErrorText error;
-            (void)ParseProgram(etl::string_view(aText.data(), aText.size()), profile, error);
+            (void)ParseProfile(etl::string_view(aText.data(), aText.size()), profile, error);
             return error.c_str();
         }
 
-        struct ProgramFixture
+        struct ProfileFixture
         {
             MemoryFileStore files;
-            std::unique_ptr<ProgramStore> store = std::make_unique<ProgramStore>(files);
+            std::unique_ptr<ProfileStore> store = std::make_unique<ProfileStore>(files);
             ErrorText error;
 
-            bool Save(const char* aName, const std::string& aText = Program(SEGMENT))
+            bool Save(const char* aName, const std::string& aText = ProfileText(SEGMENT))
             {
                 return store->Save(aName, etl::string_view(aText.data(), aText.size()), error);
             }
         };
     }
 
-    TEST_SUITE("Programs")
+    TEST_SUITE("Profiles")
     {
-        TEST_CASE("A program is read from JSON")
+        TEST_CASE("A profile is read from JSON")
         {
             Furnace::Profile profile;
             ErrorText error;
-            const std::string text = Program(SEGMENT + "," + SEGMENT);
-            REQUIRE(ParseProgram(text.c_str(), profile, error));
+            const std::string text = ProfileText(SEGMENT + "," + SEGMENT);
+            REQUIRE(ParseProfile(text.c_str(), profile, error));
             CHECK(profile.description == "A test");
             REQUIRE(profile.segments.size() == 2);
             CHECK(profile.segments[1].target == doctest::Approx(500.0F));
@@ -60,24 +60,24 @@ namespace HeatTreatFurnace::Test
         {
             CHECK(GetError("hello").find("not valid JSON") != std::string::npos);
             CHECK(GetError("{}").find("no segments") != std::string::npos);
-            CHECK(GetError(Program(SEGMENT + R"(,{"target":"hot"})")).find("Segment 2: \"target\"") == 0);
-            CHECK(GetError(Program(R"({"target":5})")).find("Segment 1: needs") == 0);
-            CHECK(GetError(Program(R"({"target":5,"ramp_time":60})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(Program(R"({"target":5,"ramp_time":{"minuts":5}})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(Program(R"({"target":5,"ramp_time":{"minutes":-5}})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(Program(R"({"target":5,"ramp_time":{"minutes":1.5}})")).find("\"ramp_time\" must have") != std::string::npos);
-            CHECK(GetError(Program(R"({"target":5,"ramp_time":{"hours":1001}})")).find("\"ramp_time\" must have") != std::string::npos);
+            CHECK(GetError(ProfileText(SEGMENT + R"(,{"target":"hot"})")).find("Segment 2: \"target\"") == 0);
+            CHECK(GetError(ProfileText(R"({"target":5})")).find("Segment 1: needs") == 0);
+            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":60})")).find("\"ramp_time\" must have") != std::string::npos);
+            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"minuts":5}})")).find("\"ramp_time\" must have") != std::string::npos);
+            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"minutes":-5}})")).find("\"ramp_time\" must have") != std::string::npos);
+            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"minutes":1.5}})")).find("\"ramp_time\" must have") != std::string::npos);
+            CHECK(GetError(ProfileText(R"({"target":5,"ramp_time":{"hours":1001}})")).find("\"ramp_time\" must have") != std::string::npos);
 
             std::string many = SEGMENT;
             for (std::size_t i = 1; i < Furnace::MAX_PROFILE_SEGMENTS; ++i)
             {
                 many += "," + SEGMENT;
             }
-            CHECK(GetError(Program(many)).empty());
-            CHECK(GetError(Program(many + "," + SEGMENT)).find("more than 32") != std::string::npos);
+            CHECK(GetError(ProfileText(many)).empty());
+            CHECK(GetError(ProfileText(many + "," + SEGMENT)).find("more than 32") != std::string::npos);
         }
 
-        TEST_CASE("The largest program survives being written and read back")
+        TEST_CASE("The largest profile survives being written and read back")
         {
             Furnace::Profile profile;
             for (std::size_t i = 0; i < Furnace::MAX_PROFILE_SEGMENTS; ++i)
@@ -85,26 +85,26 @@ namespace HeatTreatFurnace::Test
                 profile.segments.push_back({1199.875F, std::chrono::hours(1000), std::chrono::hours(999) + std::chrono::minutes(59) + std::chrono::seconds(59)});
             }
             etl::string<6000> text;
-            WriteProgram(profile, text);
+            WriteProfile(profile, text);
             REQUIRE_FALSE(text.is_truncated());
 
             Furnace::Profile copy;
             ErrorText error;
-            REQUIRE(ParseProgram(text, copy, error));
+            REQUIRE(ParseProfile(text, copy, error));
             REQUIRE(copy.segments.size() == profile.segments.size());
             CHECK(copy.segments[31].target == doctest::Approx(1199.875F));
             CHECK(copy.segments[31].rampTime == profile.segments[31].rampTime);
             CHECK(copy.segments[31].dwellTime == profile.segments[31].dwellTime);
         }
 
-        TEST_CASE("Programs are saved, listed, loaded, and deleted")
+        TEST_CASE("Profiles are saved, listed, loaded, and deleted")
         {
-            ProgramFixture fixture;
+            ProfileFixture fixture;
             CHECK(fixture.Save("b.json"));
             CHECK(fixture.Save("a"));
-            fixture.files.files[{Folder::Programs, "notes.txt"}] = "x";
+            fixture.files.files[{Folder::Profiles, "notes.txt"}] = "x";
 
-            ProgramList list;
+            ProfileList list;
             fixture.store->List(list);
             REQUIRE(list.size() == 2);
             CHECK(list[0].name == "a.json");
@@ -121,7 +121,7 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("Names can't reach other files")
         {
-            ProgramFixture fixture;
+            ProfileFixture fixture;
             for (const char* name : {"", ".json", "../x", "/etc/passwd", "a/b", "a\\b", ".hidden", "a\nb", "é",
                                      "a234567890123456789012345678901234567890123456789012345678901.json"})
             {
@@ -132,15 +132,15 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.files.files.empty());
         }
 
-        TEST_CASE("An invalid program doesn't replace a good one, and there's a limit to how many")
+        TEST_CASE("An invalid profile doesn't replace a good one, and there's a limit to how many")
         {
-            ProgramFixture fixture;
+            ProfileFixture fixture;
             CHECK(fixture.Save("a"));
             CHECK_FALSE(fixture.Save("a", "{}"));
-            CHECK(fixture.files.At(Folder::Programs, "a.json") == Program(SEGMENT));
-            CHECK_FALSE(fixture.Save("a", Program(SEGMENT) + std::string(MAX_PROGRAM_SIZE, ' ')));
+            CHECK(fixture.files.At(Folder::Profiles, "a.json") == ProfileText(SEGMENT));
+            CHECK_FALSE(fixture.Save("a", ProfileText(SEGMENT) + std::string(MAX_PROFILE_SIZE, ' ')));
 
-            for (std::size_t i = 1; i < MAX_PROGRAMS; ++i)
+            for (std::size_t i = 1; i < MAX_PROFILES; ++i)
             {
                 CHECK(fixture.Save(("p" + std::to_string(i)).c_str()));
             }

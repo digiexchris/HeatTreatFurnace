@@ -9,24 +9,24 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const BINARY = process.env.SIMULATOR ?? join(ROOT, 'build/simulator/firmware/simulator/furnace_simulator');
 
-/** The simulator, with its own copies of the programs and saved data */
+/** The simulator, with its own copies of the profiles and saved data */
 export class Simulator {
   readonly url: string;
-  readonly programsDir: string;
+  readonly profilesDir: string;
   private process: ChildProcess | null = null;
 
   constructor(private readonly dir: string, private readonly port: number) {
     this.url = `http://localhost:${port}`;
-    this.programsDir = join(dir, 'programs');
+    this.profilesDir = join(dir, 'profiles');
     mkdirSync(dir, { recursive: true });
-    cpSync(join(ROOT, 'firmware/simulator/programs'), this.programsDir, { recursive: true });
+    cpSync(join(ROOT, 'firmware/simulator/profiles'), this.profilesDir, { recursive: true });
   }
 
   async start() {
     if (!existsSync(BINARY)) throw new Error(`Build the simulator first: ${BINARY} is missing`);
     const log = openSync(join(this.dir, 'simulator.log'), 'a');
     this.process = spawn(BINARY, [
-      '-p', String(this.port), '-d', this.programsDir, '-w', join(ROOT, 'frontend/dist'), '-s', join(this.dir, 'data'),
+      '-p', String(this.port), '-d', this.profilesDir, '-w', join(ROOT, 'frontend/dist'), '-s', join(this.dir, 'data'),
     ], { stdio: ['ignore', log, log] });
     await expect.poll(() => fetch(this.url).then(r => r.status, () => 0), { intervals: [50] }).toBe(200);
     if (this.process.exitCode !== null) throw new Error(`Port ${this.port} is in use`);
@@ -46,12 +46,12 @@ export class Simulator {
     return fetch(this.url + path, { method: 'POST', ...init });
   }
 
-  program(name: string) {
-    return readFileSync(join(this.programsDir, name), 'utf8');
+  profile(name: string) {
+    return readFileSync(join(this.profilesDir, name), 'utf8');
   }
 
-  hasProgram(name: string) {
-    return readdirSync(this.programsDir).includes(name);
+  hasProfile(name: string) {
+    return readdirSync(this.profilesDir).includes(name);
   }
 }
 
@@ -104,8 +104,8 @@ export class Operator {
     await this.page.getByTitle('Press OFF at the furnace').click();
   }
 
-  async load(name = 'test-program.json') {
-    await this.page.selectOption('#programSelect', name);
+  async load(name = 'test-profile.json') {
+    await this.page.selectOption('#profileSelect', name);
     await this.page.click('#sidebarLoadBtn');
     await expect(this.badge).toHaveText('PROFILE: LOADED');
   }

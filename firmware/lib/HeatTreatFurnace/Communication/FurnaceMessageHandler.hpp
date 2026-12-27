@@ -12,7 +12,7 @@
 #include "Settings/PreferencesStore.hpp"
 #include "Storage/HistoryStore.hpp"
 #include "Storage/LogStore.hpp"
-#include "Storage/ProgramStore.hpp"
+#include "Storage/ProfileStore.hpp"
 
 #include <etl/array.h>
 
@@ -28,7 +28,7 @@ namespace HeatTreatFurnace::Communication
     /// Everything the browser can read or change, apart from control
     struct Stores
     {
-        Storage::ProgramStore& programs;
+        Storage::ProfileStore& profiles;
         Settings::PreferencesStore& preferences;
         Storage::LogStore& logs;
         Storage::HistoryStore& history;
@@ -79,10 +79,10 @@ namespace HeatTreatFurnace::Communication
         void PrivHandleSetTimeScaleCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetTimeScaleCommand* aCmd);
 
         void PrivHandleHistoryRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::HistoryRequest* aReq);
-        void PrivHandleListProgramsRequest(uint32_t aRequestId, uint32_t aClientId);
-        void PrivHandleGetProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProgramRequest* aReq);
-        void PrivHandleSaveProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SaveProgramRequest* aReq);
-        void PrivHandleDeleteProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::DeleteProgramRequest* aReq);
+        void PrivHandleListProfilesRequest(uint32_t aRequestId, uint32_t aClientId);
+        void PrivHandleGetProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProfileRequest* aReq);
+        void PrivHandleSaveProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SaveProfileRequest* aReq);
+        void PrivHandleDeleteProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::DeleteProfileRequest* aReq);
         void PrivHandleGetPreferencesRequest(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleSavePreferencesRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SavePreferencesRequest* aReq);
         void PrivHandleGetDebugInfoRequest(uint32_t aRequestId, uint32_t aClientId);
@@ -117,8 +117,8 @@ namespace HeatTreatFurnace::Communication
         etl::array<Waiting, Control::Mailbox::MAX_COMMANDS> myWaiting;
         etl::vector<uint8_t, MAX_MESSAGE_SIZE> myEncodeBuffer;
         // Too large for a task's stack
-        Storage::ProgramList myPrograms;
-        Storage::ProgramContent myText;
+        Storage::ProfileList myProfiles;
+        Storage::ProfileContent myText;
         Storage::HistoryPage myPage;
         Furnace::Profile myProfile;
         Settings::Preferences myNewPreferences;

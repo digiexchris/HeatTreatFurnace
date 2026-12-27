@@ -5,22 +5,22 @@ import * as flatbuffers from 'flatbuffers';
 
 
 
-export class ProgramContentResponse implements flatbuffers.IUnpackableObject<ProgramContentResponseT> {
+export class ProfileContentResponse implements flatbuffers.IUnpackableObject<ProfileContentResponseT> {
   bb: flatbuffers.ByteBuffer|null = null;
   bb_pos = 0;
-  __init(i:number, bb:flatbuffers.ByteBuffer):ProgramContentResponse {
+  __init(i:number, bb:flatbuffers.ByteBuffer):ProfileContentResponse {
   this.bb_pos = i;
   this.bb = bb;
   return this;
 }
 
-static getRootAsProgramContentResponse(bb:flatbuffers.ByteBuffer, obj?:ProgramContentResponse):ProgramContentResponse {
-  return (obj || new ProgramContentResponse()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+static getRootAsProfileContentResponse(bb:flatbuffers.ByteBuffer, obj?:ProfileContentResponse):ProfileContentResponse {
+  return (obj || new ProfileContentResponse()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
-static getSizePrefixedRootAsProgramContentResponse(bb:flatbuffers.ByteBuffer, obj?:ProgramContentResponse):ProgramContentResponse {
+static getSizePrefixedRootAsProfileContentResponse(bb:flatbuffers.ByteBuffer, obj?:ProfileContentResponse):ProfileContentResponse {
   bb.setPosition(bb.position() + flatbuffers.SIZE_PREFIX_LENGTH);
-  return (obj || new ProgramContentResponse()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+  return (obj || new ProfileContentResponse()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
 name():string|null
@@ -37,7 +37,7 @@ content(optionalEncoding?:any):string|Uint8Array|null {
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
-static startProgramContentResponse(builder:flatbuffers.Builder) {
+static startProfileContentResponse(builder:flatbuffers.Builder) {
   builder.startObject(2);
 }
 
@@ -49,33 +49,33 @@ static addContent(builder:flatbuffers.Builder, contentOffset:flatbuffers.Offset)
   builder.addFieldOffset(1, contentOffset, 0);
 }
 
-static endProgramContentResponse(builder:flatbuffers.Builder):flatbuffers.Offset {
+static endProfileContentResponse(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createProgramContentResponse(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset):flatbuffers.Offset {
-  ProgramContentResponse.startProgramContentResponse(builder);
-  ProgramContentResponse.addName(builder, nameOffset);
-  ProgramContentResponse.addContent(builder, contentOffset);
-  return ProgramContentResponse.endProgramContentResponse(builder);
+static createProfileContentResponse(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset):flatbuffers.Offset {
+  ProfileContentResponse.startProfileContentResponse(builder);
+  ProfileContentResponse.addName(builder, nameOffset);
+  ProfileContentResponse.addContent(builder, contentOffset);
+  return ProfileContentResponse.endProfileContentResponse(builder);
 }
 
-unpack(): ProgramContentResponseT {
-  return new ProgramContentResponseT(
+unpack(): ProfileContentResponseT {
+  return new ProfileContentResponseT(
     this.name(),
     this.content()
   );
 }
 
 
-unpackTo(_o: ProgramContentResponseT): void {
+unpackTo(_o: ProfileContentResponseT): void {
   _o.name = this.name();
   _o.content = this.content();
 }
 }
 
-export class ProgramContentResponseT implements flatbuffers.IGeneratedObject {
+export class ProfileContentResponseT implements flatbuffers.IGeneratedObject {
 constructor(
   public name: string|Uint8Array|null = null,
   public content: string|Uint8Array|null = null
@@ -86,7 +86,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const name = (this.name !== null ? builder.createString(this.name!) : 0);
   const content = (this.content !== null ? builder.createString(this.content!) : 0);
 
-  return ProgramContentResponse.createProgramContentResponse(builder,
+  return ProfileContentResponse.createProfileContentResponse(builder,
     name,
     content
   );

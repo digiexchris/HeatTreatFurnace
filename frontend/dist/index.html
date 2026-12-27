@@ -101,7 +101,7 @@
       font-size: 1rem;
     }
     
-    .status-bar .program-status {
+    .status-bar .profile-status {
       margin-left: auto;
       padding: 0.25rem 0.75rem;
       border-radius: 4px;
@@ -112,9 +112,9 @@
       background: var(--primary);
     }
     
-    .status-bar .program-status.running { background: var(--success); color: #000; }
-    .status-bar .program-status.paused { background: var(--warning); color: #000; }
-    .status-bar .program-status.error { background: var(--error); }
+    .status-bar .profile-status.running { background: var(--success); color: #000; }
+    .status-bar .profile-status.paused { background: var(--warning); color: #000; }
+    .status-bar .profile-status.error { background: var(--error); }
     
     /* Simulator Controls */
     .simulator-controls {
@@ -435,21 +435,21 @@
     .log-type.sent { color: var(--warning); }
     .log-message { flex: 1; word-break: break-all; white-space: pre-wrap; }
     
-    /* Programs View */
-    .programs-table {
+    /* Profiles View */
+    .profiles-table {
       width: 100%;
       border-collapse: collapse;
       font-size: 0.875rem;
     }
     
-    .programs-table th,
-    .programs-table td {
+    .profiles-table th,
+    .profiles-table td {
       text-align: left;
       padding: 0.75rem 1rem;
       border-bottom: 1px solid var(--primary);
     }
     
-    .programs-table th {
+    .profiles-table th {
       background: var(--surface);
       font-weight: 500;
       color: var(--text-muted);
@@ -457,31 +457,31 @@
       text-transform: uppercase;
     }
     
-    .programs-table tr:hover td {
+    .profiles-table tr:hover td {
       background: var(--surface);
     }
     
-    .programs-table .actions {
+    .profiles-table .actions {
       display: flex;
       gap: 0.5rem;
     }
 
-    .programs-table .actions button {
+    .profiles-table .actions button {
       padding: 0.25rem 0.5rem;
       font-size: 0.75rem;
     }
 
-    .program-description-row,
-    .program-preview-row {
+    .profile-description-row,
+    .profile-preview-row {
       display: none;
     }
 
-    .program-description {
+    .profile-description {
       font-size: 0.85rem;
       color: var(--text);
     }
 
-    .program-preview {
+    .profile-preview {
       padding: 0.75rem;
       background: var(--surface-2);
       border-radius: 6px;
@@ -489,7 +489,7 @@
       margin-top: 0.5rem;
     }
 
-    .program-preview-header {
+    .profile-preview-header {
       font-size: 0.85rem;
       font-weight: 600;
       margin-bottom: 0.5rem;
@@ -498,7 +498,7 @@
       align-items: center;
     }
 
-    .program-preview-chart {
+    .profile-preview-chart {
       height: 160px;
       min-height: 160px;
       width: 100%;
@@ -795,7 +795,7 @@
         <div id="simulatedFaults" style="position: absolute; right: 0; top: 2rem; z-index: 200; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem; white-space: nowrap; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;"></div>
       </details>
     </div>
-    <div class="program-status" id="statusBadge">OFF</div>
+    <div class="profile-status" id="statusBadge">OFF</div>
   </header>
 
   <div class="main-layout">
@@ -807,9 +807,9 @@
           <span class="icon">📊</span>
           <span>Dashboard</span>
         </a>
-        <a class="nav-item" href="#/programs" data-view="programs">
+        <a class="nav-item" href="#/profiles" data-view="profiles">
           <span class="icon">📄</span>
-          <span>Programs</span>
+          <span>Profiles</span>
         </a>
         <a class="nav-item" href="#/logs" data-view="logs">
           <span class="icon">📋</span>
@@ -851,13 +851,13 @@
         </div>
         <div class="nav-divider"></div>
         <div class="control-input-group">
-          <select id="programSelect">
-            <option value="">Load program...</option>
+          <select id="profileSelect">
+            <option value="">Load profile...</option>
           </select>
         </div>
         <div class="control-input-group">
-          <button class="control-btn load-btn" id="sidebarLoadBtn" onclick="loadProgram()">Load</button>
-          <button class="control-btn" id="sidebarClearBtn" onclick="clearProgram()">Clear</button>
+          <button class="control-btn load-btn" id="sidebarLoadBtn" onclick="loadProfile()">Load</button>
+          <button class="control-btn" id="sidebarClearBtn" onclick="clearProfile()">Clear Profile</button>
         </div>
         <div class="control-input-group">
           <input type="number" id="tempInput" placeholder="Temp °C" min="20" max="1200">
@@ -904,15 +904,15 @@
           </div>
           
           <div class="card">
-            <div class="card-title">Program Status</div>
+            <div class="card-title">Profile Status</div>
             <div class="stat-grid">
               <div class="stat-item">
                 <span class="stat-label">Status</span>
                 <span class="stat-value" id="dashStatus">--</span>
               </div>
               <div class="stat-item">
-                <span class="stat-label">Program</span>
-                <span class="stat-value" id="dashProgram">--</span>
+                <span class="stat-label">Profile</span>
+                <span class="stat-value" id="dashProfile">--</span>
               </div>
               <div class="stat-item">
                 <span class="stat-label">Step</span>
@@ -990,19 +990,19 @@
         </div>
       </div>
 
-      <!-- Programs View -->
-      <div class="view" id="view-programs">
+      <!-- Profiles View -->
+      <div class="view" id="view-profiles">
         <div class="view-header">
-          <h1>Programs</h1>
-          <p>Manage firing programs</p>
+          <h1>Profiles</h1>
+          <p>Manage firing profiles</p>
         </div>
         
         <div style="margin-bottom: 1rem;">
-          <button class="btn-small primary" onclick="createProgram()">+ New Program</button>
-          <button class="btn-small" onclick="loadProgramList()">↻ Refresh</button>
+          <button class="btn-small primary" onclick="createProfile()">+ New Profile</button>
+          <button class="btn-small" onclick="loadProfileList()">↻ Refresh</button>
         </div>
         
-        <table class="programs-table">
+        <table class="profiles-table">
           <thead>
             <tr>
               <th>Name</th>
@@ -1010,7 +1010,7 @@
               <th>Actions</th>
             </tr>
           </thead>
-          <tbody id="programsTableBody">
+          <tbody id="profilesTableBody">
             <tr><td colspan="3" style="color: var(--text-muted)">Loading...</td></tr>
           </tbody>
         </table>
@@ -1020,14 +1020,14 @@
       <div class="view" id="view-logs">
         <div class="view-header">
           <h1>Logs</h1>
-          <p>Program execution logs</p>
+          <p>Profile execution logs</p>
         </div>
         
         <div style="margin-bottom: 1rem;">
           <button class="btn-small" onclick="loadLogsList()">↻ Refresh</button>
         </div>
         
-        <table class="programs-table">
+        <table class="profiles-table">
           <thead>
             <tr>
               <th>Name</th>
@@ -1129,9 +1129,9 @@
       <div class="view" id="view-editor">
         <div class="editor-container">
           <div class="editor-toolbar">
-            <span class="filename" id="editorFilename">program.txt</span>
+            <span class="filename" id="editorFilename">profile.txt</span>
             <div class="actions">
-              <button class="btn-small primary" onclick="saveProgram()">💾 Save</button>
+              <button class="btn-small primary" onclick="saveProfile()">💾 Save</button>
               <button class="btn-small" onclick="cancelEdit()">✕ Cancel</button>
             </div>
           </div>

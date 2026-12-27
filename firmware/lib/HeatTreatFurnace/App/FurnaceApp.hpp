@@ -64,7 +64,7 @@ namespace HeatTreatFurnace::App
         Control::Mailbox myMailbox;
         Communication::ISimulatorControls* mySimulator;
         Log::LogService& myLogger;
-        Storage::ProgramStore myPrograms;
+        Storage::ProfileStore myProfiles;
         Settings::PreferencesStore myPreferences;
         Storage::LogStore myLogs;
         Storage::HistoryStore myHistory;

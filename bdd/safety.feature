@@ -11,7 +11,7 @@ Feature: Safety
   Scenario Outline: The power self-test finds a failed part before heating
     Given <part> has failed
     And I have pressed ON at the furnace
-    When I start a program
+    When I start a profile
     Then the furnace should go to the Fault state with code <code>
     And it should never have started heating
 
@@ -34,17 +34,17 @@ Feature: Safety
 
   @safety @trip
   Scenario: A fault opens both contactors
-    Given a program is running
+    Given a profile is running
     When the case overheats
     Then the furnace should go to the Fault state with code 103
     And the heater, K1, and K2 should all switch off
     When the case has cooled and I click "Clear Fault"
-    Then the furnace should be Off, with the program and its place kept
+    Then the furnace should be Off, with the profile and its place kept
     And nothing should heat until someone presses ON at the furnace, chooses Profile, and clicks "Start"
 
   @safety @trip @contactor
   Scenario: K2 stays closed when a fault trips it
-    Given a program is running and K2 is welded closed
+    Given a profile is running and K2 is welded closed
     When a fault trips
     Then the first fault should still be shown
     And it should be followed by code 403

@@ -41,9 +41,9 @@ manualState():ManualSubState {
   return offset ? this.bb!.readInt8(this.bb_pos + offset) : ManualSubState.Off;
 }
 
-programName():string|null
-programName(optionalEncoding:flatbuffers.Encoding):string|Uint8Array|null
-programName(optionalEncoding?:any):string|Uint8Array|null {
+profileName():string|null
+profileName(optionalEncoding:flatbuffers.Encoding):string|Uint8Array|null
+profileName(optionalEncoding?:any):string|Uint8Array|null {
   const offset = this.bb!.__offset(this.bb_pos, 10);
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
@@ -193,8 +193,8 @@ static addManualState(builder:flatbuffers.Builder, manualState:ManualSubState) {
   builder.addFieldInt8(2, manualState, ManualSubState.Off);
 }
 
-static addProgramName(builder:flatbuffers.Builder, programNameOffset:flatbuffers.Offset) {
-  builder.addFieldOffset(3, programNameOffset, 0);
+static addProfileName(builder:flatbuffers.Builder, profileNameOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(3, profileNameOffset, 0);
 }
 
 static addKilnTemp(builder:flatbuffers.Builder, kilnTemp:number) {
@@ -302,12 +302,12 @@ static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   return offset;
 }
 
-static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, programNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number):flatbuffers.Offset {
+static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, profileNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number):flatbuffers.Offset {
   State.startState(builder);
   State.addMode(builder, mode);
   State.addProfileState(builder, profileState);
   State.addManualState(builder, manualState);
-  State.addProgramName(builder, programNameOffset);
+  State.addProfileName(builder, profileNameOffset);
   State.addKilnTemp(builder, kilnTemp);
   State.addSetTemp(builder, setTemp);
   State.addEnvTemp(builder, envTemp);
@@ -341,7 +341,7 @@ unpack(): StateT {
     this.mode(),
     this.profileState(),
     this.manualState(),
-    this.programName(),
+    this.profileName(),
     this.kilnTemp(),
     this.setTemp(),
     this.envTemp(),
@@ -375,7 +375,7 @@ unpackTo(_o: StateT): void {
   _o.mode = this.mode();
   _o.profileState = this.profileState();
   _o.manualState = this.manualState();
-  _o.programName = this.programName();
+  _o.profileName = this.profileName();
   _o.kilnTemp = this.kilnTemp();
   _o.setTemp = this.setTemp();
   _o.envTemp = this.envTemp();
@@ -409,7 +409,7 @@ constructor(
   public mode: FurnaceMode = FurnaceMode.Off,
   public profileState: ProfileSubState = ProfileSubState.None,
   public manualState: ManualSubState = ManualSubState.Off,
-  public programName: string|Uint8Array|null = null,
+  public profileName: string|Uint8Array|null = null,
   public kilnTemp: number = 0.0,
   public setTemp: number = 0.0,
   public envTemp: number = 0.0,
@@ -439,7 +439,7 @@ constructor(
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
-  const programName = (this.programName !== null ? builder.createString(this.programName!) : 0);
+  const profileName = (this.profileName !== null ? builder.createString(this.profileName!) : 0);
   const step = (this.step !== null ? builder.createString(this.step!) : 0);
   const errorMessage = (this.errorMessage !== null ? builder.createString(this.errorMessage!) : 0);
 
@@ -447,7 +447,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.mode,
     this.profileState,
     this.manualState,
-    programName,
+    profileName,
     this.kilnTemp,
     this.setTemp,
     this.envTemp,

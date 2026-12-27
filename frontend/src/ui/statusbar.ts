@@ -22,7 +22,7 @@ export function updateUI() {
   const badge = document.getElementById('statusBadge');
   if (badge) {
     badge.textContent = formatModeStatus(s);
-    badge.className = 'program-status ' + statusClass(s);
+    badge.className = 'profile-status ' + statusClass(s);
   }
 
   // Dashboard
@@ -31,7 +31,7 @@ export function updateUI() {
   const dashEnv = document.getElementById('dashEnv');
   const dashCase = document.getElementById('dashCase');
   const dashStatus = document.getElementById('dashStatus');
-  const dashProgram = document.getElementById('dashProgram');
+  const dashProfile = document.getElementById('dashProfile');
   const dashStep = document.getElementById('dashStep');
   const dashHeat = document.getElementById('dashHeat');
   const dashStart = document.getElementById('dashStart');
@@ -45,7 +45,7 @@ export function updateUI() {
   if (dashEnv) dashEnv.textContent = formatTemp(s.env_temp);
   if (dashCase) dashCase.textContent = formatTemp(s.case_temp);
   if (dashStatus) dashStatus.textContent = formatModeStatus(s) || '--';
-  if (dashProgram) dashProgram.textContent = s.program_name || '--';
+  if (dashProfile) dashProfile.textContent = s.profile_name || '--';
   if (dashStep) dashStep.textContent = s.step || '--';
   if (dashHeat) dashHeat.textContent = `${s.heat_percent || 0}%`;
   if (dashCurrent) dashCurrent.textContent = `${(s.element_current || 0).toFixed(1)} A`;
@@ -75,8 +75,8 @@ function updateControls(s: FurnaceState) {
   const can = (command: number) => (s.allowed_commands & command) !== 0;
 
   setIsLoadAllowed(can(Allowed.Load));
-  applyProgramLoadButtons();
-  setEnabled('programSelect', can(Allowed.Load));
+  applyProfileLoadButtons();
+  setEnabled('profileSelect', can(Allowed.Load));
   setEnabled('sidebarLoadBtn', can(Allowed.Load));
   setEnabled('sidebarClearBtn', can(Allowed.Unload));
   setEnabled('startBtn', can(Allowed.Start));
@@ -107,8 +107,8 @@ function getHint(s: FurnaceState): string {
       + `The kiln was ${formatTemp(s.restored_kiln_temp)} and is now ${formatTemp(s.kiln_temp)}.`;
   }
   if (s.mode === 0) {
-    return s.program_name ? `${s.program_name} is loaded. Set the mode to Profile to use it.`
-      : 'Load a program, or set the mode to Manual to hold a temperature.';
+    return s.profile_name ? `${s.profile_name} is loaded. Set the mode to Profile to use it.`
+      : 'Load a profile, or set the mode to Manual to hold a temperature.';
   }
   if ((s.mode === 2 && s.profile_state === 5) || (s.mode === 3 && s.manual_state === 2)) {
     return `Testing the contactor and SSR${s.self_test_step ? `, step ${s.self_test_step} of 4` : ''}. Heating starts if they pass.`;
@@ -118,11 +118,11 @@ function getHint(s: FurnaceState): string {
       : capital(`${on}enter a temperature and press Set.`);
   }
   switch (s.profile_state) {
-    case 1: return capital(`${on}press Start to run the program.`);
-    case 2: return s.waiting_for_temperature ? 'Waiting for the kiln to get close to its target. The program continues by itself.' : '';
+    case 1: return capital(`${on}press Start to run the profile.`);
+    case 2: return s.waiting_for_temperature ? 'Waiting for the kiln to get close to its target. The profile continues by itself.' : '';
     case 3: return `Run stopped${step}. ${capital(`${on}press Start to resume.`)}`;
-    case 4: return `Program finished. ${capital(`${on}press Start to run it again, or load another.`)}`;
-    default: return 'Load a program to begin.';
+    case 4: return `Profile finished. ${capital(`${on}press Start to run it again, or load another.`)}`;
+    default: return 'Load a profile to begin.';
   }
 }
 
@@ -136,8 +136,8 @@ export function showCommandError(message: string | null) {
   errorTimeout = message ? window.setTimeout(() => { el.textContent = ''; }, 10000) : null;
 }
 
-export function applyProgramLoadButtons() {
-  document.querySelectorAll<HTMLButtonElement>('.program-load-btn').forEach(btn => {
+export function applyProfileLoadButtons() {
+  document.querySelectorAll<HTMLButtonElement>('.profile-load-btn').forEach(btn => {
     btn.disabled = !isLoadAllowed;
     btn.classList.toggle('primary', isLoadAllowed);
     btn.classList.toggle('running-disabled', !isLoadAllowed);

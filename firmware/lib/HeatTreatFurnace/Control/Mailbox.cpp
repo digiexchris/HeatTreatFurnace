@@ -71,7 +71,7 @@ namespace HeatTreatFurnace::Control
         return mySnapshot;
     }
 
-    void Mailbox::GetProgram(Furnace::Profile& aProfile) const
+    void Mailbox::GetProfile(Furnace::Profile& aProfile) const
     {
         std::lock_guard<std::mutex> lock(myMutex);
         aProfile = myLoadedProfile;
@@ -84,7 +84,7 @@ namespace HeatTreatFurnace::Control
         return myWaitingSettings;
     }
 
-    void Mailbox::PublishProgram(const Furnace::Profile& aProfile)
+    void Mailbox::PublishProfile(const Furnace::Profile& aProfile)
     {
         std::lock_guard<std::mutex> lock(myMutex);
         myLoadedProfile = aProfile;

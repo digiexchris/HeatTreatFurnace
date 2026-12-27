@@ -4,7 +4,7 @@ import {
   ws, setWs, setState, manualDisconnect, setManualDisconnect,
   reconnectTimeout, setReconnectTimeout,
   RECONNECT_INTERVAL_MS, SILENCE_TIMEOUT_MS, resetChartData,
-  setProgramProfile, setProgramProfileLocked, state,
+  setProfileCurve, setProfileCurveLocked, state,
   setIsSimulator, setTimeScale, setSimulatedNow, isSimulator, timeScale,
 } from './state.js';
 import type { FurnaceState, FurnaceModeCode, ProfileSubStateCode, ManualSubStateCode, IncomingMessage } from './types/state.js';
@@ -15,8 +15,8 @@ import { updateUI, showCommandError } from './ui/statusbar.js';
 import { Allowed } from './types/state.js';
 import { addChartPoint, loadChartHistory } from './chart/dashboard.js';
 import { reloadView } from './router.js';
-import { loadProgramSelect } from './views/programs.js';
-import { handleProgramProfileUpdate } from './chart/profile.js';
+import { loadProfileSelect } from './views/profiles.js';
+import { handleProfileCurveUpdate } from './chart/profile.js';
 import {
   decodeServerMessage,
   resolvePendingRequest,
@@ -66,11 +66,11 @@ export function connect() {
     restartSilenceTimer(socket);
     setConnected(true);
     log('ack', 'Connected (FlatBuffers mode)');
-    void loadProgramSelect();
+    void loadProfileSelect();
     resetChartData();
     void loadChartHistory();
-    setProgramProfile(null);
-    setProgramProfileLocked(false);
+    setProfileCurve(null);
+    setProfileCurveLocked(false);
     reloadView();
   };
 
@@ -141,7 +141,7 @@ function setConnected(connected: boolean) {
     if (statusHeat) statusHeat.textContent = 'N/A';
     if (statusBadge) {
       statusBadge.textContent = 'OFFLINE';
-      statusBadge.className = 'program-status error';
+      statusBadge.className = 'profile-status error';
     }
   }
 }
@@ -157,7 +157,7 @@ function handleMessage(msg: IncomingMessage) {
     if (state.kiln_temp !== undefined && state.set_temp !== undefined) {
       addChartPoint(state.kiln_temp, state.set_temp, state.env_temp, state.case_temp);
     }
-    handleProgramProfileUpdate();
+    handleProfileCurveUpdate();
   }
 }
 
@@ -220,7 +220,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         mode: s.mode as FurnaceModeCode,
         profile_state: s.profileState as ProfileSubStateCode,
         manual_state: s.manualState as ManualSubStateCode,
-        program_name: s.programName,
+        profile_name: s.profileName,
         kiln_temp: s.kilnTemp,
         set_temp: s.setTemp,
         env_temp: s.envTemp,
@@ -261,7 +261,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
       if (newState.kiln_temp !== undefined && newState.set_temp !== undefined) {
         addChartPoint(newState.kiln_temp, newState.set_temp, newState.env_temp, newState.case_temp);
       }
-      handleProgramProfileUpdate();
+      handleProfileCurveUpdate();
       break;
     }
     case 'ack':

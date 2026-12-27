@@ -1,5 +1,5 @@
 {
-  "description": "Short description of fail1. Additional notes: this program is to test failure. This will fail - to big temperature",
+  "description": "Short description of fail1. Additional notes: this profile is to test failure. This will fail - to big temperature",
   "segments": [
     {
       "target": 95,

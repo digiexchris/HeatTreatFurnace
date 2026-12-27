@@ -37,7 +37,7 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
       encoded = encodeStopCommand();
       break;
     case 'load':
-      encoded = encodeLoadCommand(params.program as string);
+      encoded = encodeLoadCommand(params.profile as string);
       break;
     case 'unload':
       encoded = encodeUnloadCommand();
@@ -72,23 +72,23 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
   }
 }
 
-export function loadProgram() {
-  const select = document.getElementById('programSelect') as HTMLSelectElement | null;
+export function loadProfile() {
+  const select = document.getElementById('profileSelect') as HTMLSelectElement | null;
   if (!select) {
-    log('error', 'Program select not found');
+    log('error', 'Profile select not found');
     return;
   }
-  const program = select.value;
-  if (!program) {
-    log('error', 'Select a program first');
+  const profile = select.value;
+  if (!profile) {
+    log('error', 'Select a profile first');
     return;
   }
-  sendCommand('load', { program });
+  sendCommand('load', { profile });
 }
 
-export function clearProgram() {
+export function clearProfile() {
   sendCommand('unload');
-  const select = document.getElementById('programSelect') as HTMLSelectElement | null;
+  const select = document.getElementById('profileSelect') as HTMLSelectElement | null;
   if (select) select.value = '';
 }
 

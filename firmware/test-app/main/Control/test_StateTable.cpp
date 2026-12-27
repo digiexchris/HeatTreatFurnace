@@ -211,12 +211,12 @@ namespace HeatTreatFurnace::Test
             }
         }
 
-        TEST_CASE("Invalid programs and temperatures are refused")
+        TEST_CASE("Invalid profiles and temperatures are refused")
         {
             ControlFixture fixture;
-            CHECK(fixture.Load(Furnace::Profile{}) == Result::InvalidProgram);
-            CHECK(fixture.Load(ControlFixture::MakeProfile({{1201.0F, 0, 0}})) == Result::InvalidProgram);
-            CHECK(fixture.Load(ControlFixture::MakeProfile({{500.0F, -1, 0}})) == Result::InvalidProgram);
+            CHECK(fixture.Load(Furnace::Profile{}) == Result::InvalidProfile);
+            CHECK(fixture.Load(ControlFixture::MakeProfile({{1201.0F, 0, 0}})) == Result::InvalidProfile);
+            CHECK(fixture.Load(ControlFixture::MakeProfile({{500.0F, -1, 0}})) == Result::InvalidProfile);
             CHECK(fixture.Get().state == State::Off);
             CHECK(fixture.Send(CommandId::SelectManual) == OK);
             CHECK(fixture.SetTemp(1200.5F) == Result::TargetOutOfRange);

@@ -1,5 +1,5 @@
 {
-  "description": "Program to test low temperatures",
+  "description": "Profile to test low temperatures",
   "segments": [
     {
       "target": 35,

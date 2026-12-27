@@ -26,10 +26,10 @@ import { SetSimulatedFaultCommand } from './generated/furnace/set-simulated-faul
 
 // Requests
 import { HistoryRequest } from './generated/furnace/history-request.js';
-import { ListProgramsRequest } from './generated/furnace/list-programs-request.js';
-import { GetProgramRequest } from './generated/furnace/get-program-request.js';
-import { SaveProgramRequest } from './generated/furnace/save-program-request.js';
-import { DeleteProgramRequest } from './generated/furnace/delete-program-request.js';
+import { ListProfilesRequest } from './generated/furnace/list-profiles-request.js';
+import { GetProfileRequest } from './generated/furnace/get-profile-request.js';
+import { SaveProfileRequest } from './generated/furnace/save-profile-request.js';
+import { DeleteProfileRequest } from './generated/furnace/delete-profile-request.js';
 import { GetPreferencesRequest } from './generated/furnace/get-preferences-request.js';
 import { SavePreferencesRequest } from './generated/furnace/save-preferences-request.js';
 import { GetDebugInfoRequest } from './generated/furnace/get-debug-info-request.js';
@@ -40,8 +40,8 @@ import { GetLogRequest } from './generated/furnace/get-log-request.js';
 import { State } from './generated/furnace/state.js';
 import { Ack } from './generated/furnace/ack.js';
 import { HistoryResponse } from './generated/furnace/history-response.js';
-import { ProgramListResponse } from './generated/furnace/program-list-response.js';
-import { ProgramContentResponse } from './generated/furnace/program-content-response.js';
+import { ProfileListResponse } from './generated/furnace/profile-list-response.js';
+import { ProfileContentResponse } from './generated/furnace/profile-content-response.js';
 import { PreferencesResponse } from './generated/furnace/preferences-response.js';
 import { DebugInfoResponse } from './generated/furnace/debug-info-response.js';
 import { LogListResponse } from './generated/furnace/log-list-response.js';
@@ -93,7 +93,7 @@ export interface DecodedState {
   mode: number;
   profileState: number;
   manualState: number;
-  programName: string | null;
+  profileName: string | null;
   kilnTemp: number;
   setTemp: number;
   envTemp: number;
@@ -146,20 +146,20 @@ export interface DecodedHistoryResponse {
   hasMore: boolean;
 }
 
-export interface DecodedProgramInfo {
+export interface DecodedProfileInfo {
   name: string;
   size: number;
   description: string;
 }
 
-export interface DecodedProgramListResponse {
-  type: 'programList';
+export interface DecodedProfileListResponse {
+  type: 'profileList';
   requestId: number;
-  programs: DecodedProgramInfo[];
+  profiles: DecodedProfileInfo[];
 }
 
-export interface DecodedProgramContentResponse {
-  type: 'programContent';
+export interface DecodedProfileContentResponse {
+  type: 'profileContent';
   requestId: number;
   name: string;
   content: string;
@@ -208,8 +208,8 @@ export type DecodedServerMessage =
   | DecodedState
   | DecodedAck
   | DecodedHistoryResponse
-  | DecodedProgramListResponse
-  | DecodedProgramContentResponse
+  | DecodedProfileListResponse
+  | DecodedProfileContentResponse
   | DecodedPreferencesResponse
   | DecodedDebugInfoResponse
   | DecodedLogListResponse
@@ -258,13 +258,13 @@ export function encodeStopCommand(): Uint8Array {
   return createEnvelope(builder, getNextRequestId(), ClientMessage.StopCommand, cmd);
 }
 
-export function encodeLoadCommand(program: string): Uint8Array {
+export function encodeLoadCommand(profile: string): Uint8Array {
   const builder = new flatbuffers.Builder(128);
   
-  const programOffset = builder.createString(program);
+  const profileOffset = builder.createString(profile);
   
   LoadCommand.startLoadCommand(builder);
-  LoadCommand.addProgram(builder, programOffset);
+  LoadCommand.addProfile(builder, profileOffset);
   const cmd = LoadCommand.endLoadCommand(builder);
   
   return createEnvelope(builder, getNextRequestId(), ClientMessage.LoadCommand, cmd);
@@ -362,51 +362,51 @@ export function encodeHistoryRequest(sinceMs?: number, limit?: number): Uint8Arr
   return createEnvelope(builder, getNextRequestId(), ClientMessage.HistoryRequest, req);
 }
 
-export function encodeListProgramsRequest(): Uint8Array {
+export function encodeListProfilesRequest(): Uint8Array {
   const builder = new flatbuffers.Builder(32);
   
-  ListProgramsRequest.startListProgramsRequest(builder);
-  const req = ListProgramsRequest.endListProgramsRequest(builder);
+  ListProfilesRequest.startListProfilesRequest(builder);
+  const req = ListProfilesRequest.endListProfilesRequest(builder);
   
-  return createEnvelope(builder, getNextRequestId(), ClientMessage.ListProgramsRequest, req);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.ListProfilesRequest, req);
 }
 
-export function encodeGetProgramRequest(name: string): Uint8Array {
+export function encodeGetProfileRequest(name: string): Uint8Array {
   const builder = new flatbuffers.Builder(128);
   
   const nameOffset = builder.createString(name);
   
-  GetProgramRequest.startGetProgramRequest(builder);
-  GetProgramRequest.addName(builder, nameOffset);
-  const req = GetProgramRequest.endGetProgramRequest(builder);
+  GetProfileRequest.startGetProfileRequest(builder);
+  GetProfileRequest.addName(builder, nameOffset);
+  const req = GetProfileRequest.endGetProfileRequest(builder);
   
-  return createEnvelope(builder, getNextRequestId(), ClientMessage.GetProgramRequest, req);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.GetProfileRequest, req);
 }
 
-export function encodeSaveProgramRequest(name: string, content: string): Uint8Array {
+export function encodeSaveProfileRequest(name: string, content: string): Uint8Array {
   const builder = new flatbuffers.Builder(content.length + 256);
   
   const nameOffset = builder.createString(name);
   const contentOffset = builder.createString(content);
   
-  SaveProgramRequest.startSaveProgramRequest(builder);
-  SaveProgramRequest.addName(builder, nameOffset);
-  SaveProgramRequest.addContent(builder, contentOffset);
-  const req = SaveProgramRequest.endSaveProgramRequest(builder);
+  SaveProfileRequest.startSaveProfileRequest(builder);
+  SaveProfileRequest.addName(builder, nameOffset);
+  SaveProfileRequest.addContent(builder, contentOffset);
+  const req = SaveProfileRequest.endSaveProfileRequest(builder);
   
-  return createEnvelope(builder, getNextRequestId(), ClientMessage.SaveProgramRequest, req);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.SaveProfileRequest, req);
 }
 
-export function encodeDeleteProgramRequest(name: string): Uint8Array {
+export function encodeDeleteProfileRequest(name: string): Uint8Array {
   const builder = new flatbuffers.Builder(128);
   
   const nameOffset = builder.createString(name);
   
-  DeleteProgramRequest.startDeleteProgramRequest(builder);
-  DeleteProgramRequest.addName(builder, nameOffset);
-  const req = DeleteProgramRequest.endDeleteProgramRequest(builder);
+  DeleteProfileRequest.startDeleteProfileRequest(builder);
+  DeleteProfileRequest.addName(builder, nameOffset);
+  const req = DeleteProfileRequest.endDeleteProfileRequest(builder);
   
-  return createEnvelope(builder, getNextRequestId(), ClientMessage.DeleteProgramRequest, req);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.DeleteProfileRequest, req);
 }
 
 export function encodeGetPreferencesRequest(): Uint8Array {
@@ -471,7 +471,7 @@ function decodeState(state: State): DecodedState {
     mode: state.mode(),
     profileState: state.profileState(),
     manualState: state.manualState(),
-    programName: state.programName(),
+    profileName: state.profileName(),
     kilnTemp: state.kilnTemp(),
     setTemp: state.setTemp(),
     envTemp: state.envTemp(),
@@ -545,14 +545,14 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
   };
 }
 
-function decodeProgramListResponse(resp: ProgramListResponse, requestId: number): DecodedProgramListResponse {
-  const programs: DecodedProgramInfo[] = [];
-  const len = resp.programsLength();
+function decodeProfileListResponse(resp: ProfileListResponse, requestId: number): DecodedProfileListResponse {
+  const profiles: DecodedProfileInfo[] = [];
+  const len = resp.profilesLength();
   
   for (let i = 0; i < len; i++) {
-    const prog = resp.programs(i);
+    const prog = resp.profiles(i);
     if (prog) {
-      programs.push({
+      profiles.push({
         name: prog.name() || '',
         size: prog.size(),
         description: prog.description() || '',
@@ -561,15 +561,15 @@ function decodeProgramListResponse(resp: ProgramListResponse, requestId: number)
   }
   
   return {
-    type: 'programList',
+    type: 'profileList',
     requestId,
-    programs,
+    profiles,
   };
 }
 
-function decodeProgramContentResponse(resp: ProgramContentResponse, requestId: number): DecodedProgramContentResponse {
+function decodeProfileContentResponse(resp: ProfileContentResponse, requestId: number): DecodedProfileContentResponse {
   return {
-    type: 'programContent',
+    type: 'profileContent',
     requestId,
     name: resp.name() || '',
     content: resp.content() || '',
@@ -659,14 +659,14 @@ export function decodeServerMessage(data: ArrayBuffer): DecodedServerMessage | n
       if (resp) return decodeHistoryResponse(resp, requestId);
       break;
     }
-    case ServerMessage.ProgramListResponse: {
-      const resp = envelope.message(new ProgramListResponse());
-      if (resp) return decodeProgramListResponse(resp, requestId);
+    case ServerMessage.ProfileListResponse: {
+      const resp = envelope.message(new ProfileListResponse());
+      if (resp) return decodeProfileListResponse(resp, requestId);
       break;
     }
-    case ServerMessage.ProgramContentResponse: {
-      const resp = envelope.message(new ProgramContentResponse());
-      if (resp) return decodeProgramContentResponse(resp, requestId);
+    case ServerMessage.ProfileContentResponse: {
+      const resp = envelope.message(new ProfileContentResponse());
+      if (resp) return decodeProfileContentResponse(resp, requestId);
       break;
     }
     case ServerMessage.PreferencesResponse: {

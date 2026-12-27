@@ -9,7 +9,7 @@ Technical documentation for the Furnace kiln controller system.
 Furnace is a programmable kiln controller built on the ESP32 platform. It provides:
 
 - **Temperature Control**: PID-based heating with thermocouple feedback
-- **Program Execution**: Multi-segment firing schedules with ramp/dwell phases
+- **Profile Execution**: Multi-segment firing schedules with ramp/dwell phases
 - **Web Interface**: Single-page application for monitoring and control
 - **Real-time Communication**: FlatBuffers over WebSocket for efficient data transfer
 
@@ -24,7 +24,7 @@ Furnace is a programmable kiln controller built on the ESP32 platform. It provid
 │  │                    Frontend SPA                                │  │
 │  │  TypeScript + uPlot + FlatBuffers                             │  │
 │  │  - Dashboard with live temperature chart                       │  │
-│  │  - Program management (list, edit, preview)                   │  │
+│  │  - Profile management (list, edit, preview)                   │  │
 │  │  - Preferences configuration                                   │  │
 │  │  - Debug/logs viewer                                          │  │
 │  └───────────────────────────────────────────────────────────────┘  │
@@ -39,7 +39,7 @@ Furnace is a programmable kiln controller built on the ESP32 platform. It provid
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                 │
 │  │  WebSocket  │  │    HTTP     │  │  LittleFS   │                 │
 │  │   Server    │  │   Server    │  │ Filesystem  │                 │
-│  │ (FlatBuffers)│  │(static,fw) │  │(programs,   │                 │
+│  │ (FlatBuffers)│  │(static,fw) │  │(profiles,   │                 │
 │  └──────┬──────┘  └──────┬──────┘  │ logs,conf)  │                 │
 │         │                │         └──────┬──────┘                 │
 │         └────────────────┴────────────────┘                        │
@@ -47,7 +47,7 @@ Furnace is a programmable kiln controller built on the ESP32 platform. It provid
 │  ┌───────────────────────┴───────────────────────────────────────┐  │
 │  │                    Core Controller                             │  │
 │  │  - PID temperature control                                     │  │
-│  │  - Program execution engine                                    │  │
+│  │  - Profile execution engine                                    │  │
 │  │  - Safety monitoring (thermal runaway, max temps)             │  │
 │  │  - State management and broadcasting                          │  │
 │  └───────────────────────────────────────────────────────────────┘  │
@@ -145,10 +145,10 @@ frontend/
 │   ├── utils.ts            # Utility functions
 │   ├── chart/
 │   │   ├── dashboard.ts    # Main chart setup, update logic
-│   │   ├── profile.ts      # Program profile overlay
-│   │   └── preview.ts      # Program preview charts
+│   │   ├── profile.ts      # Profile line overlay
+│   │   └── preview.ts      # Profile preview charts
 │   ├── views/
-│   │   ├── programs.ts     # Programs list, editor
+│   │   ├── profiles.ts     # Profiles list, editor
 │   │   ├── logs.ts         # Logs viewer
 │   │   ├── preferences.ts  # Preferences form
 │   │   ├── debug.ts        # Debug page, firmware upload
@@ -162,7 +162,7 @@ frontend/
 │   └── generated/          # FlatBuffers generated code
 │       └── furnace/
 ├── dist/                   # Build output
-├── programs/               # Firing program files (*.json)
+├── profiles/               # Firing profile files (*.json)
 ├── index.html              # HTML template
 ├── build.js                # esbuild configuration
 ├── tsconfig.json
@@ -176,8 +176,8 @@ The frontend maintains several state objects:
 ```typescript
 // Current furnace state (from WebSocket broadcasts)
 let state: FurnaceState = {
-  program_status: 0,      // See ProgramStatusCode enum
-  program_name: null,
+  profile_status: 0,      // See ProfileStatusCode enum
+  profile_name: null,
   kiln_temp: 0,
   set_temp: 0,
   env_temp: 0,
@@ -200,8 +200,8 @@ const chartData: ChartData = {
   markers: []
 };
 
-// Program profile overlay
-let programProfile: ProgramProfile | null = null;
+// Profile line overlay
+let profileCurve: ProfileCurve | null = null;
 ```
 
 ### Routing
@@ -211,8 +211,8 @@ Hash-based routing with views:
 | Hash | View |
 |------|------|
 | `#/` or `#/dashboard` | Dashboard with chart |
-| `#/programs` | Program list |
-| `#/editor` | Program editor |
+| `#/profiles` | Profile list |
+| `#/editor` | Profile editor |
 | `#/logs` | Log files |
 | `#/preferences` | Settings |
 | `#/debug` | Debug info |
@@ -220,9 +220,9 @@ Hash-based routing with views:
 
 ---
 
-## Program Format
+## Profile Format
 
-Programs are stored as JSON files with a structured segment format:
+Profiles are stored as JSON files with a structured segment format:
 
 ```json
 {
@@ -282,11 +282,11 @@ The schema is defined in `proto/furnace.fbs` and shared between frontend and bac
 
 **Client → Server:**
 - Commands: `StartCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`
-- Requests: `HistoryRequest`, `ListProgramsRequest`, `GetProgramRequest`, `SaveProgramRequest`, `DeleteProgramRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
+- Requests: `HistoryRequest`, `ListProfilesRequest`, `GetProfileRequest`, `SaveProfileRequest`, `DeleteProfileRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client:**
 - Broadcasts: `State` (periodic updates)
-- Responses: `Ack`, `HistoryResponse`, `ProgramListResponse`, `ProgramContentResponse`, `PreferencesResponse`, `DebugInfoResponse`, `LogListResponse`, `LogContentResponse`, `Error`
+- Responses: `Ack`, `HistoryResponse`, `ProfileListResponse`, `ProfileContentResponse`, `PreferencesResponse`, `DebugInfoResponse`, `LogListResponse`, `LogContentResponse`, `Error`
 
 **Code Generation:**
 ```bash
@@ -322,10 +322,10 @@ Each point also has the average element current. The room temperature and event 
 The dashboard chart (uPlot) provides:
 
 - **Multiple Series**: Kiln temp, target temp, env temp, case temp
-- **Program Profile Overlay**: Shows target curve when program loaded
+- **Profile Line**: Shows target curve when profile loaded
 - **Pan/Zoom**: Mouse drag and scroll wheel
 - **Overview Bar**: Minimap for navigation
-- **Auto-scroll**: Follows current time during program execution
+- **Auto-scroll**: Follows current time during profile execution
 - **Reset/Recenter**: Buttons to restore default view
 
 ---

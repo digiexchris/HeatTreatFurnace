@@ -14,7 +14,7 @@ A TypeScript SPA that provides the complete Furnace user interface.
 
 **Architecture:**
 - TypeScript compiled with esbuild
-- Hash-based routing (`#/programs`, `#/logs`, etc.)
+- Hash-based routing (`#/profiles`, `#/logs`, etc.)
 - FlatBuffers over WebSocket for real-time communication
 - Persistent status bar showing critical info
 - Sidebar navigation with always-accessible controls
@@ -30,42 +30,42 @@ A TypeScript SPA that provides the complete Furnace user interface.
 
 ## Step 1: Navigate to Dashboard on Load [PENDING]
 
-After loading a program, switch to Dashboard to monitor.
+After loading a profile, switch to Dashboard to monitor.
 
 **Tasks:**
-- [ ] When "Load" button clicked on Programs page, after successful load:
+- [ ] When "Load" button clicked on Profiles page, after successful load:
   - Navigate to `#/` (Dashboard)
-  - Dashboard chart shows the loaded program's target profile
+  - Dashboard chart shows the loaded profile's target profile
 - [ ] Also applies to Load button in sidebar controls
 
 ---
 
-## Step 2: Start Program from Specific Point [PENDING]
+## Step 2: Start Profile from Specific Point [PENDING]
 
-Allow starting a program from a specific segment or time offset.
+Allow starting a profile from a specific segment or time offset.
 
 **Use Cases:**
-- Resume a program that was interrupted
+- Resume a profile that was interrupted
 - Skip initial warm-up segments for testing
-- Start at a specific point in a long program
+- Start at a specific point in a long profile
 
 **Tasks:**
-- [ ] Add UI to specify start point when starting a program:
+- [ ] Add UI to specify start point when starting a profile:
   - "Start from segment" dropdown/input
   - "Start from minute" input
 - [ ] Send start command with optional `segment` or `minute` parameter
-- [ ] Show current start point in program status display
+- [ ] Show current start point in profile status display
 - [ ] Update chart to show actual vs planned timeline
 
 ---
 
-## Step 3: UI-Based Program Editor [PENDING]
+## Step 3: UI-Based Profile Editor [PENDING]
 
-Replace text editor with a visual segment-based editor for JSON program format.
+Replace text editor with a visual segment-based editor for JSON profile format.
 
 **Use Cases:**
-- Easier program creation without JSON syntax knowledge
-- Visual feedback for program structure
+- Easier profile creation without JSON syntax knowledge
+- Visual feedback for profile structure
 - Validation and error prevention
 
 **Tasks:**
@@ -75,9 +75,9 @@ Replace text editor with a visual segment-based editor for JSON program format.
   - Target temperature input (20-1200°C)
   - Ramp time inputs (hours, minutes, seconds)
   - Dwell time inputs (hours, minutes, seconds)
-- [ ] Program description field
+- [ ] Profile description field
 - [ ] Real-time validation (temperature range, time values)
-- [ ] Preview total program duration
+- [ ] Preview total profile duration
 - [ ] Save as JSON format
 - [ ] Import/export JSON (for backup/sharing)
 - [ ] Optional: Visual timeline preview
@@ -85,7 +85,7 @@ Replace text editor with a visual segment-based editor for JSON program format.
 **UI Layout:**
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  Edit Program: program1.json                    [Save] [Cancel]│
+│  Edit Profile: profile1.json                    [Save] [Cancel]│
 ├─────────────────────────────────────────────────────────────┤
 │  Description: [________________________________]            │
 │                                                             │
@@ -183,10 +183,10 @@ frontend/
 │   ├── utils.ts            # Utility functions
 │   ├── chart/
 │   │   ├── dashboard.ts    # Main chart setup, update logic
-│   │   ├── profile.ts      # Program profile overlay
-│   │   └── preview.ts      # Program preview charts
+│   │   ├── profile.ts      # Profile line overlay
+│   │   └── preview.ts      # Profile preview charts
 │   ├── views/
-│   │   ├── programs.ts     # Programs list, editor
+│   │   ├── profiles.ts     # Profiles list, editor
 │   │   ├── logs.ts         # Logs viewer
 │   │   ├── preferences.ts  # Preferences form
 │   │   ├── debug.ts        # Debug page, firmware upload
@@ -205,7 +205,7 @@ frontend/
 │   ├── app.js.map
 │   ├── uPlot.iife.min.js
 │   └── uPlot.min.css
-├── programs/               # Program files
+├── profiles/               # Profile files
 │   └── *.json
 ├── index.html              # HTML template
 ├── build.js                # esbuild configuration

@@ -23,9 +23,9 @@ static getSizePrefixedRootAsLoadCommand(bb:flatbuffers.ByteBuffer, obj?:LoadComm
   return (obj || new LoadCommand()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
-program():string|null
-program(optionalEncoding:flatbuffers.Encoding):string|Uint8Array|null
-program(optionalEncoding?:any):string|Uint8Array|null {
+profile():string|null
+profile(optionalEncoding:flatbuffers.Encoding):string|Uint8Array|null
+profile(optionalEncoding?:any):string|Uint8Array|null {
   const offset = this.bb!.__offset(this.bb_pos, 4);
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
@@ -34,45 +34,45 @@ static startLoadCommand(builder:flatbuffers.Builder) {
   builder.startObject(1);
 }
 
-static addProgram(builder:flatbuffers.Builder, programOffset:flatbuffers.Offset) {
-  builder.addFieldOffset(0, programOffset, 0);
+static addProfile(builder:flatbuffers.Builder, profileOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(0, profileOffset, 0);
 }
 
 static endLoadCommand(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
-  builder.requiredField(offset, 4) // program
+  builder.requiredField(offset, 4) // profile
   return offset;
 }
 
-static createLoadCommand(builder:flatbuffers.Builder, programOffset:flatbuffers.Offset):flatbuffers.Offset {
+static createLoadCommand(builder:flatbuffers.Builder, profileOffset:flatbuffers.Offset):flatbuffers.Offset {
   LoadCommand.startLoadCommand(builder);
-  LoadCommand.addProgram(builder, programOffset);
+  LoadCommand.addProfile(builder, profileOffset);
   return LoadCommand.endLoadCommand(builder);
 }
 
 unpack(): LoadCommandT {
   return new LoadCommandT(
-    this.program()
+    this.profile()
   );
 }
 
 
 unpackTo(_o: LoadCommandT): void {
-  _o.program = this.program();
+  _o.profile = this.profile();
 }
 }
 
 export class LoadCommandT implements flatbuffers.IGeneratedObject {
 constructor(
-  public program: string|Uint8Array|null = null
+  public profile: string|Uint8Array|null = null
 ){}
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
-  const program = (this.program !== null ? builder.createString(this.program!) : 0);
+  const profile = (this.profile !== null ? builder.createString(this.profile!) : 0);
 
   return LoadCommand.createLoadCommand(builder,
-    program
+    profile
   );
 }
 }

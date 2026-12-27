@@ -41,7 +41,7 @@ namespace Simulator::Config
     constexpr uint64_t STORAGE_SIZE = 960 * 1024; // The space on a 4 MB ESP32 after the firmware
     constexpr size_t HISTORY_POINTS = 8640; // 24 hours
     constexpr std::chrono::seconds HISTORY_INTERVAL{10};
-    constexpr const char* PROGRAMS_DIR = "programs/";
+    constexpr const char* PROFILES_DIR = "profiles/";
 
     // Web asset serving
     constexpr const char* DEFAULT_WEB_ROOT = "../../../frontend/dist/";

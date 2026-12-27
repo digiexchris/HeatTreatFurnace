@@ -32,7 +32,7 @@ test(scenario('connection', 'Manual reconnect after disconnect'), async ({ opera
 });
 
 test(scenario('connection', 'Successful auto-reconnect'), async ({ operator, sim }) => {
-  await operator.open('#/programs');
+  await operator.open('#/profiles');
   await sim.kill();
   await expect(operator.connection).toHaveText('Reconnecting...');
   await expect(operator.text('statusKiln')).toHaveText('N/A');
@@ -40,7 +40,7 @@ test(scenario('connection', 'Successful auto-reconnect'), async ({ operator, sim
   await expect(operator.text('disconnectBtn')).toBeEnabled();
   await sim.start();
   await operator.expectLive();
-  await expect(operator.row('programsTableBody', 'test-program.json')).toBeVisible();
+  await expect(operator.row('profilesTableBody', 'test-profile.json')).toBeVisible();
 });
 
 test(scenario('connection', 'Keep reconnecting however long it takes'), async ({ operator, page, sim }) => {

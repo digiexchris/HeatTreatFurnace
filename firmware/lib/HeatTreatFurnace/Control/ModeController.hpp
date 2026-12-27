@@ -66,7 +66,7 @@ namespace HeatTreatFurnace::Control
         Result PrivSetTemp(float aTarget);
         void PrivSelectProfile();
         [[nodiscard]] bool PrivIsTargetValid(float aTarget) const;
-        [[nodiscard]] bool PrivIsProgramValid(const Furnace::Profile& aProfile) const;
+        [[nodiscard]] bool PrivIsProfileValid(const Furnace::Profile& aProfile) const;
         [[nodiscard]] static bool PrivIsProfileState(State aState);
         [[nodiscard]] static bool PrivIsManualState(State aState);
 

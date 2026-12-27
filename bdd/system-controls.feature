@@ -36,9 +36,9 @@ Feature: System Controls
 
   @system @http @stop
   Scenario: Stop over HTTP
-    Given a program is running
+    Given a profile is running
     When a script sends POST /api/stop
-    Then the program should stop
+    Then the profile should stop
 
   @system @http @security
   Scenario: Other websites can't control the furnace

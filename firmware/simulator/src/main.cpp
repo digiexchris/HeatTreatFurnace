@@ -162,7 +162,7 @@ int main(int argc, char* argv[])
 
     // Parse command line args
     uint16_t port = Simulator::Config::DEFAULT_PORT;
-    etl::string<Simulator::Config::MAX_PATH_LENGTH> programsDir(Simulator::Config::PROGRAMS_DIR);
+    etl::string<Simulator::Config::MAX_PATH_LENGTH> profilesDir(Simulator::Config::PROFILES_DIR);
     etl::string<Simulator::Config::MAX_PATH_LENGTH> webRoot(Simulator::Config::DEFAULT_WEB_ROOT);
 
     std::string dataDir;
@@ -173,9 +173,9 @@ int main(int argc, char* argv[])
         {
             port = static_cast<uint16_t>(std::atoi(argv[++i]));
         }
-        else if ((std::strcmp(argv[i], "-d") == 0 || std::strcmp(argv[i], "--programs-dir") == 0) && i + 1 < argc)
+        else if ((std::strcmp(argv[i], "-d") == 0 || std::strcmp(argv[i], "--profiles-dir") == 0) && i + 1 < argc)
         {
-            programsDir = argv[++i];
+            profilesDir = argv[++i];
         }
         else if ((std::strcmp(argv[i], "-w") == 0 || std::strcmp(argv[i], "--web-root") == 0) && i + 1 < argc)
         {
@@ -190,7 +190,7 @@ int main(int argc, char* argv[])
             std::cout << "Usage: " << argv[0] << " [options]\n"
                       << "Options:\n"
                       << "  -p, --port PORT        Server port (default: " << Simulator::Config::DEFAULT_PORT << ")\n"
-                      << "  -d, --programs-dir DIR Programs directory (default: " << Simulator::Config::PROGRAMS_DIR << ")\n"
+                      << "  -d, --profiles-dir DIR Profiles directory (default: " << Simulator::Config::PROFILES_DIR << ")\n"
                       << "  -w, --web-root DIR     Web assets directory (default: " << Simulator::Config::DEFAULT_WEB_ROOT << ")\n"
                       << "  -s, --data-dir DIR     Keep preferences, logs, history, and faults here through a restart (default: not kept)\n"
                       << "  -h, --help             Show this help\n";
@@ -206,7 +206,7 @@ int main(int argc, char* argv[])
     HeatTreatFurnace::Log::ConsoleLogBackend consoleBackend(HeatTreatFurnace::Log::LogLevel::Debug);
     HeatTreatFurnace::Log::LogService logger(&consoleBackend);
 
-    Simulator::SimulatorFileStore files(programsDir.c_str(), dataDir);
+    Simulator::SimulatorFileStore files(profilesDir.c_str(), dataDir);
     Simulator::SimulatorSystemInfo systemInfo(files);
     Simulator::SimulationRunner runner;
 
@@ -220,7 +220,7 @@ int main(int argc, char* argv[])
 
     std::cout << "[Simulator] Running on http://localhost:" << port << std::endl;
     std::cout << "[Simulator] WebSocket endpoint: ws://localhost:" << port << Simulator::Config::WS_PATH << std::endl;
-    std::cout << "[Simulator] Programs directory: " << programsDir.c_str() << std::endl;
+    std::cout << "[Simulator] Profiles directory: " << profilesDir.c_str() << std::endl;
     if (assetProvider.IsValid())
     {
         std::cout << "[Simulator] Web root: " << webRoot.c_str() << std::endl;

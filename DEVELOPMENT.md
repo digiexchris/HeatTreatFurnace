@@ -39,7 +39,7 @@ HeatTreatFurnace/
 ├── frontend/               # Web frontend (TypeScript SPA)
 │   ├── src/               # Source code
 │   ├── dist/              # Build output (generated)
-│   ├── programs/          # Firing program files (*.json)
+│   ├── profiles/          # Firing profile files (*.json)
 │   ├── index.html         # HTML template
 │   ├── build.js           # esbuild configuration
 │   └── package.json
@@ -190,7 +190,7 @@ The simulator can be configured via `simulator/config.json`:
 
 ### Time Acceleration
 
-The simulator supports accelerated time for testing long programs:
+The simulator supports accelerated time for testing long profiles:
 
 - When connected to the simulator, the frontend shows a "SIMULATED" badge
 - A slider (1x-25x) controls simulation speed

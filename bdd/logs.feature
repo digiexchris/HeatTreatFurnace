@@ -13,7 +13,7 @@ Feature: Logs Page
     Then I should see a table of log files
     And each log row should show:
       | column | description                    |
-      | Name   | Log filename (date_program)    |
+      | Name   | Log filename (date_profile)    |
       | Size   | File size in bytes             |
     And each log row should have View and Download buttons
 

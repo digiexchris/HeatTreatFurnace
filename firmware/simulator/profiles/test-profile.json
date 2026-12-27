@@ -1,5 +1,5 @@
 {
-  "description": "A simple test heat treatment program with two segments",
+  "description": "A simple test heat treatment profile with two segments",
   "segments": [
     {
       "target": 100,

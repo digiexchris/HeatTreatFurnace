@@ -1,6 +1,6 @@
 Feature: Dashboard View
   As a user monitoring a kiln firing
-  I want to see real-time temperature data and program status
+  I want to see real-time temperature data and profile status
   So that I can track the firing progress
 
   Background:
@@ -16,7 +16,7 @@ Feature: Dashboard View
       | Target temp | XXX.X°C         |
       | Env temp    | XX.X°C          |
       | Heat        | XX%             |
-    And the program status badge should be visible
+    And the profile status badge should be visible
 
   @dashboard @stats-cards
   Scenario: Dashboard shows statistics cards
@@ -82,72 +82,72 @@ Feature: Dashboard View
     When I click and drag on the overview bar
     Then the main chart should pan to the corresponding position
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile overlay when loaded but not started
-    Given a program is loaded but not started
-    Then the chart should display the program profile as a cyan dashed line
+  @dashboard @chart @profile-line
+  Scenario: Profile line overlay when loaded but not started
+    Given a profile is loaded but not started
+    Then the chart should display the profile line as a cyan dashed line
     And the profile should follow the current time (start at "now")
     And the profile should NOT drift to the left as time passes
 
-  @dashboard @chart @program-profile @start-temp
-  Scenario: Program profile starts at current kiln temperature
+  @dashboard @chart @profile-line @start-temp
+  Scenario: Profile line starts at current kiln temperature
     Given the kiln is currently at 75°C
-    When I load a program
-    Then the program profile should start at 75°C on the chart
+    When I load a profile
+    Then the profile line should start at 75°C on the chart
     And if the first segment has a ramp time, the profile should slope from 75°C to the first target
     And if the first segment has zero ramp time, the profile should show a vertical jump from 75°C
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile anchors when started
-    Given a program is loaded and started
-    Then the profile should be anchored to the program start time
+  @dashboard @chart @profile-line
+  Scenario: Profile line anchors when started
+    Given a profile is loaded and started
+    Then the profile should be anchored to the profile start time
     And the profile should move left as time passes (locked to history)
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile resets when new program loaded
-    Given a program was previously run and stopped
-    When I load a different program
+  @dashboard @chart @profile-line
+  Scenario: Profile line resets when new profile loaded
+    Given a profile was previously run and stopped
+    When I load a different profile
     Then the profile should reset to follow current time
-    And the profile should NOT remain anchored to the previous program's start time
+    And the profile should NOT remain anchored to the previous profile's start time
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile cleared when unloaded
-    Given a program is loaded
-    When I click the "Clear" button
-    Then the program profile should be removed from the chart
+  @dashboard @chart @profile-line
+  Scenario: Profile line cleared when unloaded
+    Given a profile is loaded
+    When I click the "Clear Profile" button
+    Then the profile line should be removed from the chart
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile restores correctly on page reload while running
-    Given a program is running
+  @dashboard @chart @profile-line
+  Scenario: Profile line restores correctly on page reload while running
+    Given a profile is running
     When I reload the page
-    Then the profile should be anchored to the original program start time
+    Then the profile should be anchored to the original profile start time
     And the profile should NOT reset to follow current time
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile restores correctly on page reload after stopped
-    Given a program was run and then stopped
+  @dashboard @chart @profile-line
+  Scenario: Profile line restores correctly on page reload after stopped
+    Given a profile was run and then stopped
     When I reload the page
-    Then the profile should remain anchored to the original program start time
-    And the profile should show where the program was relative to history
+    Then the profile should remain anchored to the original profile start time
+    And the profile should show where the profile was relative to history
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile stays anchored when stopped
-    Given a program is running
-    When I stop the program
+  @dashboard @chart @profile-line
+  Scenario: Profile line stays anchored when stopped
+    Given a profile is running
+    When I stop the profile
     Then the profile should remain anchored to the original start time
     And the profile should NOT reset to follow current time
 
-  @dashboard @chart @program-profile
-  Scenario: Program profile re-anchors when restarted
-    Given a program was run and then stopped
+  @dashboard @chart @profile-line
+  Scenario: Profile line re-anchors when restarted
+    Given a profile was run and then stopped
     And the profile is anchored to the original start time
-    When I start the same program again (without loading a new one)
+    When I start the same profile again (without loading a new one)
     Then the profile should anchor to the NEW start time
     And the profile should NOT remain at the old start time
 
   @dashboard @fault
   Scenario: Fault overlay shows what went wrong
-    Given a program is running
+    Given a profile is running
     When the kiln thermocouple fails
     Then the heater should switch off
     And the status badge should show "FAULT"

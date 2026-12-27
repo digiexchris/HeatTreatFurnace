@@ -12,7 +12,7 @@ Feature: Navigation
     Then the sidebar should display navigation links:
       | link        | hash        |
       | Dashboard   | #/          |
-      | Programs    | #/programs  |
+      | Profiles    | #/profiles  |
       | Logs        | #/logs      |
       | Preferences | #/preferences |
       | Debug       | #/debug     |
@@ -27,12 +27,12 @@ Feature: Navigation
     Examples:
       | hash       | view        | link        |
       | #/         | Dashboard   | Dashboard   |
-      | #/programs | Programs    | Programs    |
+      | #/profiles | Profiles    | Profiles    |
       | #/logs     | Logs        | Logs        |
       | #/preferences | Preferences | Preferences |
       | #/debug    | Debug       | Debug       |
       | #/about    | About       | About       |
-      | #/editor   | Editor      | Programs    |
+      | #/editor   | Editor      | Profiles    |
 
   @navigation @default
   Scenario: Default view on page load
@@ -48,7 +48,7 @@ Feature: Navigation
   @navigation @status-bar-persistent
   Scenario: Status bar persists across navigation
     Given I am on the Dashboard view
-    When I navigate to the Programs view
+    When I navigate to the Profiles view
     Then the status bar should still be visible
     And the status bar should show the same connection status
     And the status bar should show the same temperature values
@@ -58,5 +58,5 @@ Feature: Navigation
     Given I am on the Dashboard view
     When I navigate to the Preferences view
     Then the sidebar control buttons should still be visible
-    And the program dropdown should still be accessible
+    And the profile dropdown should still be accessible
 

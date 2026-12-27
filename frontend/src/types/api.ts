@@ -1,4 +1,4 @@
-export interface ProgramFile {
+export interface ProfileFile {
   name: string;
   size: number;
   description?: string;
@@ -31,8 +31,8 @@ export interface HistoryResponse {
   data: HistoryPoint[];
 }
 
-export interface ProgramsResponse {
-  files: ProgramFile[];
+export interface ProfilesResponse {
+  files: ProfileFile[];
 }
 
 export interface LogsResponse {

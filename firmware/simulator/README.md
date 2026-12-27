@@ -28,7 +28,7 @@ cmake --build --preset simulator
 
 ```bash
 # From the repository root
-build/simulator/firmware/simulator/furnace_simulator -w frontend/dist -d firmware/simulator/programs
+build/simulator/firmware/simulator/furnace_simulator -w frontend/dist -d firmware/simulator/profiles
 ```
 
 The default directories are relative to the current directory, so pass both.
@@ -42,7 +42,7 @@ The simulator will start on port 5173 by default, serving:
 | Option | Description | Default |
 |--------|-------------|---------|
 | `-p, --port PORT` | Server port | 5173 |
-| `-d, --programs-dir DIR` | Directory containing program JSON files | programs/ |
+| `-d, --profiles-dir DIR` | Directory containing profile JSON files | profiles/ |
 | `-w, --web-root DIR` | Directory containing frontend assets | ../frontend/dist/ |
 | `-s, --data-dir DIR` | Keeps preferences, run logs, history, faults, calibration, and an interrupted run through a restart, as flash does on the furnace | not kept |
 | `-h, --help` | Show help message | - |
@@ -51,16 +51,16 @@ The simulator will start on port 5173 by default, serving:
 
 ```bash
 # Run on a different port with custom directories
-./furnace_simulator -p 8080 -w /path/to/frontend/dist -d /path/to/programs
+./furnace_simulator -p 8080 -w /path/to/frontend/dist -d /path/to/profiles
 ```
 
 ## Connecting
 
 Open `http://localhost:5173` in your browser (or your configured port). The frontend will automatically connect to the WebSocket endpoint at the same host.
 
-## Program Files
+## Profile Files
 
-Programs are stored as JSON files in the `programs/` directory. Format:
+Profiles are stored as JSON files in the `profiles/` directory. Format:
 
 ```json
 {
@@ -114,12 +114,12 @@ Use the slider in the page header to run up to 100 times faster. This runs more 
 The simulator broadcasts furnace state to all connected clients at regular intervals (default 500ms), including:
 - Current temperatures (kiln, case, environment)
 - Heater output percentage
-- Program progress
+- Profile progress
 - Mode, faults, and the commands currently allowed
 
 ### Storage
 
-Saving or deleting a program in the UI changes the files in `--programs-dir`. Everything else goes in `--data-dir`, under `logs/` and `state/`. To try recovery after a power cut, pass `--data-dir`, kill the simulator during a run, and start it again: choose Profile mode, press ON, then Start.
+Saving or deleting a profile in the UI changes the files in `--profiles-dir`. Everything else goes in `--data-dir`, under `logs/` and `state/`. To try recovery after a power cut, pass `--data-dir`, kill the simulator during a run, and start it again: choose Profile mode, press ON, then Start.
 
 ### Firmware update
 

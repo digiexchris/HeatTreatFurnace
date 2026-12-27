@@ -15,10 +15,10 @@ namespace HeatTreatFurnace::Control
     struct Snapshot
     {
         Readings readings;
-        etl::string<Furnace::MAX_PROFILE_NAME_LEN> programName;
+        etl::string<Furnace::MAX_PROFILE_NAME_LEN> profileName;
         Millis segmentElapsed{0};
-        Millis programElapsed{0};
-        Millis programLength{0};
+        Millis profileElapsed{0};
+        Millis profileLength{0};
         float targetTemp = 0.0F; ///< Only valid if hasTarget is set
         float power = 0.0F;
         std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress
@@ -29,9 +29,9 @@ namespace HeatTreatFurnace::Control
         FaultRecord faultRecord; ///< Only valid with a fault
         Calibration calibration;
         Totals totals;
-        RunPlace place; ///< Of the loaded program
+        RunPlace place; ///< Of the loaded profile
         double holdCharge = 0.0; ///< Amp-seconds used by the latest manual hold
-        std::uint32_t programNumber = 0U; ///< Changes whenever a program is loaded or cleared
+        std::uint32_t profileNumber = 0U; ///< Changes whenever a profile is loaded or cleared
         std::uint32_t runNumber = 0U; ///< Changes whenever a run begins, but not when it's resumed
         std::uint32_t failedSsrChecks = 0U; ///< Since startup
         State state = State::Off;
@@ -51,20 +51,20 @@ namespace HeatTreatFurnace::Control
         // Network side
         /// Returns false if the queue is full. Use SubmitLoad and SubmitSettings for the Load and Configure commands
         [[nodiscard]] bool Submit(const Command& aCommand);
-        /// Returns false if the queue is full or an earlier program is still waiting
+        /// Returns false if the queue is full or an earlier profile is still waiting
         [[nodiscard]] bool SubmitLoad(std::uint32_t aTicket, const Furnace::Profile& aProfile);
         /// Returns false if the queue is full or earlier settings are still waiting
         [[nodiscard]] bool SubmitSettings(std::uint32_t aTicket, const ControlSettings& someSettings);
         [[nodiscard]] bool TakeReply(Reply& aReply);
         [[nodiscard]] Snapshot GetSnapshot() const;
-        /// Copy the loaded program. It has no segments if nothing is loaded
-        void GetProgram(Furnace::Profile& aProfile) const;
+        /// Copy the loaded profile. It has no segments if nothing is loaded
+        void GetProfile(Furnace::Profile& aProfile) const;
 
         // Control side
         [[nodiscard]] bool TakeCommand(Command& aCommand, Furnace::Profile& aProfile);
         /// The settings for the Configure command that was just taken
         [[nodiscard]] ControlSettings TakeSettings();
-        void PublishProgram(const Furnace::Profile& aProfile);
+        void PublishProfile(const Furnace::Profile& aProfile);
         void PostReply(const Reply& aReply);
         void Publish(const Snapshot& aSnapshot);
 

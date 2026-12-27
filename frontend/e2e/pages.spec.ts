@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, scenario, test } from './furnace';
 
-const PROGRAM = 'test-program.json';
+const PROFILE = 'test-profile.json';
 
 test(scenario('navigation', 'Navigate via hash routes'), async ({ operator }) => {
   await operator.open('');
   await expect(operator.page).toHaveURL(/#\/$/);
-  for (const view of ['programs', 'logs', 'preferences', 'debug', 'about', 'editor', 'dashboard']) {
+  for (const view of ['profiles', 'logs', 'preferences', 'debug', 'about', 'editor', 'dashboard']) {
     await operator.go(view === 'dashboard' ? '#/' : `#/${view}`);
     await expect(operator.text(`view-${view}`)).toBeVisible();
     await expect(operator.page.locator('.view.active')).toHaveCount(1);
-    await expect(operator.page.locator('.nav-item.active')).toHaveAttribute('data-view', view === 'editor' ? 'programs' : view);
+    await expect(operator.page.locator('.nav-item.active')).toHaveAttribute('data-view', view === 'editor' ? 'profiles' : view);
   }
 });
 
@@ -20,26 +20,26 @@ test(scenario('navigation', 'Invalid hash route'), async ({ operator }) => {
   await expect(operator.page).toHaveURL(/#\/$/);
 });
 
-test(scenario('programs-page', 'View list of programs'), async ({ operator }) => {
-  await operator.open('#/programs');
-  const row = operator.row('programsTableBody', PROGRAM);
+test(scenario('profiles-page', 'View list of profiles'), async ({ operator }) => {
+  await operator.open('#/profiles');
+  const row = operator.row('profilesTableBody', PROFILE);
   await expect(row).toContainText(/\d+ B/);
   await expect(row.locator('button')).toHaveText(['Load', 'Edit', 'Delete', 'Preview']);
 });
 
-test(scenario('programs-page', 'Toggle preview off'), async ({ operator }) => {
-  await operator.open('#/programs');
-  const preview = operator.page.locator(`[data-preview="${PROGRAM}"]`);
-  const toggle = operator.row('programsTableBody', PROGRAM).getByText('Preview');
+test(scenario('profiles-page', 'Toggle preview off'), async ({ operator }) => {
+  await operator.open('#/profiles');
+  const preview = operator.page.locator(`[data-preview="${PROFILE}"]`);
+  const toggle = operator.row('profilesTableBody', PROFILE).getByText('Preview');
   await toggle.click();
   await expect(preview.locator('canvas')).toBeVisible();
   await toggle.click();
   await expect(preview).toBeHidden();
 });
 
-test(scenario('programs-page', 'Delete a program'), async ({ operator, sim }) => {
-  await operator.open('#/programs');
-  const row = operator.row('programsTableBody', PROGRAM);
+test(scenario('profiles-page', 'Delete a profile'), async ({ operator, sim }) => {
+  await operator.open('#/profiles');
+  const row = operator.row('profilesTableBody', PROFILE);
   operator.answer = { accept: false };
   await row.getByText('Delete').click();
   await expect(row).toBeVisible();
@@ -47,66 +47,66 @@ test(scenario('programs-page', 'Delete a program'), async ({ operator, sim }) =>
   await row.getByText('Delete').click();
   await expect(row).toHaveCount(0);
   expect(operator.dialogs).toHaveLength(2);
-  expect(sim.hasProgram(PROGRAM)).toBe(false);
+  expect(sim.hasProfile(PROFILE)).toBe(false);
 });
 
-test(scenario('editor', 'Create a new program'), async ({ operator, sim }) => {
-  await operator.open('#/programs');
-  operator.answer = { accept: true, text: 'my_program.json' };
-  await operator.button('New Program').click();
+test(scenario('editor', 'Create a new profile'), async ({ operator, sim }) => {
+  await operator.open('#/profiles');
+  operator.answer = { accept: true, text: 'my_profile.json' };
+  await operator.button('New Profile').click();
   await expect(operator.text('view-editor')).toBeVisible();
   await expect(operator.text('editorContent')).toHaveValue(/"segments"/);
   await operator.button('Save').click();
-  await expect(operator.row('programsTableBody', 'my_program.json')).toBeVisible();
-  expect(JSON.parse(sim.program('my_program.json')).segments).toHaveLength(1);
+  await expect(operator.row('profilesTableBody', 'my_profile.json')).toBeVisible();
+  expect(JSON.parse(sim.profile('my_profile.json')).segments).toHaveLength(1);
 });
 
-test(scenario('editor', 'Save changes to a program'), async ({ operator, sim }) => {
-  await operator.open('#/programs');
-  await operator.row('programsTableBody', PROGRAM).getByText('Edit').click();
+test(scenario('editor', 'Save changes to a profile'), async ({ operator, sim }) => {
+  await operator.open('#/profiles');
+  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
   const editor = operator.text('editorContent');
   await expect(editor).toHaveValue(/simple test/);
   await editor.fill('{"segments":[{"target":90,"ramp_time":{"minutes":9},"dwell_time":{"minutes":1}}]}');
   await operator.button('Save').click();
-  await expect(operator.text('view-programs')).toBeVisible();
-  expect(sim.program(PROGRAM)).toContain('90');
+  await expect(operator.text('view-profiles')).toBeVisible();
+  expect(sim.profile(PROFILE)).toContain('90');
 });
 
-test(scenario('editor', 'Refuse a program with a mistake in it'), async ({ operator, sim }) => {
-  await operator.open('#/programs');
-  await operator.row('programsTableBody', PROGRAM).getByText('Edit').click();
+test(scenario('editor', 'Refuse a profile with a mistake in it'), async ({ operator, sim }) => {
+  await operator.open('#/profiles');
+  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
   await expect(operator.text('view-editor')).toBeVisible();
-  const original = sim.program(PROGRAM);
+  const original = sim.profile(PROFILE);
   await operator.text('editorContent').fill('{"segments":[{"target":90,"ramp_time":{"minutes":-9},"dwell_time":{"minutes":1}}]}');
   await operator.button('Save').click();
   await expect.poll(() => operator.dialogs.at(-1) ?? '').toMatch(/Error saving: .*egment 1/);
   await expect(operator.text('view-editor')).toBeVisible();
-  expect(sim.program(PROGRAM)).toBe(original);
+  expect(sim.profile(PROFILE)).toBe(original);
 });
 
-test(scenario('editor', "A program that's too hot can be saved but not loaded"), async ({ operator }) => {
-  await operator.open('#/programs');
-  await operator.row('programsTableBody', PROGRAM).getByText('Edit').click();
+test(scenario('editor', "A profile that's too hot can be saved but not loaded"), async ({ operator }) => {
+  await operator.open('#/profiles');
+  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
   await expect(operator.text('view-editor')).toBeVisible();
   await operator.text('editorContent').fill('{"segments":[{"target":1250,"ramp_time":{"minutes":9},"dwell_time":{"minutes":1}}]}');
   await operator.button('Save').click();
-  await operator.row('programsTableBody', PROGRAM).getByText('Load', { exact: true }).click();
+  await operator.row('profilesTableBody', PROFILE).getByText('Load', { exact: true }).click();
   await expect(operator.commandError).not.toBeEmpty();
   await expect(operator.badge).toHaveText('OFF');
 });
 
 test(scenario('editor', 'Cancel editing without changes'), async ({ operator }) => {
-  await operator.open('#/programs');
-  await operator.row('programsTableBody', PROGRAM).getByText('Edit').click();
+  await operator.open('#/profiles');
+  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
   await expect(operator.text('view-editor')).toBeVisible();
   await operator.button('Cancel').click();
-  await expect(operator.text('view-programs')).toBeVisible();
+  await expect(operator.text('view-profiles')).toBeVisible();
   expect(operator.dialogs).toEqual([]);
 });
 
 test(scenario('editor', 'Keep editing after cancel prompt'), async ({ operator }) => {
-  await operator.open('#/programs');
-  await operator.row('programsTableBody', PROGRAM).getByText('Edit').click();
+  await operator.open('#/profiles');
+  await operator.row('profilesTableBody', PROFILE).getByText('Edit').click();
   await expect(operator.text('view-editor')).toBeVisible();
   await operator.text('editorContent').fill('changed');
   operator.answer = { accept: false };
@@ -115,7 +115,7 @@ test(scenario('editor', 'Keep editing after cancel prompt'), async ({ operator }
   await expect(operator.text('editorContent')).toHaveValue('changed');
   operator.answer = { accept: true };
   await operator.button('Cancel').click();
-  await expect(operator.text('view-programs')).toBeVisible();
+  await expect(operator.text('view-profiles')).toBeVisible();
   expect(operator.dialogs).toHaveLength(2);
 });
 

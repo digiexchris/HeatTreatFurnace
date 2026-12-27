@@ -4,7 +4,7 @@ import {
   chart, setChart, chartInitializing, setChartInitializing,
   chartData, CHART_MAX_POINTS, CHART_MIN_WINDOW,
   autoScrollEnabled, setAutoScrollEnabled,
-  programProfile, programProfileLocked, ws,
+  profileCurve, profileCurveLocked, ws,
   simulatedNow, isSimulator,
 } from '../state.js';
 import { formatTimeLabel, getErrorMessage } from '../utils.js';
@@ -117,7 +117,7 @@ export function initChart() {
       { label: 'Target', stroke: '#4ade80', width: 2, points: { show: false } },
       { label: 'Env', stroke: '#888888', width: 1, points: { show: false } },
       { label: 'Case', stroke: '#666666', width: 1, points: { show: false } },
-      { label: 'Program', stroke: '#22d3ee', width: 2, dash: [5, 5], points: { show: false } },
+      { label: 'Profile', stroke: '#22d3ee', width: 2, dash: [5, 5], points: { show: false } },
     ],
     axes: [
       {
@@ -353,11 +353,11 @@ export function updateChartData() {
   let envTemps = [...chartData.envTemps];
   let caseTemps = [...chartData.caseTemps];
 
-  if (programProfile && programProfile.durationMinutes > 0) {
-    const anchorTime = (programProfileLocked && programProfile.startTime)
-      ? programProfile.startTime
+  if (profileCurve && profileCurve.durationMinutes > 0) {
+    const anchorTime = (profileCurveLocked && profileCurve.startTime)
+      ? profileCurve.startTime
       : now;
-    const profileEnd = anchorTime + programProfile.durationMinutes * 60;
+    const profileEnd = anchorTime + profileCurve.durationMinutes * 60;
     const lastTimestamp = timestamps[timestamps.length - 1] || now;
 
     if (profileEnd > lastTimestamp) {
@@ -401,15 +401,15 @@ export function updateChartData() {
 export function getChartMaxRange(): number {
   const now = getNowSeconds();
   const oldest = chartData.timestamps.length > 0 ? chartData.timestamps[0] : now - 3600;
-  const programEnd = getProgramEndTime();
-  const rightEdge = Math.max(now + 6 * 3600, programEnd);
+  const profileEnd = getProfileEndTime();
+  const rightEdge = Math.max(now + 6 * 3600, profileEnd);
   return rightEdge - oldest;
 }
 
-export function getProgramEndTime(): number {
-  if (!programProfile) return getNowSeconds();
-  const startTime = programProfile.startTime || getNowSeconds();
-  return startTime + programProfile.durationMinutes * 60;
+export function getProfileEndTime(): number {
+  if (!profileCurve) return getNowSeconds();
+  const startTime = profileCurve.startTime || getNowSeconds();
+  return startTime + profileCurve.durationMinutes * 60;
 }
 
 export function resetZoom() {
@@ -450,7 +450,7 @@ export function updateAutoScrollButton() {
   btn.textContent = autoScrollEnabled ? '⏸ Auto Scroll' : '▶ Auto Scroll';
 }
 
-export function centerOnProgram() {
+export function centerOnProfile() {
   setDefaultView();
 }
 
@@ -463,7 +463,7 @@ function createChartLegend() {
     { label: 'Target', color: '#4ade80' },
     { label: 'Env', color: '#888888' },
     { label: 'Case', color: '#666666' },
-    { label: 'Program', color: '#22d3ee', dashed: true },
+    { label: 'Profile', color: '#22d3ee', dashed: true },
   ];
 
   legendEl.innerHTML = series.map((s, i) => {
@@ -516,8 +516,8 @@ function setupOverviewBar() {
 
     const now = getNowSeconds();
     const oldest = chartData.timestamps[0] || now - 3600;
-    const programEnd = getProgramEndTime();
-    const rightEdge = Math.max(now + 6 * 3600, programEnd);
+    const profileEnd = getProfileEndTime();
+    const rightEdge = Math.max(now + 6 * 3600, profileEnd);
     const fullRange = rightEdge - oldest;
 
     const viewRange = chart.scales.x.max - chart.scales.x.min;
@@ -544,8 +544,8 @@ function setupOverviewBar() {
 
     const now = getNowSeconds();
     const oldest = chartData.timestamps[0] || now - 3600;
-    const programEnd = getProgramEndTime();
-    const rightEdge = Math.max(now + 6 * 3600, programEnd);
+    const profileEnd = getProfileEndTime();
+    const rightEdge = Math.max(now + 6 * 3600, profileEnd);
     const fullRange = rightEdge - oldest;
 
     const viewRange = chart.scales.x.max - chart.scales.x.min;
@@ -566,8 +566,8 @@ function updateOverviewBar() {
 
   const now = getNowSeconds();
   const oldest = chartData.timestamps.length > 0 ? chartData.timestamps[0] : now - 3600;
-  const programEnd = getProgramEndTime();
-  const rightEdge = Math.max(now + 6 * 3600, programEnd);
+  const profileEnd = getProfileEndTime();
+  const rightEdge = Math.max(now + 6 * 3600, profileEnd);
   const fullRange = rightEdge - oldest;
 
   const viewMin = chart.scales.x.min;

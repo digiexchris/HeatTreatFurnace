@@ -27,14 +27,14 @@ struct HistoryPointBuilder;
 struct HistoryResponse;
 struct HistoryResponseBuilder;
 
-struct ProgramInfo;
-struct ProgramInfoBuilder;
+struct ProfileInfo;
+struct ProfileInfoBuilder;
 
-struct ProgramListResponse;
-struct ProgramListResponseBuilder;
+struct ProfileListResponse;
+struct ProfileListResponseBuilder;
 
-struct ProgramContentResponse;
-struct ProgramContentResponseBuilder;
+struct ProfileContentResponse;
+struct ProfileContentResponseBuilder;
 
 struct PreferencesResponse;
 struct PreferencesResponseBuilder;
@@ -90,17 +90,17 @@ struct SetSimulatedFaultCommandBuilder;
 struct HistoryRequest;
 struct HistoryRequestBuilder;
 
-struct ListProgramsRequest;
-struct ListProgramsRequestBuilder;
+struct ListProfilesRequest;
+struct ListProfilesRequestBuilder;
 
-struct GetProgramRequest;
-struct GetProgramRequestBuilder;
+struct GetProfileRequest;
+struct GetProfileRequestBuilder;
 
-struct SaveProgramRequest;
-struct SaveProgramRequestBuilder;
+struct SaveProfileRequest;
+struct SaveProfileRequestBuilder;
 
-struct DeleteProgramRequest;
-struct DeleteProgramRequestBuilder;
+struct DeleteProfileRequest;
+struct DeleteProfileRequestBuilder;
 
 struct GetPreferencesRequest;
 struct GetPreferencesRequestBuilder;
@@ -361,10 +361,10 @@ enum class ClientMessage : uint8_t {
   SetModeCommand = 6,
   SetTimeScaleCommand = 7,
   HistoryRequest = 8,
-  ListProgramsRequest = 9,
-  GetProgramRequest = 10,
-  SaveProgramRequest = 11,
-  DeleteProgramRequest = 12,
+  ListProfilesRequest = 9,
+  GetProfileRequest = 10,
+  SaveProfileRequest = 11,
+  DeleteProfileRequest = 12,
   GetPreferencesRequest = 13,
   SavePreferencesRequest = 14,
   GetDebugInfoRequest = 15,
@@ -389,10 +389,10 @@ inline const ClientMessage (&EnumValuesClientMessage())[22] {
     ClientMessage::SetModeCommand,
     ClientMessage::SetTimeScaleCommand,
     ClientMessage::HistoryRequest,
-    ClientMessage::ListProgramsRequest,
-    ClientMessage::GetProgramRequest,
-    ClientMessage::SaveProgramRequest,
-    ClientMessage::DeleteProgramRequest,
+    ClientMessage::ListProfilesRequest,
+    ClientMessage::GetProfileRequest,
+    ClientMessage::SaveProfileRequest,
+    ClientMessage::DeleteProfileRequest,
     ClientMessage::GetPreferencesRequest,
     ClientMessage::SavePreferencesRequest,
     ClientMessage::GetDebugInfoRequest,
@@ -417,10 +417,10 @@ inline const char * const *EnumNamesClientMessage() {
     "SetModeCommand",
     "SetTimeScaleCommand",
     "HistoryRequest",
-    "ListProgramsRequest",
-    "GetProgramRequest",
-    "SaveProgramRequest",
-    "DeleteProgramRequest",
+    "ListProfilesRequest",
+    "GetProfileRequest",
+    "SaveProfileRequest",
+    "DeleteProfileRequest",
     "GetPreferencesRequest",
     "SavePreferencesRequest",
     "GetDebugInfoRequest",
@@ -477,20 +477,20 @@ template<> struct ClientMessageTraits<Furnace::HistoryRequest> {
   static const ClientMessage enum_value = ClientMessage::HistoryRequest;
 };
 
-template<> struct ClientMessageTraits<Furnace::ListProgramsRequest> {
-  static const ClientMessage enum_value = ClientMessage::ListProgramsRequest;
+template<> struct ClientMessageTraits<Furnace::ListProfilesRequest> {
+  static const ClientMessage enum_value = ClientMessage::ListProfilesRequest;
 };
 
-template<> struct ClientMessageTraits<Furnace::GetProgramRequest> {
-  static const ClientMessage enum_value = ClientMessage::GetProgramRequest;
+template<> struct ClientMessageTraits<Furnace::GetProfileRequest> {
+  static const ClientMessage enum_value = ClientMessage::GetProfileRequest;
 };
 
-template<> struct ClientMessageTraits<Furnace::SaveProgramRequest> {
-  static const ClientMessage enum_value = ClientMessage::SaveProgramRequest;
+template<> struct ClientMessageTraits<Furnace::SaveProfileRequest> {
+  static const ClientMessage enum_value = ClientMessage::SaveProfileRequest;
 };
 
-template<> struct ClientMessageTraits<Furnace::DeleteProgramRequest> {
-  static const ClientMessage enum_value = ClientMessage::DeleteProgramRequest;
+template<> struct ClientMessageTraits<Furnace::DeleteProfileRequest> {
+  static const ClientMessage enum_value = ClientMessage::DeleteProfileRequest;
 };
 
 template<> struct ClientMessageTraits<Furnace::GetPreferencesRequest> {
@@ -537,8 +537,8 @@ enum class ServerMessage : uint8_t {
   State = 1,
   Ack = 2,
   HistoryResponse = 3,
-  ProgramListResponse = 4,
-  ProgramContentResponse = 5,
+  ProfileListResponse = 4,
+  ProfileContentResponse = 5,
   PreferencesResponse = 6,
   DebugInfoResponse = 7,
   LogListResponse = 8,
@@ -554,8 +554,8 @@ inline const ServerMessage (&EnumValuesServerMessage())[11] {
     ServerMessage::State,
     ServerMessage::Ack,
     ServerMessage::HistoryResponse,
-    ServerMessage::ProgramListResponse,
-    ServerMessage::ProgramContentResponse,
+    ServerMessage::ProfileListResponse,
+    ServerMessage::ProfileContentResponse,
     ServerMessage::PreferencesResponse,
     ServerMessage::DebugInfoResponse,
     ServerMessage::LogListResponse,
@@ -571,8 +571,8 @@ inline const char * const *EnumNamesServerMessage() {
     "State",
     "Ack",
     "HistoryResponse",
-    "ProgramListResponse",
-    "ProgramContentResponse",
+    "ProfileListResponse",
+    "ProfileContentResponse",
     "PreferencesResponse",
     "DebugInfoResponse",
     "LogListResponse",
@@ -605,12 +605,12 @@ template<> struct ServerMessageTraits<Furnace::HistoryResponse> {
   static const ServerMessage enum_value = ServerMessage::HistoryResponse;
 };
 
-template<> struct ServerMessageTraits<Furnace::ProgramListResponse> {
-  static const ServerMessage enum_value = ServerMessage::ProgramListResponse;
+template<> struct ServerMessageTraits<Furnace::ProfileListResponse> {
+  static const ServerMessage enum_value = ServerMessage::ProfileListResponse;
 };
 
-template<> struct ServerMessageTraits<Furnace::ProgramContentResponse> {
-  static const ServerMessage enum_value = ServerMessage::ProgramContentResponse;
+template<> struct ServerMessageTraits<Furnace::ProfileContentResponse> {
+  static const ServerMessage enum_value = ServerMessage::ProfileContentResponse;
 };
 
 template<> struct ServerMessageTraits<Furnace::PreferencesResponse> {
@@ -642,7 +642,7 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_MODE = 4,
     VT_PROFILE_STATE = 6,
     VT_MANUAL_STATE = 8,
-    VT_PROGRAM_NAME = 10,
+    VT_PROFILE_NAME = 10,
     VT_KILN_TEMP = 12,
     VT_SET_TEMP = 14,
     VT_ENV_TEMP = 16,
@@ -678,8 +678,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   Furnace::ManualSubState manual_state() const {
     return static_cast<Furnace::ManualSubState>(GetField<int8_t>(VT_MANUAL_STATE, 0));
   }
-  const ::flatbuffers::String *program_name() const {
-    return GetPointer<const ::flatbuffers::String *>(VT_PROGRAM_NAME);
+  const ::flatbuffers::String *profile_name() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_PROFILE_NAME);
   }
   float kiln_temp() const {
     return GetField<float>(VT_KILN_TEMP, 0.0f);
@@ -761,8 +761,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
            VerifyField<int8_t>(verifier, VT_PROFILE_STATE, 1) &&
            VerifyField<int8_t>(verifier, VT_MANUAL_STATE, 1) &&
-           VerifyOffset(verifier, VT_PROGRAM_NAME) &&
-           verifier.VerifyString(program_name()) &&
+           VerifyOffset(verifier, VT_PROFILE_NAME) &&
+           verifier.VerifyString(profile_name()) &&
            VerifyField<float>(verifier, VT_KILN_TEMP, 4) &&
            VerifyField<float>(verifier, VT_SET_TEMP, 4) &&
            VerifyField<float>(verifier, VT_ENV_TEMP, 4) &&
@@ -807,8 +807,8 @@ struct StateBuilder {
   void add_manual_state(Furnace::ManualSubState manual_state) {
     fbb_.AddElement<int8_t>(State::VT_MANUAL_STATE, static_cast<int8_t>(manual_state), 0);
   }
-  void add_program_name(::flatbuffers::Offset<::flatbuffers::String> program_name) {
-    fbb_.AddOffset(State::VT_PROGRAM_NAME, program_name);
+  void add_profile_name(::flatbuffers::Offset<::flatbuffers::String> profile_name) {
+    fbb_.AddOffset(State::VT_PROFILE_NAME, profile_name);
   }
   void add_kiln_temp(float kiln_temp) {
     fbb_.AddElement<float>(State::VT_KILN_TEMP, kiln_temp, 0.0f);
@@ -901,7 +901,7 @@ inline ::flatbuffers::Offset<State> CreateState(
     Furnace::FurnaceMode mode = Furnace::FurnaceMode::Off,
     Furnace::ProfileSubState profile_state = Furnace::ProfileSubState::None,
     Furnace::ManualSubState manual_state = Furnace::ManualSubState::Off,
-    ::flatbuffers::Offset<::flatbuffers::String> program_name = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> profile_name = 0,
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
     float env_temp = 0.0f,
@@ -944,7 +944,7 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_env_temp(env_temp);
   builder_.add_set_temp(set_temp);
   builder_.add_kiln_temp(kiln_temp);
-  builder_.add_program_name(program_name);
+  builder_.add_profile_name(profile_name);
   builder_.add_fault_code(fault_code);
   builder_.add_is_restored(is_restored);
   builder_.add_self_test_step(self_test_step);
@@ -965,7 +965,7 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     Furnace::FurnaceMode mode = Furnace::FurnaceMode::Off,
     Furnace::ProfileSubState profile_state = Furnace::ProfileSubState::None,
     Furnace::ManualSubState manual_state = Furnace::ManualSubState::Off,
-    const char *program_name = nullptr,
+    const char *profile_name = nullptr,
     float kiln_temp = 0.0f,
     float set_temp = 0.0f,
     float env_temp = 0.0f,
@@ -991,7 +991,7 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     float energy_kwh = 0.0f,
     bool is_restored = false,
     float restored_kiln_temp = 0.0f) {
-  auto program_name__ = program_name ? _fbb.CreateString(program_name) : 0;
+  auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
   return Furnace::CreateState(
@@ -999,7 +999,7 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       mode,
       profile_state,
       manual_state,
-      program_name__,
+      profile_name__,
       kiln_temp,
       set_temp,
       env_temp,
@@ -1337,8 +1337,8 @@ inline ::flatbuffers::Offset<HistoryResponse> CreateHistoryResponseDirect(
       has_more);
 }
 
-struct ProgramInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
-  typedef ProgramInfoBuilder Builder;
+struct ProfileInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef ProfileInfoBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
     VT_SIZE = 6,
@@ -1364,110 +1364,110 @@ struct ProgramInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   }
 };
 
-struct ProgramInfoBuilder {
-  typedef ProgramInfo Table;
+struct ProfileInfoBuilder {
+  typedef ProfileInfo Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
   void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
-    fbb_.AddOffset(ProgramInfo::VT_NAME, name);
+    fbb_.AddOffset(ProfileInfo::VT_NAME, name);
   }
   void add_size(uint32_t size) {
-    fbb_.AddElement<uint32_t>(ProgramInfo::VT_SIZE, size, 0);
+    fbb_.AddElement<uint32_t>(ProfileInfo::VT_SIZE, size, 0);
   }
   void add_description(::flatbuffers::Offset<::flatbuffers::String> description) {
-    fbb_.AddOffset(ProgramInfo::VT_DESCRIPTION, description);
+    fbb_.AddOffset(ProfileInfo::VT_DESCRIPTION, description);
   }
-  explicit ProgramInfoBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+  explicit ProfileInfoBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ::flatbuffers::Offset<ProgramInfo> Finish() {
+  ::flatbuffers::Offset<ProfileInfo> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = ::flatbuffers::Offset<ProgramInfo>(end);
+    auto o = ::flatbuffers::Offset<ProfileInfo>(end);
     return o;
   }
 };
 
-inline ::flatbuffers::Offset<ProgramInfo> CreateProgramInfo(
+inline ::flatbuffers::Offset<ProfileInfo> CreateProfileInfo(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     ::flatbuffers::Offset<::flatbuffers::String> name = 0,
     uint32_t size = 0,
     ::flatbuffers::Offset<::flatbuffers::String> description = 0) {
-  ProgramInfoBuilder builder_(_fbb);
+  ProfileInfoBuilder builder_(_fbb);
   builder_.add_description(description);
   builder_.add_size(size);
   builder_.add_name(name);
   return builder_.Finish();
 }
 
-inline ::flatbuffers::Offset<ProgramInfo> CreateProgramInfoDirect(
+inline ::flatbuffers::Offset<ProfileInfo> CreateProfileInfoDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     const char *name = nullptr,
     uint32_t size = 0,
     const char *description = nullptr) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto description__ = description ? _fbb.CreateString(description) : 0;
-  return Furnace::CreateProgramInfo(
+  return Furnace::CreateProfileInfo(
       _fbb,
       name__,
       size,
       description__);
 }
 
-struct ProgramListResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
-  typedef ProgramListResponseBuilder Builder;
+struct ProfileListResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef ProfileListResponseBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_PROGRAMS = 4
+    VT_PROFILES = 4
   };
-  const ::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProgramInfo>> *programs() const {
-    return GetPointer<const ::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProgramInfo>> *>(VT_PROGRAMS);
+  const ::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProfileInfo>> *profiles() const {
+    return GetPointer<const ::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProfileInfo>> *>(VT_PROFILES);
   }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
-           VerifyOffset(verifier, VT_PROGRAMS) &&
-           verifier.VerifyVector(programs()) &&
-           verifier.VerifyVectorOfTables(programs()) &&
+           VerifyOffset(verifier, VT_PROFILES) &&
+           verifier.VerifyVector(profiles()) &&
+           verifier.VerifyVectorOfTables(profiles()) &&
            verifier.EndTable();
   }
 };
 
-struct ProgramListResponseBuilder {
-  typedef ProgramListResponse Table;
+struct ProfileListResponseBuilder {
+  typedef ProfileListResponse Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
-  void add_programs(::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProgramInfo>>> programs) {
-    fbb_.AddOffset(ProgramListResponse::VT_PROGRAMS, programs);
+  void add_profiles(::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProfileInfo>>> profiles) {
+    fbb_.AddOffset(ProfileListResponse::VT_PROFILES, profiles);
   }
-  explicit ProgramListResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+  explicit ProfileListResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ::flatbuffers::Offset<ProgramListResponse> Finish() {
+  ::flatbuffers::Offset<ProfileListResponse> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = ::flatbuffers::Offset<ProgramListResponse>(end);
+    auto o = ::flatbuffers::Offset<ProfileListResponse>(end);
     return o;
   }
 };
 
-inline ::flatbuffers::Offset<ProgramListResponse> CreateProgramListResponse(
+inline ::flatbuffers::Offset<ProfileListResponse> CreateProfileListResponse(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProgramInfo>>> programs = 0) {
-  ProgramListResponseBuilder builder_(_fbb);
-  builder_.add_programs(programs);
+    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Furnace::ProfileInfo>>> profiles = 0) {
+  ProfileListResponseBuilder builder_(_fbb);
+  builder_.add_profiles(profiles);
   return builder_.Finish();
 }
 
-inline ::flatbuffers::Offset<ProgramListResponse> CreateProgramListResponseDirect(
+inline ::flatbuffers::Offset<ProfileListResponse> CreateProfileListResponseDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    const std::vector<::flatbuffers::Offset<Furnace::ProgramInfo>> *programs = nullptr) {
-  auto programs__ = programs ? _fbb.CreateVector<::flatbuffers::Offset<Furnace::ProgramInfo>>(*programs) : 0;
-  return Furnace::CreateProgramListResponse(
+    const std::vector<::flatbuffers::Offset<Furnace::ProfileInfo>> *profiles = nullptr) {
+  auto profiles__ = profiles ? _fbb.CreateVector<::flatbuffers::Offset<Furnace::ProfileInfo>>(*profiles) : 0;
+  return Furnace::CreateProfileListResponse(
       _fbb,
-      programs__);
+      profiles__);
 }
 
-struct ProgramContentResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
-  typedef ProgramContentResponseBuilder Builder;
+struct ProfileContentResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef ProfileContentResponseBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
     VT_CONTENT = 6
@@ -1488,44 +1488,44 @@ struct ProgramContentResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::T
   }
 };
 
-struct ProgramContentResponseBuilder {
-  typedef ProgramContentResponse Table;
+struct ProfileContentResponseBuilder {
+  typedef ProfileContentResponse Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
   void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
-    fbb_.AddOffset(ProgramContentResponse::VT_NAME, name);
+    fbb_.AddOffset(ProfileContentResponse::VT_NAME, name);
   }
   void add_content(::flatbuffers::Offset<::flatbuffers::String> content) {
-    fbb_.AddOffset(ProgramContentResponse::VT_CONTENT, content);
+    fbb_.AddOffset(ProfileContentResponse::VT_CONTENT, content);
   }
-  explicit ProgramContentResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+  explicit ProfileContentResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ::flatbuffers::Offset<ProgramContentResponse> Finish() {
+  ::flatbuffers::Offset<ProfileContentResponse> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = ::flatbuffers::Offset<ProgramContentResponse>(end);
+    auto o = ::flatbuffers::Offset<ProfileContentResponse>(end);
     return o;
   }
 };
 
-inline ::flatbuffers::Offset<ProgramContentResponse> CreateProgramContentResponse(
+inline ::flatbuffers::Offset<ProfileContentResponse> CreateProfileContentResponse(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     ::flatbuffers::Offset<::flatbuffers::String> name = 0,
     ::flatbuffers::Offset<::flatbuffers::String> content = 0) {
-  ProgramContentResponseBuilder builder_(_fbb);
+  ProfileContentResponseBuilder builder_(_fbb);
   builder_.add_content(content);
   builder_.add_name(name);
   return builder_.Finish();
 }
 
-inline ::flatbuffers::Offset<ProgramContentResponse> CreateProgramContentResponseDirect(
+inline ::flatbuffers::Offset<ProfileContentResponse> CreateProfileContentResponseDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     const char *name = nullptr,
     const char *content = nullptr) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto content__ = content ? _fbb.CreateString(content) : 0;
-  return Furnace::CreateProgramContentResponse(
+  return Furnace::CreateProfileContentResponse(
       _fbb,
       name__,
       content__);
@@ -1983,15 +1983,15 @@ inline ::flatbuffers::Offset<StopCommand> CreateStopCommand(
 struct LoadCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef LoadCommandBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_PROGRAM = 4
+    VT_PROFILE = 4
   };
-  const ::flatbuffers::String *program() const {
-    return GetPointer<const ::flatbuffers::String *>(VT_PROGRAM);
+  const ::flatbuffers::String *profile() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_PROFILE);
   }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
-           VerifyOffsetRequired(verifier, VT_PROGRAM) &&
-           verifier.VerifyString(program()) &&
+           VerifyOffsetRequired(verifier, VT_PROFILE) &&
+           verifier.VerifyString(profile()) &&
            verifier.EndTable();
   }
 };
@@ -2000,8 +2000,8 @@ struct LoadCommandBuilder {
   typedef LoadCommand Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
-  void add_program(::flatbuffers::Offset<::flatbuffers::String> program) {
-    fbb_.AddOffset(LoadCommand::VT_PROGRAM, program);
+  void add_profile(::flatbuffers::Offset<::flatbuffers::String> profile) {
+    fbb_.AddOffset(LoadCommand::VT_PROFILE, profile);
   }
   explicit LoadCommandBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
@@ -2010,26 +2010,26 @@ struct LoadCommandBuilder {
   ::flatbuffers::Offset<LoadCommand> Finish() {
     const auto end = fbb_.EndTable(start_);
     auto o = ::flatbuffers::Offset<LoadCommand>(end);
-    fbb_.Required(o, LoadCommand::VT_PROGRAM);
+    fbb_.Required(o, LoadCommand::VT_PROFILE);
     return o;
   }
 };
 
 inline ::flatbuffers::Offset<LoadCommand> CreateLoadCommand(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    ::flatbuffers::Offset<::flatbuffers::String> program = 0) {
+    ::flatbuffers::Offset<::flatbuffers::String> profile = 0) {
   LoadCommandBuilder builder_(_fbb);
-  builder_.add_program(program);
+  builder_.add_profile(profile);
   return builder_.Finish();
 }
 
 inline ::flatbuffers::Offset<LoadCommand> CreateLoadCommandDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    const char *program = nullptr) {
-  auto program__ = program ? _fbb.CreateString(program) : 0;
+    const char *profile = nullptr) {
+  auto profile__ = profile ? _fbb.CreateString(profile) : 0;
   return Furnace::CreateLoadCommand(
       _fbb,
-      program__);
+      profile__);
 }
 
 struct UnloadCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -2397,37 +2397,37 @@ inline ::flatbuffers::Offset<HistoryRequest> CreateHistoryRequest(
   return builder_.Finish();
 }
 
-struct ListProgramsRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
-  typedef ListProgramsRequestBuilder Builder;
+struct ListProfilesRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef ListProfilesRequestBuilder Builder;
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            verifier.EndTable();
   }
 };
 
-struct ListProgramsRequestBuilder {
-  typedef ListProgramsRequest Table;
+struct ListProfilesRequestBuilder {
+  typedef ListProfilesRequest Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
-  explicit ListProgramsRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+  explicit ListProfilesRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ::flatbuffers::Offset<ListProgramsRequest> Finish() {
+  ::flatbuffers::Offset<ListProfilesRequest> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = ::flatbuffers::Offset<ListProgramsRequest>(end);
+    auto o = ::flatbuffers::Offset<ListProfilesRequest>(end);
     return o;
   }
 };
 
-inline ::flatbuffers::Offset<ListProgramsRequest> CreateListProgramsRequest(
+inline ::flatbuffers::Offset<ListProfilesRequest> CreateListProfilesRequest(
     ::flatbuffers::FlatBufferBuilder &_fbb) {
-  ListProgramsRequestBuilder builder_(_fbb);
+  ListProfilesRequestBuilder builder_(_fbb);
   return builder_.Finish();
 }
 
-struct GetProgramRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
-  typedef GetProgramRequestBuilder Builder;
+struct GetProfileRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef GetProfileRequestBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4
   };
@@ -2442,44 +2442,44 @@ struct GetProgramRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table 
   }
 };
 
-struct GetProgramRequestBuilder {
-  typedef GetProgramRequest Table;
+struct GetProfileRequestBuilder {
+  typedef GetProfileRequest Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
   void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
-    fbb_.AddOffset(GetProgramRequest::VT_NAME, name);
+    fbb_.AddOffset(GetProfileRequest::VT_NAME, name);
   }
-  explicit GetProgramRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+  explicit GetProfileRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ::flatbuffers::Offset<GetProgramRequest> Finish() {
+  ::flatbuffers::Offset<GetProfileRequest> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = ::flatbuffers::Offset<GetProgramRequest>(end);
-    fbb_.Required(o, GetProgramRequest::VT_NAME);
+    auto o = ::flatbuffers::Offset<GetProfileRequest>(end);
+    fbb_.Required(o, GetProfileRequest::VT_NAME);
     return o;
   }
 };
 
-inline ::flatbuffers::Offset<GetProgramRequest> CreateGetProgramRequest(
+inline ::flatbuffers::Offset<GetProfileRequest> CreateGetProfileRequest(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     ::flatbuffers::Offset<::flatbuffers::String> name = 0) {
-  GetProgramRequestBuilder builder_(_fbb);
+  GetProfileRequestBuilder builder_(_fbb);
   builder_.add_name(name);
   return builder_.Finish();
 }
 
-inline ::flatbuffers::Offset<GetProgramRequest> CreateGetProgramRequestDirect(
+inline ::flatbuffers::Offset<GetProfileRequest> CreateGetProfileRequestDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     const char *name = nullptr) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
-  return Furnace::CreateGetProgramRequest(
+  return Furnace::CreateGetProfileRequest(
       _fbb,
       name__);
 }
 
-struct SaveProgramRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
-  typedef SaveProgramRequestBuilder Builder;
+struct SaveProfileRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef SaveProfileRequestBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
     VT_CONTENT = 6
@@ -2500,53 +2500,53 @@ struct SaveProgramRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table
   }
 };
 
-struct SaveProgramRequestBuilder {
-  typedef SaveProgramRequest Table;
+struct SaveProfileRequestBuilder {
+  typedef SaveProfileRequest Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
   void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
-    fbb_.AddOffset(SaveProgramRequest::VT_NAME, name);
+    fbb_.AddOffset(SaveProfileRequest::VT_NAME, name);
   }
   void add_content(::flatbuffers::Offset<::flatbuffers::String> content) {
-    fbb_.AddOffset(SaveProgramRequest::VT_CONTENT, content);
+    fbb_.AddOffset(SaveProfileRequest::VT_CONTENT, content);
   }
-  explicit SaveProgramRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+  explicit SaveProfileRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ::flatbuffers::Offset<SaveProgramRequest> Finish() {
+  ::flatbuffers::Offset<SaveProfileRequest> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = ::flatbuffers::Offset<SaveProgramRequest>(end);
-    fbb_.Required(o, SaveProgramRequest::VT_NAME);
-    fbb_.Required(o, SaveProgramRequest::VT_CONTENT);
+    auto o = ::flatbuffers::Offset<SaveProfileRequest>(end);
+    fbb_.Required(o, SaveProfileRequest::VT_NAME);
+    fbb_.Required(o, SaveProfileRequest::VT_CONTENT);
     return o;
   }
 };
 
-inline ::flatbuffers::Offset<SaveProgramRequest> CreateSaveProgramRequest(
+inline ::flatbuffers::Offset<SaveProfileRequest> CreateSaveProfileRequest(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     ::flatbuffers::Offset<::flatbuffers::String> name = 0,
     ::flatbuffers::Offset<::flatbuffers::String> content = 0) {
-  SaveProgramRequestBuilder builder_(_fbb);
+  SaveProfileRequestBuilder builder_(_fbb);
   builder_.add_content(content);
   builder_.add_name(name);
   return builder_.Finish();
 }
 
-inline ::flatbuffers::Offset<SaveProgramRequest> CreateSaveProgramRequestDirect(
+inline ::flatbuffers::Offset<SaveProfileRequest> CreateSaveProfileRequestDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     const char *name = nullptr,
     const char *content = nullptr) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto content__ = content ? _fbb.CreateString(content) : 0;
-  return Furnace::CreateSaveProgramRequest(
+  return Furnace::CreateSaveProfileRequest(
       _fbb,
       name__,
       content__);
 }
 
-struct DeleteProgramRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
-  typedef DeleteProgramRequestBuilder Builder;
+struct DeleteProfileRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef DeleteProfileRequestBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4
   };
@@ -2561,38 +2561,38 @@ struct DeleteProgramRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Tab
   }
 };
 
-struct DeleteProgramRequestBuilder {
-  typedef DeleteProgramRequest Table;
+struct DeleteProfileRequestBuilder {
+  typedef DeleteProfileRequest Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
   ::flatbuffers::uoffset_t start_;
   void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
-    fbb_.AddOffset(DeleteProgramRequest::VT_NAME, name);
+    fbb_.AddOffset(DeleteProfileRequest::VT_NAME, name);
   }
-  explicit DeleteProgramRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+  explicit DeleteProfileRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
   }
-  ::flatbuffers::Offset<DeleteProgramRequest> Finish() {
+  ::flatbuffers::Offset<DeleteProfileRequest> Finish() {
     const auto end = fbb_.EndTable(start_);
-    auto o = ::flatbuffers::Offset<DeleteProgramRequest>(end);
-    fbb_.Required(o, DeleteProgramRequest::VT_NAME);
+    auto o = ::flatbuffers::Offset<DeleteProfileRequest>(end);
+    fbb_.Required(o, DeleteProfileRequest::VT_NAME);
     return o;
   }
 };
 
-inline ::flatbuffers::Offset<DeleteProgramRequest> CreateDeleteProgramRequest(
+inline ::flatbuffers::Offset<DeleteProfileRequest> CreateDeleteProfileRequest(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     ::flatbuffers::Offset<::flatbuffers::String> name = 0) {
-  DeleteProgramRequestBuilder builder_(_fbb);
+  DeleteProfileRequestBuilder builder_(_fbb);
   builder_.add_name(name);
   return builder_.Finish();
 }
 
-inline ::flatbuffers::Offset<DeleteProgramRequest> CreateDeleteProgramRequestDirect(
+inline ::flatbuffers::Offset<DeleteProfileRequest> CreateDeleteProfileRequestDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     const char *name = nullptr) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
-  return Furnace::CreateDeleteProgramRequest(
+  return Furnace::CreateDeleteProfileRequest(
       _fbb,
       name__);
 }
@@ -2841,17 +2841,17 @@ struct ClientEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::HistoryRequest *message_as_HistoryRequest() const {
     return message_type() == Furnace::ClientMessage::HistoryRequest ? static_cast<const Furnace::HistoryRequest *>(message()) : nullptr;
   }
-  const Furnace::ListProgramsRequest *message_as_ListProgramsRequest() const {
-    return message_type() == Furnace::ClientMessage::ListProgramsRequest ? static_cast<const Furnace::ListProgramsRequest *>(message()) : nullptr;
+  const Furnace::ListProfilesRequest *message_as_ListProfilesRequest() const {
+    return message_type() == Furnace::ClientMessage::ListProfilesRequest ? static_cast<const Furnace::ListProfilesRequest *>(message()) : nullptr;
   }
-  const Furnace::GetProgramRequest *message_as_GetProgramRequest() const {
-    return message_type() == Furnace::ClientMessage::GetProgramRequest ? static_cast<const Furnace::GetProgramRequest *>(message()) : nullptr;
+  const Furnace::GetProfileRequest *message_as_GetProfileRequest() const {
+    return message_type() == Furnace::ClientMessage::GetProfileRequest ? static_cast<const Furnace::GetProfileRequest *>(message()) : nullptr;
   }
-  const Furnace::SaveProgramRequest *message_as_SaveProgramRequest() const {
-    return message_type() == Furnace::ClientMessage::SaveProgramRequest ? static_cast<const Furnace::SaveProgramRequest *>(message()) : nullptr;
+  const Furnace::SaveProfileRequest *message_as_SaveProfileRequest() const {
+    return message_type() == Furnace::ClientMessage::SaveProfileRequest ? static_cast<const Furnace::SaveProfileRequest *>(message()) : nullptr;
   }
-  const Furnace::DeleteProgramRequest *message_as_DeleteProgramRequest() const {
-    return message_type() == Furnace::ClientMessage::DeleteProgramRequest ? static_cast<const Furnace::DeleteProgramRequest *>(message()) : nullptr;
+  const Furnace::DeleteProfileRequest *message_as_DeleteProfileRequest() const {
+    return message_type() == Furnace::ClientMessage::DeleteProfileRequest ? static_cast<const Furnace::DeleteProfileRequest *>(message()) : nullptr;
   }
   const Furnace::GetPreferencesRequest *message_as_GetPreferencesRequest() const {
     return message_type() == Furnace::ClientMessage::GetPreferencesRequest ? static_cast<const Furnace::GetPreferencesRequest *>(message()) : nullptr;
@@ -2922,20 +2922,20 @@ template<> inline const Furnace::HistoryRequest *ClientEnvelope::message_as<Furn
   return message_as_HistoryRequest();
 }
 
-template<> inline const Furnace::ListProgramsRequest *ClientEnvelope::message_as<Furnace::ListProgramsRequest>() const {
-  return message_as_ListProgramsRequest();
+template<> inline const Furnace::ListProfilesRequest *ClientEnvelope::message_as<Furnace::ListProfilesRequest>() const {
+  return message_as_ListProfilesRequest();
 }
 
-template<> inline const Furnace::GetProgramRequest *ClientEnvelope::message_as<Furnace::GetProgramRequest>() const {
-  return message_as_GetProgramRequest();
+template<> inline const Furnace::GetProfileRequest *ClientEnvelope::message_as<Furnace::GetProfileRequest>() const {
+  return message_as_GetProfileRequest();
 }
 
-template<> inline const Furnace::SaveProgramRequest *ClientEnvelope::message_as<Furnace::SaveProgramRequest>() const {
-  return message_as_SaveProgramRequest();
+template<> inline const Furnace::SaveProfileRequest *ClientEnvelope::message_as<Furnace::SaveProfileRequest>() const {
+  return message_as_SaveProfileRequest();
 }
 
-template<> inline const Furnace::DeleteProgramRequest *ClientEnvelope::message_as<Furnace::DeleteProgramRequest>() const {
-  return message_as_DeleteProgramRequest();
+template<> inline const Furnace::DeleteProfileRequest *ClientEnvelope::message_as<Furnace::DeleteProfileRequest>() const {
+  return message_as_DeleteProfileRequest();
 }
 
 template<> inline const Furnace::GetPreferencesRequest *ClientEnvelope::message_as<Furnace::GetPreferencesRequest>() const {
@@ -3036,11 +3036,11 @@ struct ServerEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::HistoryResponse *message_as_HistoryResponse() const {
     return message_type() == Furnace::ServerMessage::HistoryResponse ? static_cast<const Furnace::HistoryResponse *>(message()) : nullptr;
   }
-  const Furnace::ProgramListResponse *message_as_ProgramListResponse() const {
-    return message_type() == Furnace::ServerMessage::ProgramListResponse ? static_cast<const Furnace::ProgramListResponse *>(message()) : nullptr;
+  const Furnace::ProfileListResponse *message_as_ProfileListResponse() const {
+    return message_type() == Furnace::ServerMessage::ProfileListResponse ? static_cast<const Furnace::ProfileListResponse *>(message()) : nullptr;
   }
-  const Furnace::ProgramContentResponse *message_as_ProgramContentResponse() const {
-    return message_type() == Furnace::ServerMessage::ProgramContentResponse ? static_cast<const Furnace::ProgramContentResponse *>(message()) : nullptr;
+  const Furnace::ProfileContentResponse *message_as_ProfileContentResponse() const {
+    return message_type() == Furnace::ServerMessage::ProfileContentResponse ? static_cast<const Furnace::ProfileContentResponse *>(message()) : nullptr;
   }
   const Furnace::PreferencesResponse *message_as_PreferencesResponse() const {
     return message_type() == Furnace::ServerMessage::PreferencesResponse ? static_cast<const Furnace::PreferencesResponse *>(message()) : nullptr;
@@ -3079,12 +3079,12 @@ template<> inline const Furnace::HistoryResponse *ServerEnvelope::message_as<Fur
   return message_as_HistoryResponse();
 }
 
-template<> inline const Furnace::ProgramListResponse *ServerEnvelope::message_as<Furnace::ProgramListResponse>() const {
-  return message_as_ProgramListResponse();
+template<> inline const Furnace::ProfileListResponse *ServerEnvelope::message_as<Furnace::ProfileListResponse>() const {
+  return message_as_ProfileListResponse();
 }
 
-template<> inline const Furnace::ProgramContentResponse *ServerEnvelope::message_as<Furnace::ProgramContentResponse>() const {
-  return message_as_ProgramContentResponse();
+template<> inline const Furnace::ProfileContentResponse *ServerEnvelope::message_as<Furnace::ProfileContentResponse>() const {
+  return message_as_ProfileContentResponse();
 }
 
 template<> inline const Furnace::PreferencesResponse *ServerEnvelope::message_as<Furnace::PreferencesResponse>() const {
@@ -3180,20 +3180,20 @@ inline bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *o
       auto ptr = reinterpret_cast<const Furnace::HistoryRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage::ListProgramsRequest: {
-      auto ptr = reinterpret_cast<const Furnace::ListProgramsRequest *>(obj);
+    case ClientMessage::ListProfilesRequest: {
+      auto ptr = reinterpret_cast<const Furnace::ListProfilesRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage::GetProgramRequest: {
-      auto ptr = reinterpret_cast<const Furnace::GetProgramRequest *>(obj);
+    case ClientMessage::GetProfileRequest: {
+      auto ptr = reinterpret_cast<const Furnace::GetProfileRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage::SaveProgramRequest: {
-      auto ptr = reinterpret_cast<const Furnace::SaveProgramRequest *>(obj);
+    case ClientMessage::SaveProfileRequest: {
+      auto ptr = reinterpret_cast<const Furnace::SaveProfileRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ClientMessage::DeleteProgramRequest: {
-      auto ptr = reinterpret_cast<const Furnace::DeleteProgramRequest *>(obj);
+    case ClientMessage::DeleteProfileRequest: {
+      auto ptr = reinterpret_cast<const Furnace::DeleteProfileRequest *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case ClientMessage::GetPreferencesRequest: {
@@ -3265,12 +3265,12 @@ inline bool VerifyServerMessage(::flatbuffers::Verifier &verifier, const void *o
       auto ptr = reinterpret_cast<const Furnace::HistoryResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage::ProgramListResponse: {
-      auto ptr = reinterpret_cast<const Furnace::ProgramListResponse *>(obj);
+    case ServerMessage::ProfileListResponse: {
+      auto ptr = reinterpret_cast<const Furnace::ProfileListResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
-    case ServerMessage::ProgramContentResponse: {
-      auto ptr = reinterpret_cast<const Furnace::ProgramContentResponse *>(obj);
+    case ServerMessage::ProfileContentResponse: {
+      auto ptr = reinterpret_cast<const Furnace::ProfileContentResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
     case ServerMessage::PreferencesResponse: {

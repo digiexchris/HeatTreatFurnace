@@ -1,5 +1,5 @@
 {
-  "description": "Short, clear description of the program. Full description on as many lines you wish - just remember about default program limit - 10KiB",
+  "description": "Short, clear description of the profile. Full description on as many lines you wish - just remember about default profile limit - 10KiB",
   "segments": [
     {
       "target": 95,

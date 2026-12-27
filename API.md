@@ -14,11 +14,11 @@ The FlatBuffers schema is defined in `proto/furnace.fbs`. Key message types:
 
 **Client → Server (ClientEnvelope):**
 - Commands: `StartCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, and `SetSimulatedFaultCommand`
-- Requests: `HistoryRequest`, `ListProgramsRequest`, `GetProgramRequest`, `SaveProgramRequest`, `DeleteProgramRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
+- Requests: `HistoryRequest`, `ListProfilesRequest`, `GetProfileRequest`, `SaveProfileRequest`, `DeleteProfileRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client (ServerEnvelope):**
 - Broadcasts: `State` (periodic state updates)
-- Responses: `Ack`, `HistoryResponse`, `ProgramListResponse`, `ProgramContentResponse`, `PreferencesResponse`, `DebugInfoResponse`, `LogListResponse`, `LogContentResponse`, `Error`
+- Responses: `Ack`, `HistoryResponse`, `ProfileListResponse`, `ProfileContentResponse`, `PreferencesResponse`, `DebugInfoResponse`, `LogListResponse`, `LogContentResponse`, `Error`
 
 Each envelope includes a `request_id` for matching requests to responses.
 
@@ -53,10 +53,10 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | Field | Type | Description |
 |-------|------|-------------|
 | `mode` | enum | 0 Off, 1 Fault, 2 Profile, 3 Manual |
-| `profile_state` | enum | 0 no program, 1 loaded, 2 running, 3 stopped, 4 completed, 5 checking (power self-test) |
+| `profile_state` | enum | 0 no profile, 1 loaded, 2 running, 3 stopped, 4 completed, 5 checking (power self-test) |
 | `manual_state` | enum | 0 off, 1 holding, 2 checking (power self-test) |
 | `allowed_commands` | uint | One bit for each command accepted now (see below) |
-| `program_name` | string | Loaded program filename |
+| `profile_name` | string | Loaded profile filename |
 | `kiln_temp` | float | Current kiln temperature (°C) |
 | `set_temp` | float | Target temperature (°C), 0 if there is none |
 | `env_temp` | float | Environment/ambient temperature (°C) |
@@ -65,7 +65,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `element_current` | float | Heating element current (A). It switches with the SSR, so it reads 0 between pulses |
 | `current_calibrated` | bool | False until the current sensor has been calibrated |
 | `temp_change` | float | Temperature change rate (°C/hour) |
-| `step` | string | Current program step (e.g., "2 of 7") |
+| `step` | string | Current profile step (e.g., "2 of 7") |
 | `prog_start_ms`, `prog_end_ms` | long | Start and expected end, as Unix timestamps in ms. 0 if no run is in progress. Both move later while a run is stopped or waiting for temperature |
 | `curr_time_ms` | long | Current time as a Unix timestamp in ms |
 | `waiting_for_temperature` | bool | The profile clock is paused until the kiln is near its target |
@@ -90,10 +90,10 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 
 | Command | Description |
 |---------|-------------|
-| `StartCommand` | Start or resume the loaded program |
-| `StopCommand` | Stop heating. A program keeps its place |
-| `LoadCommand` | Load a program, and switch to Profile mode |
-| `UnloadCommand` | Clear the loaded program |
+| `StartCommand` | Start or resume the loaded profile |
+| `StopCommand` | Stop heating. A profile keeps its place |
+| `LoadCommand` | Load a profile, and switch to Profile mode |
+| `UnloadCommand` | Clear the loaded profile |
 | `SetTempCommand` | Hold a temperature, in Manual mode |
 | `SetModeCommand` | Switch to Off, Profile, or Manual |
 | `ClearFaultCommand` | Clear a fault and go to Off |
@@ -107,17 +107,17 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `segment` | int | No | Start from specific segment (1-indexed). Skips earlier segments. |
-| `minute` | int | No | Start from specific minute into the program. Calculates which segment and adjusts timing. |
+| `minute` | int | No | Start from specific minute into the profile. Calculates which segment and adjusts timing. |
 
-Only one of `segment` or `minute` should be provided. If both are provided, `segment` takes precedence. With neither, a stopped program resumes from its place.
+Only one of `segment` or `minute` should be provided. If both are provided, `segment` takes precedence. With neither, a stopped profile resumes from its place.
 
-#### Load Program
+#### Load Profile
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `program` | string | Yes | Filename of program to load |
+| `profile` | string | Yes | Filename of profile to load |
 
-Refused while anything is heating. Loading replaces the previous program.
+Refused while anything is heating. Loading replaces the previous profile.
 
 #### Set Target Temperature
 
@@ -156,16 +156,16 @@ Refused while the cause is still present. Heating doesn't resume: press ON at th
 
 Each request gets one response with the same `request_id`: the message shown, or an `Error` or a failed `Ack` with the reason.
 
-#### Programs
+#### Profiles
 
 | Request | Response |
 |---------|----------|
-| `ListProgramsRequest` | `ProgramListResponse`: name, size, and description of each |
-| `GetProgramRequest` (`name`) | `ProgramContentResponse`: the file as saved |
-| `SaveProgramRequest` (`name`, `content`) | `Ack`. An invalid program is refused with the reason, and the old one is kept |
-| `DeleteProgramRequest` (`name`) | `Ack` |
+| `ListProfilesRequest` | `ProfileListResponse`: name, size, and description of each |
+| `GetProfileRequest` (`name`) | `ProfileContentResponse`: the file as saved |
+| `SaveProfileRequest` (`name`, `content`) | `Ack`. An invalid profile is refused with the reason, and the old one is kept |
+| `DeleteProfileRequest` (`name`) | `Ack` |
 
-Up to 32 programs of 10 KB each. Names can have up to 59 letters, digits, spaces, and `. _ -`; `.json` is added if it's missing. Editing or deleting a file doesn't change a program that's already loaded.
+Up to 32 profiles of 10 KB each. Names can have up to 59 letters, digits, spaces, and `. _ -`; `.json` is added if it's missing. Editing or deleting a file doesn't change a profile that's already loaded.
 
 #### Preferences
 
@@ -256,14 +256,14 @@ The body is the `.bin` file itself, not a form.
 
 The simulator checks the file and reboots, but keeps running the same firmware.
 
-## Program File Format
+## Profile File Format
 
-Programs are JSON files containing an array of temperature profile segments.
+Profiles are JSON files containing an array of segments.
 
 **Format (JSON):**
 ```json
 {
-  "description": "Program description text",
+  "description": "Profile description text",
   "segments": [
     {
       "target": 93,

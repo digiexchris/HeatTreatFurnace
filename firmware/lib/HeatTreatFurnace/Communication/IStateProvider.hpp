@@ -14,7 +14,7 @@ namespace HeatTreatFurnace::Communication
         ::Furnace::FurnaceMode mode = ::Furnace::FurnaceMode::Off;
         ::Furnace::ProfileSubState profileState = ::Furnace::ProfileSubState::None;
         ::Furnace::ManualSubState manualState = ::Furnace::ManualSubState::Off;
-        etl::string<64> programName;
+        etl::string<64> profileName;
         float kilnTemp = 0.0f;
         float setTemp = 0.0f;
         float envTemp = 0.0f;

@@ -39,8 +39,8 @@ namespace HeatTreatFurnace::Test
 
             auto* cmd = decoded.envelope->message_as_LoadCommand();
             REQUIRE(cmd != nullptr);
-            REQUIRE(cmd->program() != nullptr);
-            REQUIRE(std::strcmp(cmd->program()->c_str(), "test_profile") == 0);
+            REQUIRE(cmd->profile() != nullptr);
+            REQUIRE(std::strcmp(cmd->profile()->c_str(), "test_profile") == 0);
         }
 
         TEST_CASE("DecodeClientEnvelope - valid SetTempCommand")
@@ -167,7 +167,7 @@ namespace HeatTreatFurnace::Test
             state.mode = ::Furnace::FurnaceMode::Profile;
             state.profileState = ::Furnace::ProfileSubState::Running;
             state.manualState = ::Furnace::ManualSubState::Off;
-            state.programName = "TestProgram";
+            state.profileName = "TestProfile";
             state.kilnTemp = 750.5f;
             state.setTemp = 800.0f;
             state.envTemp = 25.0f;
@@ -198,26 +198,26 @@ namespace HeatTreatFurnace::Test
             REQUIRE(fbState->kiln_temp() == doctest::Approx(750.5f));
             REQUIRE(fbState->set_temp() == doctest::Approx(800.0f));
             REQUIRE(fbState->heat_percent() == 75);
-            REQUIRE(std::strcmp(fbState->program_name()->c_str(), "TestProgram") == 0);
+            REQUIRE(std::strcmp(fbState->profile_name()->c_str(), "TestProfile") == 0);
             REQUIRE(std::strcmp(fbState->step()->c_str(), "Ramp to 800") == 0);
         }
 
-        TEST_CASE("EncodeProgramListResponse - empty list")
+        TEST_CASE("EncodeProfileListResponse - empty list")
         {
             etl::vector<uint8_t, MAX_MESSAGE_SIZE> buffer;
 
-            auto size = MessageCodec::EncodeProgramListResponse(100, {}, buffer);
+            auto size = MessageCodec::EncodeProfileListResponse(100, {}, buffer);
 
             REQUIRE(size > 0);
 
             auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
             REQUIRE(envelope != nullptr);
             REQUIRE(envelope->request_id() == 100);
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProgramListResponse);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProfileListResponse);
 
-            auto* resp = envelope->message_as_ProgramListResponse();
+            auto* resp = envelope->message_as_ProfileListResponse();
             REQUIRE(resp != nullptr);
-            REQUIRE(resp->programs()->size() == 0);
+            REQUIRE(resp->profiles()->size() == 0);
         }
 
         TEST_CASE("EncodePreferencesResponse - with JSON")

@@ -1,4 +1,4 @@
-#include "Storage/ProgramStore.hpp"
+#include "Storage/ProfileStore.hpp"
 
 #include "Text/Counting.hpp"
 #include "Text/JsonReader.hpp"
@@ -14,25 +14,25 @@ namespace HeatTreatFurnace::Storage
         constexpr const char* BAD_NAME = "Use up to 59 letters, digits, spaces, and . _ - in the name";
     }
 
-    ProgramStore::ProgramStore(IFileStore& aStore)
+    ProfileStore::ProfileStore(IFileStore& aStore)
         : myStore(aStore)
     {
     }
 
-    void ProgramStore::List(ProgramList& aPrograms)
+    void ProfileStore::List(ProfileList& aProfiles)
     {
-        aPrograms.clear();
-        myStore.List(Folder::Programs, myFiles);
+        aProfiles.clear();
+        myStore.List(Folder::Profiles, myFiles);
 
         for (const FileInfo& file : myFiles)
         {
-            ProgramInfo program;
+            ProfileInfo profile;
             const bool isJson = etl::string_view(file.name).ends_with(EXTENSION);
-            const bool isNameValid = PrivMakeName(etl::string_view(file.name), program.name);
-            if (isJson && isNameValid && (!aPrograms.full()))
+            const bool isNameValid = PrivMakeName(etl::string_view(file.name), profile.name);
+            if (isJson && isNameValid && (!aProfiles.full()))
             {
-                program.size = file.size;
-                if (ReadAll(myStore, Folder::Programs, etl::string_view(file.name), myContent))
+                profile.size = file.size;
+                if (ReadAll(myStore, Folder::Profiles, etl::string_view(file.name), myContent))
                 {
                     Text::JsonReader reader{etl::string_view(myContent)};
                     etl::string<16> key;
@@ -44,38 +44,38 @@ namespace HeatTreatFurnace::Storage
                         if (isReading)
                         {
                             const bool isDescription = (key == "description") && (type == Text::JsonReader::Type::String);
-                            isReading = isDescription ? reader.ReadString(program.description) : reader.Skip();
+                            isReading = isDescription ? reader.ReadString(profile.description) : reader.Skip();
                         }
                     }
                 }
-                aPrograms.push_back(program);
+                aProfiles.push_back(profile);
             }
         }
     }
 
-    bool ProgramStore::Read(const etl::string_view& aName, ProgramContent& aContent)
+    bool ProfileStore::Read(const etl::string_view& aName, ProfileContent& aContent)
     {
         Name name;
         bool isRead = false;
         if (PrivMakeName(aName, name))
         {
-            isRead = ReadAll(myStore, Folder::Programs, etl::string_view(name), aContent);
+            isRead = ReadAll(myStore, Folder::Profiles, etl::string_view(name), aContent);
         }
         return isRead;
     }
 
-    bool ProgramStore::Load(const etl::string_view& aName, Furnace::Profile& aProfile, ErrorText& anError)
+    bool ProfileStore::Load(const etl::string_view& aName, Furnace::Profile& aProfile, ErrorText& anError)
     {
         Name name;
         bool isLoaded = false;
 
         if (!Read(aName, myContent))
         {
-            anError = "Program not found, or too large";
+            anError = "Profile not found, or too large";
         }
         else if (PrivMakeName(aName, name))
         {
-            isLoaded = ParseProgram(etl::string_view(myContent), aProfile, anError);
+            isLoaded = ParseProfile(etl::string_view(myContent), aProfile, anError);
             aProfile.name = name;
         }
         else
@@ -86,7 +86,7 @@ namespace HeatTreatFurnace::Storage
         return isLoaded;
     }
 
-    bool ProgramStore::Save(const etl::string_view& aName, const etl::string_view& aContent, ErrorText& anError)
+    bool ProfileStore::Save(const etl::string_view& aName, const etl::string_view& aContent, ErrorText& anError)
     {
         Name name;
         bool isSaved = false;
@@ -95,40 +95,40 @@ namespace HeatTreatFurnace::Storage
         {
             anError = BAD_NAME;
         }
-        else if (aContent.size() > MAX_PROGRAM_SIZE)
+        else if (aContent.size() > MAX_PROFILE_SIZE)
         {
-            anError = "The program is larger than 10 KB";
+            anError = "The profile is larger than 10 KB";
         }
-        else if (!ParseProgram(aContent, myProfile, anError))
+        else if (!ParseProfile(aContent, myProfile, anError))
         {
             // The error says why
         }
         else if (!PrivCanAdd(name))
         {
-            anError = "There is only room for 32 programs. Delete one first";
+            anError = "There is only room for 32 profiles. Delete one first";
         }
         else
         {
-            isSaved = myStore.Write(Folder::Programs, etl::string_view(name), aContent);
-            anError = isSaved ? "" : "The program couldn't be written. The storage may be full";
+            isSaved = myStore.Write(Folder::Profiles, etl::string_view(name), aContent);
+            anError = isSaved ? "" : "The profile couldn't be written. The storage may be full";
         }
 
         return isSaved;
     }
 
-    bool ProgramStore::Remove(const etl::string_view& aName, ErrorText& anError)
+    bool ProfileStore::Remove(const etl::string_view& aName, ErrorText& anError)
     {
         Name name;
         bool isRemoved = false;
         if (PrivMakeName(aName, name))
         {
-            isRemoved = myStore.Remove(Folder::Programs, etl::string_view(name));
+            isRemoved = myStore.Remove(Folder::Profiles, etl::string_view(name));
         }
-        anError = isRemoved ? "" : "Program not found, or it can't be deleted";
+        anError = isRemoved ? "" : "Profile not found, or it can't be deleted";
         return isRemoved;
     }
 
-    bool ProgramStore::PrivMakeName(const etl::string_view& aName, Name& aFileName)
+    bool ProfileStore::PrivMakeName(const etl::string_view& aName, Name& aFileName)
     {
         constexpr const char* ALLOWED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._- ";
         etl::string_view base = aName;
@@ -151,10 +151,10 @@ namespace HeatTreatFurnace::Storage
         return isValid;
     }
 
-    bool ProgramStore::PrivCanAdd(const Name& aName)
+    bool ProfileStore::PrivCanAdd(const Name& aName)
     {
-        const bool exists = myStore.GetSize(Folder::Programs, etl::string_view(aName)).has_value();
-        myStore.List(Folder::Programs, myFiles);
-        return exists || (myFiles.size() < MAX_PROGRAMS);
+        const bool exists = myStore.GetSize(Folder::Profiles, etl::string_view(aName)).has_value();
+        myStore.List(Folder::Profiles, myFiles);
+        return exists || (myFiles.size() < MAX_PROFILES);
     }
 }

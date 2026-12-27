@@ -16,7 +16,7 @@ namespace HeatTreatFurnace::Storage
 
     enum class Folder : std::uint8_t
     {
-        Programs,
+        Profiles,
         Logs,
         State ///< Preferences, saved faults, the interrupted run, and history
     };

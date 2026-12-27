@@ -23,7 +23,7 @@ export interface FurnaceState {
   mode: FurnaceModeCode;
   profile_state: ProfileSubStateCode;
   manual_state: ManualSubStateCode;
-  program_name: string | null;
+  profile_name: string | null;
   kiln_temp: number;
   set_temp: number;
   env_temp: number;
@@ -87,7 +87,7 @@ export interface ChartMarker {
   value?: string | number;
 }
 
-export interface ProgramProfile {
+export interface ProfileCurve {
   name: string;
   startTime: number | null;
   durationMinutes: number;

@@ -10,8 +10,8 @@ import { HistoryResponse, HistoryResponseT } from '../furnace/history-response.j
 import { LogContentResponse, LogContentResponseT } from '../furnace/log-content-response.js';
 import { LogListResponse, LogListResponseT } from '../furnace/log-list-response.js';
 import { PreferencesResponse, PreferencesResponseT } from '../furnace/preferences-response.js';
-import { ProgramContentResponse, ProgramContentResponseT } from '../furnace/program-content-response.js';
-import { ProgramListResponse, ProgramListResponseT } from '../furnace/program-list-response.js';
+import { ProfileContentResponse, ProfileContentResponseT } from '../furnace/profile-content-response.js';
+import { ProfileListResponse, ProfileListResponseT } from '../furnace/profile-list-response.js';
 import { ServerMessage, unionToServerMessage, unionListToServerMessage } from '../furnace/server-message.js';
 import { State, StateT } from '../furnace/state.js';
 
@@ -114,7 +114,7 @@ export class ServerEnvelopeT implements flatbuffers.IGeneratedObject {
 constructor(
   public requestId: number = 0,
   public messageType: ServerMessage = ServerMessage.NONE,
-  public message: AckT|DebugInfoResponseT|ErrorT|HistoryResponseT|LogContentResponseT|LogListResponseT|PreferencesResponseT|ProgramContentResponseT|ProgramListResponseT|StateT|null = null
+  public message: AckT|DebugInfoResponseT|ErrorT|HistoryResponseT|LogContentResponseT|LogListResponseT|PreferencesResponseT|ProfileContentResponseT|ProfileListResponseT|StateT|null = null
 ){}
 
 

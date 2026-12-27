@@ -118,7 +118,7 @@ namespace HeatTreatFurnace::Communication
         aState.heatPercent = static_cast<uint8_t>(aSnapshot.power + HALF);
         aState.allowedCommands = aSnapshot.allowed;
         aState.isWaitingForTemperature = aSnapshot.isWaitingForTemperature;
-        aState.programName = aSnapshot.programName;
+        aState.profileName = aSnapshot.profileName;
         aState.currTimeMs = aTimeMs;
         aState.progStartMs = 0;
         aState.progEndMs = 0;
@@ -126,8 +126,8 @@ namespace HeatTreatFurnace::Communication
 
         if (aSnapshot.segment > 0U)
         {
-            const Control::Millis start = Control::Millis(aTimeMs) - aSnapshot.programElapsed;
-            const Control::Millis end = start + aSnapshot.programLength;
+            const Control::Millis start = Control::Millis(aTimeMs) - aSnapshot.profileElapsed;
+            const Control::Millis end = start + aSnapshot.profileLength;
             aState.progStartMs = start.count();
             aState.progEndMs = end.count();
             (void)etl::to_string(aSnapshot.segment, aState.step);

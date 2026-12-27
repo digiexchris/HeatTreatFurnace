@@ -248,16 +248,16 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [x] Start is disabled until ON has been pressed. In Manual, so is Set. The firmware takes this from K2's feedback contact and leaves those commands out of the allowed list
 - [x] The hint above the controls says what to do next in every state, for example "Previous run interrupted at step 2 of 2. Press ON at the furnace, then press Start to resume."
 
-**First step, on hold until the user says the plan is ready**
+**First step: one word for a profile**
 
-- [ ] **DECIDED: rename "program" to "profile" everywhere:** screen text, code, message format, the `programs/` folder, docs, and tests. "Clear" becomes "Clear Profile", and the chart's `ProgramProfile` becomes `ProfileCurve`. "Program" stays where it means software. Do it in its own commit before the wording changes. The tables below still say "program" until then
+- [x] **Rename "program" to "profile" everywhere:** screen text, code, message format, the `programs/` folder, docs, and tests. "Clear" becomes "Clear Profile", and the chart's `ProgramProfile` becomes `ProfileCurve`. "Program" stays where it means software. Done in its own commit
 
 **A. Fix what could mislead someone: old readings, hidden faults, and wrong previews**
 
 - [ ] **Old readings look live when the connection is lost.** The header shows N/A, but the dashboard cards keep the last temperatures and status, and the control buttons stay lit. Grey the cards, show "Last reading 14:32", and disable every control except Connect
 - [ ] **A fault hides the lost connection.** The fault panel covers the "connection lost" message, with Clear Fault still lit. Show connection problems in a banner across the top of every page, separate from the chart
 - [ ] **A fault is only explained on the Dashboard.** On other pages there's just a small red badge. Use the same banner for faults, with the message and Clear Fault
-- [ ] **A program preview leaves out the first ramp.** It draws the line starting at the first target, so hardening.json appears to start at 800°C. Start it from the kiln's current temperature, as the dashboard does
+- [ ] **A profile preview leaves out the first ramp.** It draws the line starting at the first target, so hardening.json appears to start at 800°C. Start it from the kiln's current temperature, as the dashboard does
 - [ ] **Disabled buttons look usable.** Start stays green when disabled, and small buttons such as Calibrate and Clear Fault don't change at all. Make every disabled button plain grey
 - [ ] **On a phone it can't be operated.** The page is wider than the screen, temperatures are hidden from the header, menu items lose their icons as well as their names, and the controls overlap the content. See D
 
@@ -265,12 +265,12 @@ Recommendations from looking at every page and state in a browser, at desktop an
 
 - [ ] **Put the hint, Start, and Stop together at the top of the Dashboard,** with the state in large type. The hint is the most useful text on the page, but it's small, grey, and squeezed against the mode box in the corner
   - **DECIDED:** no hint during a normal run, because the progress summary already says it. Show one only when it adds something, such as waiting for the furnace to catch up
-- [ ] **Show only the controls for the current mode:** program choice, Start, and Clear in Profile; temperature and Set in Manual. At present all of them always show, and half are disabled
+- [ ] **Show only the controls for the current mode:** profile choice, Start, and Clear in Profile; temperature and Set in Manual. At present all of them always show, and half are disabled
 - [ ] **Replace the mode list and Set Mode button with three buttons:** Off, Profile, Manual. The current one is highlighted. One click instead of three, and the list can no longer show a mode the furnace isn't in. In a fault the list goes blank
 - [ ] **Keep Stop visible on every page,** always enabled, in the same place. The exception is a lost connection, when it can't work: disable it and say "To stop it now, press OFF at the furnace"
 - [ ] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
 - [ ] **DECIDED: the chart keeps showing the temperature history in every state,** including Off and Manual with nothing set. Changing mode never clears it; only the profile line goes away
-- [ ] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the program waits for the kiln
+- [ ] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the profile waits for the kiln
 - [ ] **DECIDED: replace the text editor with a form and a graph.** See the mockup. Both edit the same profile, so a change in one shows in the other
   - *Form:* name, description, and for each step its target, ramp time, and dwell time. Add and remove steps, and move them up and down
   - *Graph:* drag a point up or down to change its temperature, and left or right to change its time. Arrow keys do the same. The graph can't add or remove points; the form does that
@@ -347,7 +347,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [ ] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
 - [ ] **Move the simulator controls to their own strip** below the header. They squeeze the header and push the status off the edge of the screen
 - [ ] **Move Connect and Disconnect out of the main controls,** into the connection indicator. It reconnects by itself, so they're rarely needed
-- [ ] Fix overlaps: Set Mode runs over the page content, long program names spill out of their card, and the preview's legend covers the next row
+- [ ] Fix overlaps: Set Mode runs over the page content, long profile names spill out of their card, and the preview's legend covers the next row
 
 **C. Reword messages, and add equipment type, units, and plain preferences**
 
@@ -362,21 +362,21 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
 | Self-test status | CHECKING | SELF-TEST |
 | Unload button | "Clear", close to "Clear Fault" | "Clear Profile" |
 | Manual temperature button | "Set" | "Hold Temperature" |
-| Program list | "Load program..." | "Load Profile" |
+| Profile list | "Load profile..." | "Load Profile" |
 | Finish time | "ETA" | "Finishes" |
-| Program names | "hardening.json", size in bytes | "hardening", total time, and highest temperature |
-| Programs page | "Manage firing programs" | "Manage Profile" |
+| Profile names | "hardening.json", size in bytes | "hardening", total time, and highest temperature |
+| Profiles page | "Manage firing profiles" | "Manage Profile" |
 | Any command while offline | "Not connected" | "Not connected to the furnace. Wait for it to reconnect, or press Connect." |
 | Load with nothing chosen | nothing visible; only in the debug log | "Choose a profile first." |
 | Set with no temperature | nothing visible; only in the debug log | "Enter a temperature first." |
 | Late command | "Not available in the current state" | "That can't be done now. If the furnace is heating, press Stop first." | <- this can be made smarter, the furnace knows if it's in a heating state.
 | Command during a fault | "A fault is active; clear it first" | "Fix the fault, then press Clear Fault." |
 | Clear Fault refused | "The cause of the fault is still present" | "The fault is still there. Fix it, then press Clear Fault again." | <- make this smarter. eg, if the thermocouple is reporting a fault, "Thermocouple fault: Case thermocouple open circuit. Press Clear Fault once fixed."
-| Program refused | "The program is empty or has a target outside the limits" | "This program has a target outside your temperature limits. Edit it, or change the limits in Preferences." | <- make this smarter too. if it's empty, say so. if it's outside the limits, say so. if there's a different kind of problem, say so.
+| Profile refused | "The profile is empty or has a target outside the limits" | "This profile has a target outside your temperature limits. Edit it, or change the limits in Preferences." | <- make this smarter too. if it's empty, say so. if it's outside the limits, say so. if there's a different kind of problem, say so.
 | Temperature refused | "The temperature is outside the limits" | "Enter a temperature between 20°C and 1200°C." using the real limits |
 | Update refused | "Set the mode to Off before updating the firmware" | "Set the mode to Off, then press Upload Firmware again." |
-| Delete a program | "Delete program "x"?" | "Delete "x"? This can't be undone." |
-| Lost connection | "Waiting for reconnection..." | "Reconnecting by itself. The furnace keeps running its program." After Disconnect: "Press Connect to reconnect." | <- more like "Reconnecting web interface" after disconnect "Press connect to connect to furnace.
+| Delete a profile | "Delete profile "x"?" | "Delete "x"? This can't be undone." |
+| Lost connection | "Waiting for reconnection..." | "Reconnecting by itself. The furnace keeps running its profile." After Disconnect: "Press Connect to reconnect." | <- more like "Reconnecting web interface" after disconnect "Press connect to connect to furnace.
 
 - [ ] **DECIDED: let the user choose what the equipment is called.** New preference "Equipment type": Furnace, Kiln, or Oven. *Default: Furnace*
   - The page uses the chosen word everywhere it now says "furnace" or "kiln": the logo and tab title, "Press ON at the oven", the temperature label on the header, dashboard, and chart, hints, faults, and refusals. At present it mixes the two: "Kiln" for the temperature and "furnace" for the equipment
@@ -601,7 +601,7 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
   - Record the temperature ripple, the power needed to hold, the current reading and failed checks, the SSR's heatsink temperature, and whether lights flicker on the same supply
   - Element life can't be tested this way. It would take thousands of hours, so that part rests on Watlow's tests
   - Update the default, the recommended range, and the [guide](docs/user/pid-window.md) from the results
-- [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: programs, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
+- [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: profiles, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
 - [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
 - [ ] Outputs are set to off first thing at boot
 - [ ] Control task alone on core 1 at high priority; Wi-Fi, web server, files, and logs on core 0. Network loss never affects control
@@ -655,7 +655,7 @@ For users who don't know PID tuning. Placed after the ESP32 app because its resu
 
 ## Phase 6: Add the remaining web page features from `frontend/PLAN_SPA.md`
 
-- [ ] Go to the dashboard after loading a program
+- [ ] Go to the dashboard after loading a profile
 - [ ] Add and remove points on the profile graph. Moving them is in Phase 4.5
 - [ ] Configurable state broadcast interval
 - [ ] Configurable backend URL, with an allowed-origins setting on the device
@@ -683,7 +683,7 @@ The design changed a lot along the way. Read every document in the project again
 - [ ] **Behaviour:** each `bdd/` scenario matches the app, or is marked as not built
 - [ ] **User guides:** the drafts in `docs/user/`, before Phase 8 builds on them
 - [ ] **Code:** comments, preference descriptions in `config.conf`, and message format comments
-- [ ] Search everything for old names: program, Debug page, Env, Housing, Clear, SPIFFS, CppUTest, the Node simulator, ESP-IDF v5.5.1, and the reboot button
+- [ ] Search everything for old names: profile, Debug page, Env, Housing, Clear, SPIFFS, CppUTest, the Node simulator, ESP-IDF v5.5.1, and the reboot button
 - [ ] Check that pins, default values, fault codes, and message names match the code. Where practical, keep each in one place and link to it
 - [ ] Check in CI that links between documents work
 
@@ -759,7 +759,7 @@ Turn section 3 of [control-architecture.md](firmware/docs/control-architecture.m
 4. SSR duty cycle matches the reported percentage, using a lamp as the load
 5. Halting the control task triggers the internal watchdog and leaves outputs off
 6. The external watchdog drops K2 with its input held high, held low, and disconnected. The latch holds after the pulse: ON does nothing and the LED stays lit until RESET is pressed. A short press of RESET always clears the latch and restarts the ESP32. Switching K1 and K2 repeatedly doesn't trip it, and it always powers up untripped
-7. K2 stays open after every trip and reset until ON is pressed, and stays closed through Stop, Off, and a change of program. K1 opens at every stop. Pressing ON never starts heating by itself
+7. K2 stays open after every trip and reset until ON is pressed, and stays closed through Stop, Off, and a change of profile. K1 opens at every stop. Pressing ON never starts heating by itself
 8. The case thermal switch and E-stop each drop K2 with the ESP32 unpowered or halted
 9. The power self-test passes on good hardware and catches each of these when simulated: SSR bypassed, K1 bypassed, element disconnected, and current sensor disconnected. Good hardware passes 100 times in a row with the datasheet switching times
 10. The longest control-cycle delay during history saves is recorded and well below both watchdog timeouts

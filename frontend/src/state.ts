@@ -1,6 +1,6 @@
 // Global application state
 
-import type { FurnaceState, EditorState, ChartData, ProgramProfile, PreferencesMap } from './types/state.js';
+import type { FurnaceState, EditorState, ChartData, ProfileCurve, PreferencesMap } from './types/state.js';
 
 // WebSocket connection
 export let ws: WebSocket | null = null;
@@ -42,14 +42,14 @@ export const CHART_MIN_WINDOW = 30 * 60; // 30 minutes minimum zoom
 export let autoScrollEnabled = true;
 export function setAutoScrollEnabled(v: boolean) { autoScrollEnabled = v; }
 
-// Program profile state
-export let programProfile: ProgramProfile | null = null;
-export function setProgramProfile(p: ProgramProfile | null) { programProfile = p; }
+// Profile line state
+export let profileCurve: ProfileCurve | null = null;
+export function setProfileCurve(p: ProfileCurve | null) { profileCurve = p; }
 
-export let programProfileLocked = false;
-export function setProgramProfileLocked(v: boolean) { programProfileLocked = v; }
+export let profileCurveLocked = false;
+export function setProfileCurveLocked(v: boolean) { profileCurveLocked = v; }
 
-// Whether the furnace accepts a program now
+// Whether the furnace accepts a profile now
 export let isLoadAllowed = false;
 export function setIsLoadAllowed(v: boolean) { isLoadAllowed = v; }
 

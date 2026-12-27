@@ -4,7 +4,7 @@
 #include "Communication/Generated/furnace_generated.h"
 #include "Communication/IStateProvider.hpp"
 #include "Storage/HistoryStore.hpp"
-#include "Storage/ProgramStore.hpp"
+#include "Storage/ProfileStore.hpp"
 #include <etl/vector.h>
 #include <cstdint>
 
@@ -15,7 +15,7 @@ namespace HeatTreatFurnace::Communication
     using LogPart = etl::string<MAX_LOG_PART>;
 
     /**
-     * @brief Maximum size for encoded FlatBuffer messages. Fits the largest program or a full program list
+     * @brief Maximum size for encoded FlatBuffer messages. Fits the largest profile or a full profile list
      */
     inline constexpr size_t MAX_MESSAGE_SIZE = 12288;
 
@@ -85,22 +85,22 @@ namespace HeatTreatFurnace::Communication
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /**
-         * @brief Encode a ProgramListResponse
+         * @brief Encode a ProfileListResponse
          * @param aRequestId Request ID to echo back
-         * @param aPrograms Programs to list
+         * @param aProfiles Profiles to list
          * @param aOutBuffer Output buffer for encoded message
          * @return Size of encoded message, 0 on failure
          */
-        static size_t EncodeProgramListResponse(
+        static size_t EncodeProfileListResponse(
             uint32_t aRequestId,
-            const Storage::ProgramList& aPrograms,
+            const Storage::ProfileList& aProfiles,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
-        /// Encode a program's file name and text. Returns 0 on failure
-        static size_t EncodeProgramContentResponse(
+        /// Encode a profile's file name and text. Returns 0 on failure
+        static size_t EncodeProfileContentResponse(
             uint32_t aRequestId,
             const char* aName,
-            const Storage::ProgramContent& aContent,
+            const Storage::ProfileContent& aContent,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /**

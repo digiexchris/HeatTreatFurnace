@@ -110,7 +110,7 @@ namespace HeatTreatFurnace::Communication
     {
         flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
-        auto programNameOffset = CreateOptionalString(builder, aState.programName.empty() ? nullptr : aState.programName.c_str());
+        auto profileNameOffset = CreateOptionalString(builder, aState.profileName.empty() ? nullptr : aState.profileName.c_str());
         auto stepOffset = CreateOptionalString(builder, aState.step.empty() ? nullptr : aState.step.c_str());
         auto errorMessageOffset = CreateOptionalString(builder, aState.errorMessage.empty() ? nullptr : aState.errorMessage.c_str());
 
@@ -118,9 +118,9 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_mode(aState.mode);
         stateBuilder.add_profile_state(aState.profileState);
         stateBuilder.add_manual_state(aState.manualState);
-        if (programNameOffset.o != 0)
+        if (profileNameOffset.o != 0)
         {
-            stateBuilder.add_program_name(programNameOffset);
+            stateBuilder.add_profile_name(profileNameOffset);
         }
         stateBuilder.add_kiln_temp(aState.kilnTemp);
         stateBuilder.add_set_temp(aState.setTemp);
@@ -165,47 +165,47 @@ namespace HeatTreatFurnace::Communication
         return CopyToBuffer(builder, aOutBuffer);
     }
 
-    size_t MessageCodec::EncodeProgramListResponse(
+    size_t MessageCodec::EncodeProfileListResponse(
         uint32_t aRequestId,
-        const Storage::ProgramList& aPrograms,
+        const Storage::ProfileList& aProfiles,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
         flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
-        etl::vector<flatbuffers::Offset<::Furnace::ProgramInfo>, Storage::MAX_PROGRAMS> programs;
-        for (const Storage::ProgramInfo& program : aPrograms)
+        etl::vector<flatbuffers::Offset<::Furnace::ProfileInfo>, Storage::MAX_PROFILES> profiles;
+        for (const Storage::ProfileInfo& profile : aProfiles)
         {
-            const auto name = builder.CreateString(program.name.c_str());
-            const auto description = builder.CreateString(program.description.c_str());
-            programs.push_back(::Furnace::CreateProgramInfo(builder, name, program.size, description));
+            const auto name = builder.CreateString(profile.name.c_str());
+            const auto description = builder.CreateString(profile.description.c_str());
+            profiles.push_back(::Furnace::CreateProfileInfo(builder, name, profile.size, description));
         }
-        auto programsVector = builder.CreateVector(programs.data(), programs.size());
-        auto response = ::Furnace::CreateProgramListResponse(builder, programsVector);
+        auto profilesVector = builder.CreateVector(profiles.data(), profiles.size());
+        auto response = ::Furnace::CreateProfileListResponse(builder, profilesVector);
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage::ProgramListResponse,
+            ::Furnace::ServerMessage::ProfileListResponse,
             response.Union());
 
         builder.Finish(envelope);
         return CopyToBuffer(builder, aOutBuffer);
     }
 
-    size_t MessageCodec::EncodeProgramContentResponse(
+    size_t MessageCodec::EncodeProfileContentResponse(
         uint32_t aRequestId,
         const char* aName,
-        const Storage::ProgramContent& aContent,
+        const Storage::ProfileContent& aContent,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
         flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
         auto name = builder.CreateString(aName);
         auto content = builder.CreateString(aContent.c_str());
-        auto response = ::Furnace::CreateProgramContentResponse(builder, name, content);
+        auto response = ::Furnace::CreateProfileContentResponse(builder, name, content);
         auto envelope = ::Furnace::CreateServerEnvelope(
             builder,
             aRequestId,
-            ::Furnace::ServerMessage::ProgramContentResponse,
+            ::Furnace::ServerMessage::ProfileContentResponse,
             response.Union());
 
         builder.Finish(envelope);

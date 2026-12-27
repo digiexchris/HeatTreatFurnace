@@ -1,31 +1,31 @@
-// Program preview charts
+// Profile preview charts
 
 import { previewCharts, previewCache, ws } from '../state.js';
 import { getErrorMessage, timeToSeconds, formatPreviewTimeLabel, cssEscape } from '../utils.js';
 import {
-  encodeGetProgramRequest,
+  encodeGetProfileRequest,
   sendRequest,
-  DecodedProgramContentResponse,
+  DecodedProfileContentResponse,
 } from '../flatbuffers.js';
 
 declare const uPlot: typeof import('../types/uplot');
 
-export async function fetchProgramContent(name: string): Promise<string> {
+export async function fetchProfileContent(name: string): Promise<string> {
   if (previewCache.has(name)) {
     return previewCache.get(name) as string;
   }
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     throw new Error('Not connected');
   }
-  const resp = await sendRequest(ws, encodeGetProgramRequest(name)) as DecodedProgramContentResponse;
+  const resp = await sendRequest(ws, encodeGetProfileRequest(name)) as DecodedProfileContentResponse;
   previewCache.set(name, resp.content);
   return resp.content;
 }
 
-export function buildProgramPreviewData(content: string): [number[], number[]] | null {
+export function buildProfilePreviewData(content: string): [number[], number[]] | null {
   try {
-    const program = JSON.parse(content);
-    const segments = Array.isArray(program.segments) ? program.segments : [];
+    const profile = JSON.parse(content);
+    const segments = Array.isArray(profile.segments) ? profile.segments : [];
     if (!segments.length) return null;
     const minutes: number[] = [0];
     const temps: number[] = [(segments[0].target ?? 0)];
@@ -56,13 +56,13 @@ export function buildProgramPreviewData(content: string): [number[], number[]] |
   }
 }
 
-export async function showProgramPreview(name: string, container?: HTMLElement) {
+export async function showProfilePreview(name: string, container?: HTMLElement) {
   if (!container) return;
   container.innerHTML = '<div class="preview-loading">Loading preview…</div>';
   const width = container.clientWidth || 320;
   try {
-    const content = await fetchProgramContent(name);
-    const data = buildProgramPreviewData(content);
+    const content = await fetchProfileContent(name);
+    const data = buildProfilePreviewData(content);
     if (!data) {
       container.innerHTML = '<div class="preview-error">Unable to render preview</div>';
       return;
@@ -116,7 +116,7 @@ export async function showProgramPreview(name: string, container?: HTMLElement) 
 
 export async function togglePreview(button: HTMLButtonElement | null) {
   if (!button) return;
-  const name = button.dataset.program;
+  const name = button.dataset.profile;
   if (!name) return;
   const selector = `tr[data-preview="${cssEscape(name)}"]`;
   const row = document.querySelector<HTMLTableRowElement>(selector);
@@ -138,12 +138,12 @@ export async function togglePreview(button: HTMLButtonElement | null) {
     descRow.style.display = 'table-row';
   }
   updatePreviewButtonLabels(name, true);
-  const container = row.querySelector<HTMLElement>('.program-preview-chart');
-  await showProgramPreview(name, container || undefined);
+  const container = row.querySelector<HTMLElement>('.profile-preview-chart');
+  await showProfilePreview(name, container || undefined);
 }
 
 function updatePreviewButtonLabels(name: string, open: boolean) {
-  document.querySelectorAll<HTMLButtonElement>(`button[data-program="${cssEscape(name)}"]`).forEach(btn => {
+  document.querySelectorAll<HTMLButtonElement>(`button[data-profile="${cssEscape(name)}"]`).forEach(btn => {
     const action = btn.dataset.previewAction;
     if (action === 'toggle') {
       btn.textContent = open ? 'Hide Preview' : 'Preview';

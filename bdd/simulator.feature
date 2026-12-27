@@ -37,10 +37,10 @@ Feature: Simulator Mode
     Then the "Now" marker on the chart should be at the simulated time
     And the chart data should align with simulated timestamps
 
-  Scenario: Time acceleration affects program execution
-    Given a program is loaded
+  Scenario: Time acceleration affects profile execution
+    Given a profile is loaded
     And the simulator is running at 25x speed
-    When I start the program
-    Then the program should progress 25 times faster than real time
+    When I start the profile
+    Then the profile should progress 25 times faster than real time
     And the chart should update with accelerated data points
 

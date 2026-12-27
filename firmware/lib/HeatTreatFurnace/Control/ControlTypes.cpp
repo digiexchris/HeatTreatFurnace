@@ -9,7 +9,7 @@ namespace HeatTreatFurnace::Control
         case State::Off:
             return "Off";
         case State::ProfileEmpty:
-            return "Profile, no program";
+            return "Profile, none loaded";
         case State::ProfileReady:
             return "Profile ready";
         case State::ProfileChecking:
@@ -46,10 +46,10 @@ namespace HeatTreatFurnace::Control
             return "The cause of the fault is still present";
         case Result::SwitchedOffAtFurnace:
             return "Press ON at the furnace";
-        case Result::InvalidProgram:
-            return "The program is empty or has a target outside the limits";
+        case Result::InvalidProfile:
+            return "The profile is empty or has a target outside the limits";
         case Result::InvalidPosition:
-            return "The program has no such segment or minute";
+            return "The profile has no such segment or minute";
         case Result::TargetOutOfRange:
             return "The temperature is outside the limits";
         case Result::CalibrationNotReady:

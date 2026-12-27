@@ -1,5 +1,5 @@
 {
-  "description": "Program to test up and down temp. change",
+  "description": "Profile to test up and down temp. change",
   "segments": [
     {
       "target": 45,

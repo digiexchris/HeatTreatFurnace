@@ -12,23 +12,23 @@ namespace HeatTreatFurnace::Test
 
     TEST_SUITE("Control loop")
     {
-        TEST_CASE("Progress covers the whole program, and survives a stop")
+        TEST_CASE("Progress covers the whole profile, and survives a stop")
         {
             ControlFixture fixture;
             REQUIRE(fixture.Load(ControlFixture::TwoSegments()) == Result::Accepted);
-            CHECK(fixture.Get().programElapsed == Millis{0});
-            CHECK(fixture.Get().programLength == std::chrono::minutes(30));
+            CHECK(fixture.Get().profileElapsed == Millis{0});
+            CHECK(fixture.Get().profileLength == std::chrono::minutes(30));
 
             // Minute 17 is 2 minutes into the second segment, which starts at minute 15
             REQUIRE(fixture.Start(0U, 17U) == Result::Accepted);
             REQUIRE(fixture.RunUntil(State::ProfileRunning, std::chrono::seconds(10)));
             const Snapshot snapshot = fixture.Get();
             CHECK(snapshot.segment == 2U);
-            CHECK(snapshot.programElapsed == std::chrono::minutes(15) + snapshot.segmentElapsed);
-            CHECK(snapshot.programElapsed >= std::chrono::minutes(17));
+            CHECK(snapshot.profileElapsed == std::chrono::minutes(15) + snapshot.segmentElapsed);
+            CHECK(snapshot.profileElapsed >= std::chrono::minutes(17));
 
             REQUIRE(fixture.Send(CommandId::Stop) == Result::Accepted);
-            CHECK(fixture.Get().programElapsed >= snapshot.programElapsed);
+            CHECK(fixture.Get().profileElapsed >= snapshot.profileElapsed);
         }
 
         TEST_CASE("A profile runs from load to completed, with a stop and resume")
@@ -118,7 +118,7 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.Get().isWaitingForTemperature);
         }
 
-        TEST_CASE("Start positions are 1-based segments and minutes from the start of the program")
+        TEST_CASE("Start positions are 1-based segments and minutes from the start of the profile")
         {
             ControlFixture fixture;
             fixture.Load(ControlFixture::TwoSegments());

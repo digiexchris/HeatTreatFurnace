@@ -5,22 +5,22 @@ import * as flatbuffers from 'flatbuffers';
 
 
 
-export class SaveProgramRequest implements flatbuffers.IUnpackableObject<SaveProgramRequestT> {
+export class SaveProfileRequest implements flatbuffers.IUnpackableObject<SaveProfileRequestT> {
   bb: flatbuffers.ByteBuffer|null = null;
   bb_pos = 0;
-  __init(i:number, bb:flatbuffers.ByteBuffer):SaveProgramRequest {
+  __init(i:number, bb:flatbuffers.ByteBuffer):SaveProfileRequest {
   this.bb_pos = i;
   this.bb = bb;
   return this;
 }
 
-static getRootAsSaveProgramRequest(bb:flatbuffers.ByteBuffer, obj?:SaveProgramRequest):SaveProgramRequest {
-  return (obj || new SaveProgramRequest()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+static getRootAsSaveProfileRequest(bb:flatbuffers.ByteBuffer, obj?:SaveProfileRequest):SaveProfileRequest {
+  return (obj || new SaveProfileRequest()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
-static getSizePrefixedRootAsSaveProgramRequest(bb:flatbuffers.ByteBuffer, obj?:SaveProgramRequest):SaveProgramRequest {
+static getSizePrefixedRootAsSaveProfileRequest(bb:flatbuffers.ByteBuffer, obj?:SaveProfileRequest):SaveProfileRequest {
   bb.setPosition(bb.position() + flatbuffers.SIZE_PREFIX_LENGTH);
-  return (obj || new SaveProgramRequest()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+  return (obj || new SaveProfileRequest()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
 name():string|null
@@ -37,7 +37,7 @@ content(optionalEncoding?:any):string|Uint8Array|null {
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
-static startSaveProgramRequest(builder:flatbuffers.Builder) {
+static startSaveProfileRequest(builder:flatbuffers.Builder) {
   builder.startObject(2);
 }
 
@@ -49,35 +49,35 @@ static addContent(builder:flatbuffers.Builder, contentOffset:flatbuffers.Offset)
   builder.addFieldOffset(1, contentOffset, 0);
 }
 
-static endSaveProgramRequest(builder:flatbuffers.Builder):flatbuffers.Offset {
+static endSaveProfileRequest(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   builder.requiredField(offset, 4) // name
   builder.requiredField(offset, 6) // content
   return offset;
 }
 
-static createSaveProgramRequest(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset):flatbuffers.Offset {
-  SaveProgramRequest.startSaveProgramRequest(builder);
-  SaveProgramRequest.addName(builder, nameOffset);
-  SaveProgramRequest.addContent(builder, contentOffset);
-  return SaveProgramRequest.endSaveProgramRequest(builder);
+static createSaveProfileRequest(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset):flatbuffers.Offset {
+  SaveProfileRequest.startSaveProfileRequest(builder);
+  SaveProfileRequest.addName(builder, nameOffset);
+  SaveProfileRequest.addContent(builder, contentOffset);
+  return SaveProfileRequest.endSaveProfileRequest(builder);
 }
 
-unpack(): SaveProgramRequestT {
-  return new SaveProgramRequestT(
+unpack(): SaveProfileRequestT {
+  return new SaveProfileRequestT(
     this.name(),
     this.content()
   );
 }
 
 
-unpackTo(_o: SaveProgramRequestT): void {
+unpackTo(_o: SaveProfileRequestT): void {
   _o.name = this.name();
   _o.content = this.content();
 }
 }
 
-export class SaveProgramRequestT implements flatbuffers.IGeneratedObject {
+export class SaveProfileRequestT implements flatbuffers.IGeneratedObject {
 constructor(
   public name: string|Uint8Array|null = null,
   public content: string|Uint8Array|null = null
@@ -88,7 +88,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const name = (this.name !== null ? builder.createString(this.name!) : 0);
   const content = (this.content !== null ? builder.createString(this.content!) : 0);
 
-  return SaveProgramRequest.createSaveProgramRequest(builder,
+  return SaveProfileRequest.createSaveProfileRequest(builder,
     name,
     content
   );

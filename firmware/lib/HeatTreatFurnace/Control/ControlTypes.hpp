@@ -48,7 +48,7 @@ namespace HeatTreatFurnace::Control
         float targetTemp = 0.0F; ///< SetTemp only
         float current = 0.0F; ///< CalibrateCurrent only: the clamp meter reading, in amps
         std::uint16_t segment = 0U; ///< Start only, 1-based. 0 means not given
-        std::uint16_t minute = 0U; ///< Start only, counted from the start of the program. Ignored if a segment is given
+        std::uint16_t minute = 0U; ///< Start only, counted from the start of the profile. Ignored if a segment is given
         CommandId id = CommandId::None;
     };
 
@@ -59,7 +59,7 @@ namespace HeatTreatFurnace::Control
         FaultActive,
         FaultCausePresent,
         SwitchedOffAtFurnace,
-        InvalidProgram,
+        InvalidProfile,
         InvalidPosition,
         TargetOutOfRange,
         CalibrationNotReady,

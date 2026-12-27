@@ -8,8 +8,8 @@ import { HistoryResponse, HistoryResponseT } from '../furnace/history-response.j
 import { LogContentResponse, LogContentResponseT } from '../furnace/log-content-response.js';
 import { LogListResponse, LogListResponseT } from '../furnace/log-list-response.js';
 import { PreferencesResponse, PreferencesResponseT } from '../furnace/preferences-response.js';
-import { ProgramContentResponse, ProgramContentResponseT } from '../furnace/program-content-response.js';
-import { ProgramListResponse, ProgramListResponseT } from '../furnace/program-list-response.js';
+import { ProfileContentResponse, ProfileContentResponseT } from '../furnace/profile-content-response.js';
+import { ProfileListResponse, ProfileListResponseT } from '../furnace/profile-list-response.js';
 import { State, StateT } from '../furnace/state.js';
 
 
@@ -18,8 +18,8 @@ export enum ServerMessage {
   State = 1,
   Ack = 2,
   HistoryResponse = 3,
-  ProgramListResponse = 4,
-  ProgramContentResponse = 5,
+  ProfileListResponse = 4,
+  ProfileContentResponse = 5,
   PreferencesResponse = 6,
   DebugInfoResponse = 7,
   LogListResponse = 8,
@@ -29,15 +29,15 @@ export enum ServerMessage {
 
 export function unionToServerMessage(
   type: ServerMessage,
-  accessor: (obj:Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProgramContentResponse|ProgramListResponse|State) => Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProgramContentResponse|ProgramListResponse|State|null
-): Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProgramContentResponse|ProgramListResponse|State|null {
+  accessor: (obj:Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProfileContentResponse|ProfileListResponse|State) => Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProfileContentResponse|ProfileListResponse|State|null
+): Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProfileContentResponse|ProfileListResponse|State|null {
   switch(ServerMessage[type]) {
     case 'NONE': return null; 
     case 'State': return accessor(new State())! as State;
     case 'Ack': return accessor(new Ack())! as Ack;
     case 'HistoryResponse': return accessor(new HistoryResponse())! as HistoryResponse;
-    case 'ProgramListResponse': return accessor(new ProgramListResponse())! as ProgramListResponse;
-    case 'ProgramContentResponse': return accessor(new ProgramContentResponse())! as ProgramContentResponse;
+    case 'ProfileListResponse': return accessor(new ProfileListResponse())! as ProfileListResponse;
+    case 'ProfileContentResponse': return accessor(new ProfileContentResponse())! as ProfileContentResponse;
     case 'PreferencesResponse': return accessor(new PreferencesResponse())! as PreferencesResponse;
     case 'DebugInfoResponse': return accessor(new DebugInfoResponse())! as DebugInfoResponse;
     case 'LogListResponse': return accessor(new LogListResponse())! as LogListResponse;
@@ -49,16 +49,16 @@ export function unionToServerMessage(
 
 export function unionListToServerMessage(
   type: ServerMessage, 
-  accessor: (index: number, obj:Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProgramContentResponse|ProgramListResponse|State) => Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProgramContentResponse|ProgramListResponse|State|null, 
+  accessor: (index: number, obj:Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProfileContentResponse|ProfileListResponse|State) => Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProfileContentResponse|ProfileListResponse|State|null, 
   index: number
-): Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProgramContentResponse|ProgramListResponse|State|null {
+): Ack|DebugInfoResponse|Error|HistoryResponse|LogContentResponse|LogListResponse|PreferencesResponse|ProfileContentResponse|ProfileListResponse|State|null {
   switch(ServerMessage[type]) {
     case 'NONE': return null; 
     case 'State': return accessor(index, new State())! as State;
     case 'Ack': return accessor(index, new Ack())! as Ack;
     case 'HistoryResponse': return accessor(index, new HistoryResponse())! as HistoryResponse;
-    case 'ProgramListResponse': return accessor(index, new ProgramListResponse())! as ProgramListResponse;
-    case 'ProgramContentResponse': return accessor(index, new ProgramContentResponse())! as ProgramContentResponse;
+    case 'ProfileListResponse': return accessor(index, new ProfileListResponse())! as ProfileListResponse;
+    case 'ProfileContentResponse': return accessor(index, new ProfileContentResponse())! as ProfileContentResponse;
     case 'PreferencesResponse': return accessor(index, new PreferencesResponse())! as PreferencesResponse;
     case 'DebugInfoResponse': return accessor(index, new DebugInfoResponse())! as DebugInfoResponse;
     case 'LogListResponse': return accessor(index, new LogListResponse())! as LogListResponse;

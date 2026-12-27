@@ -12,7 +12,7 @@ namespace Simulator
     {
     public:
         /// @param aDataDir Folder for logs and state, or empty for a temporary one
-        SimulatorFileStore(std::filesystem::path aProgramsDir, const std::string& aDataDir);
+        SimulatorFileStore(std::filesystem::path aProfilesDir, const std::string& aDataDir);
         ~SimulatorFileStore() override;
 
         std::optional<uint32_t> GetSize(HeatTreatFurnace::Storage::Folder aFolder, etl::string_view aName) override;
@@ -27,7 +27,7 @@ namespace Simulator
         [[nodiscard]] std::filesystem::path PrivGetFolder(HeatTreatFurnace::Storage::Folder aFolder) const;
         [[nodiscard]] std::filesystem::path PrivGetPath(HeatTreatFurnace::Storage::Folder aFolder, etl::string_view aName) const;
 
-        std::filesystem::path myProgramsDir;
+        std::filesystem::path myProfilesDir;
         std::filesystem::path myDataDir;
         bool myIsTemporary;
     };

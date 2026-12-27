@@ -253,11 +253,11 @@ namespace HeatTreatFurnace::Control
     void ControlLoop::PrivPublish(const Readings& aReadings)
     {
         const ProfileRunner& runner = myMode.GetRunner();
-        if (runner.GetProgramNumber() != myPublishedProgram)
+        if (runner.GetProfileNumber() != myPublishedProfile)
         {
-            // Before the snapshot, so its number is never ahead of the program
-            myPublishedProgram = runner.GetProgramNumber();
-            myMailbox.PublishProgram(runner.GetProfile());
+            // Before the snapshot, so its number is never ahead of the profile
+            myPublishedProfile = runner.GetProfileNumber();
+            myMailbox.PublishProfile(runner.GetProfile());
         }
 
         const ProfileRunner::Progress progress = myMode.GetProgress();
@@ -266,12 +266,12 @@ namespace HeatTreatFurnace::Control
         Snapshot snapshot;
         snapshot.isValid = true;
         snapshot.readings = aReadings;
-        snapshot.programName = progress.name;
+        snapshot.profileName = progress.name;
         snapshot.segment = progress.segment;
         snapshot.segmentCount = progress.segmentCount;
         snapshot.segmentElapsed = progress.segmentElapsed;
-        snapshot.programElapsed = progress.programElapsed;
-        snapshot.programLength = progress.programLength;
+        snapshot.profileElapsed = progress.profileElapsed;
+        snapshot.profileLength = progress.profileLength;
         snapshot.targetTemp = myTarget.value_or(0.0F);
         snapshot.hasTarget = myTarget.has_value();
         snapshot.power = myPower;
@@ -281,7 +281,7 @@ namespace HeatTreatFurnace::Control
         snapshot.faultRecord = myFaultRecord;
         snapshot.totals = myTotals;
         snapshot.place = runner.GetPlace();
-        snapshot.programNumber = runner.GetProgramNumber();
+        snapshot.profileNumber = runner.GetProfileNumber();
         snapshot.runNumber = runner.GetRunNumber();
         snapshot.holdCharge = myMode.GetHoldCharge();
         snapshot.calibration = myMeter.GetCalibration();

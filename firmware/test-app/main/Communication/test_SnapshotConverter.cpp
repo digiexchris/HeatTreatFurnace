@@ -63,11 +63,11 @@ namespace HeatTreatFurnace::Test
             snapshot.power = 49.6F;
             snapshot.allowed = 0x30U;
             snapshot.isWaitingForTemperature = true;
-            snapshot.programName = "anneal.json";
+            snapshot.profileName = "anneal.json";
             snapshot.segment = 2U;
             snapshot.segmentCount = 3U;
-            snapshot.programElapsed = Control::Millis{60000};
-            snapshot.programLength = Control::Millis{200000};
+            snapshot.profileElapsed = Control::Millis{60000};
+            snapshot.profileLength = Control::Millis{200000};
 
             FurnaceStateData data;
             FillState(snapshot, 1000000, data);
@@ -84,7 +84,7 @@ namespace HeatTreatFurnace::Test
             CHECK(state->heat_percent() == 50);
             CHECK(state->allowed_commands() == 0x30U);
             CHECK(state->waiting_for_temperature());
-            CHECK(state->program_name()->str() == "anneal.json");
+            CHECK(state->profile_name()->str() == "anneal.json");
             CHECK(state->step()->str() == "2 of 3");
             CHECK(state->prog_start_ms() == 940000);
             CHECK(state->prog_end_ms() == 1140000);

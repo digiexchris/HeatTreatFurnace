@@ -1,50 +1,50 @@
-// Programs view
+// Profiles view
 
 import { ws, editorState, setEditorState, isLoadAllowed, previewCache } from '../state.js';
 import { escapeHtml, escapeJs, escapeAttr, getErrorMessage } from '../utils.js';
-import { applyProgramLoadButtons } from '../ui/statusbar.js';
+import { applyProfileLoadButtons } from '../ui/statusbar.js';
 import { togglePreview } from '../chart/preview.js';
 import {
-  encodeListProgramsRequest,
-  encodeGetProgramRequest,
-  encodeSaveProgramRequest,
-  encodeDeleteProgramRequest,
+  encodeListProfilesRequest,
+  encodeGetProfileRequest,
+  encodeSaveProfileRequest,
+  encodeDeleteProfileRequest,
   sendRequest,
-  DecodedProgramListResponse,
-  DecodedProgramContentResponse,
+  DecodedProfileListResponse,
+  DecodedProfileContentResponse,
 } from '../flatbuffers.js';
 
-export async function loadProgramSelect() {
+export async function loadProfileSelect() {
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       return;
     }
-    const resp = await sendRequest(ws, encodeListProgramsRequest()) as DecodedProgramListResponse;
-    const select = document.getElementById('programSelect') as HTMLSelectElement | null;
+    const resp = await sendRequest(ws, encodeListProfilesRequest()) as DecodedProfileListResponse;
+    const select = document.getElementById('profileSelect') as HTMLSelectElement | null;
     if (!select) return;
-    select.innerHTML = '<option value="">Load program...</option>';
-    resp.programs.forEach((f) => {
+    select.innerHTML = '<option value="">Load profile...</option>';
+    resp.profiles.forEach((f) => {
       const opt = document.createElement('option');
       opt.value = f.name;
       opt.textContent = f.name;
       select.appendChild(opt);
     });
   } catch (err) {
-    console.warn('Failed to load programs:', getErrorMessage(err));
+    console.warn('Failed to load profiles:', getErrorMessage(err));
   }
 }
 
-export async function loadProgramList() {
-  const tbody = document.getElementById('programsTableBody');
+export async function loadProfileList() {
+  const tbody = document.getElementById('profilesTableBody');
   if (!tbody) return;
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted)">Not connected</td></tr>';
       return;
     }
-    const resp = await sendRequest(ws, encodeListProgramsRequest()) as DecodedProgramListResponse;
+    const resp = await sendRequest(ws, encodeListProfilesRequest()) as DecodedProfileListResponse;
     const disableAttr = !isLoadAllowed ? ' disabled' : '';
-    tbody.innerHTML = resp.programs.map((f) => {
+    tbody.innerHTML = resp.profiles.map((f) => {
       const attrName = escapeAttr(f.name);
       const jsName = escapeJs(f.name);
       const description = escapeHtml(f.description || 'No description provided.');
@@ -53,43 +53,43 @@ export async function loadProgramList() {
               <td>${escapeHtml(f.name)}</td>
               <td>${f.size} B</td>
               <td class="actions">
-                <button class="btn-small primary program-load-btn"${disableAttr} onclick="sendCommand('load', {program:'${jsName}'})">Load</button>
-                <button class="btn-small" onclick="editProgram('${jsName}')">Edit</button>
-                <button class="btn-small danger" onclick="deleteProgram('${jsName}')">Delete</button>
-                <button class="btn-small" data-program="${attrName}" data-preview-action="toggle" onclick="togglePreview(this)">Preview</button>
+                <button class="btn-small primary profile-load-btn"${disableAttr} onclick="sendCommand('load', {profile:'${jsName}'})">Load</button>
+                <button class="btn-small" onclick="editProfile('${jsName}')">Edit</button>
+                <button class="btn-small danger" onclick="deleteProfile('${jsName}')">Delete</button>
+                <button class="btn-small" data-profile="${attrName}" data-preview-action="toggle" onclick="togglePreview(this)">Preview</button>
               </td>
             </tr>
-            <tr class="program-description-row" data-description="${attrName}">
+            <tr class="profile-description-row" data-description="${attrName}">
               <td colspan="3">
-                <div class="program-description">${description}</div>
+                <div class="profile-description">${description}</div>
               </td>
             </tr>
-            <tr class="program-preview-row" data-preview="${attrName}">
+            <tr class="profile-preview-row" data-preview="${attrName}">
               <td colspan="3">
-                <div class="program-preview">
-                  <div class="program-preview-header">
-                    <span>Program Preview</span>
-                    <button class="btn-small" data-program="${attrName}" data-preview-action="close" onclick="togglePreview(this)">Close</button>
+                <div class="profile-preview">
+                  <div class="profile-preview-header">
+                    <span>Profile Preview</span>
+                    <button class="btn-small" data-profile="${attrName}" data-preview-action="close" onclick="togglePreview(this)">Close</button>
                   </div>
-                  <div class="program-preview-chart" id="preview-chart-${attrName}"></div>
+                  <div class="profile-preview-chart" id="preview-chart-${attrName}"></div>
                 </div>
               </td>
             </tr>
           `;
     }).join('');
-    applyProgramLoadButtons();
+    applyProfileLoadButtons();
   } catch (err) {
     tbody.innerHTML = `<tr><td colspan="4" style="color:var(--error)">${getErrorMessage(err)}</td></tr>`;
   }
 }
 
-export function createProgram() {
-  const name = window.prompt('Program name (e.g., my_program.json):');
+export function createProfile() {
+  const name = window.prompt('Profile name (e.g., my_profile.json):');
   if (!name) return;
-  void editProgram(name, true);
+  void editProfile(name, true);
 }
 
-export async function editProgram(name: string, isNew = false) {
+export async function editProfile(name: string, isNew = false) {
   setEditorState({ filename: name, isNew, savedContent: '' });
 
   const textarea = document.getElementById('editorContent') as HTMLTextAreaElement | null;
@@ -98,17 +98,17 @@ export async function editProgram(name: string, isNew = false) {
   filenameEl.textContent = isNew ? `New: ${name}` : name;
 
   if (isNew) {
-    textarea.value = '{\n  "description": "Program description",\n  "segments": [\n    {\n      "target": 500,\n      "ramp_time": { "hours": 1, "minutes": 0, "seconds": 0 },\n      "dwell_time": { "hours": 0, "minutes": 30, "seconds": 0 }\n    }\n  ]\n}';
+    textarea.value = '{\n  "description": "Profile description",\n  "segments": [\n    {\n      "target": 500,\n      "ramp_time": { "hours": 1, "minutes": 0, "seconds": 0 },\n      "dwell_time": { "hours": 0, "minutes": 30, "seconds": 0 }\n    }\n  ]\n}';
   } else {
     try {
       if (!ws || ws.readyState !== WebSocket.OPEN) {
         window.alert('Not connected');
         return;
       }
-      const resp = await sendRequest(ws, encodeGetProgramRequest(name)) as DecodedProgramContentResponse;
+      const resp = await sendRequest(ws, encodeGetProfileRequest(name)) as DecodedProfileContentResponse;
       textarea.value = resp.content;
     } catch (err) {
-      window.alert('Error loading program: ' + getErrorMessage(err));
+      window.alert('Error loading profile: ' + getErrorMessage(err));
       return;
     }
   }
@@ -120,24 +120,24 @@ export async function editProgram(name: string, isNew = false) {
   textarea.focus();
 }
 
-function validateProgramJson(content: string): { valid: boolean; error?: string } {
+function validateProfileJson(content: string): { valid: boolean; error?: string } {
   try {
-    const program = JSON.parse(content);
+    const profile = JSON.parse(content);
     
-    if (typeof program !== 'object' || program === null) {
-      return { valid: false, error: 'Program must be a JSON object' };
+    if (typeof profile !== 'object' || profile === null) {
+      return { valid: false, error: 'Profile must be a JSON object' };
     }
     
-    if (!Array.isArray(program.segments)) {
-      return { valid: false, error: 'Program must have a "segments" array' };
+    if (!Array.isArray(profile.segments)) {
+      return { valid: false, error: 'Profile must have a "segments" array' };
     }
     
-    if (program.segments.length === 0) {
-      return { valid: false, error: 'Program must have at least one segment' };
+    if (profile.segments.length === 0) {
+      return { valid: false, error: 'Profile must have at least one segment' };
     }
     
-    for (let i = 0; i < program.segments.length; i++) {
-      const seg = program.segments[i];
+    for (let i = 0; i < profile.segments.length; i++) {
+      const seg = profile.segments[i];
       const segNum = i + 1;
       
       if (typeof seg.target !== 'number') {
@@ -159,7 +159,7 @@ function validateProgramJson(content: string): { valid: boolean; error?: string 
   }
 }
 
-export async function saveProgram() {
+export async function saveProfile() {
   const textarea = document.getElementById('editorContent') as HTMLTextAreaElement | null;
   if (!textarea) return;
   const content = textarea.value;
@@ -176,9 +176,9 @@ export async function saveProgram() {
   }
 
   // Validate JSON structure
-  const validation = validateProgramJson(content);
+  const validation = validateProfileJson(content);
   if (!validation.valid) {
-    window.alert(`Invalid program: ${validation.error}`);
+    window.alert(`Invalid profile: ${validation.error}`);
     return;
   }
 
@@ -187,10 +187,10 @@ export async function saveProgram() {
       window.alert('Not connected');
       return;
     }
-    await sendRequest(ws, encodeSaveProgramRequest(name, content));
+    await sendRequest(ws, encodeSaveProfileRequest(name, content));
     previewCache.delete(name);
-    void loadProgramSelect();
-    window.location.hash = '#/programs';
+    void loadProfileSelect();
+    window.location.hash = '#/profiles';
   } catch (err) {
     window.alert('Error saving: ' + getErrorMessage(err));
   }
@@ -200,7 +200,7 @@ export function cancelEdit() {
   const textarea = document.getElementById('editorContent') as HTMLTextAreaElement | null;
   const content = textarea ? textarea.value : '';
   if (content !== editorState.savedContent && !window.confirm('Discard changes?')) return;
-  window.location.hash = '#/programs';
+  window.location.hash = '#/profiles';
 }
 
 export function updateEditorStatus() {
@@ -220,17 +220,17 @@ export function updateEditorStatus() {
   }
 }
 
-export async function deleteProgram(name: string) {
-  if (!window.confirm(`Delete program "${name}"?`)) return;
+export async function deleteProfile(name: string) {
+  if (!window.confirm(`Delete profile "${name}"?`)) return;
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       window.alert('Not connected');
       return;
     }
-    await sendRequest(ws, encodeDeleteProgramRequest(name));
+    await sendRequest(ws, encodeDeleteProfileRequest(name));
     previewCache.delete(name);
-    void loadProgramList();
-    void loadProgramSelect();
+    void loadProfileList();
+    void loadProfileSelect();
   } catch (err) {
     window.alert('Error: ' + getErrorMessage(err));
   }

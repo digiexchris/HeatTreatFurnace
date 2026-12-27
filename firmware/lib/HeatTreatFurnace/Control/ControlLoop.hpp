@@ -59,7 +59,7 @@ namespace HeatTreatFurnace::Control
         Furnace::Profile myIncomingProfile;
         std::optional<float> myTarget;
         Totals myTotals;
-        std::uint32_t myPublishedProgram = 0U; ///< Its number
+        std::uint32_t myPublishedProfile = 0U; ///< Its number
         float myPower = 0.0F;
         PowerSelfTest::Step myLastTestStep = PowerSelfTest::Step::Idle;
     };

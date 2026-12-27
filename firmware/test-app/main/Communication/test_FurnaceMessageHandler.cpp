@@ -55,7 +55,7 @@ namespace HeatTreatFurnace::Test
         MockTransport mockTransport;
         MockStateProvider mockStateProvider;
         MemoryFileStore files;
-        Storage::ProgramStore programs{files};
+        Storage::ProfileStore profiles{files};
         Settings::PreferencesStore preferences{files, logger};
         Storage::LogStore logs{files, logger};
         etl::circular_buffer<Storage::HistoryPoint, 10> historyBuffer;
@@ -64,11 +64,11 @@ namespace HeatTreatFurnace::Test
         FurnaceMessageHandler handler;
 
         explicit HandlerFixture(ISimulatorControls* aSimulator = nullptr)
-            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{programs, preferences, logs, history, debugInfo}, logger, aSimulator)
+            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{profiles, preferences, logs, history, debugInfo}, logger, aSimulator)
         {
             mockStateProvider.Reset();
             mockTransport.SetMessageHandler(&handler);
-            files.files[{Folder::Programs, "MyProfile.json"}] =
+            files.files[{Folder::Profiles, "MyProfile.json"}] =
                 R"({"segments":[{"target":500,"ramp_time":{"minutes":30},"dwell_time":{"hours":1}}]})";
         }
 
@@ -117,7 +117,7 @@ namespace HeatTreatFurnace::Test
 
             CHECK(fixture.Send(TestClientEncoder::EncodeLoadCommand(1, "MyProfile")).success);
             CHECK(fixture.GetState() == State::ProfileReady);
-            CHECK(fixture.control.Get().programName == "MyProfile.json");
+            CHECK(fixture.control.Get().profileName == "MyProfile.json");
 
             CHECK(fixture.Send(TestClientEncoder::EncodeStartCommand(2)).success);
             REQUIRE(fixture.control.RunUntil(State::ProfileRunning, std::chrono::seconds(10)));
@@ -194,7 +194,7 @@ namespace HeatTreatFurnace::Test
             }
         }
 
-        TEST_CASE("Loading an unknown program fails")
+        TEST_CASE("Loading an unknown profile fails")
         {
             HandlerFixture fixture;
 
@@ -301,40 +301,40 @@ namespace HeatTreatFurnace::Test
             REQUIRE(error->code() == ErrorCode::BadRequest);
         }
 
-        TEST_CASE("A full list of programs with the longest names and descriptions fits in one message")
+        TEST_CASE("A full list of profiles with the longest names and descriptions fits in one message")
         {
             HandlerFixture fixture;
             fixture.files.files.clear();
-            for (std::size_t i = 0; i < Storage::MAX_PROGRAMS; ++i)
+            for (std::size_t i = 0; i < Storage::MAX_PROFILES; ++i)
             {
                 const std::string name = std::to_string(100 + i) + std::string(Furnace::MAX_PROFILE_NAME_LEN - 8, 'n') + ".json";
-                fixture.files.files[{Folder::Programs, name}] = R"({"description":")" + std::string(500, 'd') + "\"}";
+                fixture.files.files[{Folder::Profiles, name}] = R"({"description":")" + std::string(500, 'd') + "\"}";
             }
 
-            fixture.Post(TestClientEncoder::EncodeListProgramsRequest(10));
+            fixture.Post(TestClientEncoder::EncodeListProfilesRequest(10));
 
             const auto* envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProgramListResponse);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProfileListResponse);
             CHECK(envelope->request_id() == 10);
-            const auto* list = envelope->message_as_ProgramListResponse()->programs();
-            REQUIRE(list->size() == Storage::MAX_PROGRAMS);
+            const auto* list = envelope->message_as_ProfileListResponse()->profiles();
+            REQUIRE(list->size() == Storage::MAX_PROFILES);
             CHECK(list->Get(31)->name()->size() == Furnace::MAX_PROFILE_NAME_LEN);
             CHECK(list->Get(31)->description()->size() == Storage::MAX_LISTED_DESCRIPTION);
             CHECK(list->Get(31)->size() == 518U);
         }
 
-        TEST_CASE("The largest program can be read, and a missing one is an error")
+        TEST_CASE("The largest profile can be read, and a missing one is an error")
         {
             HandlerFixture fixture;
-            fixture.files.files[{Folder::Programs, "stored.json"}] = std::string(Storage::MAX_PROGRAM_SIZE, 'x');
+            fixture.files.files[{Folder::Profiles, "stored.json"}] = std::string(Storage::MAX_PROFILE_SIZE, 'x');
 
-            fixture.Post(TestClientEncoder::EncodeGetProgramRequest(12, "stored.json"));
+            fixture.Post(TestClientEncoder::EncodeGetProfileRequest(12, "stored.json"));
             const auto* envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProgramContentResponse);
-            CHECK(envelope->message_as_ProgramContentResponse()->name()->str() == "stored.json");
-            CHECK(envelope->message_as_ProgramContentResponse()->content()->size() == Storage::MAX_PROGRAM_SIZE);
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::ProfileContentResponse);
+            CHECK(envelope->message_as_ProfileContentResponse()->name()->str() == "stored.json");
+            CHECK(envelope->message_as_ProfileContentResponse()->content()->size() == Storage::MAX_PROFILE_SIZE);
 
-            fixture.Post(TestClientEncoder::EncodeGetProgramRequest(13, "missing.json"));
+            fixture.Post(TestClientEncoder::EncodeGetProfileRequest(13, "missing.json"));
             envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
             REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Error);
             CHECK(envelope->message_as_Error()->code() == ErrorCode::NotFound);

@@ -68,13 +68,13 @@ Calibrate Current is accepted only in Profile: Running and Manual: Holding. Clea
 Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (see Faults).
 
 **Changing mode:**
-- Loading a program from Off or Manual: Idle switches to Profile: Ready. It never starts heating
+- Loading a profile from Off or Manual: Idle switches to Profile: Ready. It never starts heating
 - Load is refused while checking, running, or holding, and in Fault
-- Choosing Profile mode goes back to Stopped if a run was interrupted, Ready if a program is loaded, otherwise Empty
+- Choosing Profile mode goes back to Stopped if a run was interrupted, Ready if a profile is loaded, otherwise Empty
 - Choosing Manual mode goes to Idle
 - Choosing the mode it's already in changes nothing, so a stray click can't stop a run
-- Off, Manual, and Fault keep both the loaded program and its place, so a run can be stopped, held at a manual temperature, and resumed
-- The place is discarded by loading or clearing a program, or by completing the run. Starting at a chosen segment or minute replaces it
+- Off, Manual, and Fault keep both the loaded profile and its place, so a run can be stopped, held at a manual temperature, and resumed
+- The place is discarded by loading or clearing a profile, or by completing the run. Starting at a chosen segment or minute replaces it
 
 **Contactors:** separate from the modes. Heat needs both closed.
 
@@ -93,20 +93,20 @@ Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (
 
 ### Recovery after a restart
 
-The loaded program and its place survive a reboot, RESET, or power cut. Heating never restarts by itself: the furnace boots to Off, or to Fault if one is saved. Choosing Profile then goes to Stopped, and Start resumes.
+The loaded profile and its place survive a reboot, RESET, or power cut. Heating never restarts by itself: the furnace boots to Off, or to Fault if one is saved. Choosing Profile then goes to Stopped, and Start resumes.
 
 | Saved | When |
 |---|---|
-| Copy of the loaded program | When it's loaded or cleared. A copy, so editing or deleting the file can't change a run part way through |
+| Copy of the loaded profile | When it's loaded or cleared. A copy, so editing or deleting the file can't change a run part way through |
 | Place, ramp start temperature, kiln temperature, energy used so far, name of the run log | Every minute while running (`Run_Save_Interval`), and on Stop, a fault, a mode change, or completion |
 
 - A sudden power loss costs at most a minute of progress. That part of the profile is repeated, never skipped
 - On a fault, the outputs open before anything is saved
 - On resuming, the profile clock waits until the kiln is back within the temperature band
 - The UI shows the kiln temperature now and when it was last saved, so you can decide whether to resume or start again. A kiln that has cooled a long way reheats at full power, faster than the profile's own ramp, apart from the low-temperature limit
-- Both files end with a checksum, and the place records the checksum of the program it belongs to, so a place can never be used with another program
+- Both files end with a checksum, and the place records the checksum of the profile it belongs to, so a place can never be used with another profile
 - A resumed run carries on in the same run log, with a `resume` row, and its energy total continues
-- A damaged or unreadable save is ignored: the program shows as not loaded, or starts from the beginning
+- A damaged or unreadable save is ignored: the profile shows as not loaded, or starts from the beginning
 
 ### Power self-test
 
@@ -179,10 +179,10 @@ Any fault, from any state including Checking, goes to the **Fault** state. Clear
 
 | Fault trips during | State after the fault | After Clear Fault | To carry on |
 |---|---|---|---|
-| Profile: Running, or Checking for a resume | Fault, program and place kept | Off | press ON at the furnace, choose Profile (Stopped), Start |
-| Profile: Checking for a first start | Fault, program kept | Off | press ON, choose Profile (Ready), Start |
+| Profile: Running, or Checking for a resume | Fault, profile and place kept | Off | press ON at the furnace, choose Profile (Stopped), Start |
+| Profile: Checking for a first start | Fault, profile kept | Off | press ON, choose Profile (Ready), Start |
 | Manual: Checking or Holding | Fault | Off | press ON, choose Manual, Set temp |
-| Any other state | Fault, program and place kept | Off | choose a mode |
+| Any other state | Fault, profile and place kept | Off | choose a mode |
 
 - `SafetyMonitor` holds the latched fault and blocks heating by itself. The Fault state is shown whenever that latch is set, so the two can't disagree, and a mode bug can't bypass a fault
 - The SSR and K1 go off and K2 is tripped in the same cycle

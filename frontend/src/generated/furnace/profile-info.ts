@@ -5,22 +5,22 @@ import * as flatbuffers from 'flatbuffers';
 
 
 
-export class ProgramInfo implements flatbuffers.IUnpackableObject<ProgramInfoT> {
+export class ProfileInfo implements flatbuffers.IUnpackableObject<ProfileInfoT> {
   bb: flatbuffers.ByteBuffer|null = null;
   bb_pos = 0;
-  __init(i:number, bb:flatbuffers.ByteBuffer):ProgramInfo {
+  __init(i:number, bb:flatbuffers.ByteBuffer):ProfileInfo {
   this.bb_pos = i;
   this.bb = bb;
   return this;
 }
 
-static getRootAsProgramInfo(bb:flatbuffers.ByteBuffer, obj?:ProgramInfo):ProgramInfo {
-  return (obj || new ProgramInfo()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+static getRootAsProfileInfo(bb:flatbuffers.ByteBuffer, obj?:ProfileInfo):ProfileInfo {
+  return (obj || new ProfileInfo()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
-static getSizePrefixedRootAsProgramInfo(bb:flatbuffers.ByteBuffer, obj?:ProgramInfo):ProgramInfo {
+static getSizePrefixedRootAsProfileInfo(bb:flatbuffers.ByteBuffer, obj?:ProfileInfo):ProfileInfo {
   bb.setPosition(bb.position() + flatbuffers.SIZE_PREFIX_LENGTH);
-  return (obj || new ProgramInfo()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
+  return (obj || new ProfileInfo()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
 name():string|null
@@ -42,7 +42,7 @@ description(optionalEncoding?:any):string|Uint8Array|null {
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
-static startProgramInfo(builder:flatbuffers.Builder) {
+static startProfileInfo(builder:flatbuffers.Builder) {
   builder.startObject(3);
 }
 
@@ -58,21 +58,21 @@ static addDescription(builder:flatbuffers.Builder, descriptionOffset:flatbuffers
   builder.addFieldOffset(2, descriptionOffset, 0);
 }
 
-static endProgramInfo(builder:flatbuffers.Builder):flatbuffers.Offset {
+static endProfileInfo(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createProgramInfo(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, size:number, descriptionOffset:flatbuffers.Offset):flatbuffers.Offset {
-  ProgramInfo.startProgramInfo(builder);
-  ProgramInfo.addName(builder, nameOffset);
-  ProgramInfo.addSize(builder, size);
-  ProgramInfo.addDescription(builder, descriptionOffset);
-  return ProgramInfo.endProgramInfo(builder);
+static createProfileInfo(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, size:number, descriptionOffset:flatbuffers.Offset):flatbuffers.Offset {
+  ProfileInfo.startProfileInfo(builder);
+  ProfileInfo.addName(builder, nameOffset);
+  ProfileInfo.addSize(builder, size);
+  ProfileInfo.addDescription(builder, descriptionOffset);
+  return ProfileInfo.endProfileInfo(builder);
 }
 
-unpack(): ProgramInfoT {
-  return new ProgramInfoT(
+unpack(): ProfileInfoT {
+  return new ProfileInfoT(
     this.name(),
     this.size(),
     this.description()
@@ -80,14 +80,14 @@ unpack(): ProgramInfoT {
 }
 
 
-unpackTo(_o: ProgramInfoT): void {
+unpackTo(_o: ProfileInfoT): void {
   _o.name = this.name();
   _o.size = this.size();
   _o.description = this.description();
 }
 }
 
-export class ProgramInfoT implements flatbuffers.IGeneratedObject {
+export class ProfileInfoT implements flatbuffers.IGeneratedObject {
 constructor(
   public name: string|Uint8Array|null = null,
   public size: number = 0,
@@ -99,7 +99,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const name = (this.name !== null ? builder.createString(this.name!) : 0);
   const description = (this.description !== null ? builder.createString(this.description!) : 0);
 
-  return ProgramInfo.createProgramInfo(builder,
+  return ProfileInfo.createProfileInfo(builder,
     name,
     this.size,
     description

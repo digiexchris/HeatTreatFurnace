@@ -1,4 +1,4 @@
-#include "Storage/ProgramText.hpp"
+#include "Storage/ProfileText.hpp"
 
 #include "Text/Counting.hpp"
 #include "Text/JsonReader.hpp"
@@ -118,7 +118,7 @@ namespace HeatTreatFurnace::Storage
             {
                 if (aProfile.segments.full())
                 {
-                    anError = "The program has more than ";
+                    anError = "The profile has more than ";
                     (void)etl::to_string(Furnace::MAX_PROFILE_SEGMENTS, anError, true);
                     (void)anError.append(" segments");
                     isValid = false;
@@ -164,7 +164,7 @@ namespace HeatTreatFurnace::Storage
         }
     }
 
-    bool ParseProgram(const etl::string_view& aText, Furnace::Profile& aProfile, ErrorText& anError)
+    bool ParseProfile(const etl::string_view& aText, Furnace::Profile& aProfile, ErrorText& anError)
     {
         JsonReader reader(aText);
         Key key;
@@ -193,18 +193,18 @@ namespace HeatTreatFurnace::Storage
         isValid = isValid && isFinished;
         if (isValid && aProfile.segments.empty())
         {
-            anError = "The program has no segments";
+            anError = "The profile has no segments";
             isValid = false;
         }
         if ((!isValid) && anError.empty())
         {
-            anError = "The program is not valid JSON";
+            anError = "The profile is not valid JSON";
         }
 
         return isValid;
     }
 
-    void WriteProgram(const Furnace::Profile& aProfile, etl::istring& aText)
+    void WriteProfile(const Furnace::Profile& aProfile, etl::istring& aText)
     {
         etl::format_spec format;
         (void)format.precision(3U);

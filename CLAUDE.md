@@ -40,7 +40,7 @@ C++ and ESP32 rules load automatically when working on matching firmware files:
 Please consult these files for detailed information about different aspects of the project:
 
 ### Core Documentation
-- [API.md](API.md) - Complete API reference for HTTP and WebSocket interfaces, FlatBuffers protocol, program format
+- [API.md](API.md) - Complete API reference for HTTP and WebSocket interfaces, FlatBuffers protocol, profile format
 - [ARCHITECTURE.md](ARCHITECTURE.md) - System architecture overview, component diagrams, frontend architecture, state management
 - [DEVELOPMENT.md](DEVELOPMENT.md) - Development workflow, Docker setup, npm commands, testing procedures
 
@@ -65,7 +65,7 @@ Please consult these files for detailed information about different aspects of t
 3. **Simulator** - C++ host application (`firmware/simulator/`) that runs the firmware library against a simulated furnace and serves the frontend
 4. **Communication Protocol** - FlatBuffers over WebSocket
 
-The system provides PID-based temperature control, multi-segment firing programs, real-time monitoring, and comprehensive safety features.
+The system provides PID-based temperature control, multi-segment firing profiles, real-time monitoring, and comprehensive safety features.
 
 ---
 

@@ -110,7 +110,7 @@ namespace HeatTreatFurnace::Test
 
             World()
             {
-                files.files[{Folder::Programs, "test.json"}] =
+                files.files[{Folder::Profiles, "test.json"}] =
                     R"({"segments":[{"target":100,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}},{"target":150,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}}]})";
                 Restart();
             }
@@ -208,7 +208,7 @@ namespace HeatTreatFurnace::Test
 
                 world.Restart();
                 CHECK_FALSE(world.boot->Get().place.isInProgress);
-                CHECK(world.boot->Get().programName == "test.json");
+                CHECK(world.boot->Get().profileName == "test.json");
             }
         }
 
@@ -238,14 +238,14 @@ namespace HeatTreatFurnace::Test
             World world;
             world.StartRun();
             world.boot->Run(3min);
-            CHECK(world.boot->Send(TestClientEncoder::EncodeDeleteProgramRequest(1, "test")) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeDeleteProfileRequest(1, "test")) == "");
             world.Restart();
             CHECK(world.boot->Get().place.isInProgress);
             world.Resume();
             CHECK(world.boot->Get().segmentCount == 2);
         }
 
-        TEST_CASE("Loading or clearing a program discards the saved place")
+        TEST_CASE("Loading or clearing a profile discards the saved place")
         {
             World world;
             world.StartRun();
@@ -284,8 +284,8 @@ namespace HeatTreatFurnace::Test
 
             world.files.files = files;
             // Still valid JSON, but another temperature
-            std::string& program = world.files.At(Folder::State, "run-program");
-            program[program.find("100")] = '9';
+            std::string& profile = world.files.At(Folder::State, "run-profile");
+            profile[profile.find("100")] = '9';
             world.Restart();
             CHECK(world.boot->Get().segmentCount == 0);
             CHECK_FALSE(world.boot->Get().place.isInProgress);
@@ -324,7 +324,7 @@ namespace HeatTreatFurnace::Test
             const int stopped = world.files.writes["run-place"];
             world.boot->Run(1h);
             CHECK(world.files.writes["run-place"] == stopped);
-            CHECK(world.files.writes["run-program"] == 1);
+            CHECK(world.files.writes["run-profile"] == 1);
         }
 
         TEST_CASE("Energy in the log and state match the current")
@@ -496,7 +496,7 @@ namespace HeatTreatFurnace::Test
         {
             World world;
             CHECK(world.boot->Preferences(R"({"MAX_Temperature":"140","Supply_Voltage":"120"})") == "");
-            // The loaded limits apply to programs from now on
+            // The loaded limits apply to profiles from now on
             CHECK(world.boot->Send(TestClientEncoder::EncodeLoadCommand(1, "test")) != "");
             CHECK(world.boot->Preferences(R"({"MAX_Temperature":300})") == "");
             world.StartRun();
@@ -507,7 +507,7 @@ namespace HeatTreatFurnace::Test
             CHECK(world.boot->Get().state == State::ProfileRunning);
             CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
 
-            // A loaded program is checked against the new limits when it starts
+            // A loaded profile is checked against the new limits when it starts
             CHECK(world.boot->Preferences(R"({"MAX_Temperature":140})") == "");
             CHECK(world.boot->Send(TestClientEncoder::EncodeStartCommand(6)) != "");
             CHECK(world.boot->Preferences(R"({"MAX_Temperature":300,"WiFi_Password":"hidden99"})") == "");
@@ -544,13 +544,13 @@ namespace HeatTreatFurnace::Test
         {
             World world;
             world.files.isWorking = false;
-            CHECK(world.boot->Send(TestClientEncoder::EncodeSaveProgramRequest(1, "new", world.files.At(Folder::Programs, "test.json").c_str())) != "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSaveProfileRequest(1, "new", world.files.At(Folder::Profiles, "test.json").c_str())) != "");
             CHECK(world.boot->Preferences(R"({"PID_Kp":10})") != "");
             world.StartRun();
             REQUIRE(world.boot->RunUntil(State::ProfileCompleted, 2h));
             world.files.isWorking = true;
-            CHECK(world.boot->Send(TestClientEncoder::EncodeSaveProgramRequest(1, "new", world.files.At(Folder::Programs, "test.json").c_str())) == "");
-            CHECK(world.files.Has(Folder::Programs, "new.json"));
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSaveProfileRequest(1, "new", world.files.At(Folder::Profiles, "test.json").c_str())) == "");
+            CHECK(world.files.Has(Folder::Profiles, "new.json"));
         }
 
         TEST_CASE("Firmware updates are refused unless the mode is Off")

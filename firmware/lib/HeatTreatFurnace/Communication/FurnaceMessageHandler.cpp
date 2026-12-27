@@ -87,20 +87,20 @@ namespace HeatTreatFurnace::Communication
             PrivHandleHistoryRequest(requestId, aClientId, envelope->message_as_HistoryRequest());
             break;
 
-        case ::Furnace::ClientMessage::ListProgramsRequest:
-            PrivHandleListProgramsRequest(requestId, aClientId);
+        case ::Furnace::ClientMessage::ListProfilesRequest:
+            PrivHandleListProfilesRequest(requestId, aClientId);
             break;
 
-        case ::Furnace::ClientMessage::GetProgramRequest:
-            PrivHandleGetProgramRequest(requestId, aClientId, envelope->message_as_GetProgramRequest());
+        case ::Furnace::ClientMessage::GetProfileRequest:
+            PrivHandleGetProfileRequest(requestId, aClientId, envelope->message_as_GetProfileRequest());
             break;
 
-        case ::Furnace::ClientMessage::SaveProgramRequest:
-            PrivHandleSaveProgramRequest(requestId, aClientId, envelope->message_as_SaveProgramRequest());
+        case ::Furnace::ClientMessage::SaveProfileRequest:
+            PrivHandleSaveProfileRequest(requestId, aClientId, envelope->message_as_SaveProfileRequest());
             break;
 
-        case ::Furnace::ClientMessage::DeleteProgramRequest:
-            PrivHandleDeleteProgramRequest(requestId, aClientId, envelope->message_as_DeleteProgramRequest());
+        case ::Furnace::ClientMessage::DeleteProfileRequest:
+            PrivHandleDeleteProfileRequest(requestId, aClientId, envelope->message_as_DeleteProfileRequest());
             break;
 
         case ::Furnace::ClientMessage::GetPreferencesRequest:
@@ -197,17 +197,17 @@ namespace HeatTreatFurnace::Communication
 
     void FurnaceMessageHandler::PrivHandleLoadCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::LoadCommand* aCmd)
     {
-        if ((aCmd == nullptr) || (aCmd->program() == nullptr))
+        if ((aCmd == nullptr) || (aCmd->profile() == nullptr))
         {
-            PrivSendAck(aRequestId, aClientId, false, "Missing program name");
+            PrivSendAck(aRequestId, aClientId, false, "Missing profile name");
             return;
         }
 
-        const char* programName = aCmd->program()->c_str();
-        myLogger.Log(Log::LogLevel::Info, "MsgHandler", "LoadCommand received for: {}", programName);
+        const char* profileName = aCmd->profile()->c_str();
+        myLogger.Log(Log::LogLevel::Info, "MsgHandler", "LoadCommand received for: {}", profileName);
 
         Storage::ErrorText error;
-        if (!myStores.programs.Load(programName, myProfile, error))
+        if (!myStores.profiles.Load(profileName, myProfile, error))
         {
             PrivSendAck(aRequestId, aClientId, false, error.c_str());
             return;
@@ -335,55 +335,55 @@ namespace HeatTreatFurnace::Communication
         PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeHistoryResponse(aRequestId, myStores.history, myPage, hasMore, myEncodeBuffer));
     }
 
-    void FurnaceMessageHandler::PrivHandleListProgramsRequest(uint32_t aRequestId, uint32_t aClientId)
+    void FurnaceMessageHandler::PrivHandleListProfilesRequest(uint32_t aRequestId, uint32_t aClientId)
     {
-        myStores.programs.List(myPrograms);
-        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProgramListResponse(aRequestId, myPrograms, myEncodeBuffer));
+        myStores.profiles.List(myProfiles);
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProfileListResponse(aRequestId, myProfiles, myEncodeBuffer));
     }
 
-    void FurnaceMessageHandler::PrivHandleGetProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProgramRequest* aReq)
+    void FurnaceMessageHandler::PrivHandleGetProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProfileRequest* aReq)
     {
         if ((aReq == nullptr) || (aReq->name() == nullptr))
         {
-            PrivSendError(aRequestId, aClientId, ErrorCode::BadRequest, "Missing program name");
+            PrivSendError(aRequestId, aClientId, ErrorCode::BadRequest, "Missing profile name");
         }
-        else if (!myStores.programs.Read(aReq->name()->c_str(), myText))
+        else if (!myStores.profiles.Read(aReq->name()->c_str(), myText))
         {
-            PrivSendError(aRequestId, aClientId, ErrorCode::NotFound, "Program not found, or too large");
+            PrivSendError(aRequestId, aClientId, ErrorCode::NotFound, "Profile not found, or too large");
         }
         else
         {
-            PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProgramContentResponse(aRequestId, aReq->name()->c_str(), myText, myEncodeBuffer));
+            PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProfileContentResponse(aRequestId, aReq->name()->c_str(), myText, myEncodeBuffer));
         }
     }
 
-    void FurnaceMessageHandler::PrivHandleSaveProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SaveProgramRequest* aReq)
+    void FurnaceMessageHandler::PrivHandleSaveProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SaveProfileRequest* aReq)
     {
         if ((aReq == nullptr) || (aReq->name() == nullptr) || (aReq->content() == nullptr))
         {
-            PrivSendAck(aRequestId, aClientId, false, "Missing program name or content");
+            PrivSendAck(aRequestId, aClientId, false, "Missing profile name or content");
         }
         else
         {
             Storage::ErrorText error;
             const etl::string_view content(aReq->content()->c_str(), static_cast<std::size_t>(aReq->content()->size()));
-            const bool isSaved = myStores.programs.Save(aReq->name()->c_str(), content, error);
-            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Save program {}: {}", aReq->name()->c_str(), isSaved ? "saved" : error.c_str());
+            const bool isSaved = myStores.profiles.Save(aReq->name()->c_str(), content, error);
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Save profile {}: {}", aReq->name()->c_str(), isSaved ? "saved" : error.c_str());
             PrivSendAck(aRequestId, aClientId, isSaved, error.c_str());
         }
     }
 
-    void FurnaceMessageHandler::PrivHandleDeleteProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::DeleteProgramRequest* aReq)
+    void FurnaceMessageHandler::PrivHandleDeleteProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::DeleteProfileRequest* aReq)
     {
         if ((aReq == nullptr) || (aReq->name() == nullptr))
         {
-            PrivSendAck(aRequestId, aClientId, false, "Missing program name");
+            PrivSendAck(aRequestId, aClientId, false, "Missing profile name");
         }
         else
         {
             Storage::ErrorText error;
-            const bool isRemoved = myStores.programs.Remove(aReq->name()->c_str(), error);
-            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Delete program {}: {}", aReq->name()->c_str(), isRemoved ? "deleted" : error.c_str());
+            const bool isRemoved = myStores.profiles.Remove(aReq->name()->c_str(), error);
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Delete profile {}: {}", aReq->name()->c_str(), isRemoved ? "deleted" : error.c_str());
             PrivSendAck(aRequestId, aClientId, isRemoved, error.c_str());
         }
     }

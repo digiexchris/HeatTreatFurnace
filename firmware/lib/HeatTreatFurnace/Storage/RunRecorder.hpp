@@ -49,10 +49,10 @@ namespace HeatTreatFurnace::Storage
     private:
         using LogName = etl::string<MAX_FILE_NAME>;
 
-        [[nodiscard]] bool PrivLoadProgram(Furnace::Profile& aProfile);
+        [[nodiscard]] bool PrivLoadProfile(Furnace::Profile& aProfile);
         void PrivLoadPlace(SavedRun& aRun);
         void PrivRemove(const char* aName);
-        void PrivSaveProgram(const Control::Snapshot& aSnapshot);
+        void PrivSaveProfile(const Control::Snapshot& aSnapshot);
         void PrivSavePlace(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
         void PrivUpdateLog(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
         void PrivStartLog(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs, const etl::string_view& aTitle);
@@ -67,7 +67,7 @@ namespace HeatTreatFurnace::Storage
         Log::LogService& myLogger;
         Options myOptions;
         Furnace::Profile myProfile;
-        etl::string<6144> myText; ///< A program or place on its way to or from its file
+        etl::string<6144> myText; ///< A profile or place on its way to or from its file
         etl::string<2048> myRows; ///< Waiting to be written
         LogName myRunLog; ///< Log of the latest run, even while a manual hold interrupts it
         LogName myLog; ///< Log being written, or empty
@@ -75,8 +75,8 @@ namespace HeatTreatFurnace::Storage
         Control::Millis myWriteTime{0}; ///< When rows were last written
         Control::Millis mySaveTime{0}; ///< When the place was last saved, or tried
         std::optional<float> myRestoredTemp;
-        std::uint32_t myProgramChecksum = 0U;
-        std::uint32_t myProgramNumber = 0U;
+        std::uint32_t myProfileChecksum = 0U;
+        std::uint32_t myProfileNumber = 0U;
         std::uint32_t myRunNumber = 0U;
         std::uint32_t mySegment = 0U;
         Control::State myState = Control::State::Off;

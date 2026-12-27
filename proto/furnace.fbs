@@ -63,7 +63,7 @@ table State {
   mode: FurnaceMode;
   profile_state: ProfileSubState;
   manual_state: ManualSubState;
-  program_name: string;
+  profile_name: string;
   kiln_temp: float;
   set_temp: float;
   env_temp: float;
@@ -120,19 +120,19 @@ table HistoryResponse {
   has_more: bool;  // Ask again with since_ms set to the last timestamp
 }
 
-table ProgramInfo {
+table ProfileInfo {
   name: string;
   size: uint;
   description: string;
 }
 
-table ProgramListResponse {
-  programs: [ProgramInfo];
+table ProfileListResponse {
+  profiles: [ProfileInfo];
 }
 
-table ProgramContentResponse {
+table ProfileContentResponse {
   name: string;
-  content: string;  // JSON program content (Option A: raw string)
+  content: string;  // JSON profile content (Option A: raw string)
 }
 
 table PreferencesResponse {
@@ -174,7 +174,7 @@ table StartCommand {
 }
 
 table StopCommand {}
-table LoadCommand { program: string (required); }
+table LoadCommand { profile: string (required); }
 table UnloadCommand {}
 table SetTempCommand { temperature: float; }
 
@@ -197,13 +197,13 @@ table HistoryRequest {
   limit: int = 0;  // 0 for as many as fit in a message
 }
 
-table ListProgramsRequest {}
-table GetProgramRequest { name: string (required); }
-table SaveProgramRequest { 
+table ListProfilesRequest {}
+table GetProfileRequest { name: string (required); }
+table SaveProfileRequest { 
   name: string (required);
-  content: string (required);  // JSON program content
+  content: string (required);  // JSON profile content
 }
-table DeleteProgramRequest { name: string (required); }
+table DeleteProfileRequest { name: string (required); }
 
 table GetPreferencesRequest {}
 table SavePreferencesRequest { json: string (required); }
@@ -231,10 +231,10 @@ union ClientMessage {
   SetTimeScaleCommand,  // Simulator only
   // Requests
   HistoryRequest,
-  ListProgramsRequest,
-  GetProgramRequest,
-  SaveProgramRequest,
-  DeleteProgramRequest,
+  ListProfilesRequest,
+  GetProfileRequest,
+  SaveProfileRequest,
+  DeleteProfileRequest,
   GetPreferencesRequest,
   SavePreferencesRequest,
   GetDebugInfoRequest,
@@ -251,8 +251,8 @@ union ServerMessage {
   State,
   Ack,
   HistoryResponse,
-  ProgramListResponse,
-  ProgramContentResponse,
+  ProfileListResponse,
+  ProfileContentResponse,
   PreferencesResponse,
   DebugInfoResponse,
   LogListResponse,

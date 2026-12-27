@@ -3,18 +3,18 @@
 
 import { CalibrateCurrentCommand, CalibrateCurrentCommandT } from '../furnace/calibrate-current-command.js';
 import { ClearFaultCommand, ClearFaultCommandT } from '../furnace/clear-fault-command.js';
-import { DeleteProgramRequest, DeleteProgramRequestT } from '../furnace/delete-program-request.js';
+import { DeleteProfileRequest, DeleteProfileRequestT } from '../furnace/delete-profile-request.js';
 import { GetDebugInfoRequest, GetDebugInfoRequestT } from '../furnace/get-debug-info-request.js';
 import { GetLogRequest, GetLogRequestT } from '../furnace/get-log-request.js';
 import { GetPreferencesRequest, GetPreferencesRequestT } from '../furnace/get-preferences-request.js';
-import { GetProgramRequest, GetProgramRequestT } from '../furnace/get-program-request.js';
+import { GetProfileRequest, GetProfileRequestT } from '../furnace/get-profile-request.js';
 import { HistoryRequest, HistoryRequestT } from '../furnace/history-request.js';
 import { ListLogsRequest, ListLogsRequestT } from '../furnace/list-logs-request.js';
-import { ListProgramsRequest, ListProgramsRequestT } from '../furnace/list-programs-request.js';
+import { ListProfilesRequest, ListProfilesRequestT } from '../furnace/list-profiles-request.js';
 import { LoadCommand, LoadCommandT } from '../furnace/load-command.js';
 import { PressButtonCommand, PressButtonCommandT } from '../furnace/press-button-command.js';
 import { SavePreferencesRequest, SavePreferencesRequestT } from '../furnace/save-preferences-request.js';
-import { SaveProgramRequest, SaveProgramRequestT } from '../furnace/save-program-request.js';
+import { SaveProfileRequest, SaveProfileRequestT } from '../furnace/save-profile-request.js';
 import { SetModeCommand, SetModeCommandT } from '../furnace/set-mode-command.js';
 import { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from '../furnace/set-simulated-fault-command.js';
 import { SetTempCommand, SetTempCommandT } from '../furnace/set-temp-command.js';
@@ -34,10 +34,10 @@ export enum ClientMessage {
   SetModeCommand = 6,
   SetTimeScaleCommand = 7,
   HistoryRequest = 8,
-  ListProgramsRequest = 9,
-  GetProgramRequest = 10,
-  SaveProgramRequest = 11,
-  DeleteProgramRequest = 12,
+  ListProfilesRequest = 9,
+  GetProfileRequest = 10,
+  SaveProfileRequest = 11,
+  DeleteProfileRequest = 12,
   GetPreferencesRequest = 13,
   SavePreferencesRequest = 14,
   GetDebugInfoRequest = 15,
@@ -51,8 +51,8 @@ export enum ClientMessage {
 
 export function unionToClientMessage(
   type: ClientMessage,
-  accessor: (obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProgramRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProgramRequest|HistoryRequest|ListLogsRequest|ListProgramsRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProgramRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProgramRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProgramRequest|HistoryRequest|ListLogsRequest|ListProgramsRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProgramRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null
-): CalibrateCurrentCommand|ClearFaultCommand|DeleteProgramRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProgramRequest|HistoryRequest|ListLogsRequest|ListProgramsRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProgramRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
+  accessor: (obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null
+): CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
   switch(ClientMessage[type]) {
     case 'NONE': return null; 
     case 'StartCommand': return accessor(new StartCommand())! as StartCommand;
@@ -63,10 +63,10 @@ export function unionToClientMessage(
     case 'SetModeCommand': return accessor(new SetModeCommand())! as SetModeCommand;
     case 'SetTimeScaleCommand': return accessor(new SetTimeScaleCommand())! as SetTimeScaleCommand;
     case 'HistoryRequest': return accessor(new HistoryRequest())! as HistoryRequest;
-    case 'ListProgramsRequest': return accessor(new ListProgramsRequest())! as ListProgramsRequest;
-    case 'GetProgramRequest': return accessor(new GetProgramRequest())! as GetProgramRequest;
-    case 'SaveProgramRequest': return accessor(new SaveProgramRequest())! as SaveProgramRequest;
-    case 'DeleteProgramRequest': return accessor(new DeleteProgramRequest())! as DeleteProgramRequest;
+    case 'ListProfilesRequest': return accessor(new ListProfilesRequest())! as ListProfilesRequest;
+    case 'GetProfileRequest': return accessor(new GetProfileRequest())! as GetProfileRequest;
+    case 'SaveProfileRequest': return accessor(new SaveProfileRequest())! as SaveProfileRequest;
+    case 'DeleteProfileRequest': return accessor(new DeleteProfileRequest())! as DeleteProfileRequest;
     case 'GetPreferencesRequest': return accessor(new GetPreferencesRequest())! as GetPreferencesRequest;
     case 'SavePreferencesRequest': return accessor(new SavePreferencesRequest())! as SavePreferencesRequest;
     case 'GetDebugInfoRequest': return accessor(new GetDebugInfoRequest())! as GetDebugInfoRequest;
@@ -82,9 +82,9 @@ export function unionToClientMessage(
 
 export function unionListToClientMessage(
   type: ClientMessage, 
-  accessor: (index: number, obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProgramRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProgramRequest|HistoryRequest|ListLogsRequest|ListProgramsRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProgramRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProgramRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProgramRequest|HistoryRequest|ListLogsRequest|ListProgramsRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProgramRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null, 
+  accessor: (index: number, obj:CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand) => CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null, 
   index: number
-): CalibrateCurrentCommand|ClearFaultCommand|DeleteProgramRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProgramRequest|HistoryRequest|ListLogsRequest|ListProgramsRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProgramRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
+): CalibrateCurrentCommand|ClearFaultCommand|DeleteProfileRequest|GetDebugInfoRequest|GetLogRequest|GetPreferencesRequest|GetProfileRequest|HistoryRequest|ListLogsRequest|ListProfilesRequest|LoadCommand|PressButtonCommand|SavePreferencesRequest|SaveProfileRequest|SetModeCommand|SetSimulatedFaultCommand|SetTempCommand|SetTimeScaleCommand|StartCommand|StopCommand|UnloadCommand|null {
   switch(ClientMessage[type]) {
     case 'NONE': return null; 
     case 'StartCommand': return accessor(index, new StartCommand())! as StartCommand;
@@ -95,10 +95,10 @@ export function unionListToClientMessage(
     case 'SetModeCommand': return accessor(index, new SetModeCommand())! as SetModeCommand;
     case 'SetTimeScaleCommand': return accessor(index, new SetTimeScaleCommand())! as SetTimeScaleCommand;
     case 'HistoryRequest': return accessor(index, new HistoryRequest())! as HistoryRequest;
-    case 'ListProgramsRequest': return accessor(index, new ListProgramsRequest())! as ListProgramsRequest;
-    case 'GetProgramRequest': return accessor(index, new GetProgramRequest())! as GetProgramRequest;
-    case 'SaveProgramRequest': return accessor(index, new SaveProgramRequest())! as SaveProgramRequest;
-    case 'DeleteProgramRequest': return accessor(index, new DeleteProgramRequest())! as DeleteProgramRequest;
+    case 'ListProfilesRequest': return accessor(index, new ListProfilesRequest())! as ListProfilesRequest;
+    case 'GetProfileRequest': return accessor(index, new GetProfileRequest())! as GetProfileRequest;
+    case 'SaveProfileRequest': return accessor(index, new SaveProfileRequest())! as SaveProfileRequest;
+    case 'DeleteProfileRequest': return accessor(index, new DeleteProfileRequest())! as DeleteProfileRequest;
     case 'GetPreferencesRequest': return accessor(index, new GetPreferencesRequest())! as GetPreferencesRequest;
     case 'SavePreferencesRequest': return accessor(index, new SavePreferencesRequest())! as SavePreferencesRequest;
     case 'GetDebugInfoRequest': return accessor(index, new GetDebugInfoRequest())! as GetDebugInfoRequest;

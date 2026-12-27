@@ -50,7 +50,7 @@ Feature: Preferences Page
 
   @preferences @heating
   Scenario: Control settings can't change while heating
-    Given a program is running
+    Given a profile is running
     When I change a control setting and click the "Save" button
     Then the furnace should refuse it, with a reason
-    And the program should keep running
+    And the profile should keep running

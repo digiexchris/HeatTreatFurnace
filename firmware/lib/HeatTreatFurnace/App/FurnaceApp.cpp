@@ -10,7 +10,7 @@ namespace HeatTreatFurnace::App
         : Communication::IStateProvider(),
           mySimulator(aPlatform.simulator),
           myLogger(aPlatform.logger),
-          myPrograms(aPlatform.files),
+          myProfiles(aPlatform.files),
           myPreferences(aPlatform.files, aPlatform.logger),
           myLogs(aPlatform.files, aPlatform.logger),
           myHistory(aPlatform.files, aPlatform.history, aPlatform.historyInterval, aPlatform.logger),
@@ -18,7 +18,7 @@ namespace HeatTreatFurnace::App
           mySafetyRecorder(mySafetyStorage, aPlatform.logger),
           myRunRecorder(aPlatform.files, myLogs, myMailbox, aPlatform.logger),
           myMessageHandler(myMailbox, aPlatform.transport, *this,
-                           Communication::Stores{myPrograms, myPreferences, myLogs, myHistory, aPlatform.systemInfo},
+                           Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, aPlatform.systemInfo},
                            aPlatform.logger, aPlatform.simulator)
     {
     }
@@ -39,7 +39,7 @@ namespace HeatTreatFurnace::App
             // If it's refused, the recorder sees that nothing is loaded and deletes what was saved
             const bool isRestored = aLoop.RestoreRun(mySavedRun.profile, mySavedRun.place);
             myLogger.Log(isRestored ? Log::LogLevel::Info : Log::LogLevel::Error, "Storage",
-                         isRestored ? "Restored the loaded program" : "The saved program doesn't fit the current limits, so it isn't loaded");
+                         isRestored ? "Restored the loaded profile" : "The saved profile doesn't fit the current limits, so it isn't loaded");
         }
     }
 

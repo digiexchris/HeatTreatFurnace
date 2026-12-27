@@ -16,8 +16,8 @@ namespace Simulator
     using HeatTreatFurnace::Storage::Space;
     namespace fs = std::filesystem;
 
-    SimulatorFileStore::SimulatorFileStore(fs::path aProgramsDir, const std::string& aDataDir)
-        : myProgramsDir(std::move(aProgramsDir))
+    SimulatorFileStore::SimulatorFileStore(fs::path aProfilesDir, const std::string& aDataDir)
+        : myProfilesDir(std::move(aProfilesDir))
         , myDataDir(aDataDir)
         , myIsTemporary(aDataDir.empty())
     {
@@ -121,7 +121,7 @@ namespace Simulator
         // As much as the ESP32 has, so that old logs get deleted here too
         uint64_t used = 0;
         std::error_code error;
-        for (const Folder folder : {Folder::Programs, Folder::Logs, Folder::State})
+        for (const Folder folder : {Folder::Profiles, Folder::Logs, Folder::State})
         {
             for (const auto& entry : fs::directory_iterator(PrivGetFolder(folder), error))
             {
@@ -135,8 +135,8 @@ namespace Simulator
     {
         switch (aFolder)
         {
-        case Folder::Programs:
-            return myProgramsDir;
+        case Folder::Profiles:
+            return myProfilesDir;
         case Folder::Logs:
             return myDataDir / "logs";
         case Folder::State:

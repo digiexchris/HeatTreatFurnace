@@ -1,6 +1,6 @@
 #include "Storage/RunRecorder.hpp"
 
-#include "Storage/ProgramText.hpp"
+#include "Storage/ProfileText.hpp"
 #include "Text/Counting.hpp"
 #include "Text/Fields.hpp"
 
@@ -13,7 +13,7 @@ namespace HeatTreatFurnace::Storage
 {
     namespace
     {
-        constexpr const char* PROGRAM_FILE = "run-program";
+        constexpr const char* PROFILE_FILE = "run-profile";
         constexpr const char* PLACE_FILE = "run-place";
         constexpr const char* HEADER = "time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh\n";
         constexpr std::size_t MAX_ROW = 160U;
@@ -47,25 +47,25 @@ namespace HeatTreatFurnace::Storage
     {
         aRun.profile.segments.clear();
 
-        if (ReadAll(myStore, Folder::State, PROGRAM_FILE, myText))
+        if (ReadAll(myStore, Folder::State, PROFILE_FILE, myText))
         {
-            if (PrivLoadProgram(aRun.profile))
+            if (PrivLoadProfile(aRun.profile))
             {
-                // The control loop counts the restored program and run as its first
-                myProgramNumber = 1U;
+                // The control loop counts the restored profile and run as its first
+                myProfileNumber = 1U;
                 PrivLoadPlace(aRun);
             }
             else
             {
                 aRun.profile.segments.clear();
-                myLogger.Log(Log::LogLevel::Warn, "Storage", "The saved program is damaged, so it isn't loaded");
+                myLogger.Log(Log::LogLevel::Warn, "Storage", "The saved profile is damaged, so it isn't loaded");
             }
         }
     }
 
-    bool RunRecorder::PrivLoadProgram(Furnace::Profile& aProfile)
+    bool RunRecorder::PrivLoadProfile(Furnace::Profile& aProfile)
     {
-        // The first line is the program's file name, the second is the program, and the last is a checksum
+        // The first line is the profile's file name, the second is the profile, and the last is a checksum
         const etl::string_view text(myText);
         const std::size_t nameEnd = etl::min(text.find('\n'), text.size());
         const std::size_t start = etl::min(Text::Next(nameEnd), text.size());
@@ -76,9 +76,9 @@ namespace HeatTreatFurnace::Storage
         if (isLoaded)
         {
             ErrorText error;
-            isLoaded = ParseProgram(rest.substr(0U, etl::min(rest.find('\n'), rest.size())), aProfile, error);
+            isLoaded = ParseProfile(rest.substr(0U, etl::min(rest.find('\n'), rest.size())), aProfile, error);
             aProfile.name.assign(name.begin(), name.end());
-            myProgramChecksum = Text::GetChecksum(text);
+            myProfileChecksum = Text::GetChecksum(text);
         }
 
         return isLoaded;
@@ -100,7 +100,7 @@ namespace HeatTreatFurnace::Storage
             etl::string_view log;
 
             Text::FieldReader reader(text);
-            reader.ReadWhole("program", checksum);
+            reader.ReadWhole("profile", checksum);
             reader.ReadFlag("in_progress", isInProgress);
             reader.ReadWhole("segment", segment);
             reader.Read("elapsed_ms", elapsed);
@@ -111,7 +111,7 @@ namespace HeatTreatFurnace::Storage
 
             const std::size_t index = segment;
             const bool isWhole = Text::IsSealed(text);
-            bool isValid = reader.IsValid() && isWhole && (checksum == myProgramChecksum) && (index < profile.segments.size()) &&
+            bool isValid = reader.IsValid() && isWhole && (checksum == myProfileChecksum) && (index < profile.segments.size()) &&
                            (log.size() <= myRunLog.max_size());
             if (isValid && isInProgress)
             {
@@ -122,7 +122,7 @@ namespace HeatTreatFurnace::Storage
 
             if (!isValid)
             {
-                myLogger.Log(Log::LogLevel::Warn, "Storage", "The saved place doesn't fit the program, so it starts from the beginning");
+                myLogger.Log(Log::LogLevel::Warn, "Storage", "The saved place doesn't fit the profile, so it starts from the beginning");
             }
             else if (isInProgress)
             {
@@ -146,9 +146,9 @@ namespace HeatTreatFurnace::Storage
     {
         if (aSnapshot.isValid)
         {
-            if (aSnapshot.programNumber != myProgramNumber)
+            if (aSnapshot.profileNumber != myProfileNumber)
             {
-                PrivSaveProgram(aSnapshot);
+                PrivSaveProfile(aSnapshot);
             }
 
             const bool wasRunning = myState == Control::State::ProfileRunning;
@@ -208,30 +208,30 @@ namespace HeatTreatFurnace::Storage
         }
     }
 
-    void RunRecorder::PrivSaveProgram(const Control::Snapshot& aSnapshot)
+    void RunRecorder::PrivSaveProfile(const Control::Snapshot& aSnapshot)
     {
-        myProgramNumber = aSnapshot.programNumber;
+        myProfileNumber = aSnapshot.profileNumber;
         myRestoredTemp.reset();
         myIsPlaceDue = false;
-        myMailbox.GetProgram(myProfile);
+        myMailbox.GetProfile(myProfile);
 
-        // The place goes first, so that it can never be used with another program
+        // The place goes first, so that it can never be used with another profile
         PrivRemove(PLACE_FILE);
         if (myProfile.segments.empty())
         {
-            PrivRemove(PROGRAM_FILE);
+            PrivRemove(PROFILE_FILE);
         }
         else
         {
             myText = myProfile.name;
             (void)myText.append("\n");
-            WriteProgram(myProfile, myText);
+            WriteProfile(myProfile, myText);
             (void)myText.append("\n");
             Text::Seal(myText);
-            myProgramChecksum = Text::GetChecksum(etl::string_view(myText));
-            if (!myStore.Write(Folder::State, PROGRAM_FILE, etl::string_view(myText)))
+            myProfileChecksum = Text::GetChecksum(etl::string_view(myText));
+            if (!myStore.Write(Folder::State, PROFILE_FILE, etl::string_view(myText)))
             {
-                myLogger.Log(Log::LogLevel::Error, "Storage", "Can't save the loaded program, so it won't survive a restart");
+                myLogger.Log(Log::LogLevel::Error, "Storage", "Can't save the loaded profile, so it won't survive a restart");
             }
         }
     }
@@ -241,7 +241,7 @@ namespace HeatTreatFurnace::Storage
         const Control::RunPlace& place = aSnapshot.place;
         mySaveTime = aSnapshot.totals.time;
         myText.clear();
-        Text::AddField(myText, "program", static_cast<std::int64_t>(myProgramChecksum));
+        Text::AddField(myText, "profile", static_cast<std::int64_t>(myProfileChecksum));
         Text::AddField(myText, "log", etl::string_view(myRunLog));
         Text::AddField(myText, "time_ms", aTimeMs);
         Text::AddFlag(myText, "in_progress", place.isInProgress);
@@ -299,7 +299,7 @@ namespace HeatTreatFurnace::Storage
             }
             else
             {
-                etl::string_view title = isRunning ? etl::string_view(aSnapshot.programName) : etl::string_view("manual");
+                etl::string_view title = isRunning ? etl::string_view(aSnapshot.profileName) : etl::string_view("manual");
                 if (title.ends_with(".json"))
                 {
                     title.remove_suffix(5U);

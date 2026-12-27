@@ -1,6 +1,6 @@
 #include <doctest/doctest.h>
 
-#include "Storage/ProgramText.hpp"
+#include "Storage/ProfileText.hpp"
 #include "Text/Fields.hpp"
 #include "Text/JsonReader.hpp"
 
@@ -78,7 +78,7 @@ namespace HeatTreatFurnace::Test
                 (void)IsValid(damaged);
                 Furnace::Profile profile;
                 Storage::ErrorText error;
-                const bool isValid = Storage::ParseProgram(etl::string_view(damaged.data(), damaged.size()), profile, error);
+                const bool isValid = Storage::ParseProfile(etl::string_view(damaged.data(), damaged.size()), profile, error);
                 REQUIRE(isValid == error.empty());
             }
         }

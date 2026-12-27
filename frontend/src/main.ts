@@ -7,17 +7,17 @@ import { navigate, initRouter } from './router.js';
 import { connect, disconnect, manualConnect, sendTimeScale } from './websocket.js';
 
 // Commands
-import { sendCommand, loadProgram, clearProgram, setTemperature, setMode, calibrateCurrent, initSimulatedFaults } from './commands.js';
+import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, initSimulatedFaults } from './commands.js';
 
 // Chart functions
-import { loadChartHistory, resetZoom, toggleAutoScroll, centerOnProgram } from './chart/dashboard.js';
+import { loadChartHistory, resetZoom, toggleAutoScroll, centerOnProfile } from './chart/dashboard.js';
 import { togglePreview } from './chart/preview.js';
 
 // View functions
 import {
-  loadProgramList, createProgram, editProgram,
-  saveProgram, cancelEdit, deleteProgram, initEditorListeners,
-} from './views/programs.js';
+  loadProfileList, createProfile, editProfile,
+  saveProfile, cancelEdit, deleteProfile, initEditorListeners,
+} from './views/profiles.js';
 import { loadLogsList, viewLog, downloadLog } from './views/logs.js';
 import { loadPreferences, savePreferences, downloadConfig } from './views/preferences.js';
 import { loadDebugInfo, toggleWsLog, clearLog, initWsLogState, uploadFirmware } from './views/debug.js';
@@ -54,15 +54,15 @@ declare global {
     sendCommand: typeof sendCommand;
     manualConnect: typeof manualConnect;
     disconnect: typeof disconnect;
-    loadProgram: typeof loadProgram;
-    clearProgram: typeof clearProgram;
+    loadProfile: typeof loadProfile;
+    clearProfile: typeof clearProfile;
     setTemperature: typeof setTemperature;
-    createProgram: typeof createProgram;
-    editProgram: typeof editProgram;
-    saveProgram: typeof saveProgram;
+    createProfile: typeof createProfile;
+    editProfile: typeof editProfile;
+    saveProfile: typeof saveProfile;
     cancelEdit: typeof cancelEdit;
-    deleteProgram: typeof deleteProgram;
-    loadProgramList: typeof loadProgramList;
+    deleteProfile: typeof deleteProfile;
+    loadProfileList: typeof loadProfileList;
     togglePreview: typeof togglePreview;
     loadLogsList: typeof loadLogsList;
     viewLog: typeof viewLog;
@@ -74,7 +74,7 @@ declare global {
     loadAboutInfo: typeof loadAboutInfo;
     resetZoom: typeof resetZoom;
     toggleAutoScroll: typeof toggleAutoScroll;
-    centerOnProgram: typeof centerOnProgram;
+    centerOnProfile: typeof centerOnProfile;
     uploadFirmware: typeof uploadFirmware;
     toggleWsLog: typeof toggleWsLog;
     clearLog: typeof clearLog;
@@ -87,15 +87,15 @@ Object.assign(window, {
   sendCommand,
   manualConnect,
   disconnect,
-  loadProgram,
-  clearProgram,
+  loadProfile,
+  clearProfile,
   setTemperature,
-  createProgram,
-  editProgram,
-  saveProgram,
+  createProfile,
+  editProfile,
+  saveProfile,
   cancelEdit,
-  deleteProgram,
-  loadProgramList,
+  deleteProfile,
+  loadProfileList,
   togglePreview,
   loadLogsList,
   viewLog,
@@ -107,7 +107,7 @@ Object.assign(window, {
   loadAboutInfo,
   resetZoom,
   toggleAutoScroll,
-  centerOnProgram,
+  centerOnProfile,
   uploadFirmware,
   toggleWsLog,
   clearLog,
