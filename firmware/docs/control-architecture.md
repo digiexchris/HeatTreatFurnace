@@ -144,11 +144,22 @@ Every time the SSR switches during a run or manual hold, the current is checked:
 
 A pulse shorter than the settling time plus one measurement is too short to judge, so that check is skipped. At full power there are no off periods, so the off check waits for the next one.
 
+**Planned (Phase 4.5):** a hardware timer switches the SSR instead of the control loop, and `PID_Window` can be any length, 0.1 seconds by default.
+
+- The control loop works out the power every 0.1 s, and hands the timer the on time and window
+- **A hardware timer doesn't stop when the loop does,** so it needs the loop's permission. The timer's interrupt switches the SSR off, and keeps it off, once the loop hasn't renewed its permission for 1 s. Stop, faults, and the lid switch the pin off directly
+- If interrupts stop too, the ESP32's interrupt watchdog resets the chip, which turns the SSR off. The external watchdog drops K2 after about 8 s, whatever the ESP32 is doing
+- The current is judged only on pulses of about 60 ms or more: `SSR_Switch_Time`, 20 ms from the datasheet, plus 2 mains cycles of measuring. Shorter ones count as neither a pass nor a failure
+- After 5 seconds without a check, the firmware holds the SSR on or off for long enough to make one, then takes that time back from later windows
+- While the SSR is switching, at most one check of each kind counts per second (proposed), so a very short window can't trip on one brief disturbance
+- Pulses are a whole number of mains cycles, and the remainder is carried over, so the average power stays right
+- When the PID lowers the power, the pulse ends early instead of waiting for the next window (proposed)
+
 **One failed check isn't a fault.** It logs a warning and adds one to a counter. `SSR_Check_Fail_Limit` failures in a row, 3 by default, are a fault (301 or 302). A passed check resets the counter.
 
 - **On and off checks have separate counters.** With an SSR stuck on, every on check passes, so a shared counter would keep resetting and never trip
-- **If the current is still wrong and the SSR isn't due to switch,** the check repeats every `PID_Window` and counts again. Otherwise an SSR stuck on at 0% power would never be checked a second time
-- A stuck SSR can therefore heat for up to about 3 windows before the trip. The temperature limits still apply during that time
+- **If the current is still wrong and the SSR isn't due to switch,** the check repeats every `PID_Window` (planned: every 5 seconds) and counts again. Otherwise an SSR stuck on at 0% power would never be checked a second time
+- A stuck SSR can therefore heat for up to about 3 windows before the trip (planned: about 15 seconds at worst). The temperature limits still apply during that time
 - The counters reset when a run or manual hold starts
 - Too much current (303) and current with K1 open (304) are faults straight away, as is any failed self-test step
 
@@ -156,7 +167,7 @@ A pulse shorter than the settling time plus one measurement is too short to judg
 
 | Setting (proposed name) | Default |
 |---|---|
-| `SSR_Settle_Time` | 250 ms |
+| `SSR_Settle_Time` | 250 ms (planned: `SSR_Switch_Time`, 20 ms from the datasheet) |
 | `Contactor_Settle_Time` | 250 ms |
 | `SSR_Check_Fail_Limit`, failed checks in a row before a fault | 3 |
 | `Current_Min` / `Current_Max` while on, until calibrated | 5 A / 60 A, to be set on the bench |
@@ -183,7 +194,7 @@ Any fault, from any state including Checking, goes to the **Fault** state. Clear
 - If the saved record is damaged, the furnace boots to Fault with code 501, because an earlier fault may have been lost
 - Cleared faults stay in the log
 
-**Fault codes.** A code never changes meaning or gets reused, so old logs stay readable.
+**Fault codes.** A code never changes meaning or gets reused, so old logs stay readable. The user's version, with what to check, is [fault-codes.md](../../docs/user/fault-codes.md); update both together.
 
 | Code | Message |
 |---|---|
@@ -226,6 +237,8 @@ Amps = (reading − zero offset) × calibration factor. The zero is measured aga
 
 ### Temperature band
 
+**Changing in Phase 4.5:** this becomes two settings. One decides when the profile clock waits, and a profile can override it. The other decides when the PID hands over to full power. Until then:
+
 One setting, `PID_Temp_Threshold`, defines a band around the target.
 
 | Kiln temperature | Output | PID | Profile clock |
@@ -237,7 +250,7 @@ One setting, `PID_Temp_Threshold`, defines a band around the target.
 - This prevents windup while the kiln is far from the target, and dwell time counts only when the kiln is near temperature
 - It applies to the whole run, not only to resuming. A ramp faster than the furnace can follow takes longer than programmed
 - Entering the band starts the PID fresh. A small margin on leaving it stops the output flickering at the edge
-- The band must be wider than the PID's normal overshoot. Placeholder: 25°C, to be set during tuning. The setting is currently off (-1)
+- The band must be wider than the PID's normal overshoot. Default: 25°C, to be set during tuning. -1 turns it off
 - The UI shows when the profile is waiting for temperature. A cooling segment waits for the kiln to cool naturally, so a target below room temperature would never finish and is rejected
 
 ### Low-temperature power limit
@@ -265,11 +278,43 @@ While the kiln is below a set temperature, power is capped, so a cold furnace an
 **Behaviour:**
 - Manual holds its target until Stop, Off, a mode change, or a fault. No profile is involved
 - After Stop, Start continues the profile from where it stopped (for example, 2 h 10 min in), even after a spell in Manual or Off
-- Start at a segment or minute also works from Stopped
+- **Planned (Phase 4.5):** each profile has a start temperature, 20°C by default. Starting at the beginning goes there first, as fast as possible, and step 1's ramp starts from it
+- **Planned (Phase 4.5):** the user can start from any point in the profile, or jump to one while Running, forwards or back. A jump keeps K1 closed and needs no new self-test. The furnace goes to that point's target as fast as it can, and the profile clock waits until it's there
+- **Planned (Phase 4.5):** control and history use time since startup, never the time of day, so nothing depends on the internet. Dates come from NTP when the network has internet, otherwise from the first browser to connect. The firmware keeps UTC only; the page converts to local time
+
+### Lid switch (planned, Phase 4.5)
+
+Opening the lid stops the heat. Closing it carries on from the same place, with no Start needed.
+
+| When | What happens |
+|---|---|
+| Lid opens while Running or Holding | SSR and K1 switch off in the same control cycle. The state becomes Paused, and the profile clock stops |
+| Lid opens during the power self-test | The test is cancelled, everything switches off, and the state becomes Paused |
+| Lid closes while Paused | After 2 seconds closed, the self-test runs, then heating carries on. The profile clock waits until the furnace is back near its target |
+| Stop, Off, a mode change, or a fault while Paused | The pause ends as it would from Running, so closing the lid no longer starts anything |
+| Lid stays open for 15 minutes while Paused (`Lid_Open_Limit`, 1 to 120) | Same as Stop: Profile: Stopped or Manual: Idle. K1 and the SSR are already off. Carrying on means closing the lid and pressing Start or Hold Temperature |
+| Lid open in any other state | Start and Set temp are refused with "The lid is open. Close it first." |
+| Restart while Paused | Same as any restart: the furnace boots to Off and needs Start |
+
+- An open lid isn't a fault. K2 stays closed, so nobody has to press ON again
+- The time limit counts from when the lid opened, and starts again only after it has been closed long enough to resume heating. It can't be disabled
+- Opening acts at once; only closing waits, so a chattering switch keeps the heat off
+- The no-rise check starts again after a pause
+- Jump works while Paused, and the furnace goes there when the lid closes
+- The run log records each opening and closing, and the pause doesn't count as profile time
+
+**Wiring (proposed):** use a switch with two separate normally open contacts that the closed lid holds closed.
+1. **One contact in series with K1's coil**, so an open lid cuts the heat even if the firmware has hung. Not K2's circuit: K2 would then need ON after every opening
+2. **The other to GPIO 33**, high when closed, with an external pull-down. A broken wire reads as open and stops the heat
+
+- With the lid open, K1 reading open is expected, not fault 401. If the two contacts disagree and K1 won't close, the self-test reports 401
+- Mount the switch where a hot lid can't damage it, and so that it can't easily be pressed by hand
 
 **Protocol additions:** a Clear Fault command, a Calibrate Current command, the allowed commands, fault code, self-test state and result, waiting-for-temperature flag, position of both contactors, and element current.
 
-**Current in the web UI:** live amps on the dashboard, a current line on the chart, and current in the history. Each run's log records the average current per row and a running kWh total. The firmware adds up the energy every control cycle, so short SSR pulses are counted, and the final kWh is shown when the run ends. It's an estimate, using a configurable supply voltage. The SSR switches on and off, so report both the current while on and the average.
+**Current in the web UI:** element current on the System page (planned, Phase 4.5), average power on the dashboard chart, and current in the history. Each run's log records the average current per row and a running kWh total. The firmware adds up the energy every control cycle, so short SSR pulses are counted, and the final kWh is shown when the run ends. It's an estimate, using a configurable supply voltage. The SSR switches on and off, so report both the current while on and the average.
+
+**Changing in Phase 4.5:** energy will be line voltage × current from a table × time the SSR is on, with K1 and K2 closed, instead of a sum of measured current. The table holds the current for each 50°C band. It's filled the first time the furnace heats through each band, then follows the elements slowly as they age. A reference copy from calibration never changes by itself: the current limits and the drift reminder compare against that. The current sensor keeps doing the SSR and self-test checks. A 10% drift from the reference, in 5 runs in a row, shows a reminder to recalibrate, not a fault.
 
 ## 3. Hardware safety
 
@@ -285,7 +330,7 @@ Points to know:
 - A single shorted SSR channel is hidden, because the other two still switch the current. Current sensing only reveals the SSR failing as a whole
 - An open contactor is not safe isolation for working on the elements. Use a lockable two-pole disconnect or unplug the furnace
 
-**K1 coil:** driven by the ESP32's heater contactor pin.
+**K1 coil:** driven by the ESP32's heater contactor pin, through a lid switch contact in series (proposed, see Lid switch).
 
 **K2 coil circuit, in series:** E-stop → case thermal switch → OFF button (normally closed) → watchdog relay contact → fault trip relay contact (normally open) → ON button, latched by an auxiliary contact. Any break drops K2 until ON is pressed again.
 
@@ -321,7 +366,7 @@ Points to know:
   - A trip pulse lasts only 170-230 ms, so it triggers the watchdog latch
 - Pull-down resistors hold both contactors and the SSR off during reset
 
-**Sensors:** kiln MAX31855; case MAX31855; an auxiliary contact input from each contactor, separate from K2's latching contact; one current transformer on the element circuit.
+**Sensors:** kiln MAX31855; case MAX31855; an auxiliary contact input from each contactor, separate from K2's latching contact; one current transformer on the element circuit. Its size, burden resistor, and spike protection are still to be worked out (Phase 9 of [PLAN.md](../../PLAN.md)).
 
 **Faults the firmware detects:**
 
@@ -359,5 +404,6 @@ Points to know:
 | K1 / K2 feedback (isolated, high = closed, external pull-downs) | 34 / 39 |
 | Element current (ADC1, usable alongside Wi-Fi) | 35 |
 | Watchdog latch tripped | 36 |
+| Lid switch (high = closed, external pull-down) | 33 |
 
 **Check on your parts:** that the SSR really switches all three channels (some switch two and pass the third straight through), that the chained SSR's extra heat suits its heatsink, and that K2 has two auxiliary contacts (latch and feedback) and K1 has one. Mains wiring should be reviewed by a qualified electrician.

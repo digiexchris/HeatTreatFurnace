@@ -2,7 +2,7 @@
 
 Edit this file freely: reorder, delete, or annotate anything. Items marked **DECIDE** have a default that will be used unless you change it.
 
-## Context
+## Context, and decisions so far
 
 The state machine, PID, message codec, simulator shell, and frontend exist, but they don't yet add up to a furnace that can run a profile. This plan replaces the event-driven state machine with a fixed control cycle ([control-architecture.md](firmware/docs/control-architecture.md)), finishes the shared library, proves it end to end in the simulator, builds the ESP32 app on the same code, then adds the pending UI features.
 
@@ -17,7 +17,7 @@ Decisions made so far:
 - Heater contactor (K1): closed by the firmware while a run or manual hold is active
 - Main contactor (K2): switched by ON and OFF buttons at the furnace, and tripped by a fault. ON only works while the ESP32 has no fault and the watchdog hasn't tripped. A watchdog trip latches in hardware until RESET is pressed at the furnace. The ESP32 is powered from ahead of K2, so the UI survives a trip. Pressing ON is needed only after it has opened, so profiles can be stopped, swapped, and started remotely
 - **Power self-test before heating:** switch the SSR and K1 in turn and measure the current, to prove that each one can cut the power. It runs at every start, resume, and manual hold, and closes K1 only once, so it adds no wear
-- **SSR checked while heating:** current must appear when it switches on and stop when it switches off, within a configurable 250 ms
+- **SSR checked while heating:** current must appear when it switches on and stop when it switches off, within the SSR's own switching time (configurable)
 - Every fault has a code and message, saved to flash with the readings at the time
 - A fault goes to a Fault state, which refuses everything except Clear Fault. Clearing it goes to Off, with the program and its place kept. It survives a reboot
 - The PID is active only within a band around the target (25°C, configurable), and the profile clock waits outside it. Below the band the furnace heats at full power
@@ -26,7 +26,7 @@ Decisions made so far:
 - No Arduino SDK
 - The shared library is checked against MISRA C++:2023, with C++23 allowed
 
-## Current state
+## State of the project when this plan was written
 
 The C++ tests build and all 81 pass, but 22 new tests that reproduce the bugs below all fail. The simulator, frontend, and ESP32 app have not been built: this container lacks OpenSSL and zlib headers, clang, and Node.
 
@@ -55,7 +55,7 @@ From `.claude/rules/` and `CLAUDE.md`:
 - Library code follows MISRA C++:2023, with deviations recorded in `firmware/docs/misra-deviations.md`
 - Comments only where they help readability; `bak/` is never used
 
-## Phase A: Architecture decisions (first)
+## Phase A: Agree the control architecture, states, and hardware safety
 
 - [x] Draft the control architecture, mode and state table, and hardware safety design
 - [x] **You:** edit the transition table in [control-architecture.md](firmware/docs/control-architecture.md), section 2: which state changes to which, on what command
@@ -65,7 +65,7 @@ From `.claude/rules/` and `CLAUDE.md`:
 
 **Done when:** every state and command pair has an agreed result.
 
-## Phase 0: Build and test baseline
+## Phase 0: Get everything building, with tests, MISRA checks, and CI
 
 - [x] Pin the dev container to ESP-IDF v5.5.7
 - [x] Convert Cursor rules to `.claude/rules/`
@@ -93,7 +93,7 @@ The rules were written for C++17, so newer features need manual review. The libr
 
 **Done when:** a fresh container builds and tests everything except the ESP32 app.
 
-## Phase 1: Control core
+## Phase 1: Replace the state machine with a new control loop for modes, profiles, and the PID
 
 Build the new core beside the old one, move the simulator to it, then delete the old state classes.
 
@@ -146,7 +146,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 **Done when:** a multi-segment profile runs from load to COMPLETED in a unit test, including stop and resume, and the old state machine is gone.
 
-## Phase 2: Safety
+## Phase 2: Detect faults, test the power circuit, and shut off safely
 
 - [x] Add fault injection to the simulator, with a menu in the UI: sensor faults, overheated case, SSR stuck on, K1 or K2 stuck closed, failed element, and a displaced thermocouple. Moved here from Phase 4 so each check can be tried as it's built
 - [x] `SafetyMonitor` in the library, evaluated every control cycle, with no knowledge of modes
@@ -181,7 +181,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 **Done when:** each trip has a test proving the outputs go off.
 
-## Phase 3: Storage and protocol
+## Phase 3: Save programs, preferences, logs, and history, and resume after a restart
 
 - [x] One file interface, `IFileStore`, with programs, preferences, logs, history, and recovery built on it in the library. The ESP32 only needs to implement the interface; the tests use an in-memory version that can fill up or fail
 - [x] `FurnaceApp` holds everything around the control loop, so the simulator and ESP32 share it
@@ -211,7 +211,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 **Done when:** every message in `proto/furnace.fbs` has a handler test.
 
-## Phase 4: Simulator and frontend, end to end
+## Phase 4: Finish the simulator and web page, with browser tests
 
 **Simulator**
 
@@ -239,7 +239,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 **Done when:** in a browser, you can create, load, run at high speed, stop, resume, and complete a program, and see an injected fault shut the heater off.
 
-## Phase 4.5: UI design and wording review
+## Phase 4.5: Redesign the web page, and add the lid switch, units, start points, and SSR timing
 
 Recommendations from looking at every page and state in a browser, at desktop and phone size. **Nothing here is built except the ticked items.** Delete or change anything you don't want.
 
@@ -250,9 +250,9 @@ Recommendations from looking at every page and state in a browser, at desktop an
 
 **First step, on hold until the user says the plan is ready**
 
-- [ ] **DECIDED: rename "program" to "profile" everywhere:** screen text, code, message format, the `programs/` folder, docs, and tests. "Clear" becomes "Unload Profile", and the chart's `ProgramProfile` becomes `ProfileCurve`. "Program" stays where it means software. Do it in its own commit before the wording changes. The tables below still say "program" until then
+- [ ] **DECIDED: rename "program" to "profile" everywhere:** screen text, code, message format, the `programs/` folder, docs, and tests. "Clear" becomes "Clear Profile", and the chart's `ProgramProfile` becomes `ProfileCurve`. "Program" stays where it means software. Do it in its own commit before the wording changes. The tables below still say "program" until then
 
-**A. Could mislead someone: fix first**
+**A. Fix what could mislead someone: old readings, hidden faults, and wrong previews**
 
 - [ ] **Old readings look live when the connection is lost.** The header shows N/A, but the dashboard cards keep the last temperatures and status, and the control buttons stay lit. Grey the cards, show "Last reading 14:32", and disable every control except Connect
 - [ ] **A fault hides the lost connection.** The fault panel covers the "connection lost" message, with Clear Fault still lit. Show connection problems in a banner across the top of every page, separate from the chart
@@ -261,96 +261,326 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [ ] **Disabled buttons look usable.** Start stays green when disabled, and small buttons such as Calibrate and Clear Fault don't change at all. Make every disabled button plain grey
 - [ ] **On a phone it can't be operated.** The page is wider than the screen, temperatures are hidden from the header, menu items lose their icons as well as their names, and the controls overlap the content. See D
 
-**B. Layout, most useful first**
+**B. Rearrange the Dashboard, and add the profile editor, start points, lid, and System page**
 
 - [ ] **Put the hint, Start, and Stop together at the top of the Dashboard,** with the state in large type. The hint is the most useful text on the page, but it's small, grey, and squeezed against the mode box in the corner
+  - **DECIDED:** no hint during a normal run, because the progress summary already says it. Show one only when it adds something, such as waiting for the furnace to catch up
 - [ ] **Show only the controls for the current mode:** program choice, Start, and Clear in Profile; temperature and Set in Manual. At present all of them always show, and half are disabled
 - [ ] **Replace the mode list and Set Mode button with three buttons:** Off, Profile, Manual. The current one is highlighted. One click instead of three, and the list can no longer show a mode the furnace isn't in. In a fault the list goes blank
-- [ ] **Keep Stop visible on every page,** always enabled, in the same place
+- [ ] **Keep Stop visible on every page,** always enabled, in the same place. The exception is a lost connection, when it can't work: disable it and say "To stop it now, press OFF at the furnace"
 - [ ] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
+- [ ] **DECIDED: the chart keeps showing the temperature history in every state,** including Off and Manual with nothing set. Changing mode never clears it; only the profile line goes away
 - [ ] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the program waits for the kiln
+- [ ] **DECIDED: replace the text editor with a form and a graph.** See the mockup. Both edit the same profile, so a change in one shows in the other
+  - *Form:* name, description, and for each step its target, ramp time, and dwell time. Add and remove steps, and move them up and down
+  - *Graph:* drag a point up or down to change its temperature, and left or right to change its time. Arrow keys do the same. The graph can't add or remove points; the form does that
+  - A point stops at the neighbours on its left and right, and at the temperature limits. **The other points stay where they are,** so moving one later shortens what follows it. Only the last point can make the profile longer
+  - Mistakes are shown beside the box they're in, and saving is blocked until they're fixed
+- [ ] **DECIDED: download and upload profiles.** Download saves the profile's file to the computer. Upload checks a file, then opens it in the editor to look over; nothing is stored until Save Profile
+  - A bad file is refused with the exact problem, such as "Step 2 has a target of 1500°C. Your limits are 20 to 1200°C.", and a link to the format in the wiki
+  - Refuse names it doesn't know, such as a misspelt `wait_within`. The firmware ignores them today, so a typing mistake would go unnoticed
+  - The firmware makes the final check on saving, as it does now. The page and firmware must agree: test both with the same set of good and bad files
+  - [ ] **Automated test of the browser's validator.** Keep one folder of good and bad profile files, each with the answer expected. The browser tests and the firmware's unit tests both run through it, so CI fails if the two ever disagree. Include missing and wrong units, limits in °C and °F, unknown names, and files too large or cut short
+  - [ ] **The firmware also refuses unknown names and a missing unit.** It already checks the format on every save and load, and the temperature limits on load, wherever the file came from. Test by sending bad files straight to it, skipping the page
+  - **DECIDED:** a file that doesn't say which unit it's in is refused, with the line to add. Never guess: 500 could be either
+  - **DECIDED:** the page checks everything in the browser before sending anything to the furnace, so mistakes show at once
+  - Ask before replacing a profile with the same name
+- [ ] **DECIDED: the user can choose where a profile starts, at any time,** including a point it has already passed. See the mockup
+  - The start point is always shown beside Start, with what it means: how far the furnace must first heat or cool, any dwell it skips, what it repeats, and how much of the profile is left
+  - After Stop, it's where the run stopped, so Stop then Start simply carries on. For a newly loaded profile, it's the beginning
+  - **On the chart:** a tooltip follows the mouse with the time and temperature at that point. Clicking, tapping, or right-clicking opens a small box there with Cancel and Jump to Here. Arrow keys and Enter do the same
+  - **DECIDED: the box is the same in every state.** Jump to Here sets the place in the profile, forwards or back. If a run is going, it goes there at once; if not, nothing heats until Start
+  - **DECIDED:** a jump takes two clicks, one to open the menu and one on Jump to Here, with no further confirmation. The menu warns if the furnace will heat at full power, and lists what is skipped or repeated. Its buttons ignore clicks for the first half second
+  - **DECIDED: the menu opens with Cancel under the pointer,** above Jump to Here, and always sits the same way relative to the mouse. Near the top of the page it moves down, so the pointer is over its text. The pointer never starts on Jump
+  - **Jump to Another Point** lists the same choices as buttons: where it stopped, the beginning, and where the profile reaches a temperature. That temperature starts as the furnace's own and can be edited. Every match is listed, marked "while heating" or "while cooling", because a profile with peaks passes it more than once
+  - Choosing from that list opens the same box on the chart, in every state
+  - It never skips ahead by itself, because it can't tell which peak the user means
+  - Going to a point heats as fast as the furnace can, and the profile clock waits until it's there. The low-temperature power limit still applies. With the wait set to 0, the clock doesn't wait
+  - **DECIDED: each profile has a start temperature,** set in the editor and saved as `"start_temp"` in the profile's unit. *Default: 20°C.* Step 1's ramp starts there, so the planned line never depends on the furnace, Board Temp, or the room
+  - Starting at the beginning first goes to the start temperature as fast as possible: full power if colder, heat off if hotter. The profile clock waits for it. A hot furnace can take hours to cool, so the page says so before Start, and the user can jump to another point instead
+  - **DECIDED:** a "?" beside the start temperature in the editor says "This value should be greater than your highest room temperature, or there is a chance the furnace will not turn on, because it will not be able to cool to that temperature." The furnace can begin once it's within the wait setting of the start temperature, so with the defaults (20°C, wait 25°C) that means a room up to 45°C
+  - *Firmware:* one Jump command sets the place in Ready, Stopped, Completed, and Running, in seconds, not whole minutes. While Running it needs no new self-test and doesn't cycle K1. The furnace keeps the place, so every browser shows the same one and it survives a restart. Start then needs no position of its own
+  - *Firmware bug to fix:* part way into step 1, the ramp is worked out as if it had begun at the furnace's current temperature, so the target jumps too high: 312°C at minute 42 of a ramp to 650°C gives 470°C. Work it out from the profile's start temperature
+  - The run log records each jump. Test jumps both ways, into a dwell, across a dwell, and to a point far hotter and far colder than the furnace
+- [ ] **DECIDED: show "MAIN POWER IS OFF" beside the state** in the large temperature row, on every page, whenever K2 is open. Not while the connection is lost, when it isn't known
+  - Start and Hold Temperature are disabled then. Hovering, tapping, or moving the keyboard to them shows "The main power is off. Turn on the main contactor: press ON at the furnace."
+- [ ] **DECIDED: pause while the lid is open, and carry on when it closes.** The rules are under "Lid switch" in [control-architecture.md](firmware/docs/control-architecture.md). They cover profiles and manual holds
+  - **DECIDED:** a lid panel beside Stop on every page: green with "Lid closed", orange with "Lid open", each with its own icon, so it doesn't rely on colour. Grey with "Lid unknown" while the connection is lost
+  - While a run or manual hold is paused, the state beside the temperature changes to "Paused" with a pause icon. The hint says "Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the run stops in 12 min.", counting down
+  - Start and Hold Temperature are disabled while it's open, with "The lid is open. Close it first." Stop, Off, and Jump still work
+  - Add the lid to the firmware library, message format, simulator controls, run log, and history. Test: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
+  - **Proposed:** a "Lid switch fitted" preference, on by default and only changeable in Off, for equipment without one
+  - **DECIDED: after 15 minutes open, the run ends as if Stop had been pressed:** Stopped for a profile, Ready for a manual hold. K1 and the SSR are already off from the moment the lid opened; this only cancels the automatic restart. "Minutes the lid can stay open during a run" in Preferences, from 1 to 120 (`Lid_Open_Limit`). It can't be disabled, or closing the lid days later could start heating. The hint then says why it stopped and how to carry on
+- [ ] **DECIDED: change the dashboard chart and cards**
+  - Case temperature gets its own scale on the right, up to double its highest reading, rounded up to an even number. It has a dotted line, so it doesn't rely on colour
+  - **DECIDED:** no names beside the lines. A legend under the chart shows each line's colour and style, and each scale has a title: "Furnace °C" on the left, "Case °C" on the right. The run log chart does the same. The case entry just says "Case"; the title on the right shows which scale it uses
+  - A thin strip under the temperatures shows average heating power. The SSR switches every few seconds, so on a chart hours long its pulses would merge into a solid block
+  - **DECIDED:** the strip follows the PID. Each point is the average power since the one before, which the history already records every 30 seconds, so the page only needs to draw it
+  - **DECIDED: cards** are Power, Case, Profile Time ("1 h 5 min of 3 h 25 min"), Run Time, Energy, and Last Run. In Manual: Power, Case, Time Held, and Energy. Element current, Board Temp, and K2 move to the System page
+  - **Run Time** is real time since the first Start, so it's longer than Profile Time when the profile waits. The line underneath says how much: "12 min of it catching up"
+  - **DECIDED: show where the furnace was catching up.** That part of the furnace's line is solid purple, over a shaded band, with "Catching Up To Profile" in the legend. The run log chart does the same, and lists each one with the time it added
+    - The chart runs in real time, so the planned line is stretched where the profile waited, and the rest moves later
+    - *Firmware:* history and run logs must record the place in the profile and whether it was waiting at each point. The page can't work it out reliably from temperatures
+    - Only waiting for the furnace counts, not an open lid. Show the band when the profile clock is waiting, so with the wait turned off there's never one
+  - **Power** is one moment: the present duty and what it works out to, such as "72%, 5.1 kW"
+  - **Energy** says what it covers, in its title and a line underneath:
+    - "Energy, This Profile": from the run's first Start until it completes or is cleared, across stops, lid pauses, and restarts. Time in Manual isn't counted. The line underneath reads "hardening, since 12:40"
+    - "Energy, This Hold": from pressing Hold Temperature until it stops. A new hold starts again from zero
+    - The two are never added together, whatever order they're used in. Each has its own run log. The firmware already counts them separately
+    - Leave out "since" while the time isn't known
+  - **DECIDED: show the time and energy of the last run of each profile,** on the Profiles page and in the Last Run card: "3 h 40 min, 14.8 kWh", or "Not run yet". The time is real time, including catching up. Just the last run, not an average. This replaces estimating energy before a run
+    - **DECIDED:** a run stopped before the end counts too, because that's a normal way to use a profile
+    - *Proposed:* a run is over when it completes, the profile is cleared, another is loaded, or a new run begins. Ignore runs with under 5 minutes of heating, so a false start doesn't replace a real figure
+    - **DECIDED:** time in Manual never counts towards a profile's run, before it or after it. A hold can't be linked to a profile: there may be several in a row, or no profile at all
+    - Save the figures separately from the profile and its logs, so they aren't in downloads and survive deleting a log. Saving changes to a profile keeps them, marked "before the last edit". Deleting the profile deletes them
+    - Without a line voltage or a calibrated current sensor, show the time alone
+  - **Proposed:** jumping while running keeps the same run, its log, and its totals. So does Stop, then Start from the same place. Pressing Start from a different place begins a new run
+- [ ] **DECIDED: a System page, replacing Debug**
+  - Status, each with an icon and words: K1, K2, SSR, lid, both thermocouples, current sensor, watchdog, last fault, Wi-Fi, IP address, clock source, firmware version, time since startup, and free storage and memory
+  - Graphs: element current as on and off pulses over the last minute, temperature over the last hour, energy used per minute, and Board Temp
+  - Firmware update and the message log stay here, as tools
+  - **Firmware version: not implemented yet.** The page can show one, but the simulator just reports "Simulator" and the ESP32 app has none. Set it once, at build time, from the git tag and commit, and use it in the library, simulator, and ESP32 app. Show it here and on the About page, write it in each run log, and show the old and new versions after an update
+  - *Firmware:* the page gets a status message every 0.5 s, too slow to draw short pulses. Report the SSR's on time and its current while on for each `PID_Window` instead, or each second if that's longer
+- [ ] **DECIDED: "Element Current", on the System page, shows the last reading taken while the SSR was on,** for as long as a profile or manual hold is running, even while the power is at 0%. The page shows the instant reading now, so it would flicker between about 30 A and 0 as the SSR switches
+  - When nothing is running, show the sensor's own reading. That's 0 A, unless current is flowing when it shouldn't, such as fault 301. Don't hide that behind a fixed zero
+  - **DECIDED:** show ageing beside the calibration in Preferences, for example "3% lower than when calibrated"
 - [ ] **Move calibration to Preferences.** It's done once, but takes up space on the Dashboard
 - [ ] **Move the simulator controls to their own strip** below the header. They squeeze the header and push the status off the edge of the screen
 - [ ] **Move Connect and Disconnect out of the main controls,** into the connection indicator. It reconnects by itself, so they're rarely needed
 - [ ] Fix overlaps: Set Mode runs over the page content, long program names spill out of their card, and the preview's legend covers the next row
-- [ ] Editor line numbers run across the page instead of down it
 
-**C. Wording**
+**C. Reword messages, and add equipment type, units, and plain preferences**
 
 Rules: say what happened, then what to do. Name the button exactly as it's labelled. Say "at the furnace" for physical buttons. Use one name for each thing.
 
 | Where | Now | Recommended |
 |---|---|---|
 | Case temperature | "Housing" on the card, "Case" on the chart | "Case" everywhere |
-| Room temperature | "Env", "Environment" | "Room" |
+| Circuit board temperature | "Env", "Environment" | "Board Temp" |
 | Header target | "→" | "Target" |
 | Manual status | MANUAL: OFF / ON | MANUAL: READY / HOLDING |
 | Self-test status | CHECKING | SELF-TEST |
-| Unload button | "Clear", close to "Clear Fault" | "Unload Profile" |
+| Unload button | "Clear", close to "Clear Fault" | "Clear Profile" |
 | Manual temperature button | "Set" | "Hold Temperature" |
-| Program list | "Load program..." | "Choose a program..." |
+| Program list | "Load program..." | "Load Profile" |
 | Finish time | "ETA" | "Finishes" |
 | Program names | "hardening.json", size in bytes | "hardening", total time, and highest temperature |
-| Programs page | "Manage firing programs" | "Heat treatment programs" |
+| Programs page | "Manage firing programs" | "Manage Profile" |
 | Any command while offline | "Not connected" | "Not connected to the furnace. Wait for it to reconnect, or press Connect." |
-| Load with nothing chosen | nothing visible; only in the debug log | "Choose a program first." |
+| Load with nothing chosen | nothing visible; only in the debug log | "Choose a profile first." |
 | Set with no temperature | nothing visible; only in the debug log | "Enter a temperature first." |
-| Late command | "Not available in the current state" | "That can't be done now. If the furnace is heating, press Stop first." |
+| Late command | "Not available in the current state" | "That can't be done now. If the furnace is heating, press Stop first." | <- this can be made smarter, the furnace knows if it's in a heating state.
 | Command during a fault | "A fault is active; clear it first" | "Fix the fault, then press Clear Fault." |
-| Clear Fault refused | "The cause of the fault is still present" | "The fault is still there. Fix it, then press Clear Fault again." |
-| Program refused | "The program is empty or has a target outside the limits" | "This program has a target outside your temperature limits. Edit it, or change the limits in Preferences." |
+| Clear Fault refused | "The cause of the fault is still present" | "The fault is still there. Fix it, then press Clear Fault again." | <- make this smarter. eg, if the thermocouple is reporting a fault, "Thermocouple fault: Case thermocouple open circuit. Press Clear Fault once fixed."
+| Program refused | "The program is empty or has a target outside the limits" | "This program has a target outside your temperature limits. Edit it, or change the limits in Preferences." | <- make this smarter too. if it's empty, say so. if it's outside the limits, say so. if there's a different kind of problem, say so.
 | Temperature refused | "The temperature is outside the limits" | "Enter a temperature between 20°C and 1200°C." using the real limits |
 | Update refused | "Set the mode to Off before updating the firmware" | "Set the mode to Off, then press Upload Firmware again." |
 | Delete a program | "Delete program "x"?" | "Delete "x"? This can't be undone." |
-| Lost connection | "Waiting for reconnection..." | "Reconnecting by itself. The furnace keeps running its program." After Disconnect: "Press Connect to reconnect." |
+| Lost connection | "Waiting for reconnection..." | "Reconnecting by itself. The furnace keeps running its program." After Disconnect: "Press Connect to reconnect." | <- more like "Reconnecting web interface" after disconnect "Press connect to connect to furnace.
 
+- [ ] **DECIDED: let the user choose what the equipment is called.** New preference "Equipment type": Furnace, Kiln, or Oven. *Default: Furnace*
+  - The page uses the chosen word everywhere it now says "furnace" or "kiln": the logo and tab title, "Press ON at the oven", the temperature label on the header, dashboard, and chart, hints, faults, and refusals. At present it mixes the two: "Kiln" for the temperature and "furnace" for the equipment
+  - It only changes words. Limits, tuning, and safety checks stay the same
+  - **DECIDED: no exceptions on screen.** Wherever the user would see "Furnace", show their equipment type. That includes chart legends, scale titles, and tooltips ("Oven °C"), the lid, main power, start point, and catching up messages, upload and preference errors, every "?" explanation, System page labels, update messages, and the simulator's buttons. The About page and wiki name all three, because they're fixed text
+  - Keep the word in one place in the page and one in the firmware, and build every message from it. *Test:* open every page and state with each choice, and fail if either of the other two words appears anywhere, including tooltips, screen reader labels, and firmware messages. Names the user typed, such as a profile called "kiln test", don't count. Leave the About page and the Equipment type list out of the test
+  - Some messages come from the firmware, such as "Kiln thermocouple fault", so they have to follow the setting too
+  - Names in code, saved files, and run log columns don't change with it. Avoid "a" or "an" before the word, because of "an oven"
+- [ ] **DECIDED: a °C/°F switch beside the large current temperature.** It isn't in Preferences. *Default: °C*
+  - Applies to everything on screen: readings, targets, limits, preferences, the chart, hints, faults, logs, and the profile list. Always show the unit beside the number
+  - It only changes what's shown, so it works at any time, even during a run. Each browser remembers its own choice, so one person's switch doesn't change another's screen
+  - The firmware works only in °C, including messages and run logs. The web page converts, so the control and safety code doesn't change. Fault messages contain °C now, so the page needs the readings as numbers
+  - Switching never moves or rescales the lines on a chart. Only the gridlines and their numbers change
+  - Convert differences without the 32 offset: a 25°C band is 45°F, not 77°F. This affects the wait, the catch-up setting, and rates
+  - **DECIDED: each profile is saved in the unit it was edited in, and says which,** with `"unit": "C"` or `"unit": "F"`. The firmware converts it to °C when loading, and the page shows it in whichever unit the user has chosen
+  - **The editor has its own °C/°F switch, labelled "This profile's unit".** It's separate from the dashboard's: the furnace's readings stay in the unit the user prefers, and neither switch changes the other. A new profile starts in the unit chosen on the dashboard. An existing one opens in the unit it was saved in, even if the dashboard shows the other. Switching converts every number in the editor, and whichever unit is active on Save is the one it's saved in
+  - The firmware refuses a profile with no unit instead of guessing, because 500 meant as °F is 260°C. Add the unit to the sample profiles in the same change
+  - Save to 0.01 of a degree, so converting back and forth never drifts
+  - A profile's description is the user's own text and isn't converted
+  - Test that 1500 typed as °F never reaches the furnace as 1500°C, for manual holds, profiles, uploads, and limits
 - [ ] **Say what to check for each fault,** and move the readings to a smaller second line. For example:
   - *Now:* "301 SSR stuck on: current while commanded off (power self-test step 3, kiln 206.7 °C, case 25.6 °C, 30.0 A)"
-  - *Recommended:* "**SSR stuck on.** Current is flowing while the SSR is switched off. Isolate the furnace at its disconnect, then replace the SSR." Smaller: "Code 301, self-test step 3, kiln 206.7°C, case 25.6°C, 30.0 A"
+  - *Recommended:* "**SSR stuck on.** Current is flowing while the SSR is switched off. Isolate the furnace at its disconnect, then replace the SSR." Smaller: "Code 301, self-test step 3, kiln 206.7°C, case 25.6°C, 30.0 A" <- "Error 301: SSR stuck on: current while commanded off" simple as that.
+  - **DECIDED:** use the short form, "Error 301: SSR stuck on: current while commanded off". The readings go in the log, and what to check goes in the wiki
+  - **DECIDED:** 301, 304, 402, and 403 also show "Switch off at the disconnect now." K2 should already have cut the power, except in 403, where K2 itself may be stuck. This is a second safeguard
 - [ ] **Number the steps after a fault:** 1. Fix the cause. 2. Press Clear Fault. 3. Press ON at the furnace. 4. Set the mode to Profile and press Start to resume
 - [ ] **Explain K1 and K2 where they appear:** "heater contactor (K1)", "main contactor (K2)"
 - [ ] **Preferences: use plain names, units, and a short explanation.** The page shows names from the config file, such as `MAX31855_Error_Grace_Count`, with no units. `Thermal_Runaway` 15 is minutes, `Sensor_Stale_Time` 2000 is milliseconds, and `Low_Temp_Max_Power` 50 is a percentage. Recommended: "Minutes at full power without a rise before a fault: 15 min"
-- [ ] **Preferences: use the right kind of control.** On/off switches instead of 0 and 1, lists for choices such as Wi-Fi mode, and a time zone list instead of seconds from GMT
+  - **DECIDED:** plain English on the page, with the technical detail behind a "?" beside each setting. It opens on a tap or a key press as well as on hover, because phones have no hover
+  - For example, `MAX31855_Error_Grace_Count` becomes "Bad temperature readings allowed: 5". Behind the "?": "The MAX31855 thermocouple chip reports an error when a thermocouple is broken or shorted. This many errors within the time below is a fault. One bad reading is usually electrical noise. Setting name: MAX31855_Error_Grace_Count"
+- [ ] **DECIDED: separate the profile wait from the full power catch-up.** `PID_Temp_Threshold` does both now
+  - "Wait for the furnace when it's behind or ahead by": 25°C by default, at least 3°C. Outside it the profile clock waits. **0 turns the wait off**, and the "?" explains that dwells then count down even if the furnace hasn't reached temperature
+  - "Use full power when it's colder than the target by": 25°C by default, under Advanced. Outside it the PID hands over to full power, or to no heat when too hot
+  - **A profile can override the wait** with an optional `"wait_within"` in its file, in the same unit as its targets. 0 turns the wait off for that profile. Without it, the preference applies. The same limits are checked when it's saved and loaded
+  - **DECIDED: overridden or not is a separate thing from the value.** If `wait_within` is missing, the profile isn't overriding, and it follows the preference, including later changes to it. If it's there, the profile is overriding, even if its value happens to match today's preference
+  - The default is never written into a profile. The editor has a switch, "Use the default from Preferences (now 25°C)". Turning it off shows a box for the profile's own value; turning it back on removes `wait_within` from the file.
+  - The dashboard says which value is in use while waiting, for example "Waiting for the furnace to get within 10°C of its target (set by this profile)"
+  - The override is saved with the copy of the loaded profile, so a resumed run keeps it. Manual holds have no clock, so the wait doesn't affect them
+  - Test each one changing without the other, wait off with catch-up on, and an override surviving a restart
+- [ ] **DECIDED: the user types in their line voltage,** with common values offered as examples: 120, 208, 230, 240, and 480 V. Any other value can be typed. It's used only to work out power and energy. This is the existing `Supply_Voltage` setting
+  - **DECIDED: until a line voltage is entered, leave out every figure that needs it:** kW, energy in run logs, on the Profiles page, and in the Last Run card, and the energy per minute graph. The last run's time stays. The Power card still shows the percentage. Only the Energy card stays, with "Enter your line voltage to track energy." and a link to Preferences
+  - *Firmware:* `Supply_Voltage` is 240 by default and can't be empty, so the energy would be wrong for anyone on another voltage. Make it empty by default and allow empty. The firmware already counts amps × time and multiplies by the voltage only for display and logs, so entering the voltage during a run gives the energy for the whole run. Leave `kwh` blank in log rows until then
+- [ ] **Preferences: use the right kind of control.** On/off switches instead of 0 and 1, lists for choices such as Wi-Fi mode
 - [ ] **Preferences: put everyday settings first,** and safety, PID, and power circuit settings under "Advanced"
+  - The PID group holds Kp, Ki, Kd, the integral limit, the full power catch-up, and the SSR cycle time. The gains stay per °C whatever the display unit, and the page says so. The mockup shows a sample of the preferences; the real page must have every one
+  - **DECIDED:** the PID window can be any length above 0, **0.1 seconds by default**, to be confirmed on the real furnace in Phase 5. It exists already as `PID_Window`, with 5 s by default and 1 s as its minimum; call it "PID window, in seconds". The firmware work is in section H
+  - **DECIDED: recommend a range under the box, and never enforce it:** "Recommended for your SSR: 0.1 to 1 seconds." Outside it, show a clear warning, with an icon and its own background, for as long as the value stays there. Saving still works. The "?" links to [choosing a PID window](docs/user/pid-window.md) in the wiki
+    - *Shortest:* 5 pulses long. The user enters the SSR's switching time, and a pulse is taken as that or half a mains cycle, whichever is longer. A 20 ms SSR gives 0.1 s
+    - *Longest:* 1 s, or the shortest if that's higher. This comes from the elements, not the SSR
+  - **DECIDED: say on the page, not just behind the "?",** that the shortest pulse is half a mains cycle, 0.5 × (1 ÷ line frequency): 8.3 ms at 60 Hz, 10 ms at 50 Hz. For good resolution a window should be at least 5 pulses long
+  - **DECIDED: explain the trade-off there too:** a longer window makes lights flicker more slowly, which may be less annoying, but the elements cool and reheat more, which can shorten their life
+  - **Why so short:** no temperature reason was found for a longer one, and there's evidence that short windows help the elements
+    - **Published tests:** Watlow ran identical cartridge heaters to failure at different cycle times. With a 5 s cycle they lasted 450 hours; with an SCR switching in under a second, over 7,000 and still running. An SSR in the same chart lasted 4,000, apparently at 1 s. "Any cycling over one second shortened the life of the heater significantly" ([brochure](https://cdn11.bigcommerce.com/s-ca10qrhzok/content/documents/watlow-scr-controller.pdf), page 4, and [summary](http://www.i-marshall.co.kr/catalog/watlow/w_con02/html/scr_control.htm)). Kanthal also recommends thyristor control over on-off for element life, and about 20% less surface load with on-off ([handbook](https://www.kanthal.com/globalassets/kanthal-global/downloads/a-resistance-materials-handbook_kanthal-alloys_eng.pdf)), but gives no cycle time for wire elements
+    - Watlow's [SSR datasheet](https://www.instrumart.com/assets/Watlow-SSR-Datasheet.pdf) recommends a cycle of a tenth of a second for longer heater life, on page 1
+    - Those were accelerated tests by a company that sells the controllers, on cartridge heaters at 110 W/in² (17 W/cm²), about ten times a typical furnace element's load. Expect the same direction here, but a much smaller effect
+    - No published test of window length against furnace temperature was found. *Calculated:* a furnace that heats at 10°C a minute at full power ripples by about 0.004°C with a 0.1 s window, 0.04°C with 1 s, and 2.5°C with 60 s
+    - Estimated swing in element temperature at 50% power, the worst case, for resistance wire at a typical 1.5 W/cm². Calculated from typical material figures, not measured, and the longest windows read high:
+
+      | Wire | 0.1 s | 1 s | 2 s | 5 s | 10 s | 60 s |
+      |---|---|---|---|---|---|---|
+      | 1 mm | 0.3°C | 3°C | 6°C | 15°C | 30°C | 180°C |
+      | 2 mm | 0.2°C | 1.5°C | 3°C | 8°C | 15°C | 90°C |
+      | 3 mm | 0.1°C | 1°C | 2°C | 5°C | 10°C | 60°C |
+
+    - **Lights may flicker** on the same supply at any window length; only the rate changes. People notice it most at about 9 times a second, close to a 0.1 s window. Compare lengths on the real furnace. The page's "?" says to try another window if it's annoying
 - [ ] About page: describe heat treatment instead of ceramics and glass, and link to the real repository. The links are still placeholders. The first paragraph looks like PIDKiln's wording, so rewrite it for the licence too
+  - **DECIDED:** link to the GitHub wiki. Fixed text here doesn't assume the equipment: say "heat treatment controller", or "furnace, kiln, or oven"
 
-**D. Phones and accessibility**
+**D. Make it work on phones and tablets, and for everyone**
 
+- [ ] **Reactive layout: the page rearranges itself for the screen's size and shape. Agree the mockups before building**
+  - **Mockups to review:** [frontend/docs/mockups](frontend/docs/mockups/README.md)
+  - Done with CSS alone, with no new library. The page already partly does this, with one breakpoint at 768 pixels
+  - **DECIDED, phone:** made for loading a profile, starting, stopping, watching progress, and setting a manual temperature. Everything else works there, but is designed for larger screens
+  - **DECIDED, phone held sideways:** the chart fills the screen, with temperatures and Stop in a strip down the side
+  - **DECIDED, phone menu:** Dashboard, Profiles, Logs, and More. Preferences, System, and About are under More
+  - Test every page and state automatically at these sizes: phone 390×844 and 844×390, small phone 360×640, tablet 768×1024 and 1024×768, laptop 1366×768, and desktop 1920×1080
+  - At each size, check that nothing runs off the side, no controls overlap, no text is cut off, Stop is on screen without scrolling, and touch targets are big enough. Save a screenshot of each for looking over
+  - Run the phone and tablet sizes in WebKit too, the engine behind Safari on iPhones and iPads
 - [ ] Phone layout: kiln temperature, target, state, and Stop fixed at the top; the menu along the bottom with names; cards in one column
 - [ ] Touch targets at least 44 pixels high. The small buttons are about 22, and Delete sits right beside Edit
 - [ ] White on the red and orange buttons has a contrast of about 2.8 to 1. The usual minimum is 4.5 to 1. Use darker red and orange, or dark text
-- [ ] Don't rely on colour alone: "Case" and "Env" are two similar greys on the chart
+- [ ] Don't rely on colour alone: "Case" and "Env" (now Board Temp) are two similar greys on the chart
+  - **DECIDED:** design for colour blindness. Chart lines differ by dash pattern and thickness and carry their name; states and faults have an icon and words, never just red or green
+  - Take the test screenshots with simulated red, green, and blue colour blindness as well
+- [ ] **DECIDED: light and dark both, following the device's setting.** Check contrast automatically in both. The chart has its own fixed colours, so it needs a set for each
 - [ ] Label every input for screen readers, and show clearly which control has the keyboard focus
 
-**E. Smaller improvements**
+**E. Smaller improvements: run log charts, energy, and current drift**
 
 - [ ] Save and error messages in the page instead of browser pop-ups
 - [ ] View a run log as a chart with its energy and result. It's raw text in a pop-up, cut off at 2,000 characters
+  - Show the whole run: planned and actual temperature, power below, events marked on the chart and listed, and the result, run time, highest temperature, and energy at the top. See the mockup
+  - **DECIDED:** energy = line voltage × current from a table × time the SSR is on. It replaces adding up the measured current every cycle
+  - Count time only while K1 and K2 are closed. Show "Calibrate the current sensor to see energy" until it's calibrated, instead of a figure from the default factor
+  - The current sensor still checks every SSR switch for faults. Only the energy figure stops using it
+  - **DECIDED: the table holds the current for each 50°C band,** because an element's resistance changes with temperature. One clamp meter reading sets the sensor's scale. After that, the furnace fills in each band by itself the first time it heats through it
+  - Until a band has a value, show "Energy: calibrating..." with a link to the wiki. Keep the SSR on-time meanwhile and add its energy once the value is known, so the total loses nothing
+  - **DECIDED: the energy table follows the elements as they age.** Each run updates every band it heats through, averaged with earlier runs so one odd reading doesn't move it much
+  - **A second copy, the reference, is kept from calibration** and never changes by itself. The drift reminder and the 30% current limits compare against it. Without it, there would be nothing to measure the ageing against
+  - A band reached for the first time long after calibration takes its reference from the nearest band, adjusted for the drift so far
+  - Entering a new clamp meter reading, or pressing Recalibrate after changing elements, starts both again
+  - Save the tables to flash at the end of a run, and when a band is first filled
+- [ ] **DECIDED: tell the user when the current has drifted, but only when it's certain.** Compare with the reference for the same temperature band, so heating up doesn't look like drift
+  - Each run gives one figure: the middle value of the drift across all the bands it heated through. Ignore runs that covered fewer than 3 bands
+  - Notify only when 5 runs in a row are past the 10% step in the same direction. Noise or a day of low line voltage can't set it off. The 5 results survive a restart
+  - At 10% away, show "Element current has changed by 10% since calibration. Recalibrate the current sensor." It could mean worn elements, a different line voltage, or a sensor problem; the wiki explains how to tell
+  - It can be dismissed, and comes back only at the next 10% step: 20%, then 30%. It never stops a run. A preference turns it off for good
+  - The 30% current limits, which are safety checks, stay on whatever that preference says. They compare against the reference
 - [ ] Mark changed preferences, and keep Save visible without scrolling through all 50
-- [ ] Hide empty sections on the Debug page
+- [ ] Hide empty sections on the System page
 - [ ] Put the kiln temperature and state in the browser tab's title, for example "512°C RUNNING"
 
-**DECIDE**
+**F. Keep history and logs in order without a clock or the internet**
 
-- Do A, B, C, and D now, and move E to Phase 6? *Default: yes*
-- "Room" instead of "Env", and "Unload" instead of "Clear"? *Default: yes*
-- Stay with dark only, or follow the device's light or dark setting? *Default: dark only*
+The ESP32 has no battery-backed clock, so after a restart it doesn't know the time. **It must work fully without internet.** Today the firmware records no history at all until it knows the time, so with no internet the chart would be empty after a page reload. The simulator hides this, because it always knows the time.
 
-**Done when:** you've approved the wording, every state has been checked at desktop and phone size, and the `bdd/` scenarios use the new labels.
+- [ ] **Control never uses the time of day.** Profiles, waits, and fault checks already use elapsed time
+- [ ] **Record history by time since startup, always.** When the page asks for history, the furnace also sends its own time since startup now. The page works out each point's age from that and counts back from the computer's or phone's clock, so the newest point lines up with now
+- [ ] **Each browser that connects tells the furnace the time.** The furnace uses the first one after a restart to put dates on run logs, and fills in what it recorded before then
+- [ ] **DECIDED: prefer internet time (NTP) over a browser's.** Use it whenever the Wi-Fi network has internet. If a browser set the time first and NTP answers later, NTP replaces it and corrects this run's dates. A browser never replaces NTP. The furnace never waits for either
+- [ ] **Across a restart, the furnace can't know how long it was off** until it gets the time. Points from before the restart keep their dates if the time was known then. Otherwise the chart joins them on with a marked gap, "Restarted, time off unknown"
+- [ ] Number the run logs, so their order never depends on dates. Until a log's date is known, show "Date unknown"
+- [ ] **DECIDED: the furnace works in UTC, and the page shows local time.** Browsers know both, so the page sends UTC and converts everything it shows, including run logs, to the viewer's own time zone and daylight saving. The furnace never needs to know the time zone
+  - Downloaded log files stay in UTC, marked with a "Z"
+  - Remove the GMT offset, daylight saving, and initial date and time preferences, which nothing would need
+- [ ] A wrong clock on someone's phone can only put wrong dates on logs. Test with no internet, a restart in the middle of a run, a browser that connects hours later, and two browsers whose clocks disagree
 
-## Phase 4.6: Hardware simulator
+**G. Teach the simulator the new behaviour, and test it**
+
+Each item needs a control in the simulator's strip on the page, a unit test, and a browser test.
+
+- [ ] **Lid:** open and close it. While it's open, cut K1's coil as the real wiring does, and cool the furnace faster. Include a chattering switch, a broken wire, and the two contacts disagreeing
+- [ ] **Lid time limit:** test 15 minutes at high speed, for profiles and manual holds, and closing the lid just before and just after the limit
+- [ ] **Element current that changes with temperature,** and with line voltage, so the energy table has something to learn. Add worn elements, to test the 10% reminder and the 30% limits
+- [ ] **Board temperature** separate from the room and the case. Today it's a fixed value
+- [ ] **Clock:** start with no known time, then set it from a browser or from simulated internet time, in either order
+- [ ] **Jumping, start temperature, and a hot start,** including a furnace that can't cool below the room temperature
+- [ ] **SSR pulses** reported for each PID window, at window lengths of 0.05, 0.1, 2, 60, and 600 seconds, with a stuck SSR and a failed element at each. Include the delay to the next zero crossing, the current sensor's settling time, and pulses too short to check
+- [ ] **Switching times:** the simulated SSR, K1, and K2 take a set time to switch, separate from the preferences. Test just inside and just outside the limit for each
+- [ ] **Falling behind:** a furnace too weak for its ramp, so the profile waits. Check the solid purple line, Run Time, the log, and the last run, including a run started part way and stopped early
+- [ ] **Firmware version:** report a real one, and a different one after a simulated update
+- [ ] **Lighter and heavier furnaces,** so the PID window, the PID gains, and later the auto-tuner can be tried on both
+- [ ] Update `bdd/simulator.feature`, the simulator README, and the hardware simulator in Phase 4.6 to match
+
+**H. Switch the SSR from a hardware timer, and check its current on short pulses**
+
+- [ ] **Firmware: switch the SSR accurately and safely.** Do this before allowing short windows
+  - **DECIDED: switch the SSR from a hardware timer, not the control loop.** The loop runs every 0.1 s, which limited the SSR to 0.1 s steps. The loop still works out the power every 0.1 s and hands the timer the on time and window
+  - **DECIDED: the timer needs the control loop's permission.** By itself a hardware timer keeps going when the loop stalls, which would leave the heat pulsing with nothing in control
+    - "Permission" is a time limit in shared memory. After each good cycle the control loop writes "allowed until 1 s from now", along with the on time and window. It never waits for the timer
+    - The timer's callback, which runs inside its interrupt, compares that limit with the clock before every switch-on, and at least every 10 ms while the SSR is on. Once it has passed, it switches the SSR off and keeps it off until the loop writes a new one. 1 s, because a flash write can hold the loop up for 0.4 s
+    - Use the GPTimer driver, whose callback runs in the interrupt. An `esp_timer` callback normally runs in a task, which could stall too
+    - Stop, faults, and the lid switch the pin off directly, without waiting for the timer
+    - If interrupts stop too, the timer can't switch off. The ESP32's interrupt watchdog then resets the chip, after 0.3 s by default, and a reset turns the SSR off. Behind both is the external watchdog, which drops K2 after about 8 s
+    - The interrupt must keep running while flash is written (`CONFIG_GPTIMER_ISR_CACHE_SAFE`), or a pulse could last up to 0.4 s too long
+    - Test each case: stop the loop with the SSR on and with it off, block interrupts, and write to flash during a pulse
+  - **DECIDED: make each pulse a whole number of mains cycles,** although an SSR can do half of one. Half cycles that always fall the same way add up to a DC current, which can upset the current transformer. The firmware measures the line frequency from the element current, so there's still no setting for it. A 0.1 s window then has 6 steps at 60 Hz and 5 at 50 Hz
+    - **How to say it to users:** "Mains power flows one way, then the other, 60 times a second (50 in some countries). The controller always switches the heat on for complete back-and-forth cycles, so the two directions stay balanced and the current reading stays accurate."
+    - *Example at 60 Hz:* a 0.1 s window is exactly 12 half cycles. With 5 of them on, 3 are positive and 2 negative, in every window. At 30 A that leaves about 2 A of DC, which can magnetise the transformer's core and make it read wrong
+    - Current and energy don't need every pulse measured: energy is the time on × the current from the table, and the current is sampled on the check pulses. Whole cycles still help, because the transformer's core is magnetised by every pulse, measured or not, and that can carry over into the next measurement
+    - They also make the time on exact. A zero-crossing SSR rounds any other length to the next crossing, so the time asked for isn't quite the time delivered
+  - **Carry the remainder over,** so the average power is right at every length. *Bug found in the current code:* leftover time is rounded instead. With a 2 s window, 12% becomes 15% and 96% becomes 100%. With a 0.1 s window, 72% becomes 50%. Test every whole percentage at 0.05, 0.1, 0.5, 1, 2, 5, and 60 s
+  - **DECIDED: check the SSR's current only on pulses of about 60 ms or more:** the SSR's switching time, 20 ms, plus 2 mains cycles of measuring, up to 40 ms. Shorter pulses count as neither a pass nor a failure
+  - **DECIDED: check at least every 5 s.** If no pulse was long enough, hold the SSR on or off for one check, and take the time back from the next windows so the average power stays the same. No on check is possible at 0%, and no off check at 100%
+  - *Repeat checks:* a check that fails now repeats every `PID_Window`, so at 0.1 s three failures would trip in 0.3 s. While the SSR isn't switching, repeat every 5 s instead. *Proposed:* while it's switching, count at most one check of each kind per second
+  - **DECIDED: no safety margin is added to the times.** The user enters what the datasheet says, and changes it if it doesn't work
+
+    | Preference | Default | Where it comes from |
+    |---|---|---|
+    | SSR switching time, `SSR_Switch_Time` (replaces `SSR_Settle_Time`, 250 ms) | 20 ms | one mains cycle at 50 Hz, the limit given for a 100 A 3-phase SSR (United Automation LN3P100). A 100 A Crouzet lists 8.33 ms, half a cycle at 60 Hz |
+    | Contactor settling time, `Contactor_Settle_Time` (as now) | 250 ms | **DECIDED:** kept slow, because it's only used at each start and stop. A Schneider LC1D115 with an AC coil closes in 20 to 50 ms and opens in 6 to 20 ms; with a DC coil, up to 75 ms. An LC1D95 with a DC coil closes in up to 130 ms. 250 ms covers them all, with a small relay in front |
+
+    - The datasheet figures are from web search results, except the Crouzet, so check them against the real parts
+    - Fault 303, too much current, doesn't wait at all
+  - Remove the rule that the SSR's time must be less than half the window
+  - *Long windows, proposed:* a new power only takes effect at the next window, except 0%. With a window of minutes, the furnace could stay at full power long after the PID asked for less. When the PID lowers the power, end the pulse early instead of waiting
+  - The library works out the pulses, so the simulator can test them. Only the timer itself is ESP32 code
+  - No phase-angle control, which switches part way through each half cycle. It needs a zero-crossing detector and a random-turn-on SSR, and causes electrical interference
+  - **DC heaters aren't supported (proposed).** The planned current transformer can't measure DC, and an AC SSR can't switch it off. Say so in the hardware guide
+  - Send the page one SSR report per window or per second, whichever is longer. Below 1 s, the System page draws the current while on and the average power for each second, because single pulses would merge
+  - Store the setting in milliseconds as now, and change `config.conf`, `API.md`, and the tests to the new default
+
+**DECIDED**
+
+- Do all of A to H now
+- Light or dark follows the device
+- "Board Temp" instead of "Env". It's the MAX31855's own cold junction temperature, and the board sits near the case, so it runs hotter than the room. Take it from the kiln's chip. Rename `env_temp` in the message format to match
+
+**Done when:** you've approved the wording, every state has been checked at desktop, phone, and tablet size, and the `bdd/` scenarios use the new labels.
+
+## Phase 4.6: Build a second ESP32 that stands in for the furnace hardware
 
 A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both thermocouple chips, the current transformer, the watchdog, and the furnace buttons. Its console sets conditions and shows what the main ESP32 is doing. **Paused until Phase 4.5 is done.** A first draft of its furnace model and commands is in `build/handover/FurnaceBench`. It hasn't been compiled or tested.
 
 - [ ] Furnace model shared with the PC simulator, so both behave the same
-- [ ] Console: set temperatures, break any part, press buttons, cut the power; show SSR duty, contactors, watchdog pulses, and sensor reads
+- [ ] Console: set temperatures, break any part, press buttons, open the lid, cut the power; show SSR duty, contactors, watchdog pulses, and sensor reads
 - [ ] Pretend to be two MAX31855 chips on one bus. Check first that an ESP32 releases the shared data line while it isn't selected; if not, each needs a buffer chip
-- [ ] A 60 Hz signal for the current sensor input. Needs the current transformer's rating, burden resistor, and bias voltage
+- [ ] A 60 Hz signal for the current sensor input. Needs the current transformer's rating, burden resistor, and bias voltage, which are still to be chosen (Phase 9). Include a signal past the ADC's range
 - [ ] Warn when K1 moves while the SSR is on
 - [ ] Wiring guide, keeping GPIO 12 to 15 free on the main ESP32 for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
 - [ ] Unit tests on the PC, and a build in CI
 
-## Phase 5: ESP32 application
+## Phase 5: Run the controller on the real ESP32: sensors, outputs, storage, and Wi-Fi
 
 - [ ] Replace the demo in `firmware/esp32/main`; fix its CMake files, which name a missing `Log.cpp` and `../components`
 - [ ] Make the library build as an ESP-IDF component as well as on the host
@@ -361,6 +591,16 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
 - [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
+- [ ] **Sample the element current fast enough to measure it.** Use the ADC's continuous mode, which runs from 20,000 samples a second, about 333 per mains cycle at 60 Hz. The minimum to see 60 Hz at all is 120 a second, but an accurate RMS needs 20 or more per cycle
+  - Work out the RMS over 2 whole mains cycles, with the zero offset removed: 33 ms at 60 Hz, 40 ms at 50 Hz. Measure the line frequency from the same samples during the power self-test. Start timing from when the SSR's pin changes, not from the control loop
+  - Keep sampling during flash writes (`CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE`), with a buffer longer than the longest write
+  - *On the bench:* run the self-test and SSR checks 100 times on good hardware with the datasheet times. There should be no failed checks. If there are, look at the current sensor's settling time first
+  - Treat a signal resting away from its mid-point as a sensor fault (305)
+  - *Proposed:* refuse a `Current_Max` above what the sensor can measure, because it would never trip. Work out how the firmware knows that limit when the current transformer is chosen, see Phase 9
+- [ ] **Choose the default PID window on the real furnace.** Hold a temperature, with the same load, at windows of 0.05, 0.1, 0.5, 1, 2, and 5 s
+  - Record the temperature ripple, the power needed to hold, the current reading and failed checks, the SSR's heatsink temperature, and whether lights flicker on the same supply
+  - Element life can't be tested this way. It would take thousands of hours, so that part rests on Watlow's tests
+  - Update the default, the recommended range, and the [guide](docs/user/pid-window.md) from the results
 - [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: programs, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
 - [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
 - [ ] Outputs are set to off first thing at boot
@@ -388,25 +628,41 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 | K1 / K2 feedback (isolated, high = closed, external pull-downs) | 34 / 39 |
 | Element current (ADC1) | 35 |
 | Watchdog latch tripped | 36 |
+| Lid switch (high = closed, external pull-down) | 33 |
 
 **ACCEPTED:** 4 MB flash and no PSRAM assumed.
 **LITTLEFS:** use LittleFS instead of the documented SPIFFS. It handles power loss better but adds a dependency.
 
 **Done when:** the firmware builds in CI, boots to OFF, and passes the bench checks below.
 
-## Phase 6: UI roadmap (`frontend/PLAN_SPA.md`)
+## Phase 5.5: Tune the PID automatically
+
+For users who don't know PID tuning. Placed after the ESP32 app because its results only mean something on a real furnace. The control code is shared, so it can be written and tested in the simulator first.
+
+- [ ] **How it works:** you choose a typical working temperature and press Tune. It heats to just below that, switches the power up and down a few times, measures how the temperature responds, and works out the PID values
+- [ ] Aim for little overshoot, not the fastest response: overshoot can ruin a part
+- [ ] It's a heating state like a manual hold: ON is needed, the power self-test runs first, and every limit, fault check, and the low-temperature power cap still apply. Stop ends it at once
+- [ ] Give up with a clear reason if the temperature overshoots too far, the response is too irregular, or it takes too long
+- [ ] Show the old and new values, and save the new ones only when the user accepts. Keep the old ones so they can be put back
+- [ ] Page: plain instructions (run it empty or with a typical load, and expect it to take hours), with progress and time left
+- [ ] Tests: simulated furnaces that are small, large, slow, and noisy. The tuned values must hold within a few degrees and stay under an overshoot limit on each
+
+**DECIDE**
+
+- One set of PID values, or separate sets for low and high temperatures? A furnace behaves differently at 200°C and 1000°C. *Default: one set first, tuned at your usual temperature*
+
+**Done when:** a tuned run on the real furnace follows its profile without hand adjustment.
+
+## Phase 6: Add the remaining web page features from `frontend/PLAN_SPA.md`
 
 - [ ] Go to the dashboard after loading a program
-- [ ] Start from a chosen segment or minute
-- [ ] Visual program editor
+- [ ] Add and remove points on the profile graph. Moving them is in Phase 4.5
 - [ ] Configurable state broadcast interval
 - [ ] Configurable backend URL, with an allowed-origins setting on the device
-- [ ] Element current as a line on the chart. The dashboard, history, and logs already have it
-- [ ] Estimated power on the dashboard. Energy per run is done
 - [ ] Event markers on the chart (start, stop, segment). The run logs have these events; the history doesn't
-- [ ] Mobile layout, loading states, notifications, accessibility
+- [ ] Loading states and notifications. Mobile layout and accessibility moved to Phase 4.5
 
-## Phase 7: Documentation
+## Phase 7: Write the missing developer documentation
 
 - [ ] Replace `StateTransitionTable.md` with a link to `control-architecture.md`
 - [ ] Update `API.md` (HTTP sections), `ARCHITECTURE.md`, and `DEVELOPMENT.md`, which still describe the old design and the Node simulator. The WebSocket messages in `API.md` are done
@@ -415,11 +671,83 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 - [x] Correct the simulator description in `CLAUDE.md`
 - [ ] Correct the rest of `CLAUDE.md`: it names CppUTest (tests use doctest) and `firmware/components/` (the code is in `firmware/lib/`)
 - [x] Remove `platformio.ini`, which was set up for the Arduino framework
-- [ ] Hardware safety and wiring guide, from section 3 of `control-architecture.md`: power path, self-resetting case thermal switch in the K2 coil circuit, E-stop, ON/OFF buttons and latch, fused ESP32 supply from ahead of K2, watchdog chip with its latch, LED, trigger filter, and RESET button, snubbers on the K1 and K2 coils, and an independent kiln over-temperature controller
-- [ ] Later: investigate drawing the schematics in KiCad, either through a KiCad MCP server or by generating the schematic files directly
-- [ ] Commissioning and PID tuning guides
 
-## Verification
+## Phase 7.5: Check every document against the finished code
+
+The design changed a lot along the way. Read every document in the project against the finished code and the decisions here, and correct or delete what's out of date. Phase 7 writes what's missing; this phase checks everything.
+
+- [ ] **Architecture:** `ARCHITECTURE.md` and `control-architecture.md`. Turn "planned" and "proposed" notes into what was built, and remove replaced designs
+- [ ] **Developer:** `API.md`, `DEVELOPMENT.md`, `firmware/README.md`, the simulator README, `Log/API.md`, `misra-deviations.md`, `THIRD-PARTY.md`, and the mockups README. Run every command and example they give, in a fresh dev container
+- [ ] **Planning:** this file, `frontend/PLAN_SPA.md`, `frontend/BUGS.md`, and `firmware/docs/web-asset-serving-plan.md`. Move decisions that still matter into the architecture documents, then ask before deleting finished plans
+- [ ] **AI rules:** `CLAUDE.md`, `.claude/rules/`, `.aiassistant/`, and `.github/instructions/`
+- [ ] **Behaviour:** each `bdd/` scenario matches the app, or is marked as not built
+- [ ] **User guides:** the drafts in `docs/user/`, before Phase 8 builds on them
+- [ ] **Code:** comments, preference descriptions in `config.conf`, and message format comments
+- [ ] Search everything for old names: program, Debug page, Env, Housing, Clear, SPIFFS, CppUTest, the Node simulator, ESP-IDF v5.5.1, and the reboot button
+- [ ] Check that pins, default values, fault codes, and message names match the code. Where practical, keep each in one place and link to it
+- [ ] Check in CI that links between documents work
+
+**Done when:** every document has been read against the code, and someone new could set up, build, and run the simulator from the documents alone.
+
+## Phase 8: Write the user guides, and publish them as a wiki
+
+For the person building or running the furnace, not the developer. **DECIDED:** it's published as the project's GitHub wiki, and none of it is stored on the controller. Until the wiki exists, drafts live in `docs/user/`. Plain words, no code, and the same names as the buttons on screen.
+
+- [x] First draft of the [fault codes](docs/user/fault-codes.md): what each one means and what to check
+- [ ] Update the fault codes with the final Phase 4.5 wording, and link each fault message in the web page to its entry in the wiki. The message itself must say enough to act on, because the link needs internet. A test checks that every code in the firmware is on the page
+- [ ] Create the GitHub wiki, move the drafts there, and point the web page's Help and About links at it
+- [ ] `README.md` for the project: what it is, pictures, what it can and can't do, and links to the guides
+- [ ] Quick start: ON button, load a profile, Start, Stop, and what a normal run looks like
+- [ ] Everyday use: modes, manual hold, resuming after a stop, fault, or power cut, run logs, and energy
+- [x] First draft of the [profile file format](docs/user/profile-format.md), which the upload error links to
+- [x] First draft of [choosing a PID window](docs/user/pid-window.md): what it does, the recommended range, the calculations, and every source with how far it was checked
+- [ ] PID window: check the sources marked as seen only in search results, look at Watlow's chart itself, and replace the calculated figures with measured ones after Phase 5
+- [ ] Writing profiles: ramps, dwells, how waiting for temperature makes a run longer, and worked examples for hardening and tempering
+- [ ] Preferences: every setting, its units, its default, and when to change it
+- [ ] Safety: what the controller protects against and what it doesn't, isolating the furnace before working on it, and regular checks such as pressing OFF to see that K2 opens
+- [ ] Hardware safety and wiring guide, from section 3 of `control-architecture.md`: power path, self-resetting case thermal switch in the K2 coil circuit, E-stop, ON/OFF buttons and latch, fused ESP32 supply from ahead of K2, watchdog chip with its latch, LED, trigger filter, and RESET button, snubbers on the K1 and K2 coils, and an independent kiln over-temperature controller
+  - [ ] **Work out and document how to choose the current transformer,** together with the circuit in Phase 9. Guide the user from their element current to a transformer and burden resistor, so the signal fits the ESP32's ADC range, and can never exceed what the pin survives
+    - **DECIDED: it must read the overcurrent limit accurately, without flattening.** Size it from the highest current the firmware has to judge, not the normal one: the trip point (30% above the calibrated current, or `Current_Max` before calibration) plus a margin, using the peak of the wave, 1.41 × the RMS current
+    - A short circuit may flatten the reading, which is fine: with the range sized past the trip point, a flattened reading is still above it. Check that the transformer's core doesn't saturate so far that its reading drops back below the trip point
+    - Cover how to centre the signal within the ADC's range, protection against spikes (zener, TVS, or clamp diodes), never leaving the transformer's output open, and a meter check before connecting the ESP32
+    - Unchecked notes to start from are in `build/handover/current-sensor-notes.md`, which isn't in git
+- [ ] Commissioning: first power-up checks, current limits, current sensor calibration, and PID tuning
+- [ ] Setup: flashing the first time, Wi-Fi, password, and firmware updates
+- [ ] Troubleshooting for problems without a fault code: can't connect, Start is disabled, ON does nothing, or the watchdog LED is lit
+
+**Done when:** someone who hasn't seen the project can wire it, set it up, run a profile, and recover from a fault using only these guides.
+
+## Phase 9: Design the schematic, choose the parts, and maybe a circuit board
+
+Turn section 3 of [control-architecture.md](firmware/docs/control-architecture.md) into a circuit someone else can build. The bench hardware for Phase 5 can be wired by hand first; what's learned there goes into this design.
+
+- [ ] Find out whether the schematic can be drawn in KiCad through a KiCad MCP server, or by generating the files directly. Otherwise, provide a complete connection list to draw it from
+- [ ] **Schematic,** covering:
+  - Power: fused supply from ahead of K2, regulators, and the RESET button
+  - ESP32 module, with USB for flashing, and GPIO 12 to 15 kept free for JTAG broken out to header pins
+  - Both MAX31855s and their thermocouple connectors
+  - SSR driver, K1 coil driver, and K2 trip relay, each held off by a pull-down during reset
+  - External watchdog with its latch, relay, LED, and trigger filter
+  - Isolated inputs: K1 and K2 feedback, and the lid switch
+  - Current sensor: burden resistor, mid-point, and spike protection
+  - Mains side: K1, K2, SSR, E-stop, ON and OFF buttons, case thermal switch, and coil snubbers
+- [ ] **Parts list with exact part numbers.** For each: why it was chosen, its rating against what the circuit needs, a link to the maker's datasheet, and an alternative if it's out of stock
+  - Read each datasheet itself, not a search summary, and record the figures used. Keep a copy of each link's document name and revision, because links break
+  - Replace the default SSR and contactor times in Phase 4.5 with those from the chosen parts
+  - Choose the current transformer here, for the wiring guide in Phase 8
+- [ ] Check the pins against the schematic, and correct the placeholder table in Phase 5
+- [ ] **Circuit board, if wanted (left until later):** keep mains and low voltage well apart, with the spacing worked out for 240 V. Allow for the heat near the case, and add test points and mounting holes. Pass KiCad's electrical and design rule checks
+- [ ] Have the design reviewed by someone qualified in mains equipment before ordering or building
+- [ ] Build one, then repeat every hardware check below on it
+
+**DECIDE**
+
+- A custom circuit board, or ready-made modules wired together? **DECIDED:** hand-connected modules for testing. The board is left until later
+- Should mains wiring go on the board at all? *Default: no. Only low voltage and coil control go on it, and K1, K2, and the SSR are mounted separately*
+
+**Done when:** someone could order every part and build the controller from the schematic and parts list alone.
+
+## Automated tests, and checks on the real hardware
 
 **Automated:** host unit tests, simulator browser tests, frontend typecheck, and ESP32 build on every change.
 
@@ -433,12 +761,12 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 6. The external watchdog drops K2 with its input held high, held low, and disconnected. The latch holds after the pulse: ON does nothing and the LED stays lit until RESET is pressed. A short press of RESET always clears the latch and restarts the ESP32. Switching K1 and K2 repeatedly doesn't trip it, and it always powers up untripped
 7. K2 stays open after every trip and reset until ON is pressed, and stays closed through Stop, Off, and a change of program. K1 opens at every stop. Pressing ON never starts heating by itself
 8. The case thermal switch and E-stop each drop K2 with the ESP32 unpowered or halted
-9. The power self-test passes on good hardware and catches each of these when simulated: SSR bypassed, K1 bypassed, element disconnected, and current sensor disconnected. Measure K1's and the SSR's real switching times and set the settling times from them
+9. The power self-test passes on good hardware and catches each of these when simulated: SSR bypassed, K1 bypassed, element disconnected, and current sensor disconnected. Good hardware passes 100 times in a row with the datasheet switching times
 10. The longest control-cycle delay during history saves is recorded and well below both watchdog timeouts
 11. A supervised low-temperature run, then PID tuning
 
 The software cutoff does not replace an independent hardware over-temperature cutoff. An SSR can fail closed, so fit one before unattended use.
 
-## Order
+## Order of the phases
 
-Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4.6 run in sequence, and Phase 5 follows them. Phase 6 needs Phase 4. Update documentation alongside each phase, and use Phase 7 to catch what remains.
+Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4.6 run in sequence, and Phases 5 and 5.5 follow them. Phase 6 needs Phase 4. Update documentation alongside each phase, use Phase 7 to write what's missing, and Phase 7.5 to check every document against the finished code. Phase 8 follows, once the wording is final. Phase 9 comes last, and Phase 8's wiring guide is finished with it.

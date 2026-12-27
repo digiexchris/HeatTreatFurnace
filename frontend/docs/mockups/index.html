@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Furnace layout mockup</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#cfc8c1,#000);--sf:light-dark(#fff,#1c1b22);--ink:light-dark(#1d1a19,#f1eeec);--ln:light-dark(#a69d95,#4a4654)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif}
+form{display:flex;gap:8px;padding:6px 12px;background:var(--sf);border-bottom:1px solid var(--ln)}
+label{flex:0 1 250px;display:flex;align-items:center;gap:6px}label span{flex:none}select{font:inherit;font-size:16px;min-height:44px;width:100%;color:inherit;background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:0 6px}
+p{align-self:center;margin-left:auto}
+#stage{flex:1;position:relative;overflow:hidden;min-height:0}iframe{position:absolute;border:0;transform-origin:0 0;background:var(--sf)}
+@media(max-width:760px){label span,p{display:none}label{flex:1 1 28%}form{flex-wrap:wrap}}
+@media(max-height:500px){form{padding:2px 8px}}
+</style></head><body>
+<form><label><span>Screen</span><select id="size" aria-label="Screen size"></select></label><label><span>State</span><select id="state" aria-label="State"></select></label><label><span>Lid</span><select id="lid" aria-label="Lid"><option value="closed">Lid closed<option value="open">Lid open<option value="late">Open over 15 min</select></label><label><span>Voltage</span><select id="volt" aria-label="Line voltage"><option value="yes">240 V<option value="no">Not entered</select></label><label><span>Colours</span><select id="theme" aria-label="Colours"><option value="auto">Device<option value="light">Light<option value="dark">Dark</select></label><p>Mockup with made-up readings</p></form>
+<div id="stage"><iframe id="f" title="Mockup"></iframe></div>
+<script>{
+const $=i=>document.getElementById(i),Z=[['This screen'],['Phone',390,844],['Small phone',360,640],['Phone sideways',844,390],['Tablet upright',768,1024],['Tablet sideways',1024,768],['Laptop',1366,768],['Desktop',1920,1080]];
+$('size').innerHTML=Z.map((z,i)=>`<option value="${i}">${z[0]}${z[1]?` ${z[1]}×${z[2]}`:''}`).join('');
+$('state').innerHTML=[['running','Running'],['catch','Running, catching up'],['off','Off'],['idle','Manual, nothing set'],['empty','No profile loaded'],['ready','Ready to start'],['nopower','Ready, main power off'],['hot','Ready, furnace still hot'],['stopped','Stopped'],['interrupted','After a power cut'],['manual','Manual hold'],['fault','Fault'],['offline','Connection lost']].map(s=>`<option value="${s[0]}">${s[1]}`).join('');
+const fit=()=>{const z=Z[$('size').value],s=$('stage'),W=s.clientWidth,H=s.clientHeight,f=$('f'),w=z[1]||W,h=z[2]||H,k=z[1]?Math.min(1,(W-24)/w,(H-24)/h):1;
+f.style.cssText=`width:${w}px;height:${h}px;left:${(W-w*k)/2}px;top:${z[1]?Math.max(12,(H-h*k)/2):0}px;transform:scale(${k});border-radius:${z[1]?16:0}px`};
+const load=()=>{const t=$('theme').value;$('f').src=`mock.html#${$('state').value}-${t==='auto'?document.documentElement.dataset.theme||'auto':t}${{open:'-lid',late:'-lidlate'}[$('lid').value]||''}${$('volt').value==='no'?'-novolt':''}`};
+$('size').onchange=fit;$('state').onchange=$('lid').onchange=$('volt').onchange=$('theme').onchange=load;
+addEventListener('message',e=>{if(e.source===$('f').contentWindow&&typeof e.data?.state==='string'){$('state').value=e.data.state;$('lid').value=e.data.lid;$('volt').value=e.data.volt?'yes':'no'}});
+const ro=new ResizeObserver(fit);ro.observe($('stage'));const mo=new MutationObserver(load);mo.observe(document.documentElement,{attributeFilter:['data-theme']});fit();load();
+}</script></body></html>

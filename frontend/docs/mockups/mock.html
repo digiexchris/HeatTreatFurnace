@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Controller screen</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f1ee,#121116);--sf:light-dark(#fff,#1c1b22);--sf2:light-dark(#e9e4df,#2a2832);--ln:light-dark(#d3ccc5,#3a3743);
+--ink:light-dark(#1d1a19,#f1eeec);--mut:light-dark(#5f5853,#b1abb0);--hot:light-dark(#b8391a,#ff8a68);--hotbg:light-dark(#b8391a,#ff8a68);--onhot:light-dark(#fff,#1c1b22);
+--plan:light-dark(#0b6480,#6fd0ee);--wait:light-dark(#7a35b8,#cfa0ff);--stop:#c1272d;--go:#1b7a3d;--warn:light-dark(#ffe9b8,#4a3a10);--bad:light-dark(#ffdcd8,#551c1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:1px solid var(--ln);background:var(--sf);padding:0 14px}
+button{font-weight:600;cursor:pointer}
+button:disabled,button[aria-disabled=true]{background:var(--sf2)!important;color:var(--mut)!important;border-color:var(--ln)!important;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--plan);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1{font-size:22px;line-height:1.2}h2{font-size:16px}
+.go{background:var(--go);border-color:var(--go);color:#fff}.pri{background:var(--hotbg);border-color:var(--hotbg);color:var(--onhot)}
+[hidden]{display:none!important}
+
+/* phone: status on top, menu along the bottom */
+.app{height:100%;display:grid;grid-template:"top" auto "main" minmax(0,1fr) "nav" auto/minmax(0,1fr)}
+.top{grid-area:top;background:var(--sf);border-bottom:1px solid var(--ln);padding:10px 16px;display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
+.temp{display:contents;font-variant-numeric:tabular-nums}.temp b{align-self:center}.temp .br{flex-basis:100%;height:0}.unit{display:inline-flex;align-self:center;border:1px solid var(--ln);border-radius:8px;overflow:hidden}.unit button{border:0;border-radius:0;background:none;padding:0;width:44px;color:var(--mut)}.unit [aria-pressed=true]{background:var(--ink);color:var(--bg)}#tgt{white-space:nowrap}#tgt:empty{display:none}
+.temp b{font-size:36px;line-height:1.05;font-weight:750}.temp span{color:var(--mut)}.temp i{font-style:normal;font-size:20px;font-weight:650;color:var(--plan)}
+.state{display:flex;gap:6px;align-items:center;font-weight:700}.info{flex:1 1 170px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}.state{align-self:center}
+.stop{background:var(--stop);border-color:var(--stop);color:#fff;font-size:18px;min-height:56px;min-width:104px;display:flex;align-items:center;justify-content:center;gap:8px}
+.stop svg{fill:currentColor}
+.right{display:flex;flex-direction:column;gap:6px}.right .stop{min-height:52px}
+.lid{display:flex;align-items:center;justify-content:center;gap:6px;padding:4px 10px;border-radius:8px;font-weight:700;font-size:15px;white-space:nowrap;background:var(--go);color:#fff}
+.lid.open{background:#ff9f1a;color:#1d1a19}.lid.unk{background:var(--sf2);color:var(--mut)}
+main{grid-area:main;overflow-y:auto;padding:14px 16px 24px}
+nav{grid-area:nav;display:flex;background:var(--sf);border-top:1px solid var(--ln)}
+nav button{flex:1;border:0;background:none;border-radius:0;min-height:58px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;color:var(--mut)}
+nav button[aria-current]{color:var(--hot);box-shadow:inset 0 3px var(--hot)}
+nav .wide{display:none}nav .brand{display:none}
+.ban{border-radius:10px;padding:14px 16px;margin-bottom:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+.ban>*:not(svg){grid-column:2}.ban.bad{background:var(--bad)}.ban.off{background:var(--warn)}.ban ol{padding-left:20px}.ban button{justify-self:start;margin-top:8px}
+.box{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:16px}
+.dash{display:grid;gap:14px;grid-template:"act" "prog" "chart" "cards"/minmax(0,1fr)}
+.act{grid-area:act;display:grid;gap:12px;align-content:start}.prog{grid-area:prog}.chart{grid-area:chart;padding:12px}.cards{grid-area:cards}
+.act p{font-size:17px}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--ln);border-radius:8px;overflow:hidden}
+.modes button{border:0;border-radius:0;background:none}.modes button+button{border-left:1px solid var(--ln)}
+.modes [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 130px}.row .big{flex-basis:100%;min-height:52px;font-size:18px}
+label{display:grid;gap:4px;font-weight:600}label input,label select{font-weight:400;width:100%;background:var(--bg)}
+.bar{height:12px;border-radius:6px;background:var(--sf2);overflow:hidden;margin:10px 0}.bar div{height:100%;background:var(--hot)}
+.prog dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+dt{color:var(--mut);font-size:14px}dd{font-weight:650;font-variant-numeric:tabular-nums}
+.chart svg{display:block;width:100%;height:280px}.chart text{font:13px system-ui,sans-serif;fill:var(--mut)}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+.cards div{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:12px 14px}.cards dd{font-size:20px}.lk{border:0;background:none;padding:0;color:var(--plan);text-decoration:underline;font-size:14px}.cards .cap{font-size:14px;color:var(--mut);font-weight:400}
+.dim .cards,.dim .chart,.dim .prog,.dim .temp{opacity:.65;filter:grayscale(1)}
+.list{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-top:14px}
+.list .box{display:grid;gap:10px;align-content:start}.list svg.mini{width:100%;height:56px}.list small{color:var(--mut);font-size:14px}
+.set{max-width:680px;display:grid;gap:18px;margin-top:14px}
+.q{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:end}.q button{padding:0;border-radius:50%}.q p{grid-column:1/-1;background:var(--sf2);border-radius:8px;padding:10px 12px;font-size:15px}
+.more{display:grid;gap:10px;margin-top:14px;max-width:420px}.more button{text-align:left;min-height:56px}
+
+[data-v=log]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;max-width:1400px}[data-v=log]>*{grid-area:auto!important}[data-v=log]>button{justify-self:start}[data-v=log] ol{padding:0;list-style:none;display:grid;gap:8px;margin-top:10px}
+[data-v=log] li{display:grid;grid-template-columns:26px 52px minmax(0,1fr);gap:8px;font-variant-numeric:tabular-nums}li b{background:var(--ink);color:var(--bg);border-radius:50%;width:24px;height:24px;font-size:13px;display:grid;place-items:center}
+.chart #lg{height:340px}[data-v=log] .row>*{flex:0 1 160px}[data-v=log] .cards{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.col{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-content:start}.ed{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px;max-width:1300px}
+.step{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}.step>.head,.step>.t,.step>small{grid-column:1/-1}.step small,.sw+label small{color:var(--mut);font-weight:400;font-size:14px}
+fieldset{border:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}legend{font-weight:600;padding:0 0 4px}fieldset label{font-weight:400;font-size:14px;color:var(--mut)}fieldset input{color:var(--ink);font-size:16px}
+#scw{background:var(--warn);color:var(--tx,inherit);padding:8px 10px;border-radius:8px;font-weight:650;border:1px solid currentColor}
+.err{color:var(--hot)!important;font-weight:650!important}input[aria-invalid=true]{border:2px solid var(--hot)}
+.sw{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}.sw input{appearance:none;flex:none;width:52px;height:30px;min-height:0;padding:0;border-radius:15px;background:var(--sf2);border:2px solid var(--mut);position:relative;cursor:pointer}
+.sw input::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--mut)}.sw input:checked{background:var(--go);border-color:var(--go)}.sw input:checked::after{left:25px;background:#fff}
+#ep{display:block;width:100%;height:220px}#ep text{font:13px system-ui,sans-serif;fill:var(--mut)}pre{overflow-x:auto;font-size:13px;margin-top:8px}summary{cursor:pointer;min-height:28px;font-weight:600}
+.optx{display:flex;gap:12px;align-items:flex-start;font-weight:400;border:1px solid var(--ln);border-radius:8px;padding:12px;cursor:pointer}.opt:has(:checked){border:2px solid var(--ink);padding:11px}.opt input{width:22px;min-height:22px;height:22px;flex:none;accent-color:var(--hot);margin:1px 0 0}
+input[type=range]{padding:0;width:100%;accent-color:var(--hot);border:0;background:none}
+.mv{display:flex;gap:6px}.mv button{padding:0 12px}#ep .h{fill:var(--sf);stroke:var(--plan);stroke-width:3}#ep .hit{fill:transparent;cursor:grab;touch-action:none;outline:none}#ep .hit:focus-visible+.h{stroke:var(--ink);stroke-width:5}#ep{user-select:none;-webkit-user-select:none}
+.list .row{flex-wrap:wrap}.list .row>*{flex:1 1 auto;padding:0 12px}.cards{align-content:start}#ch{cursor:crosshair}.chart{position:relative}#cur,#pin{position:absolute;top:46px;bottom:var(--cb,56px);width:0;border-left:2px solid var(--ink);pointer-events:none}
+.stt{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:4px 8px;position:relative}.stt label,.stt small{grid-column:1/-1}.stt input{background:var(--bg);width:100%}.stt .tw{position:static}.stt .nt{top:auto;bottom:calc(100% + 4px)}.hq{padding:0;border-radius:50%}
+.mp{display:inline-flex;gap:6px;align-items:center;padding:2px 10px;border:2px solid var(--hot);border-radius:8px;color:var(--hot);font-size:15px}.state{flex-wrap:wrap}.tw{position:relative;display:grid;align-self:end}.nt{position:absolute;z-index:4;right:0;width:max(100%,220px);top:calc(100% + 6px);background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 12px;font-size:14px;visibility:hidden}.tw:hover .nt,.tw:focus-within .nt,.tw.on .nt{visibility:visible}
+#cur{border-left-style:dashed}.pt1{display:grid;gap:8px}.hotw{display:flex;gap:10px;align-items:flex-start}#pop .hotw svg.i{flex:none;width:22px;height:22px}
+#tip{position:absolute;top:34px;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 12px;font-size:14px;pointer-events:none;white-space:nowrap}
+#pop{position:absolute;z-index:3;top:34px;width:min(290px,calc(100% - 16px));background:var(--sf);border:2px solid var(--ink);border-radius:12px;padding:14px;display:grid;gap:8px;box-shadow:0 8px 24px #0006}#pop p{font-size:15px}
+.eur{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.from{display:grid;gap:8px}.from small{color:var(--mut);font-size:14px}.from .col{gap:8px}.pt{text-align:left;display:grid;padding:8px 12px;font-weight:400}.pt span{font-size:14px;color:var(--mut)}.pt[aria-pressed=true]{border:2px solid var(--ink);padding:7px 11px}.reach{display:grid;gap:8px;border:1px solid var(--ln);border-radius:8px;padding:12px}
+
+.sys{display:grid;gap:14px;margin-top:14px;grid-template-columns:minmax(0,1fr)}.sys svg:not(.i){display:block;width:100%;height:170px;margin-top:8px}.sys text{font:13px system-ui,sans-serif;fill:var(--mut)}.sys p{color:var(--mut);font-size:15px}.dim .sys{opacity:.65;filter:grayscale(1)}
+.sts{list-style:none;padding:0;margin-top:8px}.sts li{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1.2fr);gap:10px;padding:8px 0;border-top:1px solid var(--ln);align-items:start}.sts strong{font-weight:650}.sts .no{color:var(--hot)}
+@media(min-width:900px){.sys{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1500px){.sys{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+@media(max-width:999px){.ed>.col{display:contents}.ed>.col>*{order:3}.ed>.col:first-child>:first-child{order:1}.side>:first-child{order:2!important}.side>*{order:4!important}}
+
+/* tablet: menu down the side */
+@media(min-width:700px){
+.app{grid-template:"nav top" auto "nav main" minmax(0,1fr)/100px minmax(0,1fr)}
+nav{flex-direction:column;border-top:0;border-right:1px solid var(--ln);padding-top:8px}nav button{flex:none;min-height:64px}
+nav button[aria-current]{box-shadow:inset 4px 0 var(--hot)}nav .wide{display:flex}nav .narrow{display:none}
+.top{padding:14px 20px}.right{flex-direction:row-reverse;align-items:stretch;gap:12px}.lid{font-size:18px;padding:4px 18px}.temp{display:flex;align-items:center;gap:12px}.temp .br{display:none}.temp b{font-size:48px;flex:none}.info{align-items:center;gap:6px 28px}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}main{padding:18px 20px 28px}
+.dash{grid-template:"act prog" "chart chart" "cards cards"/minmax(0,1fr) minmax(0,1fr)}.chart svg{height:300px}
+.dash:has(.prog[hidden]){grid-template:"act" "chart" "cards"/minmax(0,1fr)}}
+
+/* tablet held sideways, and desktop: controls beside the chart */
+@media(min-width:1000px){
+.dash,.dash:has(.prog[hidden]){grid-template:"chart act" auto "chart prog" auto "cards prog" 1fr/minmax(0,1fr) 320px}
+.dash:has(.prog[hidden]){grid-template:"chart act" auto "cards act" 1fr/minmax(0,1fr) 320px}
+.chart svg{height:clamp(300px,calc(100vh - 370px),640px)}.act,.prog{align-self:start}}
+
+@media(min-width:1000px){[data-v=log]{grid-template-columns:minmax(0,1fr) 340px}[data-v=log]>:not(.box){grid-column:1/-1!important}.chart #lg{height:clamp(340px,calc(100vh - 420px),640px)}}
+
+@media(min-width:1000px){.ed{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.side{position:sticky;top:0}#ep{height:280px}}
+@media(min-width:1500px){.step{grid-template-columns:1fr 1.3fr 1.3fr}.step>.t{grid-column:auto}}
+
+/* desktop: menu with full names */
+@media(min-width:1200px){
+.app{grid-template-columns:200px minmax(0,1fr)}
+nav button{flex-direction:row;justify-content:flex-start;gap:12px;padding:0 20px;font-size:16px;min-height:50px}nav .brand{display:block;font-weight:750;font-size:18px;padding:12px 20px 18px}
+.temp b{font-size:60px}.temp i{font-size:28px}.right .stop{min-width:160px;min-height:64px}}
+@media(min-width:700px){.cards .full{grid-column:1/-1}}@media(min-width:1600px){.cards{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* phone held sideways: chart fills the screen, status down the side */
+@media(orientation:landscape) and (max-height:500px){
+.app{grid-template:"nav main top" minmax(0,1fr)/84px minmax(0,1fr) 172px}
+nav{flex-direction:column;border-top:0;border-right:1px solid var(--ln);padding:0}nav button{flex:1;min-height:44px}nav .wide{display:none}nav .narrow{display:flex}
+nav button[aria-current]{box-shadow:inset 4px 0 var(--hot)}
+.top{flex-direction:column;align-items:stretch;flex-wrap:nowrap;border-bottom:0;border-left:1px solid var(--ln);padding:12px}
+.info{display:block;flex:1}.temp,#tgt{display:block}.temp b{display:block;font-size:40px}.temp .unit{margin:6px 0}.state{margin-top:8px}
+.right{flex-direction:column-reverse;gap:8px}.lid{font-size:16px;padding:8px}main{padding:10px}
+.dash,.dash:has(.prog[hidden]){grid-template:"chart" "act" "prog" "cards"/minmax(0,1fr)}.chart{padding:6px}.chart svg,.chart #lg{height:calc(100vh - 34px)}.cards dd:not(.cap){font-size:17px}}
+@media(prefers-reduced-motion:no-preference){.bar div{transition:width .3s}}
+</style></head><body>
+<svg hidden><defs>
+<symbol id="lidi" viewBox="0 0 24 24"><path d="M4 12h16v8H4zM4 12 19 4"/></symbol>
+<symbol id="lidc" viewBox="0 0 24 24"><path d="M4 12h16v8H4zM3 8h18v4H3z"/></symbol>
+<symbol id="home" viewBox="0 0 24 24"><path d="M4 19a9 9 0 1 1 16 0M12 14l4-5"/></symbol>
+<symbol id="prof" viewBox="0 0 24 24"><path d="M3 20 9 8h6l3 6h3"/></symbol>
+<symbol id="logs" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/></symbol>
+<symbol id="pref" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
+<symbol id="bug" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 10l3 2-3 2M13 15h4"/></symbol>
+<symbol id="about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></symbol>
+<symbol id="heat" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 1 2 1 3 2-2 2-5 2-8z"/></symbol>
+<symbol id="off" viewBox="0 0 24 24"><path d="M12 3v9M7 6a8 8 0 1 0 10 0"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+<symbol id="ok" viewBox="0 0 24 24"><path d="m5 13 4 4L19 7"/></symbol>
+<symbol id="warn" viewBox="0 0 24 24"><path d="M12 3 2 20h20zM12 10v4M12 17v.5"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol><symbol id="down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+<symbol id="cut" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M6 13a9 9 0 0 1 12 0M12 18v.5M4 3l16 18"/></symbol>
+</defs></svg>
+<div class="app" id="app">
+<nav id="nav" aria-label="Pages"></nav>
+<header class="top"><div class="info"><div class="temp"><b id="now"></b><span class="unit" id="unit" role="group" aria-label="Temperature unit"></span><i class="br"></i><span id="tgt"></span></div><div class="state" id="st"></div></div>
+<div class="right"><button class="stop" id="stop"><svg class="i"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>Stop</button><div class="lid" id="lid" role="status"></div></div></header>
+<main id="main">
+<div id="ban"></div>
+<section data-v="dashboard"><div class="dash">
+<div class="box act"><p id="hint"></p><div class="modes" id="modes" role="group" aria-label="Mode"></div><div id="ctl"></div></div>
+<div class="box prog" id="prog"></div>
+<div class="box chart"><svg id="ch" role="group" tabindex="0" aria-label="Temperature over time. Use the left and right arrow keys to move along it, and Enter for options."></svg><div id="cur" hidden></div><div id="pin" hidden></div><div id="tip" hidden></div><div id="pop" role="dialog" aria-label="Point on the profile" hidden></div></div>
+<dl class="cards" id="cards"></dl></div></section>
+<section data-v="profiles"><div class="head"><h1>Profiles</h1><div class="mv"><button id="upb">Upload</button><button data-edit="new">New Profile</button></div></div><input type="file" id="upf" accept=".json,application/json" hidden><div id="perr" role="alert"></div><div class="list" id="plist"></div></section>
+<section data-v="edit"><h1 id="eh"></h1><div class="ed"><div class="col">
+<div class="box col"><label>Name<input id="en"></label><div class="eur"><b>This profile's unit</b><span class="unit" id="eun" role="group" aria-label="Unit for this profile"></span></div><small id="eud" style="color:var(--mut)"></small><label>Description<input id="ed"></label><div class="stt"><label for="st0"><span>Start temperature, <span class="u"></span></span></label><input id="st0" inputmode="decimal" aria-describedby="sth"><span class="tw"><button class="hq" aria-label="About the start temperature" aria-describedby="sth">?</button><span class="nt" id="sth" role="tooltip">This value should be greater than your highest room temperature, or there is a chance the furnace will not turn on, because it will not be able to cool to that temperature.</span></span><small id="st0e"></small></div></div>
+<div id="steps" class="col"></div><button id="add">Add Step</button>
+<div class="box col"><h2>Waiting for the furnace</h2><label class="sw"><input type="checkbox" id="wd" role="switch"><span id="wt"></span></label>
+<label id="wb"><span>Wait when it's behind or ahead by, <span class="u"></span></span><input id="wv" inputmode="decimal"><small id="we"></small></label></div></div>
+<div class="col side"><div class="box col"><h2 id="es"></h2><svg id="ep" role="group" aria-label="Profile"></svg><small style="color:var(--mut)">Drag a point to change its temperature or time. The other points stay where they are.</small></div>
+<div class="row"><button class="go" id="esave">Save Profile</button><button data-page="profiles">Discard Changes</button></div><small id="su" style="color:var(--mut)"></small>
+<details class="box"><summary>Show the saved file</summary><pre id="ej"></pre></details></div></div></section>
+<section data-v="logs"><h1>Logs</h1><div class="list" id="llist"></div></section>
+<section data-v="log"><button data-page="logs">Back to Logs</button><h1 id="lt"></h1><p id="ls"></p><dl class="cards" id="lc"></dl>
+<div class="box chart"><svg id="lg" role="img" aria-label="Temperature and power for the whole run"></svg></div><div class="box"><h2>Events</h2><ol id="le"></ol></div><div class="row"><button>Download</button><button>Delete</button></div></section>
+<section data-v="preferences"><h1>Preferences</h1><div class="set">
+<label>Equipment type<select id="eq"><option>Furnace<option>Kiln<option>Oven</select></label>
+<div class="q"><label>Line voltage, in volts<input id="lv" list="vs" value="240" inputmode="decimal"><small id="lve" class="err" hidden>Enter a voltage from 1 to 500, or leave it empty.</small></label><button aria-label="About line voltage" aria-expanded="false">?</button><p hidden>Used to work out power and energy. Leave it empty if you don't know it, and the page leaves out kW and kWh. Common values are 120, 208, 230, 240, and 480. Measure it with a meter for an accurate figure.</p></div><datalist id="vs"><option>120<option>208<option>230<option>240<option>480</datalist>
+<div class="q"><label>Minutes the lid can stay open during a run<input id="lm" value="15" inputmode="numeric"></label><button aria-label="About the lid" aria-expanded="false">?</button><p hidden>Opening the lid pauses heating, and closing it carries on by itself. After this long, the run stops instead, as if you had pressed Stop, and needs Start again. From 1 to 120. Setting name: Lid_Open_Limit</p></div>
+<div class="q"><label><span>Wait for the furnace when it's behind or ahead by, <span class="du"></span></span><input data-dif="25" inputmode="decimal"></label><button aria-label="About waiting for the furnace" aria-expanded="false">?</button><p hidden>The profile's clock stops until the furnace is this close to its target. 0 turns waiting off, so a dwell can count down before the furnace is hot enough. A profile can have its own value.</p></div>
+<h2>Advanced: temperature control (PID)</h2>
+<div class="q"><label>Proportional gain (Kp)<input id="kp" value="20" inputmode="decimal"></label><button aria-label="About Kp" aria-expanded="false">?</button><p hidden>Percent power added for each °C below the target. Higher reacts harder, but can overshoot or swing up and down. Setting name: PID_Kp</p></div>
+<div class="q"><label>Integral gain (Ki)<input id="ki" value="0.2" inputmode="decimal"></label><button aria-label="About Ki" aria-expanded="false">?</button><p hidden>Slowly adds power while the furnace stays below its target, to remove a small constant error. Too high causes overshoot. Setting name: PID_Ki</p></div>
+<div class="q"><label>Derivative gain (Kd)<input id="kd" value="0.1" inputmode="decimal"></label><button aria-label="About Kd" aria-expanded="false">?</button><p hidden>Reduces power as the temperature rises quickly, to limit overshoot. Too high makes the power jumpy. Setting name: PID_Kd</p></div>
+<div class="q"><label>Integral limit<input id="il" value="500" inputmode="decimal"></label><button aria-label="About the integral limit" aria-expanded="false">?</button><p hidden>Stops the integral part building up during a long climb, which would cause overshoot. Setting name: PID_Integral_Limit</p></div>
+<div class="q"><label><span>Use full power when it's colder than the target by, <span class="du"></span></span><input data-dif="25" inputmode="decimal"></label><button aria-label="About full power" aria-expanded="false">?</button><p hidden>Further below the target than this, the furnace heats at full power. Closer than this, the PID takes over.</p></div>
+<div class="q"><label>PID window, in seconds<input id="sc" value="0.1" inputmode="decimal"><small id="scn" role="status"></small><small id="scr"></small><small id="scw" role="status" hidden></small></label><button aria-label="About the PID window" aria-expanded="false">?</button><p hidden>The heat switches on once in each window, for part of it. At 40% power and a 1 second window, it is on for 0.4 seconds and off for 0.6. A window that is too short makes power less precise. One that is too long lets the elements cool and reheat in every window, which shortens their life, thin wire most of all. Any length is allowed, because heaters differ: infrared heaters may suit a longer one. Mains power flows one way, then the other. The controller always switches the heat on for complete back-and-forth cycles, so the two directions stay balanced and the current reading stays accurate. Setting name: PID_Window</p></div>
+<small id="pls" style="color:var(--mut)">The shortest pulse is half a mains cycle: 8.3 ms at 60 Hz, or 10 ms at 50 Hz. For good resolution, make the window at least 5 pulses long. If your SSR switches more slowly than that, use its switching time as the pulse.</small>
+<small id="flk" style="color:var(--mut)">Switching the heat can make lights flicker. A longer window makes them flicker more slowly, which may be less annoying. The trade-off is that the elements cool and reheat more in each window, which can shorten their life.</small>
+<div class="q"><label>SSR switching time, in milliseconds<input id="ss" class="ms" value="20" inputmode="numeric"><small role="status"></small></label><button aria-label="About the SSR switching time" aria-expanded="false">?</button><p hidden>The longest turn-on or turn-off time in your SSR's datasheet. If it says one cycle, enter 17 for 60 Hz or 20 for 50 Hz. If you get SSR or current faults on good hardware, make it longer. From 1 to 500. Setting name: SSR_Switch_Time</p></div>
+<div class="q"><label>Contactor settling time, in milliseconds<input id="cs" class="ms" value="250" inputmode="numeric"><small role="status"></small></label><button aria-label="About the contactor settling time" aria-expanded="false">?</button><p hidden>How long to wait after switching a contactor before checking it. It must be longer than the closing and opening times in its datasheet, plus those of any small relay that drives its coil. From 50 to 5000. Setting name: Contactor_Settle_Time</p></div>
+<small style="color:var(--mut)">The gains are always per °C. The preferences can't be changed while heating.</small>
+<h2>Advanced: safety</h2>
+<div class="q"><label>Bad temperature readings allowed<input id="gc" value="5" inputmode="numeric"></label><button aria-label="About bad temperature readings" aria-expanded="false">?</button><p hidden>The MAX31855 thermocouple chip reports an error when a thermocouple is broken or shorted. This many errors within 10 seconds is a fault. One bad reading is usually electrical noise. Setting name: MAX31855_Error_Grace_Count</p></div>
+<div class="q"><label>Minutes of full power without a temperature rise<input id="tr" value="15" inputmode="numeric"></label><button aria-label="About the temperature rise check" aria-expanded="false">?</button><p hidden>If the temperature hasn't risen <span class="rise"></span> in this time, it is a fault. This catches a thermocouple that has slipped out. Setting name: Thermal_Runaway</p></div>
+<button class="pri" id="save">Save Preferences</button><p id="sv" role="status" hidden>Preferences saved.</p></div></section>
+<section data-v="system"><h1>System</h1><div class="sys">
+<div class="box"><h2>Power and safety</h2><ul class="sts" id="s1"></ul></div>
+<div class="box"><h2>Network and controller</h2><ul class="sts" id="s2"></ul></div>
+<div class="box"><h2>Element current, last minute</h2><p id="gpt"></p><svg id="gp" role="img" aria-label="Element current pulses over the last minute"></svg></div>
+<div class="box"><h2>Temperature, last hour</h2><p id="gtt"></p><svg id="gt" role="img" aria-label="Furnace temperature over the last hour"></svg></div>
+<div class="box" id="geb"><h2>Energy per minute, last hour</h2><p id="get"></p><svg id="ge" role="img" aria-label="Energy per minute over the last hour"></svg></div>
+<div class="box"><h2>Board temperature, last hour</h2><p id="gbt"></p><svg id="gb" role="img" aria-label="Circuit board temperature over the last hour"></svg></div>
+<div class="box"><h2>Tools</h2><div class="row" style="margin-top:10px"><button>Update Firmware</button><button>Show Messages</button></div></div></div></section>
+<section data-v="about"><h1>About</h1><p>A heat treatment controller for a furnace, kiln, or oven. The guides are on the project's wiki.</p></section>
+<section data-v="more"><h1>More</h1><div class="more" id="more"></div></section>
+</main></div>
+<script>{
+const $=i=>document.getElementById(i),ic=n=>`<svg class="i" aria-hidden="true"><use href="#${n}"/></svg>`;
+const pages=[['dashboard','Dashboard','home'],['profiles','Profiles','prof'],['logs','Logs','logs'],['preferences','Preferences','pref','wide'],['system','System','bug','wide'],['about','About','about','wide'],['more','More','menu','narrow']];
+// name, description, steps [target °C, ramp min, dwell min], wait_within or undefined, unit it was saved in, start temperature °C (20 if missing)
+const PR=[['hardening','Preheat, then harden',[[650,90,30],[850,45,40]],undefined,'C'],['tempering','Straight after hardening',[[220,30,120]],10,'F'],['annealing','Slow cool to 200°C',[[780,120,120],[200,300,0]],undefined,'C'],['burnout','Dry first',[[150,60,120],[750,60,250]],0,'C']];
+const st0=p=>p[5]??20,P=[[0,20],[90,650],[120,650],[165,850],[205,850]];
+const pts=p=>{let t=0,o=[[0,st0(p)]];for(const[a,b,c]of p[2]){t+=b;o.push([t,a]);if(c)o.push([t+=c,a])}return o},dur=m=>(m=Math.round(m),[Math.floor(m/60)&&Math.floor(m/60)+' h',m%60&&m%60+' min'].filter(Boolean).join(' ')||'0 min');
+let un='C';try{un=localStorage.getItem('unit')==='F'?'F':'C'}catch{}
+let eu='C',inEd=false;const F=()=>(inEd?eu:un)==='F',U=()=>F()?'°F':'°C',rd=v=>String(+v.toFixed(1)),show=c=>rd(F()?c*1.8+32:c),toC=v=>F()?(v-32)/1.8:+v,dif=c=>rd(F()?c*1.8:c),toD=v=>+(F()?v/1.8:+v).toFixed(2);
+const T=c=>Math.round(+show(c))+U(),D=c=>Math.round(+dif(c))+U(),cv=s=>s.replace(/(-?\d+(?:\.\d+)?)°C/g,(m,a)=>T(+a));
+const S={
+off:{now:312,st:['Off','off'],hint:()=>'Load a profile, or choose Manual to hold a temperature.',mode:0,cool:137},
+idle:{now:312,st:['Ready','ok'],hint:()=>'Enter a temperature, then press Hold Temperature.',mode:2,cool:137},
+empty:{now:312,st:['No profile','prof'],hint:()=>'Press Load Profile to choose one.',mode:1,cool:137},
+nopower:{now:21,st:['Ready','ok'],hint:()=>`${nm()} is loaded. Turn on the main contactor: press ON at the furnace. Then press Start.`,mode:1,start:1,lock:1},
+ready:{now:21,st:['Ready','ok'],hint:()=>`${nm()} is loaded. Press Start to begin.`,mode:1,start:1},
+hot:{now:312,st:['Ready','ok'],hint:()=>`${nm()} is loaded, and the furnace is still at ${T(now)}. Check where it starts, then press Start.`,mode:1,start:1},
+catch:{now:183,st:['Running','heat'],hint:()=>S.running.hint(),mode:1,run:1,ran:27},
+running:{now:468,st:['Running','heat'],hint:()=>{const v=at(pp(),rt);return v-now>25?`Catching up to the profile, now at ${T(v)}. The profile waits for the furnace.`:now-v>25?`Cooling to ${T(v)}. The profile waits until the furnace gets there.`:''},mode:1,run:1,ran:65},
+stopped:{now:452,st:['Stopped','pause'],hint:()=>'Stopped. Press Start to carry on.',mode:1,start:1,ran:65},
+interrupted:{now:391,st:['Stopped','pause'],hint:()=>`The last run was interrupted. Press ON at the furnace, then press Start to carry on. The furnace was ${T(468)} and is now ${T(now)}.`,mode:1,start:1,lock:1,ran:65},
+manual:{now:249,st:['Holding','heat'],hint:()=>`Holding ${T(250)} until you press Stop.`,mode:2,man:1},
+fault:{now:468,st:['Fault 301','warn'],hint:()=>'Heating is blocked until the fault is cleared.',mode:-1,ran:65},
+offline:{now:468,st:['Last reading 13:57','cut'],hint:()=>'Controls work again once connected.',mode:1,run:1,off:1,ran:65}};
+let volt=true,power=true,lid=false,late=false,state='running',view='dashboard',LP=0,now=468,rt=65,sp=65,ran=65,hist=65,open=false,want=null,dc=null,kt=null;
+const paused=()=>lid&&!S[state].off&&(S[state].run||S[state].man);
+// time and energy of the last run of each saved profile
+const LE={hardening:['3 h 40 min','14.8 kWh','yesterday'],tempering:['2 h 30 min','6.2 kWh','yesterday'],annealing:['9 h 35 min','21.3 kWh','December 19']},lr=p=>{const e=LE[p[0]];return e?e[0]+(volt?', '+e[1]:''):''},last=p=>lr(p)?'Last run: '+lr(p):'Not run yet';
+const nm=()=>PR[LP][0],pp=()=>pts(PR[LP]),tot=()=>pp().at(-1)[0];
+const at=(p,t)=>{for(let i=1;i<p.length;i++)if(t<=p[i][0]){const[a,b]=p[i-1],[c,d]=p[i];return c===a?d:b+(d-b)*(t-a)/(c-a)}return p.at(-1)[1]};
+// step index, 0 ramp or 1 dwell, minutes into it, minutes left in it
+const stepAt=t=>{let a=0;const q=PR[LP][2];for(let i=0;i<q.length;i++){const[,b,c]=q[i];if(t<a+b)return[i,0,t-a,a+b-t];if(t<a+b+c)return[i,1,t-a-b,a+b+c-t];a+=b+c}return[q.length-1,1,0,0]};
+const where=t=>{const[i,k,e]=stepAt(t);return`step ${i+1}, ${e?dur(e)+' into':'start of'} the ${k?'dwell':'ramp'}, ${T(at(pp(),t))}`};
+const place=t=>t===ran?`where it stopped: ${where(t)}`:t===0?'the beginning':`${dur(t)} in: ${where(t)}`;
+function notes(t){const v=at(pp(),t),o=[],b=S[state].run?rt:ran??0;
+if(v-now>25)o.push(`The furnace heats up by ${D(v-now)} first, as fast as it can.`);else if(now-v>25)o.push(`The furnace cools down by ${D(now-v)} first, with the heat off.${now-v>100?' This can take hours.':''}`);
+if(t<b)o.push(`Repeats ${dur(b-t)}.`);let a=0;for(const[x,y,z]of PR[LP][2]){a+=y;const k=Math.min(t,a+z)-Math.max(b,a);if(k>0)o.push(`Skips ${dur(k)} of the dwell at ${T(x)}.`);a+=z}
+o.push(`${dur(tot()-t)} of the profile left.`);return o.join(' ')}
+// every time the profile passes through a temperature
+function passes(c){const q=pp(),o=[];for(let i=1;i<q.length;i++){const[a,b]=q[i-1],[d,e]=q[i];if(b===e)continue;const t=a+(d-a)*(c-b)/(e-b);if((c-b)*(c-e)<=0&&!o.some(p=>Math.abs(p[0]-t)<.01))o.push([t,e>b?'heating':'cooling'])}return o}
+const clock=m=>{m=Math.round(m)+760;return`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`};
+const late1=()=>LP===0&&hist>22?Math.min(30,hist)-22:0,wl=t=>{const d=late1();return t<=22||!d?t:t<=22+d?22+(t-22)*2.5:t+d*1.5},unwl=w=>{const d=late1();return w<=22||!d?w:w<=22+d*2.5?22+(w-22)/2.5:w-d*1.5};
+const actual=t=>t>77?19+449*Math.exp(-(t-77)/140.3):at([[0,20],[22,148],[42,205],[77,468]],t);
+// The scale is always worked out in °C, so changing the unit moves only the gridlines, never the lines on the chart
+const ticks=(top,gs)=>{if(!F()){const o=[];for(let v=0;v<=top;v+=gs)o.push([v,v]);return o}const hi=top*1.8+32,g=[20,25,50,100,200,250,500,1000].find(g=>hi/g<=5)||1000,o=[];for(let v=g;v<=hi;v+=g)o.push([(v-32)/1.8,v]);return o};
+const lg1=(h,L,q)=>{let x=L;return '<g class="leg">'+q.map(([n,c,w,d,l])=>{const o=`<path d="M${x} ${h-8}h24" stroke="var(--${c})" stroke-width="${w}" ${d?`stroke-dasharray="${d}"`:''}/><text x="${x+30}" y="${h-4}">${n}</text>`;x+=l;return o}).join('')+'</g>'},AX=n=>`<text class="ax" x="2" y="12">${n} ${U()}</text>`;
+const grid=(top,gs,y,L,r)=>`<path d="M${L} ${y(0)}H${r}" stroke="var(--ln)"/>`+ticks(top,gs).map(([c,n])=>`<path d="M${L} ${y(c)}H${r}" stroke="var(--ln)"/><text class="yt" x="${L-6}" y="${y(c)+4}" text-anchor="end">${n}</text>`).join('');
+// made-up history for the charts
+const furnAt=t=>S[state].man?250-229*Math.exp(-t/14)+(t>60?Math.sin(t/3):0):actual(t),caseAt=t=>S[state].man?20+21*t/130:t>77?41-(t-77)/20:20+21*t/77,wob=t=>3*Math.sin(t*1.7)+2*Math.sin(t*.9),powAt=t=>S[state].man?t<31?50:18+32*Math.exp((31-t)/9)+wob(t)*(t<98):t>=77?0:t<48?50:58+.483*(t-48)+24*Math.exp((48-t)/5)+wob(t)*(t<74);
+function draw(){const s=S[state],el=$('ch'),w=el.clientWidth,h=el.clientHeight;if(!w)return;
+const prof=!s.man&&!s.cool,pl=pp(),L=44,cz=(prof||s.cool)&&(s.cool?ran!==null&&LP===0:late1()>0),B0=cz?62:44,end=s.man?100:s.cool||(LP===0?wl(hist):0),R=end?46:14,Tp=42,B=B0+(end?46:0),mx=s.man?120:s.cool?217:wl(tot()),hi=s.man?280:prof?Math.max(...pl.map(p=>p[1]),now):600,gs=[50,100,200,250,300,500].find(g=>g*4>=hi)||1000,top=Math.ceil((hi+1)/gs)*gs;
+const x=t=>L+(w-L-R)*t/mx,y=v=>Tp+(h-Tp-B)*(1-v/top);dc={L,R,w,mx,prof};document.documentElement.style.setProperty('--cb',B0+12+'px');let o='';
+o+=grid(top,gs,y,L,w-R);
+const st=[15,30,60,120,240].find(k=>mx/k<=(w<420?4:7))||480;for(let t=prof?0:st;t<=mx-(prof?0:8);t+=st)o+=`<text x="${x(t)}" y="${h+18-B0}" text-anchor="${!t?'start':x(t)>w-R-24?'end':'middle'}">${prof?t?dur(t):'Start':clock(t)}</text>`;
+const path=a=>'M'+a.map(p=>x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('L'),lab=(a,b,c,t,e)=>`<text x="${a}" y="${b}" text-anchor="${e||'start'}" style="fill:var(--${c});font-weight:700">${t}</text>`;
+const plan=s.cool?[]:s.man?[[0,250],[120,250]]:[...pl,...(late1()?[22,22+late1()].map(t=>[t,at(pl,t)]):[])].sort((a,b)=>a[0]-b[0]).map(p=>[wl(p[0]),p[1]]);
+if(plan.length)o+=`<path d="${path(plan)}" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-dasharray="8 6"/>`;
+const c=s.run?rt:sp;
+let f=[];if(end){const k=[],pw=[];for(let t=0;t<=end;t+=2.5){f.push([t,furnAt(t)]);k.push([t,caseAt(t)]);pw.push([t,powAt(t)])}
+const big=Math.max(...k.map(p=>p[1])),cg=[10,20,25,50,100].find(g=>big*2/g<=4)||200,ct=Math.ceil(big*2/cg)*cg,yc=v=>Tp+(h-Tp-B)*(1-v/ct),kp='M'+k.map(p=>x(p[0]).toFixed(1)+' '+yc(p[1]).toFixed(1)).join('L');
+o+=ticks(ct,cg).map(([c,n])=>`<text class="yt2" x="${w-R+7}" y="${yc(c)+4}">${n}</text>`).join('')+`<text class="ax" x="${w-2}" y="12" text-anchor="end">Case ${U()}</text>`;
+const p0=h-B0-4,ph=30,pp0=pw.map((p,i)=>`L${x(p[0]).toFixed(1)} ${(p0-ph*p[1]/100).toFixed(1)}L${x(Math.min(end,p[0]+2.5)).toFixed(1)} ${(p0-ph*p[1]/100).toFixed(1)}`).join('');
+o+=`<g id="ps"><path d="M${L} ${p0}H${w-R}M${L} ${p0-ph}H${w-R}" stroke="var(--ln)"/><path d="M${x(0)} ${p0}${pp0}L${x(end)} ${p0}Z" fill="var(--hot)" fill-opacity=".45"/><text x="${L-6}" y="${p0-ph/2+4}" text-anchor="end" style="font-size:12px">Power</text><text x="${w-R+7}" y="${p0-ph+9}">100%</text></g>`;
+o+=`<path d="${kp}" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="2 4"/><path d="${path(f)}" fill="none" stroke="var(--hot)" stroke-width="4"/>`;
+if(cz){const b=s.cool?42:Math.min(end,22+late1()*2.5),q=[...f.filter(p=>p[0]>22&&p[0]<b),[b,furnAt(b)]];o+=`<g id="cz"><rect x="${x(22)}" y="${Tp}" width="${x(b)-x(22)}" height="${h-Tp-B}" fill="var(--wait)" opacity=".16"/><path d="${path([[22,furnAt(22)],...q])}" fill="none" stroke="var(--sf)" stroke-width="6"/><path d="${path([[22,furnAt(22)],...q])}" fill="none" stroke="var(--wait)" stroke-width="5"/></g>`}}
+if(prof){const m=S[state].run&&sp===rt?null:sp;if(m!==null&&s.mode===1){const xm=x(wl(m)),r=xm>w*.6;o+=`<path d="M${xm} ${Tp-6}V${h-B}" stroke="var(--ink)" stroke-width="2"/><circle cx="${xm}" cy="${y(at(pl,m))}" r="6" fill="var(--ink)"/>${lab(r?Math.min(xm-6,w-R-6):xm+6,Tp-10,'ink',s.run?'Jump to':'Start point',r?'end':'start')}`}
+o+=`<circle cx="${x(wl(c))}" cy="${y(now)}" r="7" fill="var(--hot)"/>`}
+const e=prof?[c,now]:f.at(-1);if(!prof)o+=`<circle cx="${x(e[0])}" cy="${y(e[1])}" r="7" fill="var(--hot)"/>`;
+const CU=[['Catching Up To Profile','wait',5,'',0]];o+=AX('Furnace')+(cz?lg1(h,w<360?4:L,CU):'')+lg1(cz?h-18:h,w<360?4:L,[['Furnace','hot',4,'',92],...(plan.length?[[s.man?'Target':'Profile','plan',2.5,'8 6',84]]:[]),...(end?[['Case','mut',2,'2 4',0]]:[])]);
+el.innerHTML=o}
+// the point on the chart under a finger or pointer; corners of the profile are easy to hit
+function timeAt(px){const{L,R,w,mx}=dc,k=mx/(w-L-R),t=Math.min(mx,Math.max(0,(px-L)*k));if(!dc.prof)return Math.round(t);const q=unwl(t),c=pp().map(p=>p[0]).find(a=>Math.abs(a-q)<8*k);return Math.min(tot()-1,c??Math.round(q/5)*5)}
+const pxAt=t=>dc.L+(dc.w-dc.L-dc.R)*(dc.prof?wl(t):t)/dc.mx,canPick=()=>dc.prof&&(S[state].start||S[state].run)&&!S[state].off;
+function tip(t){const s=S[state],a=pxAt(t),e=$('tip'),z=dc.prof?wl(t):t,b=s.man?100:s.cool||(LP===0?wl(hist):0);$('cur').hidden=e.hidden=false;$('cur').style.left=a+12+'px';
+e.innerHTML=`<b>${dc.prof?t?dur(t):'Start':clock(t)}</b>${dc.prof&&z!==t?`<br>Run time ${dur(z)}`:''}${!s.man&&z>22&&z<(s.cool?42:22+late1()*2.5)?'<br>Catching up':''}${dc.prof?`<br>Profile ${T(at(pp(),t))}`:s.man?`<br>Target ${T(250)}`:''}${z<=b?`<br>Furnace ${T(furnAt(z))}<br>Case ${T(caseAt(z))}<br>Power ${Math.round(powAt(z))}%`:''}${canPick()?'<br><small>Click for options</small>':''}`;
+e.style.left=Math.min(dc.w-e.offsetWidth+12,Math.max(4,a>dc.w/2?a-e.offsetWidth:a+24))+'px'}
+const noTip=()=>{$('tip').hidden=$('cur').hidden=true};
+// the menu opens under the pointer, so a double-click must not press one of its buttons
+let opened=0;
+function menu(t,cy){opened=performance.now();noTip();const m=$('pop'),up=at(pp(),t)-now;
+m.innerHTML=`<div class="pt1"><b>${t?dur(t):'Start'}, ${T(at(pp(),t))}</b><p>${where(t)[0].toUpperCase()+where(t).slice(1)}</p>${up>25?`<p class="hotw">${ic('heat')}<b>The furnace will heat up by ${D(up)} at full power.</b></p>`:''}<p>${notes(t).replace(/^The furnace heats up by .*? as fast as it can\. /,'')}</p></div><button data-x>Cancel</button><button class="pri" data-pt="${t}">Jump to Here</button>`;
+m.hidden=false;$('pin').hidden=false;$('pin').style.left=pxAt(t)+12+'px';const b=m.offsetWidth;m.style.left=Math.min(dc.w+24-b-8,Math.max(8,pxAt(t)+12-b/2))+'px';
+// Cancel goes under the pointer. Near the top of the page the box moves down, so the pointer is over its text instead
+const x=m.querySelector('[data-x]'),p=m.getBoundingClientRect(),c=x.getBoundingClientRect(),q=m.parentElement,v=$('main').getBoundingClientRect();
+m.style.top=Math.max(v.top+4,cy-(c.top+c.height/2-p.top))-q.getBoundingClientRect().top-q.clientTop+'px';x.focus({preventScroll:true})}
+const noMenu=()=>{$('pop').hidden=$('pin').hidden=true};
+// a button that needs the main contactor; its tooltip shows on hover, keyboard focus, or a tap
+const can=()=>power&&!lid,why=()=>[power?'':'The main power is off. Turn on the main contactor: press ON at the furnace.',lid?'The lid is open. Close it first.':''].filter(Boolean).join(' ');
+const needs=b=>can()?b:`<span class="tw">${b}<span class="nt" id="nt" role="tooltip">${why()}</span></span>`;
+function startBox(){const s=S[state],run=s.run,q=(t,l,d)=>`<button class="pt" data-sp="${t}" aria-pressed="${sp===t}"><b>${l}</b><span>${d}</span></button>`;want??=rd(+show(now));const c=toC(+want),ps=isFinite(c)&&want!==''?passes(c).filter(p=>p[0]<tot()):[];
+const line=run&&sp===rt?'':`<p><b>${run?'Jump to':'Starts at'}</b> ${place(sp)}</p><small>${notes(sp)}</small>`;
+return`<div class="from">${line}${open?`<div class="col">${run||ran===null?'':q(ran,'Where it stopped',where(ran))}${q(0,'The beginning',`step 1, from ${T(st0(PR[LP]))}`)}
+<div class="reach"><label>Where the profile reaches, ${U()}<input id="want" value="${want}" inputmode="decimal"></label>${ps.length?ps.map(p=>q(p[0],`${dur(p[0])} in, while ${p[1]}`,where(p[0]))).join(''):`<small>The profile never reaches this temperature.</small>`}</div><small>Or click or tap any point on the chart.</small></div>`:''}
+<button data-open aria-expanded="${open}">${open?'Close':'Jump to Another Point'}</button></div>`}
+// a small chart of the last hour, or of the last minute in seconds
+function plot(id,data,top,gs,o){const el=$(id),w=el.clientWidth,h=el.clientHeight;if(!w)return;const L=44,R=10,Tp=10,B=24,mx=60,x=t=>L+(w-L-R)*t/mx,y=v=>Tp+(h-Tp-B)*(1-v/top);let s=o.temp?grid(top,gs,y,L,w-R):'';
+if(!o.temp)for(let v=0;v<=top;v+=gs)s+=`<path d="M${L} ${y(v)}H${w-R}" stroke="var(--ln)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+for(const t of[0,20,40,60])s+=`<text x="${x(t)}" y="${h-6}" text-anchor="${t===0?'start':t===60?'end':'middle'}">${t===60?'now':60-t+(o.sec?' s':' min')+' ago'}</text>`;
+if(o.sec)for(const[a,b,v]of data)s+=`<rect x="${x(a)}" y="${y(v)}" width="${Math.max(1,x(b)-x(a))}" height="${y(0)-y(v)}" fill="var(--hot)" fill-opacity=".7"/>`;
+else s+=`<path d="M${data.map(p=>x(p[0]).toFixed(1)+' '+y(p[1]).toFixed(1)).join('L')}" fill="none" stroke="var(--${o.c||'hot'})" stroke-width="3"/>`;el.innerHTML=s}
+function sys(){const s=S[state],run=(s.run||s.man)&&!lid,v=s.run?at(pp(),rt):0,duty=lid?0:s.man?18:s.run?v-now>25?now<250?50:100:now-v>25?0:72:0,f=state==='fault',on=t=>s.man?t+40:s.cool?t+77:t+17,ks=[...Array(31)].map((_,i)=>i*2),any=s.man||s.cool||hist>0;
+const li=(a,b,c)=>`<li class="${b===0?'no':''}">${ic(b===0?'warn':b===1?'ok':'off')}<span>${a}</span><strong>${c}</strong></li>`;
+$('s1').innerHTML=li('Main contactor (K2)',power?1:0,power?'Closed':'Open')+li('Heater contactor (K1)',run?1:2,run?'Closed':lid?'Open while the lid is open':'Open, not heating')+li('SSR',f?0:1,f?'Stuck on':run?'Working, checked 3 s ago':'Off, passed its last check')+li('Lid',lid?0:1,lid?'Open':'Closed')+li('Furnace thermocouple',1,'Working')+li('Case thermocouple',1,'Working')+li('Current sensor',1,'Calibrated')+li('Watchdog',1,'Working')+li('Last fault',f?0:1,f?'Error 301':'None');
+$('s2').innerHTML=li('Wi-Fi',s.off?0:1,s.off?'Connection lost':'Workshop, good signal')+li('IP address',1,'192.168.1.50')+li('Clock',1,'Set from the internet')+li('Firmware',1,'1.0.0')+li('Running for',1,'3 days 4 h')+li('Storage free',1,'62%')+li('Memory free',1,'142 kB');
+const pul=[];if(f)pul.push([0,60,30]);else if(duty)for(let k=0;k<60;k+=2)pul.push([k,k+2*duty/100,29.5]);
+$('gpt').textContent=f?'30.0 A, but the SSR should be off':run?`29.5 A when on, on ${duty}% of the time`:'0.0 A, not heating';plot('gp',pul,40,10,{sec:1});
+const temp=ks.map(t=>[t,any?furnAt(on(t)):21]),hi=Math.max(...temp.map(p=>p[1]),60),g=[25,50,100,200,250].find(g=>hi/g<=4)||500;$('gtt').textContent=T(now);plot('gt',temp,Math.ceil(hi*1.05/g)*g,g,{temp:1});
+$('geb').hidden=!volt;if(volt){$('get').textContent=`${Math.round(118*duty/100)} Wh in the last minute`;plot('ge',ks.map(t=>[t,any?118*powAt(on(t))/100:0]),120,40,{})}
+$('gbt').textContent=T(any?34:23);plot('gb',ks.map(t=>[t,s.cool?34-t/12:any?s.man?31+t/20:23+11*t/60:23]),60,20,{temp:1,c:'plan'})}
+function render(){inEd=false;const s=S[state];document.body.classList.toggle('dim',!!s.off);
+$('now').textContent=Math.round(+show(now));$('unit').innerHTML=['C','F'].map(u=>`<button data-u="${u}" aria-pressed="${un===u}" aria-label="Show °${u}">°${u}</button>`).join('');
+$('tgt').innerHTML=s.run?`Target <i>${T(at(pp(),rt))}</i>`:s.man?`Target <i>${T(250)}</i>`:'';const pz=paused(),lk=s.off?'unk':lid?'open':'';$('lid').className='lid '+lk;$('lid').innerHTML=ic(lid?'lidi':'lidc')+(s.off?'Lid unknown':lid?'Lid open':'Lid closed');
+$('st').innerHTML=(pz?ic('pause')+'Paused':ic(s.st[1])+s.st[0])+(power||s.off?'':`<span class="mp">${ic('off')}MAIN POWER IS OFF</span>`);
+$('stop').disabled=!!s.off;{const h=late?`Stopped because the lid was open for 15 min. ${lid?'Close the lid, then press':'Press'} ${s.mode===2?'Hold Temperature':'Start to carry on'}.`:pz?`Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the ${s.man?'hold':'run'} stops in 12 min.`:lid&&!s.off&&state!=='fault'?(power?'':'Press ON at the furnace. ')+'Close the lid'+(s.start?', then press Start.':s.mode===2?', then press Hold Temperature.':' before heating.'):!power&&state==='ready'||!power&&state==='hot'?S.nopower.hint():!power&&state==='stopped'?'Stopped. Press ON at the furnace, then press Start to carry on.':!power&&state==='idle'?'Press ON at the furnace, then enter a temperature and press Hold Temperature.':s.hint();$('hint').textContent=h;$('hint').hidden=!h}
+const dis=s.off||state==='fault'?'disabled':'';
+$('modes').innerHTML=['Off','Profile','Manual'].map((m,i)=>`<button data-m="${i}" aria-pressed="${s.mode===i}" ${dis}>${m}</button>`).join('');
+const busy=dis||s.run?'disabled':'';
+$('ctl').innerHTML=s.mode===2?`<div class="row"><label>Temperature, ${U()}<input id="mt" value="${Math.round(+show(250))}" inputmode="numeric"></label>${needs(`<button class="pri" data-go="manual" ${can()?'':'aria-disabled="true" aria-describedby="nt"'}>Hold Temperature</button>`)}</div>`:
+`<div class="col">${s.start?`${needs(`<button class="go big" data-pt="${sp}" ${can()?'':'aria-disabled="true" aria-describedby="nt"'}>Start</button>`)}`:''}${(s.start||s.run)&&!s.off?startBox():''}<div class="row"><button data-page="profiles" ${busy}>Load Profile</button>${s.mode===0||state==='empty'?'':`<button data-clear ${busy}>Clear Profile</button>`}</div></div>`;
+const live=s.run,t=live?rt:sp,[i,k,,lf]=stepAt(t),pct=Math.round(t/tot()*100),show2=live||s.start&&t>0||state==='fault';$('prog').hidden=!show2;
+if(show2)$('prog').innerHTML=`<h2>${esc(nm())}, step ${i+1} of ${PR[LP][2].length}</h2><div class="bar" role="progressbar" aria-valuenow="${pct}" aria-label="Run progress"><div style="width:${pct}%"></div></div><dl><div><dt>Now</dt><dd>${live&&!lid?(k?'Holding ':'Going to ')+T(PR[LP][2][i][0]):'Paused'}</dd></div><div><dt>Left in this ${k?'dwell':'ramp'}</dt><dd>${dur(lf)}</dd></div><div><dt>${live?'Finishes':'Time left'}</dt><dd>${live?lid?'when resumed':'about '+clock(wl(hist)+tot()-rt):dur(tot()-t)}</dd></div></dl>`;
+const v=at(pp(),rt),ht=pz?0:s.man?18:live?v-now>25?now<250?50:100:now-v>25?0:72:0;
+const held=live||s.start;
+const pe=ran!==null&&!s.man&&s.mode!==2,ask='Enter your line voltage to track energy. <button class="lk" data-page="preferences">Open Preferences</button>',lost=late1()*1.5,p0=PR[LP];
+const en=s.man?['Energy, This Hold','1.9 kWh','Since 12:45, when Hold Temperature was pressed','full']:pe?['Energy, This Profile','4.6 kWh',`${esc(nm())}, since 12:40`]:['Energy','0.0 kWh',s.mode===2?'Counts from when you press Hold Temperature':'Counts from when you press Start'];if(!volt){en[1]='–';en[2]=ask}
+$('cards').innerHTML=[['Power',ht&&volt?`${ht}%, ${(7.08*ht/100).toFixed(1)} kW`:ht+'%'],['Case',T(now>60?41:20)],...(s.man?[['Time Held','1 h 40 min'],en]:[['Profile Time',held||pe?dur(t):'–',held||pe?'of '+dur(tot()):''],['Run Time',pe?dur(wl(hist)):'–',pe&&lost?`${dur(lost)} of it catching up`:''],en,['Last Run',cleared?'–':lr(p0)||'Not run yet',!cleared&&lr(p0)?`${esc(nm())}, ${LE[p0[0]][2]}`:'']])].map(c=>`<div${c[3]?` class="${c[3]}"`:''}><dt>${c[0]}</dt><dd>${c[1]}</dd>${c[2]?`<dd class="cap">${c[2]}</dd>`:''}</div>`).join('');
+$('ban').innerHTML=state==='fault'?`<div class="ban bad" role="alert">${ic('warn')}<b>Error 301: SSR stuck on: current while commanded off</b><b>Switch off at the disconnect now.</b><ol><li>Fix the cause. <a href="#" style="color:inherit">What to check</a></li><li>Press Clear Fault.</li><li>Press ON at the furnace.</li><li>Choose Profile, then press Start to carry on.</li></ol><button data-go="interrupted">Clear Fault</button></div>`:s.off?`<div class="ban off" role="alert">${ic('cut')}<b>Reconnecting web interface</b><span>The furnace keeps running its profile. To stop it now, press OFF at the furnace.</span><button data-go="running">Connect</button></div>`:'';
+$('nav').innerHTML=`<div class="brand">Furnace</div>`+pages.map(([v,n,i,c])=>`<button class="${c||''}" data-page="${v}" ${v===view||v==='logs'&&view==='log'||v==='profiles'&&view==='edit'||v==='more'&&innerWidth<700&&['preferences','system','about'].includes(view)?'aria-current="page"':''}>${ic(i)}<span>${n}</span></button>`).join('');
+document.querySelectorAll('[data-v]').forEach(e=>e.hidden=e.dataset.v!==view);noMenu();noTip();plist();draw();if(view==='log')showLog();if(view==='system')sys();document.querySelector('.rise').textContent=dif(5)+U();document.querySelectorAll('.du').forEach(e=>e.textContent=U());document.querySelectorAll('[data-dif]').forEach(e=>{if(e!==document.activeElement)e.value=dif(+e.dataset.dif)});llist();inEd=view==='edit'}
+const mini=p=>{const m=p.at(-1)[0],k=Math.max(...p.map(a=>a[1]))*1.08;return`<svg class="mini" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M${p.map(a=>a[0]/m*100+' '+(40-38*a[1]/k)).join('L')}" fill="none" stroke="var(--plan)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`};
+const esc=x=>x.replace(/[&<>"]/g,c=>`&#${c.charCodeAt()};`);
+const plist=()=>{inEd=false;const busy=S[state].run||S[state].man||S[state].off||state==='fault'?'disabled':'';$('plist').innerHTML=PR.map((p,i)=>{const q=pts(p);return`<div class="box"><h2>${esc(p[0])}</h2><small>${dur(q.at(-1)[0])}, up to ${show(Math.max(...p[2].map(a=>a[0])))}${U()}</small><small>${last(p)}</small>${mini(q)}<div class="row"><button class="pri" data-load="${i}" ${busy}>Load Profile</button><button data-edit="${i}">Edit</button><button data-dl="${i}">Download</button></div></div>`}).join('')};
+let ed=null,ei=-1;
+function edit(k){$('perr').innerHTML='';ei=k==='new'?-1:+k;ed=ei<0?['','',[[un==='F'?(1000-32)/1.8:500,60,30]],undefined,un,20]:structuredClone(PR[ei]);eu=ed[4];$('eh').textContent=ei<0?'New profile':'Edit '+ed[0];$('en').value=ed[0];$('ed').value=ed[1];
+$('esave').textContent='Save Profile';$('esave').dataset.sure='';$('wd').checked=ed[3]===undefined;view='edit';render();unitEd();$('main').scrollTop=0}
+function unitEd(){$('eun').innerHTML=['C','F'].map(u=>`<button data-eu="${u}" aria-pressed="${eu===u}" aria-label="Edit in °${u}">°${u}</button>`).join('');$('eud').textContent=`This profile is edited and saved in ${U()}. Changing it converts the numbers. The furnace's own readings stay in °${un}.`;$('wt').textContent=`Use the default from Preferences (now ${dif(25)}${U()})`;document.querySelectorAll('.u').forEach(e=>e.textContent=U());$('wv').value=dif(ed[3]??25);$('st0').value=show(st0(ed));steps()}
+function steps(){$('steps').innerHTML=ed[2].map((a,i)=>`<div class="box step"><div class="head"><h2>Step ${i+1}</h2><div class="mv"><button data-mv="${i},-1" aria-label="Move step ${i+1} up" ${i?'':'disabled'}>${ic('up')}</button><button data-mv="${i},1" aria-label="Move step ${i+1} down" ${i<ed[2].length-1?'':'disabled'}>${ic('down')}</button><button data-rm="${i}" ${ed[2].length<2?'disabled':''}>Remove</button></div></div><label class="t">Target, ${U()}<input data-f="${i},0" value="${show(a[0])}" inputmode="decimal"></label>`+[['Ramp time',1],['Dwell time',2]].map(([n,k])=>`<fieldset><legend>${n}</legend><label>hours<input data-f="${i},${k},60" value="${Math.floor(a[k]/60)}" inputmode="numeric"></label><label>minutes<input data-f="${i},${k},1" value="${a[k]%60}" inputmode="numeric"></label></fieldset>`).join('')+`<small id="n${i}"></small></div>`).join('');check()}
+const js=p=>{const f=p[4]==='F',tu=c=>+(f?c*1.8+32:c).toFixed(2),du=c=>+(f?c*1.8:c).toFixed(2);const h=m=>({hours:Math.floor(m/60),minutes:m%60,seconds:0}),one=o=>JSON.stringify(o).replace(/([:,])/g,'$1 ');return`{\n  "description": ${JSON.stringify(p[1])},\n  "unit": "${f?'F':'C'}",\n  "start_temp": ${tu(st0(p))},\n${p[3]===undefined?'':`  "wait_within": ${du(p[3])},\n`}  "segments": [\n${p[2].map(a=>`    { "target": ${tu(a[0])},\n      "ramp_time": ${one(h(a[1]))},\n      "dwell_time": ${one(h(a[2]))} }`).join(',\n')}\n  ]\n}`};
+// reads an uploaded file; throws a message for the user
+function readFile(name,text){let o;const bad=m=>{throw new Error(m)},only=(q,k,w)=>{for(const n in q)if(!k.includes(n))bad(`${w} has an unknown setting, "${n}".`)};
+if(text.length>10240)bad('It is larger than 10 KB.');try{o=JSON.parse(text)}catch{bad('It is not valid JSON.')}if(!o||typeof o!=='object'||Array.isArray(o))bad('It is not a profile.');
+only(o,['description','unit','start_temp','wait_within','segments'],'The profile');if(!Array.isArray(o.segments)||!o.segments.length)bad('It has no steps.');if(o.segments.length>32)bad(`It has ${o.segments.length} steps. The most allowed is 32.`);
+if(o.unit!==undefined&&o.unit!=='C'&&o.unit!=='F')bad('"unit" must be "C" or "F".');if(!o.unit)bad('It doesn\'t say which unit its temperatures are in. Add "unit": "C" or "unit": "F" to the file.');const u=o.unit;const f=u==='F',tc=v=>f?(v-32)/1.8:v,dcx=v=>f?v/1.8:v;if(o.wait_within!==undefined&&!(typeof o.wait_within==='number'&&(o.wait_within===0||dcx(o.wait_within)>=2.99)))bad(`"wait_within" must be 0, or ${f?5.4:3} or more.`);
+const s0=o.start_temp;if(s0!==undefined&&(typeof s0!=='number'||tc(s0)<20||tc(s0)>1200.01))bad(`"start_temp" must be from ${f?68:20} to ${f?2192:1200}°${u}.`);const st=o.segments.map((g,i)=>{const w=`Step ${i+1}`;if(!g||typeof g!=='object')bad(`${w} is not a step.`);only(g,['target','ramp_time','dwell_time'],w);if(typeof g.target!=='number')bad(`${w} needs a "target" number.`);if(tc(g.target)<20||tc(g.target)>1200.01)bad(`${w} has a target of ${g.target}°${u}. Your limits are ${f?68:20} to ${f?2192:1200}°${u}.`);
+const tm=k=>{const t=g[k];if(!t||typeof t!=='object')bad(`${w} needs "${k}".`);only(t,['hours','minutes','seconds'],`"${k}" in step ${i+1}`);for(const v of Object.values(t))if(!Number.isInteger(v)||v<0)bad(`"${k}" in step ${i+1} must use whole numbers.`);return(t.hours||0)*60+(t.minutes||0)+Math.round((t.seconds||0)/60)};return[tc(g.target),tm('ramp_time'),tm('dwell_time')]});
+return[name.replace(/\.json$/i,''),String(o.description??''),st,o.wait_within===undefined?undefined:dcx(o.wait_within),u,s0===undefined?20:tc(s0)]}
+$('upb').onclick=()=>$('upf').click();
+function take(name,text){$('perr').innerHTML='';try{const p=readFile(name,text);edit('new');ed=p;eu=p[4];$('eh').textContent='Check the uploaded profile';$('en').value=p[0];$('ed').value=p[1];$('wd').checked=p[3]===undefined;unitEd()}
+catch(x){$('perr').innerHTML=`<div class="ban bad" style="margin-top:14px">${ic('warn')}<b>${esc(name)} wasn't uploaded</b><span>${esc(x.message)}</span><a href="#" style="color:inherit">Profile file format</a></div>`}}
+$('upf').onchange=async e=>{const f=e.target.files[0];if(f)take(f.name,await f.text());e.target.value=''};
+function check(){let ok=$('en').value.trim()!=='';document.querySelectorAll('[data-f]').forEach(e=>{const[i,k]=e.dataset.f.split(',').map(Number),v=e.value.trim(),bad=v===''||!isFinite(v)||(k===0?toC(v)<19.99||toC(v)>1200.01:v<0);e.setAttribute('aria-invalid',bad);if(bad)ok=false});
+ed[2].forEach((a,i)=>{const t=document.querySelector(`[data-f="${i},0"]`),from=i?ed[2][i-1][0]:st0(ed),n=$('n'+i),bad=t.getAttribute('aria-invalid')==='true';n.className=bad?'err':'';
+n.textContent=bad?`Enter a target between ${show(20)} and ${show(1200)}${U()}.`:a[1]?`${a[0]>=from?'Heats':'Cools'} from ${show(from)}${U()} at ${dif(Math.abs(a[0]-from)/a[1])}${U()} per minute`:`No ramp: goes to ${show(a[0])}${U()} as fast as it can`});
+{const v=$('st0').value.trim(),c=toC(v),b=v===''||!isFinite(v)||c<19.99||c>1200.01;$('st0').setAttribute('aria-invalid',b);$('st0e').className=b?'err':'';$('st0e').textContent=b?`Enter a temperature between ${show(20)} and ${show(1200)}${U()}.`:'The furnace goes here first, as fast as it can. Then step 1 begins.';if(b)ok=false}
+const d=$('wd').checked,w=$('wv').value.trim(),c=toD(w),wbad=!d&&(w===''||!isFinite(w)||c<0||(c>0&&c<2.99));$('wb').hidden=d;$('wv').setAttribute('aria-invalid',wbad);$('we').className=wbad?'err':'';
+$('we').textContent=wbad?`Enter ${dif(3)} or more, or 0 to never wait.`:c===0?"Never waits. Dwell time counts down even if the furnace hasn't reached the target.":'The profile pauses until the furnace is this close to its target.';if(wbad)ok=false;ed[3]=d?undefined:c;
+$('esave').disabled=!ok;const q=pts(ed);$('es').textContent=`${dur(q.at(-1)[0])}, up to ${show(Math.max(...ed[2].map(a=>a[0])))}${U()}`;
+$('su').textContent=`This profile will be saved in ${U()}.`;$('ej').textContent=js([ed[0],$('ed').value,ed[2],ed[3],eu,ed[5]]);prev2()}
+let sc=null,drag=null,act='';
+const beg=(q,i)=>q.slice(0,i).reduce((t,a)=>t+a[1]+a[2],0);
+function prev2(){const el=$('ep'),w=el.clientWidth,h=el.clientHeight;if(!w||!ed)return;const q=pts(ed),L=46,R=18,T=26,B=26;
+if(!drag){const mx=Math.max(10,q.at(-1)[0])*1.08,hi=Math.max(...q.map(p=>p[1])),gs=[50,100,200,300,500].find(g=>g*4>=hi)||1000;sc={mx,gs,top:Math.ceil((hi+1)/gs)*gs}}
+const{mx,gs,top}=sc,x=t=>L+(w-L-R)*t/mx,y=v=>T+(h-T-B)*(1-v/top);sc.t=a=>(a-L)/(w-L-R)*mx;sc.v=a=>(1-(a-T)/(h-T-B))*top;let o='';
+o+=grid(top,gs,y,L,w-R);
+const st=[15,30,60,120,240,480,1440].find(k=>mx/k<=(w<400?4:6))||2880;for(let t=0;t<=mx;t+=st)o+=`<text x="${x(t)}" y="${h-6}" text-anchor="${!t?'start':x(t)>w-R-34?'end':'middle'}">${t?dur(t):'Start'}</text>`;
+o+=`<path d="M${q.map(p=>x(p[0])+' '+y(p[1])).join('L')}" fill="none" stroke="var(--plan)" stroke-width="3" stroke-linejoin="round"/>`;
+ed[2].forEach((a,i)=>{const t=beg(ed[2],i)+a[1];for(const k of a[2]?[1,2]:[1]){const e=t+(k===2?a[2]:0),id=i+','+k,n=k===2?'end of dwell':a[2]?'end of ramp':'peak';o+=`<circle class="hit" data-h="${id}" cx="${x(e)}" cy="${y(a[0])}" r="20" tabindex="0" role="slider" aria-valuenow="${show(a[0])}" aria-valuetext="${show(a[0])}${U()} at ${dur(e)}" aria-label="Step ${i+1}, ${n}"/><circle class="h" pointer-events="none" cx="${x(e)}" cy="${y(a[0])}" r="8"/>`;
+if(act===id)o+=`<text x="${Math.min(w-R-60,Math.max(L+60,x(e)))}" y="${Math.max(14,y(a[0])-16)}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${show(a[0])}${U()}, ${dur(e)}</text>`}});const fo=document.activeElement?.dataset?.h;el.innerHTML=o;if(fo)el.querySelector(`[data-h="${fo}"]`)?.focus({preventScroll:true})}
+// moves one point; its neighbours stay where they are
+function shift(q0,i,k,dt,dv){const q=structuredClone(q0),a=q[i],n=q[i+1],s=beg(q,i),one=!q0[i][2],cl=(v,l,h)=>Math.min(h,Math.max(l,v));
+if(k===1&&!one){const end=s+a[1]+a[2],t=cl(s+a[1]+dt,s,end-1);a[1]=t-s;a[2]=end-t}
+else{const lo=one?s:s+a[1]+1,cur=s+a[1]+a[2],hi=n?cur+n[1]:cur+60000,t=cl(cur+dt,lo,hi);if(one)a[1]=t-s;else a[2]=t-s-a[1];if(n)n[1]=hi-t}
+if(dv!==null)a[0]=cl(toC(dv),20,1200);return q}
+const ep=$('ep');
+ep.onpointerdown=e=>{const h=e.target.dataset.h;if(!h)return;e.preventDefault();ep.setPointerCapture(e.pointerId);act=h;drag={h:h.split(',').map(Number),q:structuredClone(ed[2]),x:e.clientX,y:e.clientY,mx:0,my:0};prev2()};
+ep.onpointermove=e=>{if(!drag)return;const b=ep.getBoundingClientRect(),dx=e.clientX-drag.x,dy=e.clientY-drag.y,[i,k]=drag.h,g=sc.mx>130?5:1;if(Math.abs(dx)>8)drag.mx=1;if(Math.abs(dy)>8)drag.my=1;
+const a=drag.q[i],t0=beg(drag.q,i)+a[1]+(k===2?a[2]:0),t=Math.round((t0+sc.t(dx)-sc.t(0))/g)*g,v=Math.round((+show(a[0])+(sc.v(dy)-sc.v(0))*(F()?1.8:1))/5)*5;ed[2]=shift(drag.q,i,k,drag.mx?t-t0:0,drag.my?v:null);steps()};
+ep.onpointerup=ep.onpointercancel=()=>{if(drag){drag=null;act='';prev2()}};
+ep.onkeydown=e=>{const h=e.target.dataset?.h,m={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,5],ArrowDown:[0,-5]}[e.key];if(!h||!m)return;e.preventDefault();const[i,k]=h.split(',').map(Number);act=h;ed[2]=shift(ed[2],i,k,m[0],m[1]?+show(ed[2][i][0])+m[1]:null);steps()};
+$('steps').oninput=e=>{const f=e.target.dataset.f;if(!f)return;const[i,k]=f.split(',').map(Number),v=+e.target.value;if(isFinite(v)&&e.target.value.trim()!==''){if(k===0)ed[2][i][0]=toC(v);else ed[2][i][k]=[60,1].reduce((s,m)=>s+m*(Math.max(0,Math.round(+document.querySelector(`[data-f="${i},${k},${m}"]`).value))||0),0)}check()};
+$('st0').oninput=e=>{const v=e.target.value.trim();if(v!==''&&isFinite(v))ed[5]=toC(v);check()};
+$('en').oninput=$('ed').oninput=$('wv').oninput=$('wd').onchange=()=>check();
+$('add').onclick=()=>{const l=ed[2].at(-1);ed[2].push([l[0],60,30]);steps();document.querySelector(`[data-f="${ed[2].length-1},0"]`).focus()};
+$('esave').onclick=()=>{ed[0]=$('en').value.trim();ed[1]=$('ed').value;ed[4]=eu;const dup=PR.findIndex((p,i)=>i!==ei&&p[0]===ed[0]);if(dup>=0&&$('esave').dataset.sure!==ed[0]){$('esave').dataset.sure=ed[0];$('esave').textContent=`Replace the existing "${ed[0]}"`;return}if(dup>=0){PR.splice(dup,1);if(ei>dup)ei--}if(ei<0)PR.push(ed);else PR[ei]=ed;plist();view='profiles';render()};
+
+// name, day, start in minutes, result, energy, highest, plan, actual, power, events
+const LG=[['hardening','Today',760,'Running','4.6 kWh so far','468°C',[[0,20],[22,174],[42,230],[102,650],[132,650],[177,850],[217,850]],[[0,20],[22,148],[42,205],[77,468]],[[0,50],[48,50],[49,82],[60,64],[77,72]],[[0,'Started'],[22,'Catching up to the profile until 13:22. Added 12 min']],[22,42]],
+['tempering','Yesterday',1090,'Completed','6.2 kWh','222°C',[[0,21],[30,220],[150,220]],[[0,21],[30,214],[40,222],[55,219],[150,220]],[[0,50],[30,30],[45,18],[150,18]],[[0,'Started'],[32,'Reached 220°C. Holding for 2 h'],[150,'Completed']]],
+['hardening','Yesterday',800,'Completed','14.8 kWh','852°C',[[0,21],[90,650],[120,650],[148,774],[172,814],[180,850],[220,850]],[[0,21],[20,155],[90,643],[98,653],[120,650],[148,749],[172,790],[180,832],[188,852],[220,850]],[[0,50],[32,72],[90,40],[120,40],[122,100],[178,100],[182,55],[220,52]],[[0,'Started'],[90,'Reached 650°C. Holding for 30 min'],[120,'Step 2: heating to 850°C'],[148,'Catching up to the profile until 16:12. Added 15 min'],[180,'Reached 850°C. Holding for 40 min'],[220,'Completed']],[148,172]],
+['Manual, 250°C','December 22',545,'Stopped','3.1 kWh','252°C',[[0,250],[130,250]],[[0,21],[25,205],[45,246],[60,252],[130,250]],[[0,50],[40,50],[50,20],[130,18]],[[0,'Started holding 250°C'],[130,'Stopped by the user']]]];
+let log=2;const hm=m=>`${Math.floor(m/60)%24}:${String(Math.round(m%60)).padStart(2,'0')}`;
+const llist=()=>$('llist').innerHTML=LG.map((l,i)=>`<div class="box"><h2>${cv(l[0])}</h2><small>${l[1]}, ${hm(l[2])}</small><span>${l[3]}${volt?', '+l[4]:''}</span><div class="row"><button data-log="${i}">View Chart</button><button>Download</button></div></div>`).join('');
+function drawLog(){const l=LG[log],el=$('lg'),w=el.clientWidth,h=el.clientHeight;if(!w)return;const L=40,R=12,T=48,cz=l[10],ex=cz?18:0,G=h-112-ex,B=h-44-ex,mx=Math.max(l[6].at(-1)[0],l[7].at(-1)[0]),top=Math.max(...l[6].map(p=>p[1]))>400?900:300;
+const x=t=>L+(w-L-R)*t/mx,y=v=>T+(G-T)*(1-v/top),z=v=>B-(B-G-24)*v/100,line=(p,f)=>'M'+p.map(a=>x(a[0]).toFixed(1)+' '+f(a[1]).toFixed(1)).join('L');let o='';
+o+=grid(top,top/3,y,L,w-R);
+const st=w<420?60:30;for(let t=st;t<mx-8;t+=st)o+=`<text x="${x(t)}" y="${h-26-ex}" text-anchor="middle">${hm(l[2]+t)}</text>`;
+o+=`<path d="${line(l[8],z)}L${x(l[8].at(-1)[0])} ${B}L${L} ${B}Z" fill="var(--hot)" opacity=".3"/><path d="M${L} ${B}H${w-R}" stroke="var(--ln)"/><text x="${L+4}" y="${G+20}">Power</text><text x="${L-6}" y="${B}" text-anchor="end">0%</text>`;
+l[9].forEach((e,i)=>{const a=Math.min(x(e[0])+0,w-R-1);o+=`<path d="M${a} ${T-6}V${B}" stroke="var(--mut)" stroke-dasharray="2 4"/><circle cx="${a}" cy="32" r="10" fill="var(--ink)"/><text x="${a}" y="36.5" text-anchor="middle" style="fill:var(--bg);font-weight:700">${i+1}</text>`});
+o+=`<path d="${line(l[7],y)}" fill="none" stroke="var(--hot)" stroke-width="4" stroke-linejoin="round"/><path d="${line(l[6],y)}" fill="none" stroke="var(--plan)" stroke-width="2.5" stroke-dasharray="8 6"/>`;
+if(cz){const q=[cz[0],...l[7].map(p=>p[0]).filter(t=>t>cz[0]&&t<cz[1]),cz[1]].map(t=>[t,at(l[7],t)]);o+=`<rect x="${x(cz[0])}" y="${T}" width="${x(cz[1])-x(cz[0])}" height="${G-T}" fill="var(--wait)" opacity=".16"/><path d="${line(q,y)}" fill="none" stroke="var(--sf)" stroke-width="6"/><path id="lz" d="${line(q,y)}" fill="none" stroke="var(--wait)" stroke-width="5"/>`+lg1(h,w<360?4:L,[['Catching Up To Profile','wait',5,'',0]])}
+o+=AX('Furnace')+lg1(h-ex,w<360?4:L,[['Furnace','hot',4,'',92],[log===3?'Target':'Profile','plan',2.5,'8 6',0]]);el.innerHTML=o}
+function showLog(){const l=LG[log],d=l[7].at(-1)[0];$('lt').textContent=cv(l[0]);$('ls').textContent=`${l[1]}, ${hm(l[2])} to ${l[3]==='Running'?'now':hm(l[2]+d)}`;
+$('lc').innerHTML=[['Result',l[3]],['Run time',`${Math.floor(d/60)} h ${d%60} min`],['Highest',cv(l[5])],...(volt?[['Energy',l[4]]]:[])].map(c=>`<div><dt>${c[0]}</dt><dd>${c[1]}</dd></div>`).join('');
+$('le').innerHTML=l[9].map((e,i)=>`<li><b>${i+1}</b><span>${hm(l[2]+e[0])}</span><span>${cv(e[1])}</span></li>`).join('');drawLog()}
+const steps2=()=>{const v=$('sc').value.trim(),ok=/^\d*\.?\d+$/.test(v)&&+v>0,a=Math.floor(v*60+1e-6),b=Math.floor(v*50+1e-6);$('sc').setAttribute('aria-invalid',!ok);$('scn').className=ok?'':'err';$('scn').textContent=!ok?'Enter a number above 0.':b<1?'Shorter than one mains cycle, so power is averaged over many windows.':`${a} power steps in each window at 60 Hz, or ${b} at 50 Hz. In between, power averages out over several windows.`;
+const sw=$('ss').value.trim(),good=/^\d+$/.test(sw)&&+sw>=1&&+sw<=500,lo=Math.max(10,+sw)*5/1000,hi=Math.max(lo,1),show=ok&&good,msg=!show?'':+v<lo?'Shorter than recommended. Power is less precise, so the temperature may wander.':+v>hi?'Longer than recommended. The elements cool more between pulses, which shortens their life.':'';$('scr').textContent=show?`Recommended for your SSR: ${lo<1?lo+' to 1':lo} seconds.`:'';$('scw').hidden=!msg;$('scw').textContent=msg&&'⚠ Warning: '+msg};$('sc').oninput=steps2;steps2();
+for(const i of document.querySelectorAll('.ms')){const n=i.nextElementSibling,s=i.id==='ss',[a,b]=s?[1,500]:[50,5000];(i.oninput=()=>{const v=i.value.trim(),ok=/^\d+$/.test(v)&&+v>=a&&+v<=b;i.setAttribute('aria-invalid',!ok);n.className=ok?'':'err';n.textContent=!ok?`Enter a whole number from ${a} to ${b}.`:s?`The current is checked on pulses of ${+v+40} ms or longer.`:'Used at each start and stop.';steps2()})()}
+$('more').innerHTML=pages.filter(p=>p[3]==='wide').map(p=>`<button data-page="${p[0]}">${p[1]}</button>`).join('');
+const say=()=>{try{parent.postMessage({state,lid:late?'late':lid?'open':'closed',volt},'*')}catch{}};
+function to(n,keep){state=n;view='dashboard';const d=S[n];if(d.lock||n==='fault')power=false;else if(!keep)power=true;late=false;if(!keep){LP=0;now=d.now;ran=d.ran??null;hist=ran??0;rt=sp=ran??0}else if(n==='off'||n==='idle'||n==='manual')now=d.now;open=false;want=null;render();$('main').scrollTop=0;say()}
+let cleared=false;const back=()=>ran!==null?'stopped':now>60?'hot':'ready';
+function begin(t){const was=S[state].run;rt=sp=t;if(!was&&ran===null)ran=t;to('running',true);rt=sp=t}
+$('stop').onclick=()=>{if(S[state].run){ran=sp=rt;to('stopped',true)}else if(state==='manual')to('idle',true)};
+const ch=$('ch');
+ch.onpointermove=e=>{if(e.pointerType==='mouse'&&dc)tip(timeAt(e.clientX-ch.getBoundingClientRect().left))};ch.onpointerleave=noTip;
+const pickAt=e=>{e.preventDefault();e.stopPropagation();const t=timeAt(e.clientX-ch.getBoundingClientRect().left);if(canPick())menu(t,e.clientY);else tip(t)};ch.onclick=pickAt;ch.oncontextmenu=pickAt;
+ch.onkeydown=e=>{if(!dc)return;const d={ArrowLeft:-5,ArrowRight:5}[e.key];if(d){e.preventDefault();kt=Math.min(dc.prof?tot():dc.mx,Math.max(0,(kt??(S[state].run?rt:sp))+d));tip(kt)}else if(e.key==='Enter'&&canPick()){e.preventDefault();{const c=ch.getBoundingClientRect();menu(Math.min(tot()-1,kt??sp),c.top+c.height/2)}}else if(e.key==='Escape')noTip()};ch.onblur=noTip;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('pop').hidden){noMenu();ch.focus()}});
+addEventListener('click',e=>{if(!$('pop').hidden&&!e.target.closest('#pop'))noMenu()});
+$('ctl').addEventListener('input',e=>{if(e.target.id!=='want')return;want=e.target.value.trim();const p=e.target.selectionStart;render();const n=$('want');n.focus();n.setSelectionRange(p,p)});
+$('app').onclick=e=>{const b=e.target.closest('button,a');document.querySelectorAll('.tw.on').forEach(w=>w.classList.remove('on'));if(!b)return;if(b.ariaDisabled==='true'||b.matches('.hq')){b.parentElement.classList.add('on');return}if(b.matches('a'))e.preventDefault();
+if(b.id==='save'){const v=$('lv').value.trim(),ok=v===''||+v>=1&&+v<=500;$('lve').hidden=ok;$('lv').setAttribute('aria-invalid',!ok);if(ok){volt=v!=='';render();say();$('sv').hidden=false}}
+else if(b.dataset.u){un=b.dataset.u;want=null;try{localStorage.setItem('unit',un)}catch{}render();if(view==='edit')unitEd();document.querySelector(`[data-u="${un}"]`).focus()}
+else if(b.dataset.eu){eu=b.dataset.eu;unitEd();document.querySelector(`[data-eu="${eu}"]`).focus()}else if(b.dataset.pt){const t=+b.dataset.pt;if(!b.closest('#pop'))begin(t);else if(performance.now()-opened>500){if(S[state].run)begin(t);else{sp=t;render()}}}else if(b.dataset.sp){{ch.scrollIntoView({block:'nearest'});const c=ch.getBoundingClientRect();menu(+b.dataset.sp,c.top+c.height*.7);e.stopPropagation()}}else if('x'in b.dataset){noMenu();ch.focus({preventScroll:true})}else if('open'in b.dataset){open=!open;if(!open&&S[state].run)sp=rt;render()}
+else if(b.dataset.load){LP=+b.dataset.load;cleared=false;ran=null;hist=sp=rt=0;to(back(),true)}else if('clear'in b.dataset){LP=0;ran=null;hist=sp=0;cleared=true;to('empty',true)}
+else if(b.dataset.edit)edit(b.dataset.edit);else if(b.dataset.dl){const p=PR[b.dataset.dl],a=document.createElement('a');a.href=URL.createObjectURL(new Blob([js(p)],{type:'application/json'}));a.download=p[0]+'.json';a.click()}else if(b.dataset.mv){const[i,d]=b.dataset.mv.split(',').map(Number),q=ed[2];[q[i],q[i+d]]=[q[i+d],q[i]];steps();const n=document.querySelector(`[data-mv="${i+d},${d}"]`);(n.disabled?document.querySelector(`[data-mv="${i+d},${-d}"]`):n).focus()}else if(b.dataset.rm){ed[2].splice(+b.dataset.rm,1);steps()}else if(b.dataset.log){log=+b.dataset.log;view='log';render();$('main').scrollTop=0}else if(b.dataset.go)to(b.dataset.go,b.dataset.go==='manual');else if(b.dataset.page){view=b.dataset.page;render();$('main').scrollTop=0}else if(b.dataset.m){const m=+b.dataset.m;if(m!==S[state].mode){if(S[state].run)ran=sp=rt;if(state==='empty')cleared=true;to(m===0?'off':m===2?'idle':cleared?'empty':back(),true)}}
+else if(b.closest('.q')){const p=b.nextElementSibling;p.hidden=!p.hidden;b.setAttribute('aria-expanded',!p.hidden)}};
+function hash(){const[s0,t,...q]=location.hash.slice(1).split('-'),v=q.find(a=>!a.startsWith('lid')&&a!=='novolt');volt=!q.includes('novolt');$('lv').value=volt?'240':'';$('sv').hidden=true;late=q.includes('lidlate');lid=late||q.includes('lid')||s0==='lid';let s=s0==='lid'?'running':s0;if(late&&S[s]){if(S[s].run&&!S[s].off)s='stopped';else if(S[s].man)s='idle';else if(s!=='stopped'&&s!=='idle')late=false}if(S[s]){state=s;const d=S[s];power=!d.lock&&s!=='fault';LP=0;cleared=s==='empty';now=d.now;ran=d.ran??(d.cool&&s!=='empty'?65:null);hist=ran??0;rt=sp=ran??0;open=false;want=null}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else delete document.documentElement.dataset.theme;if(v)view=v;if(lid&&state==='running'&&now===468)now=455;render();say()}
+addEventListener('hashchange',hash);const ro=new ResizeObserver(draw);ro.observe($('ch'));const rl=new ResizeObserver(()=>view==='log'&&drawLog());rl.observe($('lg'));const rs=new ResizeObserver(()=>view==='system'&&sys());rs.observe($('gp'));const re=new ResizeObserver(()=>view==='edit'&&prev2());re.observe($('ep'));hash();
+}</script></body></html>
