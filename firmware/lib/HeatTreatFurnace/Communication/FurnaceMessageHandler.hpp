@@ -4,11 +4,15 @@
 #include "IMessageHandler.hpp"
 #include "ITransport.hpp"
 #include "IStateProvider.hpp"
-#include "IProfileLoader.hpp"
 #include "ISimulatorControls.hpp"
+#include "ISystemInfo.hpp"
 #include "MessageCodec.hpp"
 #include "Control/Mailbox.hpp"
 #include "Log/LogService.hpp"
+#include "Settings/PreferencesStore.hpp"
+#include "Storage/HistoryStore.hpp"
+#include "Storage/LogStore.hpp"
+#include "Storage/ProgramStore.hpp"
 
 #include <etl/array.h>
 
@@ -19,8 +23,17 @@ namespace HeatTreatFurnace::Communication
         constexpr int32_t BadRequest = 400;
         constexpr int32_t NotFound = 404;
         constexpr int32_t ServerError = 500;
-        constexpr int32_t NotImplemented = 501;
     }
+
+    /// Everything the browser can read or change, apart from control
+    struct Stores
+    {
+        Storage::ProgramStore& programs;
+        Settings::PreferencesStore& preferences;
+        Storage::LogStore& logs;
+        Storage::HistoryStore& history;
+        ISystemInfo& systemInfo;
+    };
 
     /**
      * @brief Message handler that passes FlatBuffers commands to the control loop
@@ -34,7 +47,7 @@ namespace HeatTreatFurnace::Communication
             Control::Mailbox& aMailbox,
             ITransport& aTransport,
             IStateProvider& aStateProvider,
-            IProfileLoader& aProfileLoader,
+            const Stores& someStores,
             Log::LogService& aLogger,
             ISimulatorControls* aSimulator = nullptr);
 
@@ -76,6 +89,10 @@ namespace HeatTreatFurnace::Communication
         /// Submit a command, with a profile if it's Load. The acknowledgement follows from SendReplies
         void PrivSubmit(uint32_t aRequestId, uint32_t aClientId, Control::Command aCommand, const Furnace::Profile* aProfile = nullptr);
         void PrivSubmit(uint32_t aRequestId, uint32_t aClientId, Control::CommandId anId);
+        /// Save the preferences that are waiting, and acknowledge
+        void PrivSavePreferences(uint32_t aRequestId, uint32_t aClientId);
+        /// Send the encoded message, or an error if it didn't fit
+        void PrivSendEncoded(uint32_t aRequestId, uint32_t aClientId, size_t aSize);
         void PrivSendAck(uint32_t aRequestId, uint32_t aClientId, bool aSuccess, const char* aError = nullptr);
         void PrivSendError(uint32_t aRequestId, uint32_t aClientId, int32_t aCode, const char* aMessage);
 
@@ -85,18 +102,24 @@ namespace HeatTreatFurnace::Communication
             uint32_t requestId = 0U;
             uint32_t clientId = 0U;
             bool isUsed = false;
+            bool isPreferences = false;
         };
 
         Control::Mailbox& myMailbox;
         ITransport& myTransport;
         IStateProvider& myStateProvider;
-        IProfileLoader& myProfileLoader;
+        Stores myStores;
         Log::LogService& myLogger;
         ISimulatorControls* mySimulator;
         etl::array<Waiting, Control::Mailbox::MAX_COMMANDS> myWaiting;
         etl::vector<uint8_t, MAX_MESSAGE_SIZE> myEncodeBuffer;
-        ProgramList myPrograms; ///< Too large for a task's stack, like the next one
-        ProgramContent myProgramContent;
+        // Too large for a task's stack
+        Storage::ProgramList myPrograms;
+        Storage::ProgramContent myText;
+        Storage::HistoryPage myPage;
+        Furnace::Profile myProfile;
+        Settings::Preferences myNewPreferences;
+        bool myArePreferencesWaiting = false; ///< For the control loop to accept them
     };
 } // namespace HeatTreatFurnace::Communication
 

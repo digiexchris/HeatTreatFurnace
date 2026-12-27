@@ -1,6 +1,7 @@
 #ifndef HEATTREATFURNACE_COMMUNICATION_ISIMULATOR_CONTROLS_HPP
 #define HEATTREATFURNACE_COMMUNICATION_ISIMULATOR_CONTROLS_HPP
 
+#include "Communication/IStateProvider.hpp"
 #include "Communication/Generated/furnace_generated.h"
 
 namespace HeatTreatFurnace::Communication
@@ -15,6 +16,8 @@ namespace HeatTreatFurnace::Communication
         ISimulatorControls(ISimulatorControls&&) = delete;
         ISimulatorControls& operator=(ISimulatorControls&&) = delete;
 
+        /// Fill in what only the simulator knows
+        virtual void AddState(FurnaceStateData& aState) const = 0;
         virtual void SetTimeScale(float aScale) = 0;
         /// Press ON or OFF at the furnace
         virtual void PressButton(bool anIsOn) = 0;

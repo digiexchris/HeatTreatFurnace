@@ -17,6 +17,9 @@ namespace HeatTreatFurnace::Control
     public:
         explicit SsrMonitor(const ControlConfig& aConfig);
 
+        /// Call only while nothing is heating
+        void SetConfig(const ControlConfig& aConfig);
+
         /**
          * @brief Call every cycle while heating, with K1 and K2 closed
          * @param aCurrent Element current, in amps

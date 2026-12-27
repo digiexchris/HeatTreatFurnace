@@ -19,10 +19,16 @@ namespace HeatTreatFurnace::Control
     public:
         explicit ModeController(const ControlConfig& aConfig);
 
+        /// Call only while nothing is heating
+        void SetConfig(const ControlConfig& aConfig);
+
+        /// Bring back a run saved before a restart, without starting it. Returns false if it isn't valid
+        bool Restore(const Furnace::Profile& aProfile, const RunPlace& aPlace);
+
         /// The only list of what each state accepts. Used both to refuse commands and to tell the UI what to offer
         [[nodiscard]] static CommandSet GetAllowed(State aState);
 
-        /// Handles every command except ClearFault and CalibrateCurrent. Load needs a profile
+        /// Handles every command except ClearFault, CalibrateCurrent, and Configure. Load needs a profile
         Result Apply(const Command& aCommand, const Furnace::Profile* aProfile, bool anIsK2Closed);
 
         /// The power self-test passed, so heating can begin
@@ -43,6 +49,14 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] bool IsChecking() const;
         [[nodiscard]] bool IsHeating() const;
         [[nodiscard]] ProfileRunner::Progress GetProgress() const;
+        [[nodiscard]] const ProfileRunner& GetRunner() const&;
+        void GetRunner() const&& = delete;
+
+        /// Count element current, in amp-seconds, towards the run or manual hold
+        void AddCharge(double anAmount);
+        /// Amp-seconds used by the latest manual hold
+        [[nodiscard]] double GetHoldCharge() const;
+        [[nodiscard]] bool IsManual() const;
 
     private:
         Result PrivLoad(const Furnace::Profile* aProfile);
@@ -50,12 +64,14 @@ namespace HeatTreatFurnace::Control
         Result PrivSetTemp(float aTarget);
         void PrivSelectProfile();
         [[nodiscard]] bool PrivIsTargetValid(float aTarget) const;
+        [[nodiscard]] bool PrivIsProgramValid(const Furnace::Profile& aProfile) const;
         [[nodiscard]] static bool PrivIsProfileState(State aState);
         [[nodiscard]] static bool PrivIsManualState(State aState);
 
         ProfileRunner myRunner;
         ControlConfig myConfig;
         std::optional<ProfileRunner::Position> myStartPosition;
+        double myHoldCharge = 0.0;
         float myManualTarget = 0.0F;
         State myState = State::Off;
         State myStateBeforeCheck = State::Off;

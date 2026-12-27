@@ -9,6 +9,13 @@ namespace HeatTreatFurnace::Control
     {
     }
 
+    void SafetyMonitor::SetConfig(const ControlConfig& aConfig)
+    {
+        myConfig = aConfig;
+        myKilnErrors = FaultCounter(aConfig.sensorFaultLimit, aConfig.sensorFaultWindow);
+        myCaseErrors = FaultCounter(aConfig.sensorFaultLimit, aConfig.sensorFaultWindow);
+    }
+
     void SafetyMonitor::Update(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits, Millis anElapsed)
     {
         const bool isK2Released = !IsPowerAllowed();

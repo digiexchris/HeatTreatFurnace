@@ -1,6 +1,7 @@
 #ifndef HEATTREATFURNACE_CONTROL_MAILBOX_HPP
 #define HEATTREATFURNACE_CONTROL_MAILBOX_HPP
 
+#include "Control/ControlConfig.hpp"
 #include "Control/ControlTypes.hpp"
 #include "Control/PowerSelfTest.hpp"
 #include "Furnace/Profile/Profile.hpp"
@@ -27,6 +28,11 @@ namespace HeatTreatFurnace::Control
         FaultCode followingFault = FaultCode::None;
         FaultRecord faultRecord; ///< Only valid with a fault
         Calibration calibration;
+        Totals totals;
+        RunPlace place; ///< Of the loaded program
+        double holdCharge = 0.0; ///< Amp-seconds used by the latest manual hold
+        std::uint32_t programNumber = 0U; ///< Changes whenever a program is loaded or cleared
+        std::uint32_t runNumber = 0U; ///< Changes whenever a run begins, but not when it's resumed
         std::uint32_t failedSsrChecks = 0U; ///< Since startup
         State state = State::Off;
         PowerSelfTest::Step selfTestStep = PowerSelfTest::Step::Idle;
@@ -43,29 +49,40 @@ namespace HeatTreatFurnace::Control
         static constexpr std::size_t MAX_COMMANDS = 8U;
 
         // Network side
-        /// Returns false if the queue is full. Use SubmitLoad for the Load command
+        /// Returns false if the queue is full. Use SubmitLoad and SubmitSettings for the Load and Configure commands
         [[nodiscard]] bool Submit(const Command& aCommand);
         /// Returns false if the queue is full or an earlier program is still waiting
         [[nodiscard]] bool SubmitLoad(std::uint32_t aTicket, const Furnace::Profile& aProfile);
+        /// Returns false if the queue is full or earlier settings are still waiting
+        [[nodiscard]] bool SubmitSettings(std::uint32_t aTicket, const ControlSettings& someSettings);
         [[nodiscard]] bool TakeReply(Reply& aReply);
         [[nodiscard]] Snapshot GetSnapshot() const;
+        /// Copy the loaded program. It has no segments if nothing is loaded
+        void GetProgram(Furnace::Profile& aProfile) const;
 
         // Control side
         [[nodiscard]] bool TakeCommand(Command& aCommand, Furnace::Profile& aProfile);
+        /// The settings for the Configure command that was just taken
+        [[nodiscard]] ControlSettings TakeSettings();
+        void PublishProgram(const Furnace::Profile& aProfile);
         void PostReply(const Reply& aReply);
         void Publish(const Snapshot& aSnapshot);
 
     private:
         /// Reserve space for a command and its reply
         [[nodiscard]] bool PrivReserve();
+        void PrivPush(CommandId anId, std::uint32_t aTicket);
 
         mutable std::mutex myMutex;
         etl::queue<Command, MAX_COMMANDS> myCommands;
         etl::queue<Reply, MAX_COMMANDS> myReplies;
         Furnace::Profile myWaitingProfile;
+        Furnace::Profile myLoadedProfile;
+        ControlSettings myWaitingSettings;
         Snapshot mySnapshot;
         std::size_t myReservedCount = 0U; ///< Commands accepted whose replies haven't been collected
         bool myHasWaitingProfile = false;
+        bool myHasWaitingSettings = false;
     };
 }
 

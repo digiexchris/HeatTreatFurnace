@@ -663,7 +663,11 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_MAIN_CONTACTOR_CLOSED = 46,
     VT_ELEMENT_CURRENT = 48,
     VT_CURRENT_CALIBRATED = 50,
-    VT_SIMULATED_FAULTS = 52
+    VT_SIMULATED_FAULTS = 52,
+    VT_SELF_TEST_STEP = 54,
+    VT_ENERGY_KWH = 56,
+    VT_IS_RESTORED = 58,
+    VT_RESTORED_KILN_TEMP = 60
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -740,6 +744,18 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   uint32_t simulated_faults() const {
     return GetField<uint32_t>(VT_SIMULATED_FAULTS, 0);
   }
+  uint8_t self_test_step() const {
+    return GetField<uint8_t>(VT_SELF_TEST_STEP, 0);
+  }
+  float energy_kwh() const {
+    return GetField<float>(VT_ENERGY_KWH, 0.0f);
+  }
+  bool is_restored() const {
+    return GetField<uint8_t>(VT_IS_RESTORED, 0) != 0;
+  }
+  float restored_kiln_temp() const {
+    return GetField<float>(VT_RESTORED_KILN_TEMP, 0.0f);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -770,6 +786,10 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<float>(verifier, VT_ELEMENT_CURRENT, 4) &&
            VerifyField<uint8_t>(verifier, VT_CURRENT_CALIBRATED, 1) &&
            VerifyField<uint32_t>(verifier, VT_SIMULATED_FAULTS, 4) &&
+           VerifyField<uint8_t>(verifier, VT_SELF_TEST_STEP, 1) &&
+           VerifyField<float>(verifier, VT_ENERGY_KWH, 4) &&
+           VerifyField<uint8_t>(verifier, VT_IS_RESTORED, 1) &&
+           VerifyField<float>(verifier, VT_RESTORED_KILN_TEMP, 4) &&
            verifier.EndTable();
   }
 };
@@ -853,6 +873,18 @@ struct StateBuilder {
   void add_simulated_faults(uint32_t simulated_faults) {
     fbb_.AddElement<uint32_t>(State::VT_SIMULATED_FAULTS, simulated_faults, 0);
   }
+  void add_self_test_step(uint8_t self_test_step) {
+    fbb_.AddElement<uint8_t>(State::VT_SELF_TEST_STEP, self_test_step, 0);
+  }
+  void add_energy_kwh(float energy_kwh) {
+    fbb_.AddElement<float>(State::VT_ENERGY_KWH, energy_kwh, 0.0f);
+  }
+  void add_is_restored(bool is_restored) {
+    fbb_.AddElement<uint8_t>(State::VT_IS_RESTORED, static_cast<uint8_t>(is_restored), 0);
+  }
+  void add_restored_kiln_temp(float restored_kiln_temp) {
+    fbb_.AddElement<float>(State::VT_RESTORED_KILN_TEMP, restored_kiln_temp, 0.0f);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -890,11 +922,17 @@ inline ::flatbuffers::Offset<State> CreateState(
     bool main_contactor_closed = false,
     float element_current = 0.0f,
     bool current_calibrated = false,
-    uint32_t simulated_faults = 0) {
+    uint32_t simulated_faults = 0,
+    uint8_t self_test_step = 0,
+    float energy_kwh = 0.0f,
+    bool is_restored = false,
+    float restored_kiln_temp = 0.0f) {
   StateBuilder builder_(_fbb);
   builder_.add_curr_time_ms(curr_time_ms);
   builder_.add_prog_end_ms(prog_end_ms);
   builder_.add_prog_start_ms(prog_start_ms);
+  builder_.add_restored_kiln_temp(restored_kiln_temp);
+  builder_.add_energy_kwh(energy_kwh);
   builder_.add_simulated_faults(simulated_faults);
   builder_.add_element_current(element_current);
   builder_.add_allowed_commands(allowed_commands);
@@ -908,6 +946,8 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_kiln_temp(kiln_temp);
   builder_.add_program_name(program_name);
   builder_.add_fault_code(fault_code);
+  builder_.add_is_restored(is_restored);
+  builder_.add_self_test_step(self_test_step);
   builder_.add_current_calibrated(current_calibrated);
   builder_.add_main_contactor_closed(main_contactor_closed);
   builder_.add_heater_contactor_closed(heater_contactor_closed);
@@ -946,7 +986,11 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     bool main_contactor_closed = false,
     float element_current = 0.0f,
     bool current_calibrated = false,
-    uint32_t simulated_faults = 0) {
+    uint32_t simulated_faults = 0,
+    uint8_t self_test_step = 0,
+    float energy_kwh = 0.0f,
+    bool is_restored = false,
+    float restored_kiln_temp = 0.0f) {
   auto program_name__ = program_name ? _fbb.CreateString(program_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -976,7 +1020,11 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       main_contactor_closed,
       element_current,
       current_calibrated,
-      simulated_faults);
+      simulated_faults,
+      self_test_step,
+      energy_kwh,
+      is_restored,
+      restored_kiln_temp);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -1064,7 +1112,8 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_ENV_TEMP = 12,
     VT_CASE_TEMP = 14,
     VT_MARKER_TYPE = 16,
-    VT_MARKER_VALUE = 18
+    VT_MARKER_VALUE = 18,
+    VT_ELEMENT_CURRENT = 20
   };
   int64_t timestamp_ms() const {
     return GetField<int64_t>(VT_TIMESTAMP_MS, 0);
@@ -1090,6 +1139,9 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const ::flatbuffers::String *marker_value() const {
     return GetPointer<const ::flatbuffers::String *>(VT_MARKER_VALUE);
   }
+  float element_current() const {
+    return GetField<float>(VT_ELEMENT_CURRENT, 0.0f);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int64_t>(verifier, VT_TIMESTAMP_MS, 8) &&
@@ -1101,6 +1153,7 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<int8_t>(verifier, VT_MARKER_TYPE, 1) &&
            VerifyOffset(verifier, VT_MARKER_VALUE) &&
            verifier.VerifyString(marker_value()) &&
+           VerifyField<float>(verifier, VT_ELEMENT_CURRENT, 4) &&
            verifier.EndTable();
   }
 };
@@ -1133,6 +1186,9 @@ struct HistoryPointBuilder {
   void add_marker_value(::flatbuffers::Offset<::flatbuffers::String> marker_value) {
     fbb_.AddOffset(HistoryPoint::VT_MARKER_VALUE, marker_value);
   }
+  void add_element_current(float element_current) {
+    fbb_.AddElement<float>(HistoryPoint::VT_ELEMENT_CURRENT, element_current, 0.0f);
+  }
   explicit HistoryPointBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1153,9 +1209,11 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPoint(
     float env_temp = 0.0f,
     float case_temp = 0.0f,
     ::flatbuffers::Optional<Furnace::MarkerType> marker_type = ::flatbuffers::nullopt,
-    ::flatbuffers::Offset<::flatbuffers::String> marker_value = 0) {
+    ::flatbuffers::Offset<::flatbuffers::String> marker_value = 0,
+    float element_current = 0.0f) {
   HistoryPointBuilder builder_(_fbb);
   builder_.add_timestamp_ms(timestamp_ms);
+  builder_.add_element_current(element_current);
   builder_.add_marker_value(marker_value);
   builder_.add_case_temp(case_temp);
   builder_.add_env_temp(env_temp);
@@ -1175,7 +1233,8 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPointDirect(
     float env_temp = 0.0f,
     float case_temp = 0.0f,
     ::flatbuffers::Optional<Furnace::MarkerType> marker_type = ::flatbuffers::nullopt,
-    const char *marker_value = nullptr) {
+    const char *marker_value = nullptr,
+    float element_current = 0.0f) {
   auto marker_value__ = marker_value ? _fbb.CreateString(marker_value) : 0;
   return Furnace::CreateHistoryPoint(
       _fbb,
@@ -1186,7 +1245,8 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPointDirect(
       env_temp,
       case_temp,
       marker_type,
-      marker_value__);
+      marker_value__,
+      element_current);
 }
 
 struct HistoryResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -1194,7 +1254,8 @@ struct HistoryResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_INTERVAL_MS = 4,
     VT_MAX_AGE_MS = 6,
-    VT_DATA = 8
+    VT_DATA = 8,
+    VT_HAS_MORE = 10
   };
   uint32_t interval_ms() const {
     return GetField<uint32_t>(VT_INTERVAL_MS, 0);
@@ -1205,6 +1266,9 @@ struct HistoryResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const ::flatbuffers::Vector<::flatbuffers::Offset<Furnace::HistoryPoint>> *data() const {
     return GetPointer<const ::flatbuffers::Vector<::flatbuffers::Offset<Furnace::HistoryPoint>> *>(VT_DATA);
   }
+  bool has_more() const {
+    return GetField<uint8_t>(VT_HAS_MORE, 0) != 0;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_INTERVAL_MS, 4) &&
@@ -1212,6 +1276,7 @@ struct HistoryResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyOffset(verifier, VT_DATA) &&
            verifier.VerifyVector(data()) &&
            verifier.VerifyVectorOfTables(data()) &&
+           VerifyField<uint8_t>(verifier, VT_HAS_MORE, 1) &&
            verifier.EndTable();
   }
 };
@@ -1229,6 +1294,9 @@ struct HistoryResponseBuilder {
   void add_data(::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Furnace::HistoryPoint>>> data) {
     fbb_.AddOffset(HistoryResponse::VT_DATA, data);
   }
+  void add_has_more(bool has_more) {
+    fbb_.AddElement<uint8_t>(HistoryResponse::VT_HAS_MORE, static_cast<uint8_t>(has_more), 0);
+  }
   explicit HistoryResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1244,11 +1312,13 @@ inline ::flatbuffers::Offset<HistoryResponse> CreateHistoryResponse(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     uint32_t interval_ms = 0,
     uint32_t max_age_ms = 0,
-    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Furnace::HistoryPoint>>> data = 0) {
+    ::flatbuffers::Offset<::flatbuffers::Vector<::flatbuffers::Offset<Furnace::HistoryPoint>>> data = 0,
+    bool has_more = false) {
   HistoryResponseBuilder builder_(_fbb);
   builder_.add_data(data);
   builder_.add_max_age_ms(max_age_ms);
   builder_.add_interval_ms(interval_ms);
+  builder_.add_has_more(has_more);
   return builder_.Finish();
 }
 
@@ -1256,13 +1326,15 @@ inline ::flatbuffers::Offset<HistoryResponse> CreateHistoryResponseDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     uint32_t interval_ms = 0,
     uint32_t max_age_ms = 0,
-    const std::vector<::flatbuffers::Offset<Furnace::HistoryPoint>> *data = nullptr) {
+    const std::vector<::flatbuffers::Offset<Furnace::HistoryPoint>> *data = nullptr,
+    bool has_more = false) {
   auto data__ = data ? _fbb.CreateVector<::flatbuffers::Offset<Furnace::HistoryPoint>>(*data) : 0;
   return Furnace::CreateHistoryResponse(
       _fbb,
       interval_ms,
       max_age_ms,
-      data__);
+      data__,
+      has_more);
 }
 
 struct ProgramInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -1680,7 +1752,9 @@ struct LogContentResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table
   typedef LogContentResponseBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
     VT_NAME = 4,
-    VT_CONTENT = 6
+    VT_CONTENT = 6,
+    VT_OFFSET = 8,
+    VT_SIZE = 10
   };
   const ::flatbuffers::String *name() const {
     return GetPointer<const ::flatbuffers::String *>(VT_NAME);
@@ -1688,12 +1762,20 @@ struct LogContentResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table
   const ::flatbuffers::String *content() const {
     return GetPointer<const ::flatbuffers::String *>(VT_CONTENT);
   }
+  uint32_t offset() const {
+    return GetField<uint32_t>(VT_OFFSET, 0);
+  }
+  uint32_t size() const {
+    return GetField<uint32_t>(VT_SIZE, 0);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyOffset(verifier, VT_NAME) &&
            verifier.VerifyString(name()) &&
            VerifyOffset(verifier, VT_CONTENT) &&
            verifier.VerifyString(content()) &&
+           VerifyField<uint32_t>(verifier, VT_OFFSET, 4) &&
+           VerifyField<uint32_t>(verifier, VT_SIZE, 4) &&
            verifier.EndTable();
   }
 };
@@ -1707,6 +1789,12 @@ struct LogContentResponseBuilder {
   }
   void add_content(::flatbuffers::Offset<::flatbuffers::String> content) {
     fbb_.AddOffset(LogContentResponse::VT_CONTENT, content);
+  }
+  void add_offset(uint32_t offset) {
+    fbb_.AddElement<uint32_t>(LogContentResponse::VT_OFFSET, offset, 0);
+  }
+  void add_size(uint32_t size) {
+    fbb_.AddElement<uint32_t>(LogContentResponse::VT_SIZE, size, 0);
   }
   explicit LogContentResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
@@ -1722,8 +1810,12 @@ struct LogContentResponseBuilder {
 inline ::flatbuffers::Offset<LogContentResponse> CreateLogContentResponse(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     ::flatbuffers::Offset<::flatbuffers::String> name = 0,
-    ::flatbuffers::Offset<::flatbuffers::String> content = 0) {
+    ::flatbuffers::Offset<::flatbuffers::String> content = 0,
+    uint32_t offset = 0,
+    uint32_t size = 0) {
   LogContentResponseBuilder builder_(_fbb);
+  builder_.add_size(size);
+  builder_.add_offset(offset);
   builder_.add_content(content);
   builder_.add_name(name);
   return builder_.Finish();
@@ -1732,13 +1824,17 @@ inline ::flatbuffers::Offset<LogContentResponse> CreateLogContentResponse(
 inline ::flatbuffers::Offset<LogContentResponse> CreateLogContentResponseDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
     const char *name = nullptr,
-    const char *content = nullptr) {
+    const char *content = nullptr,
+    uint32_t offset = 0,
+    uint32_t size = 0) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto content__ = content ? _fbb.CreateString(content) : 0;
   return Furnace::CreateLogContentResponse(
       _fbb,
       name__,
-      content__);
+      content__,
+      offset,
+      size);
 }
 
 struct Error FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -2643,15 +2739,20 @@ inline ::flatbuffers::Offset<ListLogsRequest> CreateListLogsRequest(
 struct GetLogRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef GetLogRequestBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
-    VT_NAME = 4
+    VT_NAME = 4,
+    VT_OFFSET = 6
   };
   const ::flatbuffers::String *name() const {
     return GetPointer<const ::flatbuffers::String *>(VT_NAME);
+  }
+  uint32_t offset() const {
+    return GetField<uint32_t>(VT_OFFSET, 0);
   }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyOffsetRequired(verifier, VT_NAME) &&
            verifier.VerifyString(name()) &&
+           VerifyField<uint32_t>(verifier, VT_OFFSET, 4) &&
            verifier.EndTable();
   }
 };
@@ -2662,6 +2763,9 @@ struct GetLogRequestBuilder {
   ::flatbuffers::uoffset_t start_;
   void add_name(::flatbuffers::Offset<::flatbuffers::String> name) {
     fbb_.AddOffset(GetLogRequest::VT_NAME, name);
+  }
+  void add_offset(uint32_t offset) {
+    fbb_.AddElement<uint32_t>(GetLogRequest::VT_OFFSET, offset, 0);
   }
   explicit GetLogRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
@@ -2677,19 +2781,23 @@ struct GetLogRequestBuilder {
 
 inline ::flatbuffers::Offset<GetLogRequest> CreateGetLogRequest(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    ::flatbuffers::Offset<::flatbuffers::String> name = 0) {
+    ::flatbuffers::Offset<::flatbuffers::String> name = 0,
+    uint32_t offset = 0) {
   GetLogRequestBuilder builder_(_fbb);
+  builder_.add_offset(offset);
   builder_.add_name(name);
   return builder_.Finish();
 }
 
 inline ::flatbuffers::Offset<GetLogRequest> CreateGetLogRequestDirect(
     ::flatbuffers::FlatBufferBuilder &_fbb,
-    const char *name = nullptr) {
+    const char *name = nullptr,
+    uint32_t offset = 0) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   return Furnace::CreateGetLogRequest(
       _fbb,
-      name__);
+      name__,
+      offset);
 }
 
 struct ClientEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {

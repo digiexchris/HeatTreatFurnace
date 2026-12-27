@@ -149,6 +149,10 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_element_current(aState.elementCurrent);
         stateBuilder.add_current_calibrated(aState.isCurrentCalibrated);
         stateBuilder.add_simulated_faults(aState.simulatedFaults);
+        stateBuilder.add_self_test_step(aState.selfTestStep);
+        stateBuilder.add_energy_kwh(aState.energy);
+        stateBuilder.add_is_restored(aState.isRestored);
+        stateBuilder.add_restored_kiln_temp(aState.restoredKilnTemp);
         auto state = stateBuilder.Finish();
 
         auto envelope = ::Furnace::CreateServerEnvelope(
@@ -163,13 +167,13 @@ namespace HeatTreatFurnace::Communication
 
     size_t MessageCodec::EncodeProgramListResponse(
         uint32_t aRequestId,
-        const ProgramList& aPrograms,
+        const Storage::ProgramList& aPrograms,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
         flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
 
-        etl::vector<flatbuffers::Offset<::Furnace::ProgramInfo>, MAX_PROGRAMS> programs;
-        for (const ProgramInfo& program : aPrograms)
+        etl::vector<flatbuffers::Offset<::Furnace::ProgramInfo>, Storage::MAX_PROGRAMS> programs;
+        for (const Storage::ProgramInfo& program : aPrograms)
         {
             const auto name = builder.CreateString(program.name.c_str());
             const auto description = builder.CreateString(program.description.c_str());
@@ -190,7 +194,7 @@ namespace HeatTreatFurnace::Communication
     size_t MessageCodec::EncodeProgramContentResponse(
         uint32_t aRequestId,
         const char* aName,
-        const ProgramContent& aContent,
+        const Storage::ProgramContent& aContent,
         etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
     {
         flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
@@ -240,6 +244,95 @@ namespace HeatTreatFurnace::Communication
             builder,
             aRequestId,
             ::Furnace::ServerMessage::DebugInfoResponse,
+            response.Union());
+
+        builder.Finish(envelope);
+        return CopyToBuffer(builder, aOutBuffer);
+    }
+
+    size_t MessageCodec::EncodeHistoryResponse(
+        uint32_t aRequestId,
+        const Storage::HistoryStore& aHistory,
+        const Storage::HistoryPage& aPage,
+        bool aHasMore,
+        etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
+    {
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
+
+        constexpr float TENTH = 0.1F;
+        constexpr int64_t MS_PER_SECOND = 1000;
+        etl::vector<flatbuffers::Offset<::Furnace::HistoryPoint>, Storage::HISTORY_PAGE> points;
+        for (const Storage::HistoryPoint& point : aPage)
+        {
+            ::Furnace::HistoryPointBuilder pointBuilder(builder);
+            pointBuilder.add_timestamp_ms(static_cast<int64_t>(point.time) * MS_PER_SECOND);
+            pointBuilder.add_kiln_temp(static_cast<float>(point.kilnTemp) * TENTH);
+            pointBuilder.add_set_temp(static_cast<float>(point.targetTemp) * TENTH);
+            pointBuilder.add_case_temp(static_cast<float>(point.caseTemp) * TENTH);
+            pointBuilder.add_element_current(static_cast<float>(point.current) * TENTH);
+            pointBuilder.add_heat_percent(point.power);
+            points.push_back(pointBuilder.Finish());
+        }
+        const auto pointsVector = builder.CreateVector(points.data(), points.size());
+
+        ::Furnace::HistoryResponseBuilder responseBuilder(builder);
+        responseBuilder.add_interval_ms(static_cast<uint32_t>(aHistory.GetInterval().count()));
+        responseBuilder.add_max_age_ms(static_cast<uint32_t>(aHistory.GetMaxAge().count()));
+        responseBuilder.add_data(pointsVector);
+        responseBuilder.add_has_more(aHasMore);
+        const auto response = responseBuilder.Finish();
+        auto envelope = ::Furnace::CreateServerEnvelope(
+            builder,
+            aRequestId,
+            ::Furnace::ServerMessage::HistoryResponse,
+            response.Union());
+
+        builder.Finish(envelope);
+        return CopyToBuffer(builder, aOutBuffer);
+    }
+
+    size_t MessageCodec::EncodeLogListResponse(
+        uint32_t aRequestId,
+        const Storage::FileList& aLogs,
+        etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
+    {
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
+
+        etl::vector<flatbuffers::Offset<::Furnace::LogInfo>, Storage::MAX_FILES> logs;
+        for (const Storage::FileInfo& log : aLogs)
+        {
+            const auto name = builder.CreateString(log.name.c_str());
+            logs.push_back(::Furnace::CreateLogInfo(builder, name, log.size));
+        }
+        const auto logsVector = builder.CreateVector(logs.data(), logs.size());
+        const auto response = ::Furnace::CreateLogListResponse(builder, logsVector);
+        auto envelope = ::Furnace::CreateServerEnvelope(
+            builder,
+            aRequestId,
+            ::Furnace::ServerMessage::LogListResponse,
+            response.Union());
+
+        builder.Finish(envelope);
+        return CopyToBuffer(builder, aOutBuffer);
+    }
+
+    size_t MessageCodec::EncodeLogContentResponse(
+        uint32_t aRequestId,
+        const char* aName,
+        const LogPart& aContent,
+        uint32_t aOffset,
+        uint32_t aSize,
+        etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
+    {
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
+
+        const auto name = builder.CreateString(aName);
+        const auto content = builder.CreateString(aContent.c_str());
+        const auto response = ::Furnace::CreateLogContentResponse(builder, name, content, aOffset, aSize);
+        auto envelope = ::Furnace::CreateServerEnvelope(
+            builder,
+            aRequestId,
+            ::Furnace::ServerMessage::LogContentResponse,
             response.Union());
 
         builder.Finish(envelope);

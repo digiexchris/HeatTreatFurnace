@@ -79,7 +79,8 @@ table State {
   is_simulator: bool = false;
   time_scale: float = 1.0;
   // Bits for the commands accepted now: 1 load, 2 unload, 4 start, 8 set temp, 16 stop,
-  // 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current
+  // 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current,
+  // 1024 change control preferences
   allowed_commands: uint;
   fault_code: ushort;  // 0 if there is no fault
   waiting_for_temperature: bool;  // The profile clock is waiting for the kiln
@@ -88,6 +89,10 @@ table State {
   element_current: float;  // Amps
   current_calibrated: bool;
   simulated_faults: uint;  // One bit for each SimulatedFault that's on
+  self_test_step: ubyte;  // 1 to 4 while checking the power circuit, otherwise 0
+  energy_kwh: float;  // Used by the run or manual hold. An estimate, from the supply voltage preference
+  is_restored: bool;  // The run was interrupted by a restart, and can be resumed
+  restored_kiln_temp: float;  // Kiln temperature when the interrupted run was last saved
 }
 
 table Ack {
@@ -105,12 +110,14 @@ table HistoryPoint {
   case_temp: float;
   marker_type: MarkerType = null;
   marker_value: string;
+  element_current: float;  // Average amps since the point before
 }
 
 table HistoryResponse {
   interval_ms: uint;
   max_age_ms: uint;
-  data: [HistoryPoint];
+  data: [HistoryPoint];  // Oldest first
+  has_more: bool;  // Ask again with since_ms set to the last timestamp
 }
 
 table ProgramInfo {
@@ -147,7 +154,9 @@ table LogListResponse {
 
 table LogContentResponse {
   name: string;
-  content: string;  // CSV log content
+  content: string;  // Part of the CSV, up to 10 KB
+  offset: uint;
+  size: uint;  // Of the whole log
 }
 
 table Error {
@@ -185,8 +194,8 @@ table SetSimulatedFaultCommand { fault: SimulatedFault; active: bool; }
 // Note: Firmware upload uses HTTP POST /update-firmware
 
 table HistoryRequest {
-  since_ms: long = 0;
-  limit: int = 0;
+  since_ms: long = 0;  // Only points after this
+  limit: int = 0;  // 0 for as many as fit in a message
 }
 
 table ListProgramsRequest {}
@@ -203,7 +212,10 @@ table SavePreferencesRequest { json: string (required); }
 table GetDebugInfoRequest {}
 
 table ListLogsRequest {}
-table GetLogRequest { name: string (required); }
+table GetLogRequest {
+  name: string (required);
+  offset: uint = 0;
+}
 
 // ============================================
 // Message Envelope (Union-based framing)

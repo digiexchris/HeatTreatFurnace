@@ -23,6 +23,7 @@ namespace Simulator
     uWebSocketsTransport::~uWebSocketsTransport()
     {
         Stop();
+        delete myApp;
     }
 
     void uWebSocketsTransport::Send(uint32_t aClientId, const uint8_t* aData, size_t aLen)
@@ -134,7 +135,8 @@ namespace Simulator
             }
         });
 
-        myApp->listen(myPort, [this](us_listen_socket_t* listenSocket) {
+        // Exclusive, or a second simulator could share the port and answer some of the requests
+        myApp->listen(myPort, LIBUS_LISTEN_EXCLUSIVE_PORT, [this](us_listen_socket_t* listenSocket) {
             myListenSocket = listenSocket;
             if (listenSocket)
             {
@@ -157,33 +159,21 @@ namespace Simulator
             return;
         }
 
+        // The loop ends once nothing is left open. The app is deleted after that, not from inside its own loop
         myIsRunning = false;
-
-        // Close all client connections
-        for (auto& [clientId, ws] : myClients)
+        if (myTickTimer != nullptr)
         {
-            if (ws != nullptr)
-            {
-                ws->close();
-            }
+            us_timer_close(myTickTimer);
+            myTickTimer = nullptr;
         }
-        myClients.clear();
-
-        // Close listen socket
         if (myListenSocket != nullptr)
         {
             us_listen_socket_close(0, myListenSocket);
             myListenSocket = nullptr;
         }
 
-        // Clean up app
-        if (myApp != nullptr)
-        {
-            delete myApp;
-            myApp = nullptr;
-        }
-
-        std::cout << "[Simulator] WebSocket server stopped" << std::endl;
+        // Closes every connection. Each one removes itself from the clients
+        myApp->close();
     }
 
     void uWebSocketsTransport::Run()
@@ -198,7 +188,11 @@ namespace Simulator
 
                 us_timer_set(myTickTimer, [](us_timer_t* timer) {
                     auto* transport = *reinterpret_cast<uWebSocketsTransport**>(us_timer_ext(timer));
-                    if (transport->myTickCallback != nullptr)
+                    if (transport->myIsStopRequested)
+                    {
+                        transport->Stop();
+                    }
+                    else if (transport->myTickCallback != nullptr)
                     {
                         transport->myTickCallback(transport->myTickUserData);
                     }
@@ -207,6 +201,7 @@ namespace Simulator
 
             // Run the event loop (blocking)
             myApp->run();
+            std::cout << "[Simulator] WebSocket server stopped" << std::endl;
         }
     }
 
@@ -218,11 +213,6 @@ namespace Simulator
 
     void uWebSocketsTransport::RequestStop()
     {
-        if (myLoop != nullptr)
-        {
-            myLoop->defer([this]() {
-                Stop();
-            });
-        }
+        myIsStopRequested = true;
     }
 } // namespace Simulator

@@ -10,6 +10,11 @@ namespace HeatTreatFurnace::Control
     {
     }
 
+    void CurrentMeter::SetConfig(const ControlConfig& aConfig)
+    {
+        myConfig = aConfig;
+    }
+
     float CurrentMeter::ToAmps(float aReading) const
     {
         return (aReading - myCalibration.zero) * myCalibration.factor;

@@ -29,6 +29,11 @@ namespace HeatTreatFurnace::Control
         }
     }
 
+    bool ControlLoop::RestoreRun(const Furnace::Profile& aProfile, const RunPlace& aPlace)
+    {
+        return myMode.Restore(aProfile, aPlace);
+    }
+
     void ControlLoop::Cycle(Millis anElapsed)
     {
         Readings readings = myIo.Read();
@@ -49,6 +54,7 @@ namespace HeatTreatFurnace::Control
         const PowerRequest request = myMode.IsChecking() ? mySelfTest.GetRequest() : heating;
 
         myOutputs.Apply(request, mySafety.IsPowerAllowed());
+        PrivAddTotals(readings, anElapsed);
         PrivPublish(readings);
         myIo.PulseWatchdog();
     }
@@ -106,6 +112,10 @@ namespace HeatTreatFurnace::Control
             {
                 reply.result = PrivCalibrate(command);
             }
+            else if (command.id == CommandId::Configure)
+            {
+                reply.result = PrivConfigure();
+            }
             else
             {
                 reply.result = myMode.Apply(command, &myIncomingProfile, aReadings.isK2Closed);
@@ -118,6 +128,29 @@ namespace HeatTreatFurnace::Control
     {
         const bool isAllowed = (ModeController::GetAllowed(myMode.GetState()) & ToBit(CommandId::CalibrateCurrent)) != 0U;
         return isAllowed ? myMeter.Calibrate(aCommand.current) : Result::NotAllowedNow;
+    }
+
+    Result ControlLoop::PrivConfigure()
+    {
+        // Taken even if it's refused, to make room for the next ones
+        const ControlSettings settings = myMailbox.TakeSettings();
+        const bool isAllowed = (ModeController::GetAllowed(myMode.GetState()) & ToBit(CommandId::Configure)) != 0U;
+
+        if (isAllowed)
+        {
+            // Nothing is heating, so these have nothing to remember
+            myRegulator = HeatRegulator(settings.config, settings.pid);
+            myModulator = SsrModulator(settings.config.ssrWindow);
+            mySelfTest = PowerSelfTest(settings.config);
+            myRiseMonitor = RiseMonitor(settings.config);
+
+            myMeter.SetConfig(settings.config);
+            mySafety.SetConfig(settings.config);
+            mySsrMonitor.SetConfig(settings.config);
+            myMode.SetConfig(settings.config);
+        }
+
+        return isAllowed ? Result::Accepted : Result::NotAllowedNow;
     }
 
     Result ControlLoop::PrivClearFault(const Readings& aReadings)
@@ -203,8 +236,30 @@ namespace HeatTreatFurnace::Control
         return request;
     }
 
+    void ControlLoop::PrivAddTotals(const Readings& aReadings, Millis anElapsed)
+    {
+        constexpr double MS_PER_SECOND = 1000.0;
+        const double seconds = static_cast<double>(anElapsed.count()) / MS_PER_SECOND;
+        // The sensor's noise around zero isn't energy
+        const bool hasCurrent = aReadings.current > myMeter.GetLimits().maxOff;
+        const double charge = hasCurrent ? (static_cast<double>(aReadings.current) * seconds) : 0.0;
+
+        myTotals.time += anElapsed;
+        myTotals.charge += charge;
+        myTotals.power += static_cast<double>(myPower) * seconds;
+        myMode.AddCharge(charge);
+    }
+
     void ControlLoop::PrivPublish(const Readings& aReadings)
     {
+        const ProfileRunner& runner = myMode.GetRunner();
+        if (runner.GetProgramNumber() != myPublishedProgram)
+        {
+            // Before the snapshot, so its number is never ahead of the program
+            myPublishedProgram = runner.GetProgramNumber();
+            myMailbox.PublishProgram(runner.GetProfile());
+        }
+
         const ProfileRunner::Progress progress = myMode.GetProgress();
         const State state = mySafety.HasFault() ? State::Fault : myMode.GetState();
 
@@ -224,6 +279,11 @@ namespace HeatTreatFurnace::Control
         snapshot.fault = mySafety.GetFault();
         snapshot.followingFault = mySafety.GetFollowingFault();
         snapshot.faultRecord = myFaultRecord;
+        snapshot.totals = myTotals;
+        snapshot.place = runner.GetPlace();
+        snapshot.programNumber = runner.GetProgramNumber();
+        snapshot.runNumber = runner.GetRunNumber();
+        snapshot.holdCharge = myMode.GetHoldCharge();
         snapshot.calibration = myMeter.GetCalibration();
         snapshot.failedSsrChecks = mySsrMonitor.GetFailureCount();
         snapshot.state = state;

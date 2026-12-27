@@ -23,6 +23,7 @@ endif()
 set(FLATBUFFERS_INCLUDE_DIR ${CMAKE_CURRENT_LIST_DIR}/../flatbuffers-23.5.26/include)
 
 add_library(HeatTreatFurnace
+        App/FurnaceApp.cpp
         Control/ControlTypes.cpp
         Control/ProfileRunner.cpp
         Control/ModeController.cpp
@@ -43,7 +44,18 @@ add_library(HeatTreatFurnace
         Log/ConsoleLogBackend.cpp
         Log/ConsoleLogBackend.hpp
         Pid/PidController.cpp
+        Settings/Preferences.cpp
+        Settings/PreferencesStore.cpp
+        Storage/HistoryStore.cpp
+        Storage/IFileStore.cpp
+        Storage/LogStore.cpp
+        Storage/ProgramStore.cpp
+        Storage/ProgramText.cpp
+        Storage/RunRecorder.cpp
         Storage/SafetyRecorder.cpp
+        Storage/SafetyStorage.cpp
+        Text/Fields.cpp
+        Text/JsonReader.cpp
         Communication/MessageCodec.cpp
         Communication/SnapshotConverter.cpp
         Communication/FurnaceMessageHandler.cpp

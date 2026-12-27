@@ -36,6 +36,10 @@ namespace HeatTreatFurnace::Communication
         float elementCurrent = 0.0f;
         bool isCurrentCalibrated = false;
         uint32_t simulatedFaults = 0U;
+        uint8_t selfTestStep = 0U;
+        float energy = 0.0f; ///< kWh
+        bool isRestored = false;
+        float restoredKilnTemp = 0.0f;
     };
 
     /**

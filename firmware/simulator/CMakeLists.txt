@@ -40,22 +40,12 @@ target_link_libraries(uSockets PUBLIC ssl crypto)
 
 # HeatTreatFurnace is added by parent CMakeLists.txt
 
-# nlohmann/json for JSON parsing
-FetchContent_Declare(
-        json
-        GIT_REPOSITORY https://github.com/nlohmann/json.git
-        GIT_TAG v3.11.3
-)
-FetchContent_MakeAvailable(json)
-
 add_executable(furnace_simulator
         src/main.cpp
         src/uWebSocketsTransport.cpp
         src/SimulatedFurnace.cpp
         src/SimulationRunner.cpp
-        src/SimulatorStateProvider.cpp
-        src/SimulatorProfileLoader.cpp
-        src/SimulatorSafetyStorage.cpp
+        src/SimulatorFileStore.cpp
         src/FilesystemAssetProvider.cpp
 )
 
@@ -67,7 +57,6 @@ target_include_directories(furnace_simulator PRIVATE
 target_link_libraries(furnace_simulator
         HeatTreatFurnace
         uSockets
-        nlohmann_json::nlohmann_json
         z
 )
 

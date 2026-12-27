@@ -20,12 +20,6 @@ namespace Simulator::Config
     constexpr float THERMOCOUPLE_TIME = 10.0f; // Seconds to settle after being moved
     constexpr std::chrono::milliseconds CONTACTOR_DELAY{100}; // Time K1 takes to move
 
-    // PID tuning parameters
-    constexpr float PID_KP = 20.0f;
-    constexpr float PID_KI = 0.2f;
-    constexpr float PID_KD = 0.1f;
-    constexpr float PID_INTEGRAL_LIMIT = 500.0f;
-
     // Timing configuration
     constexpr uint32_t TICK_INTERVAL_MS = 100; // Main loop tick interval
     constexpr uint32_t STATE_BROADCAST_INTERVAL_MS = 500; // How often to broadcast state
@@ -38,7 +32,10 @@ namespace Simulator::Config
     constexpr size_t MAX_ASSET_SIZE = 1 * 1024 * 1024; // 1MB max for web assets
     constexpr size_t MAX_CLIENTS = 8; // Max WebSocket clients
 
-    // Program storage
+    // Storage
+    constexpr uint64_t STORAGE_SIZE = 960 * 1024; // The space on a 4 MB ESP32 after the firmware
+    constexpr size_t HISTORY_POINTS = 8640; // 24 hours
+    constexpr std::chrono::seconds HISTORY_INTERVAL{10};
     constexpr const char* PROGRAMS_DIR = "programs/";
 
     // Web asset serving

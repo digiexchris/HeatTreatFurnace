@@ -9,33 +9,34 @@ namespace HeatTreatFurnace::Control
 
     bool SsrModulator::Update(float aPower, Millis anElapsed)
     {
-        bool isOn = false;
+        constexpr float PERCENT = 100.0F;
+        const float window = static_cast<float>(myWindow.count());
+        const float cycle = static_cast<float>(anElapsed.count());
+
+        myPhase += anElapsed;
+        if ((!myIsRunning) || (myPhase.count() >= myWindow.count()))
+        {
+            const float wanted = myOwedTime + ((window * aPower) / PERCENT);
+            myOnTime = (wanted >= cycle) ? wanted : 0.0F;
+            myOwedTime = (wanted >= cycle) ? 0.0F : wanted;
+            myPhase = Millis{0};
+            myIsRunning = true;
+        }
 
         if (aPower <= 0.0F)
         {
-            Reset();
-        }
-        else
-        {
-            myPhase += anElapsed;
-            if ((!myIsRunning) || (myPhase.count() >= myWindow.count()))
-            {
-                myPhase = Millis{0};
-                myWindowPower = aPower;
-                myIsRunning = true;
-            }
-
-            const float onTime = (static_cast<float>(myWindow.count()) * myWindowPower) / 100.0F;
-            isOn = static_cast<float>(myPhase.count()) < onTime;
+            myOnTime = 0.0F;
+            myOwedTime = 0.0F;
         }
 
-        return isOn;
+        return static_cast<float>(myPhase.count()) < myOnTime;
     }
 
     void SsrModulator::Reset()
     {
         myPhase = Millis{0};
-        myWindowPower = 0.0F;
+        myOnTime = 0.0F;
+        myOwedTime = 0.0F;
         myIsRunning = false;
     }
 }

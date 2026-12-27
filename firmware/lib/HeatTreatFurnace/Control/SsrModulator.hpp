@@ -11,14 +11,20 @@ namespace HeatTreatFurnace::Control
     public:
         explicit SsrModulator(Millis aWindow);
 
-        /// Returns true while the SSR should be on. A new power applies from the next window, except zero, which applies at once
+        /**
+         * @brief Returns true while the SSR should be on
+         *
+         * A new power applies from the next window, except zero, which turns it off at once for the rest of the window.
+         * On time too short for a single cycle is saved up for a later window, so that small powers aren't rounded up.
+         */
         bool Update(float aPower, Millis anElapsed);
         void Reset();
 
     private:
         Millis myWindow;
         Millis myPhase{0};
-        float myWindowPower = 0.0F;
+        float myOnTime = 0.0F; ///< Of this window, in milliseconds
+        float myOwedTime = 0.0F; ///< Saved up, in milliseconds
         bool myIsRunning = false;
     };
 }

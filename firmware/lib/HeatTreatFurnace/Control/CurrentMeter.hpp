@@ -12,6 +12,9 @@ namespace HeatTreatFurnace::Control
     public:
         explicit CurrentMeter(const ControlConfig& aConfig);
 
+        /// Call only while nothing is heating
+        void SetConfig(const ControlConfig& aConfig);
+
         [[nodiscard]] float ToAmps(float aReading) const;
 
         /// Take this reading as no current. Returns false if it's too far from zero to be one

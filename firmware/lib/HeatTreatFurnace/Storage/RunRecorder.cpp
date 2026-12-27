@@ -1,0 +1,416 @@
+#include "Storage/RunRecorder.hpp"
+
+#include "Storage/ProgramText.hpp"
+#include "Text/Counting.hpp"
+#include "Text/Fields.hpp"
+
+#include <etl/algorithm.h>
+#include <etl/to_string.h>
+
+#include <cmath>
+
+namespace HeatTreatFurnace::Storage
+{
+    namespace
+    {
+        constexpr const char* PROGRAM_FILE = "run-program";
+        constexpr const char* PLACE_FILE = "run-place";
+        constexpr const char* HEADER = "time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh\n";
+        constexpr std::size_t MAX_ROW = 160U;
+
+        void AppendValue(etl::istring& aText, float aValue, std::uint32_t aPrecision)
+        {
+            etl::format_spec format;
+            (void)format.precision(aPrecision);
+            (void)aText.append(",");
+            if (std::isfinite(aValue))
+            {
+                (void)etl::to_string(aValue, aText, format, true);
+            }
+        }
+    }
+
+    RunRecorder::RunRecorder(IFileStore& aStore, LogStore& someLogs, const Control::Mailbox& aMailbox, Log::LogService& aLogger)
+        : myStore(aStore),
+          myLogs(someLogs),
+          myMailbox(aMailbox),
+          myLogger(aLogger)
+    {
+    }
+
+    void RunRecorder::SetOptions(const Options& someOptions)
+    {
+        myOptions = someOptions;
+    }
+
+    void RunRecorder::Load(SavedRun& aRun)
+    {
+        aRun.profile.segments.clear();
+
+        if (ReadAll(myStore, Folder::State, PROGRAM_FILE, myText))
+        {
+            if (PrivLoadProgram(aRun.profile))
+            {
+                // The control loop counts the restored program and run as its first
+                myProgramNumber = 1U;
+                PrivLoadPlace(aRun);
+            }
+            else
+            {
+                aRun.profile.segments.clear();
+                myLogger.Log(Log::LogLevel::Warn, "Storage", "The saved program is damaged, so it isn't loaded");
+            }
+        }
+    }
+
+    bool RunRecorder::PrivLoadProgram(Furnace::Profile& aProfile)
+    {
+        // The first line is the program's file name, the second is the program, and the last is a checksum
+        const etl::string_view text(myText);
+        const std::size_t nameEnd = etl::min(text.find('\n'), text.size());
+        const std::size_t start = etl::min(Text::Next(nameEnd), text.size());
+        const etl::string_view rest = text.substr(start);
+        const etl::string_view name = text.substr(0U, nameEnd);
+        bool isLoaded = Text::IsSealed(text);
+
+        if (isLoaded)
+        {
+            ErrorText error;
+            isLoaded = ParseProgram(rest.substr(0U, etl::min(rest.find('\n'), rest.size())), aProfile, error);
+            aProfile.name.assign(name.begin(), name.end());
+            myProgramChecksum = Text::GetChecksum(text);
+        }
+
+        return isLoaded;
+    }
+
+    void RunRecorder::PrivLoadPlace(SavedRun& aRun)
+    {
+        if (ReadAll(myStore, Folder::State, PLACE_FILE, myText))
+        {
+            const etl::string_view text(myText);
+            const Furnace::Profile& profile = aRun.profile;
+            std::uint32_t checksum = 0U;
+            std::uint16_t segment = 0U;
+            std::int64_t elapsed = 0;
+            bool isInProgress = false;
+            float rampStartTemp = 0.0F;
+            float charge = 0.0F;
+            float kilnTemp = 0.0F;
+            etl::string_view log;
+
+            Text::FieldReader reader(text);
+            reader.ReadWhole("program", checksum);
+            reader.ReadFlag("in_progress", isInProgress);
+            reader.ReadWhole("segment", segment);
+            reader.Read("elapsed_ms", elapsed);
+            reader.Read("ramp_start_temp", rampStartTemp);
+            reader.Read("amp_seconds", charge);
+            reader.Read("kiln_temp", kilnTemp);
+            reader.Read("log", log);
+
+            const std::size_t index = segment;
+            const bool isWhole = Text::IsSealed(text);
+            bool isValid = reader.IsValid() && isWhole && (checksum == myProgramChecksum) && (index < profile.segments.size()) &&
+                           (log.size() <= myRunLog.max_size());
+            if (isValid && isInProgress)
+            {
+                const Furnace::ProfileSegment& current = profile.segments.at(index);
+                const Control::Millis length = Control::Millis(current.rampTime) + Control::Millis(current.dwellTime);
+                isValid = (elapsed >= 0) && (elapsed < length.count());
+            }
+
+            if (!isValid)
+            {
+                myLogger.Log(Log::LogLevel::Warn, "Storage", "The saved place doesn't fit the program, so it starts from the beginning");
+            }
+            else if (isInProgress)
+            {
+                aRun.place.segment = segment;
+                aRun.place.elapsed = Control::Millis(elapsed);
+                aRun.place.rampStartTemp = rampStartTemp;
+                aRun.place.charge = static_cast<double>(charge);
+                aRun.place.isInProgress = true;
+                myRunLog.assign(log.begin(), log.end());
+                myRunNumber = 1U;
+                myRestoredTemp = kilnTemp;
+            }
+            else
+            {
+                // The run had finished
+            }
+        }
+    }
+
+    void RunRecorder::Update(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs)
+    {
+        if (aSnapshot.isValid)
+        {
+            if (aSnapshot.programNumber != myProgramNumber)
+            {
+                PrivSaveProgram(aSnapshot);
+            }
+
+            const bool wasRunning = myState == Control::State::ProfileRunning;
+            const bool isRunning = aSnapshot.state == Control::State::ProfileRunning;
+
+            PrivUpdateLog(aSnapshot, aTimeMs);
+
+            if (wasRunning != isRunning)
+            {
+                myIsPlaceDue = true;
+                mySaveTime = aSnapshot.totals.time - myOptions.saveInterval;
+            }
+            if (isRunning)
+            {
+                myIsPlaceDue = true;
+                myRestoredTemp.reset();
+            }
+            if (myIsPlaceDue && ((aSnapshot.totals.time - mySaveTime).count() >= myOptions.saveInterval.count()))
+            {
+                PrivSavePlace(aSnapshot, aTimeMs);
+            }
+
+            myState = aSnapshot.state;
+        }
+    }
+
+    void RunRecorder::Flush(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs)
+    {
+        PrivWriteRows();
+        if (myIsPlaceDue || (aSnapshot.state == Control::State::ProfileRunning))
+        {
+            PrivSavePlace(aSnapshot, aTimeMs);
+        }
+    }
+
+    float RunRecorder::GetEnergy(const Control::Snapshot& aSnapshot) const
+    {
+        const bool isManual = (aSnapshot.state == Control::State::ManualChecking) || (aSnapshot.state == Control::State::ManualHolding) ||
+                              (aSnapshot.state == Control::State::ManualIdle);
+        return PrivToEnergy(isManual ? aSnapshot.holdCharge : aSnapshot.place.charge);
+    }
+
+    std::optional<float> RunRecorder::GetRestoredTemp() const
+    {
+        return myRestoredTemp;
+    }
+
+    void RunRecorder::PrivRemove(const char* aName)
+    {
+        const bool exists = myStore.GetSize(Folder::State, aName).has_value();
+        if (exists)
+        {
+            if (!myStore.Remove(Folder::State, aName))
+            {
+                myLogger.Log(Log::LogLevel::Error, "Storage", "Can't delete {}", aName);
+            }
+        }
+    }
+
+    void RunRecorder::PrivSaveProgram(const Control::Snapshot& aSnapshot)
+    {
+        myProgramNumber = aSnapshot.programNumber;
+        myRestoredTemp.reset();
+        myIsPlaceDue = false;
+        myMailbox.GetProgram(myProfile);
+
+        // The place goes first, so that it can never be used with another program
+        PrivRemove(PLACE_FILE);
+        if (myProfile.segments.empty())
+        {
+            PrivRemove(PROGRAM_FILE);
+        }
+        else
+        {
+            myText = myProfile.name;
+            (void)myText.append("\n");
+            WriteProgram(myProfile, myText);
+            (void)myText.append("\n");
+            Text::Seal(myText);
+            myProgramChecksum = Text::GetChecksum(etl::string_view(myText));
+            if (!myStore.Write(Folder::State, PROGRAM_FILE, etl::string_view(myText)))
+            {
+                myLogger.Log(Log::LogLevel::Error, "Storage", "Can't save the loaded program, so it won't survive a restart");
+            }
+        }
+    }
+
+    void RunRecorder::PrivSavePlace(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs)
+    {
+        const Control::RunPlace& place = aSnapshot.place;
+        mySaveTime = aSnapshot.totals.time;
+        myText.clear();
+        Text::AddField(myText, "program", static_cast<std::int64_t>(myProgramChecksum));
+        Text::AddField(myText, "log", etl::string_view(myRunLog));
+        Text::AddField(myText, "time_ms", aTimeMs);
+        Text::AddFlag(myText, "in_progress", place.isInProgress);
+        Text::AddField(myText, "segment", static_cast<std::int64_t>(place.segment));
+        Text::AddField(myText, "elapsed_ms", static_cast<std::int64_t>(place.elapsed.count()));
+        Text::AddField(myText, "ramp_start_temp", place.rampStartTemp);
+        Text::AddField(myText, "kiln_temp", std::isfinite(aSnapshot.readings.kilnTemp) ? aSnapshot.readings.kilnTemp : 0.0F);
+        Text::AddField(myText, "amp_seconds", static_cast<float>(place.charge));
+        Text::Seal(myText);
+
+        const bool isSaved = myStore.Write(Folder::State, PLACE_FILE, etl::string_view(myText));
+        myIsPlaceDue = !isSaved;
+        if ((!isSaved) && (!myHasWriteFailed))
+        {
+            myLogger.Log(Log::LogLevel::Error, "Storage", "Can't save the run's place; still trying");
+        }
+        myHasWriteFailed = !isSaved;
+    }
+
+    void RunRecorder::PrivUpdateLog(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs)
+    {
+        const bool isRunning = aSnapshot.state == Control::State::ProfileRunning;
+        const bool isHeating = PrivIsHeating(aSnapshot.state);
+        const auto segment = static_cast<std::uint32_t>(aSnapshot.segment);
+        const bool isNewRun = isRunning && (aSnapshot.runNumber != myRunNumber);
+        const bool hasChanged = (aSnapshot.state != myState) || isNewRun;
+
+        if (hasChanged && (!myLog.empty()))
+        {
+            etl::string<16> event("stop");
+            if (aSnapshot.state == Control::State::Fault)
+            {
+                event = "fault ";
+                (void)etl::to_string(static_cast<std::uint16_t>(aSnapshot.fault), event, true);
+            }
+            else if (aSnapshot.state == Control::State::ProfileCompleted)
+            {
+                event = "completed";
+            }
+            else
+            {
+                // Stopped, or switched off
+            }
+            PrivAddRow(aSnapshot, aTimeMs, etl::string_view(event));
+            PrivWriteRows();
+            myLog.clear();
+        }
+
+        if (hasChanged && isHeating && (myOptions.rowInterval.count() > 0))
+        {
+            const bool isResumed = isRunning && (!isNewRun) && (!myRunLog.empty());
+            if (isResumed)
+            {
+                myLog = myRunLog;
+            }
+            else
+            {
+                etl::string_view title = isRunning ? etl::string_view(aSnapshot.programName) : etl::string_view("manual");
+                if (title.ends_with(".json"))
+                {
+                    title.remove_suffix(5U);
+                }
+                PrivStartLog(aSnapshot, aTimeMs, title);
+            }
+            myRowTotals = aSnapshot.totals;
+            myWriteTime = aSnapshot.totals.time;
+            PrivAddRow(aSnapshot, aTimeMs, isResumed ? etl::string_view("resume") : etl::string_view("start"));
+        }
+        else if (!myLog.empty())
+        {
+            const bool isNewSegment = isRunning && (segment != mySegment);
+            if (isNewSegment || ((aSnapshot.totals.time - myRowTotals.time).count() >= myOptions.rowInterval.count()))
+            {
+                PrivAddRow(aSnapshot, aTimeMs, isNewSegment ? etl::string_view("segment") : etl::string_view(""));
+            }
+
+            constexpr Control::Millis WRITE_INTERVAL = std::chrono::minutes(5);
+            if ((myRows.available() < MAX_ROW) || ((aSnapshot.totals.time - myWriteTime).count() >= WRITE_INTERVAL.count()))
+            {
+                PrivWriteRows();
+                myWriteTime = aSnapshot.totals.time;
+            }
+        }
+        else
+        {
+            // Nothing to log
+        }
+
+        mySegment = segment;
+        if (isRunning)
+        {
+            myRunNumber = aSnapshot.runNumber;
+        }
+    }
+
+    void RunRecorder::PrivStartLog(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs, const etl::string_view& aTitle)
+    {
+        myLog.clear();
+        Text::AppendTime(myLog, aTimeMs, true);
+        (void)myLog.append("_");
+        (void)myLog.append(aTitle.begin(), aTitle.end());
+        (void)myLog.append(".csv");
+        (void)myRows.append(HEADER);
+
+        if (aSnapshot.state == Control::State::ProfileRunning)
+        {
+            myRunLog = myLog;
+        }
+    }
+
+    void RunRecorder::PrivAddRow(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs, const etl::string_view& anEvent)
+    {
+        constexpr double MS_PER_SECOND = 1000.0;
+        const bool isManual = myLog != myRunLog;
+        const std::uint32_t segment = isManual ? 0U : static_cast<std::uint32_t>(aSnapshot.segment);
+        const double seconds = static_cast<double>((aSnapshot.totals.time - myRowTotals.time).count()) / MS_PER_SECOND;
+        double current = 0.0;
+        double power = 0.0;
+        if (seconds > 0.0)
+        {
+            current = (aSnapshot.totals.charge - myRowTotals.charge) / seconds;
+            power = (aSnapshot.totals.power - myRowTotals.power) / seconds;
+        }
+        myRowTotals = aSnapshot.totals;
+
+        if (myRows.available() >= MAX_ROW)
+        {
+            Text::AppendTime(myRows, aTimeMs, false);
+            (void)myRows.append(",");
+            (void)myRows.append(anEvent.begin(), anEvent.end());
+            (void)myRows.append(",");
+            (void)etl::to_string(segment, myRows, true);
+            AppendValue(myRows, aSnapshot.targetTemp, 1U);
+            AppendValue(myRows, aSnapshot.readings.kilnTemp, 1U);
+            AppendValue(myRows, aSnapshot.readings.caseTemp, 1U);
+            AppendValue(myRows, static_cast<float>(power), 0U);
+            AppendValue(myRows, static_cast<float>(current), 1U);
+            AppendValue(myRows, PrivToEnergy(isManual ? aSnapshot.holdCharge : aSnapshot.place.charge), 3U);
+            (void)myRows.append("\n");
+        }
+    }
+
+    void RunRecorder::PrivWriteRows()
+    {
+        if ((!myRows.empty()) && (!myLog.empty()))
+        {
+            if (myLogs.Append(etl::string_view(myLog), etl::string_view(myRows), etl::string_view(myRunLog)))
+            {
+                myRows.clear();
+            }
+            else
+            {
+                myLogger.Log(Log::LogLevel::Error, "Storage", "Can't write to the run log {}", myLog.c_str());
+                if (myRows.available() < MAX_ROW)
+                {
+                    myRows.clear();
+                }
+            }
+        }
+    }
+
+    float RunRecorder::PrivToEnergy(double aCharge) const
+    {
+        constexpr double JOULES_PER_KWH = 3.6e6;
+        return static_cast<float>((aCharge * static_cast<double>(myOptions.voltage)) / JOULES_PER_KWH);
+    }
+
+    bool RunRecorder::PrivIsHeating(Control::State aState)
+    {
+        return (aState == Control::State::ProfileRunning) || (aState == Control::State::ManualHolding);
+    }
+}

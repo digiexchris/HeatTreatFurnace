@@ -37,7 +37,7 @@ The C++ tests build and all 81 pass, but 22 new tests that reproduce the bugs be
 | Profile execution | Missing: `UpdateNextProfileTempTarget()` always returns `ERROR`, and nothing posts `EvtTick` |
 | Manual heating | Cannot work: nothing outside the tests posts `EvtManualSetOn` |
 | Safety monitoring | Missing |
-| Programs, preferences, logs, history | Handlers return placeholders or "not implemented" |
+| Programs, preferences, logs, history | Handlers return placeholders or "not implemented" (done since, in Phase 3) |
 | Simulator | Serves the UI, but heating tops out near 70°C and programs can't be listed |
 | Frontend | UI mostly done; reports failed requests as successes |
 | ESP32 app | Does not build: a logging demo that refers to missing files |
@@ -183,28 +183,31 @@ Build the new core beside the old one, move the simulator to it, then delete the
 
 ## Phase 3: Storage and protocol
 
-- [ ] Add interfaces for program storage, preferences, logs, history, and system information, with in-memory fakes for tests
-- [ ] One program parser and validator in the library, shared by simulator and ESP32
+- [x] One file interface, `IFileStore`, with programs, preferences, logs, history, and recovery built on it in the library. The ESP32 only needs to implement the interface; the tests use an in-memory version that can fill up or fail
+- [x] `FurnaceApp` holds everything around the control loop, so the simulator and ESP32 share it
+- [x] One program parser and validator in the library, shared by simulator and ESP32
 - [x] One time format. Determined: the API is right. `{hours, minutes, seconds}` is in the first commit, `API.md`, `frontend/programs/`, and the editor; integer seconds arrived later with the C++ simulator. Convert the simulator and its three programs
 - [x] Send the program's file name as `program_name`. The simulator sends the display name, which the chart can't use to fetch the program
 - [x] Implement program list and get in `FurnaceMessageHandler`. Done before Phase 2, so profiles can be run from the browser
-- [ ] Implement program save and delete, preferences, history, logs, and debug info
+- [x] Implement program save and delete, preferences, history, logs, and debug info
 - [x] Return failure when a command is rejected or the queue is full. Commands are currently acknowledged regardless
-- [ ] Protocol additions: Clear Fault and Calibrate Current commands, self-test state and result, waiting-for-temperature flag, allowed commands, fault code and message, position of both contactors, and element current
+- [x] Protocol additions: Clear Fault and Calibrate Current commands, self-test state and result, waiting-for-temperature flag, allowed commands, fault code and message, position of both contactors, and element current
 - [x] Validate file names against path traversal
-- [ ] Handle responses larger than the 4,096-byte buffer: programs can be 10 KB, and history needs paging
-- [ ] Never send stored passwords to the browser; a blank field on save means unchanged
-- [ ] Write a CSV log for each run, with a file limit. Include average current per row and a running kWh total, added up every control cycle
-- [ ] Show the total kWh when a run ends
+- [x] Handle responses larger than the 4,096-byte buffer: programs can be 10 KB, history is sent in pages, and logs in parts
+- [x] Never send stored passwords to the browser; a blank field on save means unchanged
+- [x] Write a CSV log for each run, with a file limit. Include average current per row and a running kWh total, added up every control cycle
+- [x] Show the total kWh when a run ends
 
 **ACCEPTED:** history on the device. `ARCHITECTURE.md` says 24 hours at 10-second intervals (8,640 points), heavy without PSRAM. Default: 24 hours at 30 seconds on ESP32, 10 seconds in the simulator.
 
-- [ ] Keep history in RAM, including current and power (about 29 KB for 24 hours at 10 bytes a point), and save it to flash in batches every 5 minutes. Flash writes pause both cores, so avoid frequent small ones; batch run logs too
-- [ ] Save the loaded program and its place, as "Recovery after a restart" in `control-architecture.md`: every minute while running (configurable), and on Stop, a fault, a mode change, or completion. Restore them at boot without heating
-  - [ ] Tests: resume after a restart in a ramp and in a dwell, a power cut during a save, a damaged save, and a program edited or deleted since it was loaded
-- [ ] Save current, power, and energy in each run's log. Keep the running kWh total with the place, so it survives a restart
-- [ ] Delete the oldest logs to keep at least a quarter of the storage free
-- [ ] Connect the safety settings to preferences: they're fixed in `ControlConfig.hpp` for now, and several aren't in `config.conf` yet (settling times, SSR check limit, current limits, sensor fault window). `MIN_Temperature` is 10°C in `config.conf` but -10°C in the control core; pick one that suits an unheated building
+- [x] Keep history in RAM, including current and power (about 46 KB for 24 hours at 16 bytes a point), and save it to flash in batches every 5 minutes. Flash writes pause both cores, so avoid frequent small ones; batch run logs too
+- [x] Save the loaded program and its place, as "Recovery after a restart" in `control-architecture.md`: every minute while running (configurable), and on Stop, a fault, a mode change, or completion. Restore them at boot without heating
+  - [x] Tests: resume after a restart in a ramp and in a dwell, a power cut during a save, a damaged save, and a program edited or deleted since it was loaded
+- [x] Save current, power, and energy in each run's log. Keep the running kWh total with the place, so it survives a restart
+- [x] Delete the oldest logs to keep at least a quarter of the storage free
+- [x] Connect the safety settings to preferences. They apply without a restart, but can't change while heating or checking. A test checks that `config.conf` lists every preference with the same default as the firmware
+- [x] **DECIDED:** the minimum kiln temperature is -10°C
+- [x] Fix the SSR modulator: PID output that kept touching 0% restarted its window, so the SSR switched several times a second and gave more heat than asked for
 
 **Done when:** every message in `proto/furnace.fbs` has a handler test.
 
@@ -218,13 +221,14 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [x] Simulate the case sensor, element current, both contactors, and the ON and OFF buttons
 - [x] Implement `SetTimeScaleCommand`, currently acknowledged and ignored
 - [x] Set program start, end, and current time; simulated time currently starts at 1970
-- [ ] Add `/api/stop`, `/api/reboot`, `/update-firmware` (simulated), and `/logs/:name`
+- [x] Exit on Ctrl+C, saving everything first, and refuse to share a port with another copy
+- [ ] Add `/api/stop`, `/api/reboot`, and `/update-firmware` (simulated). `/logs/:name` isn't needed: the UI downloads logs over the WebSocket
 
 **Frontend**
 
 - [x] `sendRequest` must reject on error responses and failed acks; it currently shows "Preferences saved!" either way
 - [x] Offer only the commands the snapshot lists as allowed, and show "press ON at the furnace" while K2 is open
-- [ ] Show the fault code, message, and readings with a Clear Fault button, the self-test progress and result, and when a profile is waiting for temperature
+- [x] Show the fault code, message, and readings with a Clear Fault button, the self-test progress and result, and when a profile is waiting for temperature
 - [x] Show command failures to the user, not only in the debug log
 - [x] Report temperature change per hour, matching the label; the simulator sends it per second
 - [ ] Keep reconnecting after 30 seconds, so the UI recovers after a reboot
@@ -244,7 +248,8 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [ ] Partition table with two app slots for updates plus storage; add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
 - [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
-- [ ] Implement `ISafetyStorage` in flash, so a fault and the current calibration survive a reboot
+- [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: programs, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
+- [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
 - [ ] Outputs are set to off first thing at boot
 - [ ] Control task alone on core 1 at high priority; Wi-Fi, web server, files, and logs on core 0. Network loss never affects control
 - [ ] Start pulsing the external watchdog well within its 8 s timeout after boot, and show in the UI when its latch has tripped
@@ -282,8 +287,9 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [ ] Visual program editor
 - [ ] Configurable state broadcast interval
 - [ ] Configurable backend URL, with an allowed-origins setting on the device
-- [ ] Element current on the dashboard, chart, and history: amps while on, and the average
-- [ ] Estimated power and energy per run, using a configurable supply voltage
+- [ ] Element current as a line on the chart. The dashboard, history, and logs already have it
+- [ ] Estimated power on the dashboard. Energy per run is done
+- [ ] Event markers on the chart (start, stop, segment). The run logs have these events; the history doesn't
 - [ ] Mobile layout, loading states, notifications, accessibility
 
 ## Phase 7: Documentation

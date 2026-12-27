@@ -44,7 +44,7 @@ The simulator will start on port 5173 by default, serving:
 | `-p, --port PORT` | Server port | 5173 |
 | `-d, --programs-dir DIR` | Directory containing program JSON files | programs/ |
 | `-w, --web-root DIR` | Directory containing frontend assets | ../frontend/dist/ |
-| `-s, --state-file FILE` | Keeps faults and calibration through a restart, as flash does on the furnace | not kept |
+| `-s, --data-dir DIR` | Keeps preferences, run logs, history, faults, calibration, and an interrupted run through a restart, as flash does on the furnace | not kept |
 | `-h, --help` | Show help message | - |
 
 ### Example
@@ -117,11 +117,14 @@ The simulator broadcasts furnace state to all connected clients at regular inter
 - Program progress
 - Mode, faults, and the commands currently allowed
 
+### Storage
+
+Saving or deleting a program in the UI changes the files in `--programs-dir`. Everything else goes in `--data-dir`, under `logs/` and `state/`. To try recovery after a power cut, pass `--data-dir`, kill the simulator during a run, and start it again: choose Profile mode, press ON, then Start.
+
 ## Configuration
 
-Edit `src/SimulatorConfig.hpp` to adjust:
+Set the PID, limits, and timing in the UI under Preferences. Edit `src/SimulatorConfig.hpp` to adjust:
 - Thermal parameters (heater power, cooling coefficient, element current)
-- PID tuning parameters
 - Timing intervals
 - Default port and paths
 
@@ -150,7 +153,5 @@ Edit `src/SimulatorConfig.hpp` to adjust:
 
 ## Limitations
 
-- No persistent history storage (history requests return empty)
-- No log file storage
-- Program save/delete not implemented
 - No firmware upload/reboot endpoints
+- Wi-Fi, time server, login, and debug log preferences are stored but do nothing

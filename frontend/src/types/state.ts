@@ -42,6 +42,10 @@ export interface FurnaceState {
   element_current: number;
   current_calibrated: boolean;
   simulated_faults: number;
+  self_test_step: number;
+  energy_kwh: number;
+  is_restored: boolean;
+  restored_kiln_temp: number;
 }
 
 // Bits of allowed_commands
@@ -56,6 +60,7 @@ export const Allowed = {
   ModeManual: 128,
   ClearFault: 256,
   CalibrateCurrent: 512,
+  Configure: 1024,
 } as const;
 
 // In the order of the SimulatedFault enum
@@ -93,7 +98,7 @@ export interface ChartData {
   timestamps: number[]; // Unix seconds
   kilnTemps: number[];
   setTemps: number[];
-  envTemps: number[];
+  envTemps: (number | null)[];
   caseTemps: number[];
   markers: ChartMarker[];
 }

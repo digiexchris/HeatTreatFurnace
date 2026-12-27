@@ -113,6 +113,7 @@ namespace HeatTreatFurnace::Communication
         aState.isCurrentCalibrated = aSnapshot.calibration.isCalibrated;
         aState.isK1Closed = aSnapshot.readings.isK1Closed;
         aState.isK2Closed = aSnapshot.readings.isK2Closed;
+        aState.selfTestStep = Control::PowerSelfTest::GetNumber(aSnapshot.selfTestStep);
         aState.setTemp = aSnapshot.hasTarget ? aSnapshot.targetTemp : 0.0F;
         aState.heatPercent = static_cast<uint8_t>(aSnapshot.power + HALF);
         aState.allowedCommands = aSnapshot.allowed;

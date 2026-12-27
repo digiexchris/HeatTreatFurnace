@@ -112,6 +112,10 @@ export interface DecodedState {
   elementCurrent: number;
   currentCalibrated: boolean;
   simulatedFaults: number;
+  selfTestStep: number;
+  energyKwh: number;
+  isRestored: boolean;
+  restoredKilnTemp: number;
   // Simulator-specific fields
   isSimulator: boolean;
   timeScale: number;
@@ -129,7 +133,6 @@ export interface DecodedHistoryPoint {
   k: number;
   s: number;
   p: number;
-  e: number;
   c: number;
   m?: { type: number; value: string | null };
 }
@@ -140,6 +143,7 @@ export interface DecodedHistoryResponse {
   intervalMs: number;
   maxAgeMs: number;
   data: DecodedHistoryPoint[];
+  hasMore: boolean;
 }
 
 export interface DecodedProgramInfo {
@@ -189,6 +193,8 @@ export interface DecodedLogContentResponse {
   requestId: number;
   name: string;
   content: string;
+  offset: number;
+  size: number;
 }
 
 export interface DecodedError {
@@ -442,13 +448,14 @@ export function encodeListLogsRequest(): Uint8Array {
   return createEnvelope(builder, getNextRequestId(), ClientMessage.ListLogsRequest, req);
 }
 
-export function encodeGetLogRequest(name: string): Uint8Array {
+export function encodeGetLogRequest(name: string, offset = 0): Uint8Array {
   const builder = new flatbuffers.Builder(128);
   
   const nameOffset = builder.createString(name);
   
   GetLogRequest.startGetLogRequest(builder);
   GetLogRequest.addName(builder, nameOffset);
+  GetLogRequest.addOffset(builder, offset);
   const req = GetLogRequest.endGetLogRequest(builder);
   
   return createEnvelope(builder, getNextRequestId(), ClientMessage.GetLogRequest, req);
@@ -483,6 +490,10 @@ function decodeState(state: State): DecodedState {
     elementCurrent: state.elementCurrent(),
     currentCalibrated: state.currentCalibrated(),
     simulatedFaults: state.simulatedFaults(),
+    selfTestStep: state.selfTestStep(),
+    energyKwh: state.energyKwh(),
+    isRestored: state.isRestored(),
+    restoredKilnTemp: state.restoredKilnTemp(),
     isSimulator: state.isSimulator(),
     timeScale: state.timeScale(),
   };
@@ -509,7 +520,6 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
         k: point.kilnTemp(),
         s: point.setTemp(),
         p: point.heatPercent(),
-        e: point.envTemp(),
         c: point.caseTemp(),
       };
       
@@ -531,6 +541,7 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
     intervalMs: resp.intervalMs(),
     maxAgeMs: resp.maxAgeMs(),
     data,
+    hasMore: resp.hasMore(),
   };
 }
 
@@ -608,6 +619,8 @@ function decodeLogContentResponse(resp: LogContentResponse, requestId: number): 
     requestId,
     name: resp.name() || '',
     content: resp.content() || '',
+    offset: resp.offset(),
+    size: resp.size(),
   };
 }
 

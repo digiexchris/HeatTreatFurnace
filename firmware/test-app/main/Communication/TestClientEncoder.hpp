@@ -188,6 +188,47 @@ namespace HeatTreatFurnace::Test
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetTimeScaleCommand, ::Furnace::CreateSetTimeScaleCommand(builder, aScale).Union());
         }
 
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeListLogsRequest(uint32_t aRequestId)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::ListLogsRequest, ::Furnace::CreateListLogsRequest(builder).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeGetLogRequest(uint32_t aRequestId, const char* aName, uint32_t anOffset)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            const auto name = builder.CreateString(aName);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::GetLogRequest, ::Furnace::CreateGetLogRequest(builder, name, anOffset).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeHistoryRequest(uint32_t aRequestId, int64_t aSince, int aLimit)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::HistoryRequest, ::Furnace::CreateHistoryRequest(builder, aSince, aLimit).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSavePreferencesRequest(uint32_t aRequestId, const char* aJson)
+        {
+            flatbuffers::FlatBufferBuilder builder(1024);
+            const auto json = builder.CreateString(aJson);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SavePreferencesRequest, ::Furnace::CreateSavePreferencesRequest(builder, json).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSaveProgramRequest(uint32_t aRequestId, const char* aName, const char* aContent)
+        {
+            flatbuffers::FlatBufferBuilder builder(1024);
+            const auto name = builder.CreateString(aName);
+            const auto content = builder.CreateString(aContent);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SaveProgramRequest, ::Furnace::CreateSaveProgramRequest(builder, name, content).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeDeleteProgramRequest(uint32_t aRequestId, const char* aName)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            const auto name = builder.CreateString(aName);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::DeleteProgramRequest, ::Furnace::CreateDeleteProgramRequest(builder, name).Union());
+        }
+
     private:
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> Finish(
             flatbuffers::FlatBufferBuilder& aBuilder, uint32_t aRequestId, ::Furnace::ClientMessage aType, flatbuffers::Offset<void> aMessage)

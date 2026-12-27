@@ -5,6 +5,7 @@
 #include "SimulatedFurnace.hpp"
 
 #include <cstdint>
+#include <optional>
 
 namespace Simulator
 {
@@ -17,8 +18,15 @@ namespace Simulator
     class SimulationRunner : public HeatTreatFurnace::Communication::ISimulatorControls
     {
     public:
-        /// @param aStartTimeMs Simulated clock time to start from, in milliseconds since 1970
-        SimulationRunner(HeatTreatFurnace::Control::Mailbox& aMailbox, int64_t aStartTimeMs);
+        /**
+         * @brief Create the control loop
+         * @param aMailbox Shared with the rest of the firmware
+         * @param someSettings From the preferences
+         * @param aStartTimeMs Simulated clock time to start from, in milliseconds since 1970
+         */
+        void Start(HeatTreatFurnace::Control::Mailbox& aMailbox, const HeatTreatFurnace::Control::ControlSettings& someSettings, int64_t aStartTimeMs);
+        /// Only valid after Start
+        [[nodiscard]] HeatTreatFurnace::Control::ControlLoop& GetLoop() { return *myLoop; }
 
         /// Call every TICK_INTERVAL_MS
         void Tick();
@@ -26,18 +34,14 @@ namespace Simulator
         void SetTimeScale(float aScale) override;
         void PressButton(bool anIsOn) override;
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) override;
-        /// Bring back a saved fault and calibration. Call before the first tick
-        void Restore(const HeatTreatFurnace::Control::SavedSafety& aSaved);
+        void AddState(HeatTreatFurnace::Communication::FurnaceStateData& aState) const override;
 
-        [[nodiscard]] float GetTimeScale() const { return myTimeScale; }
-        [[nodiscard]] float GetTempChange() const { return myFurnace.GetTempChange(); }
-        [[nodiscard]] uint32_t GetFaults() const { return myFurnace.GetFaults(); }
         [[nodiscard]] int64_t GetTimeMs() const { return myTimeMs; }
 
     private:
         SimulatedFurnace myFurnace;
-        HeatTreatFurnace::Control::ControlLoop myLoop;
-        int64_t myTimeMs;
+        std::optional<HeatTreatFurnace::Control::ControlLoop> myLoop;
+        int64_t myTimeMs = 0;
         float myTimeScale = Config::DEFAULT_TIME_SCALE;
         float myDueCycles = 0.0f;
     };

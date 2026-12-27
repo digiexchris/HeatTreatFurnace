@@ -5,24 +5,13 @@
 
 namespace Simulator
 {
-    namespace
+    void SimulationRunner::Start(
+        HeatTreatFurnace::Control::Mailbox& aMailbox,
+        const HeatTreatFurnace::Control::ControlSettings& someSettings,
+        int64_t aStartTimeMs)
     {
-        HeatTreatFurnace::Pid::PidConfig MakePidConfig()
-        {
-            HeatTreatFurnace::Pid::PidConfig config;
-            config.kp = Config::PID_KP;
-            config.ki = Config::PID_KI;
-            config.kd = Config::PID_KD;
-            config.integralMin = -Config::PID_INTEGRAL_LIMIT;
-            config.integralMax = Config::PID_INTEGRAL_LIMIT;
-            return config;
-        }
-    }
-
-    SimulationRunner::SimulationRunner(HeatTreatFurnace::Control::Mailbox& aMailbox, int64_t aStartTimeMs)
-        : myLoop(myFurnace, aMailbox, HeatTreatFurnace::Control::ControlConfig{}, MakePidConfig())
-        , myTimeMs(aStartTimeMs)
-    {
+        myLoop.emplace(myFurnace, aMailbox, someSettings.config, someSettings.pid);
+        myTimeMs = aStartTimeMs;
     }
 
     void SimulationRunner::Tick()
@@ -34,7 +23,7 @@ namespace Simulator
         {
             myDueCycles -= 1.0f;
             myFurnace.Advance(CYCLE);
-            myLoop.Cycle(CYCLE);
+            myLoop->Cycle(CYCLE);
             myTimeMs += CYCLE.count();
         }
     }
@@ -57,8 +46,11 @@ namespace Simulator
         myFurnace.SetFault(aFault, anIsActive);
     }
 
-    void SimulationRunner::Restore(const HeatTreatFurnace::Control::SavedSafety& aSaved)
+    void SimulationRunner::AddState(HeatTreatFurnace::Communication::FurnaceStateData& aState) const
     {
-        myLoop.Restore(aSaved);
+        aState.envTemp = Config::AMBIENT_TEMP;
+        aState.isSimulator = true;
+        aState.simulatedFaults = myFurnace.GetFaults();
+        aState.timeScale = myTimeScale;
     }
 }

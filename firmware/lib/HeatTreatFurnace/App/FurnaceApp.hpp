@@ -1,0 +1,78 @@
+#ifndef HEATTREATFURNACE_APP_FURNACE_APP_HPP
+#define HEATTREATFURNACE_APP_FURNACE_APP_HPP
+
+#include "Communication/FurnaceMessageHandler.hpp"
+#include "Control/ControlLoop.hpp"
+#include "Storage/RunRecorder.hpp"
+#include "Storage/SafetyRecorder.hpp"
+#include "Storage/SafetyStorage.hpp"
+
+namespace HeatTreatFurnace::App
+{
+    /**
+     * @brief Everything outside the control task: messages, storage, logs, and history
+     *
+     * Shared by the simulator and the ESP32. To start up:
+     * 1. Call Load
+     * 2. Create the ControlLoop with GetMailbox and GetControlSettings
+     * 3. Call Restore, before the first control cycle
+     * 4. Call Update regularly from the network task, at least every second
+     */
+    class FurnaceApp : public Communication::IStateProvider
+    {
+    public:
+        struct Platform
+        {
+            Storage::IFileStore& files;
+            Storage::HistoryBuffer& history; ///< Its size sets how much is kept
+            Control::Millis historyInterval;
+            Communication::ITransport& transport;
+            Communication::ISystemInfo& systemInfo;
+            Log::LogService& logger;
+            Communication::ISimulatorControls* simulator; ///< Null on the real furnace
+        };
+
+        explicit FurnaceApp(const Platform& aPlatform);
+
+        void Load();
+        void Restore(Control::ControlLoop& aLoop);
+
+        /// Pass the time in milliseconds since 1970, or 0 while it isn't known
+        void Update(std::int64_t aTimeMs);
+
+        /// Write everything that's waiting. Call before a planned restart
+        void Flush();
+
+        [[nodiscard]] Control::Mailbox& GetMailbox() &;
+        [[nodiscard]] Control::ControlSettings GetControlSettings() const;
+        [[nodiscard]] Communication::FurnaceMessageHandler& GetMessageHandler() &;
+        /// Time of the latest saved history, or 0
+        [[nodiscard]] std::int64_t GetLatestTimeMs() const;
+
+        [[nodiscard]] Communication::FurnaceStateData GetCurrentState() const override;
+
+    private:
+        void PrivApplyPreferences();
+        void PrivUpdateTempChange(const Control::Snapshot& aSnapshot);
+
+        Control::Mailbox myMailbox;
+        Communication::ISimulatorControls* mySimulator;
+        Log::LogService& myLogger;
+        Storage::ProgramStore myPrograms;
+        Settings::PreferencesStore myPreferences;
+        Storage::LogStore myLogs;
+        Storage::HistoryStore myHistory;
+        Storage::SafetyStorage mySafetyStorage;
+        Storage::SafetyRecorder mySafetyRecorder;
+        Storage::RunRecorder myRunRecorder;
+        Communication::FurnaceMessageHandler myMessageHandler;
+        Storage::SavedRun mySavedRun;
+        std::int64_t myTimeMs = 0;
+        Control::Millis myRateTime{0};
+        float myRateTemp = 0.0F;
+        float myTempChange = 0.0F; ///< °C per hour
+        bool myHasRateTemp = false;
+    };
+}
+
+#endif // HEATTREATFURNACE_APP_FURNACE_APP_HPP

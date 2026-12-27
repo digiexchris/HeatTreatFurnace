@@ -19,7 +19,7 @@ import {
   saveProgram, cancelEdit, deleteProgram, initEditorListeners,
 } from './views/programs.js';
 import { loadLogsList, viewLog, downloadLog } from './views/logs.js';
-import { loadPreferences, savePreferences } from './views/preferences.js';
+import { loadPreferences, savePreferences, downloadConfig } from './views/preferences.js';
 import { loadDebugInfo, toggleWsLog, clearLog, initWsLogState, uploadFirmware } from './views/debug.js';
 import { loadAboutInfo } from './views/about.js';
 
@@ -70,6 +70,7 @@ declare global {
     downloadLog: typeof downloadLog;
     loadPreferences: typeof loadPreferences;
     savePreferences: typeof savePreferences;
+    downloadConfig: typeof downloadConfig;
     loadDebugInfo: typeof loadDebugInfo;
     loadAboutInfo: typeof loadAboutInfo;
     resetZoom: typeof resetZoom;
@@ -103,6 +104,7 @@ Object.assign(window, {
   downloadLog,
   loadPreferences,
   savePreferences,
+  downloadConfig,
   loadDebugInfo,
   loadAboutInfo,
   resetZoom,

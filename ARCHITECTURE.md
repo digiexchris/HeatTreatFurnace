@@ -37,7 +37,7 @@ Furnace is a programmable kiln controller built on the ESP32 platform. It provid
 ┌─────────────────────────────────────────────────────────────────────┐
 │                         ESP32 Backend                                │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐                 │
-│  │  WebSocket  │  │    HTTP     │  │   SPIFFS    │                 │
+│  │  WebSocket  │  │    HTTP     │  │  LittleFS   │                 │
 │  │   Server    │  │   Server    │  │ Filesystem  │                 │
 │  │ (FlatBuffers)│  │(static,fw) │  │(programs,   │                 │
 │  └──────┬──────┘  └──────┬──────┘  │ logs,conf)  │                 │
@@ -302,7 +302,7 @@ cd simulator && npm run generate
 
 ## Temperature History
 
-The system maintains 24 hours of temperature history at 10-second intervals:
+The firmware keeps 24 hours of history in RAM, every 10 seconds in the simulator and every 30 seconds on the ESP32. It saves it to flash every 5 minutes, so a restart loses at most that much. The UI reads it in pages of up to 200 points:
 
 ```typescript
 interface HistoryPoint {
@@ -310,20 +310,11 @@ interface HistoryPoint {
   k: number;   // Kiln temperature (°C)
   s: number;   // Set/target temperature (°C)
   p: number;   // Heat power (%)
-  e: number;   // Environment temperature (°C)
   c: number;   // Case temperature (°C)
-  m?: {        // Optional marker
-    type: number;
-    value: string;
-  };
 }
 ```
 
-**Marker Types:**
-- `0`: Program start
-- `1`: Program stop
-- `2`: Target change
-- `3`: Step complete
+Each point also has the average element current. The room temperature and event markers aren't recorded; starts, stops, segments, and faults are in the run logs.
 
 ---
 
@@ -353,13 +344,13 @@ The ESP32 backend implements several safety mechanisms:
 
 ## Configuration
 
-Preferences are stored in `furnace.conf` on the ESP32 SPIFFS filesystem:
+Preferences are stored in `config.conf`, on the ESP32's LittleFS filesystem. [frontend/config.conf](frontend/config.conf) lists them all with their defaults:
 
 **Categories:**
 - WiFi: SSID, password, mode, retry count
 - HTTP: Authentication credentials
 - Time: NTP servers, timezone offsets
-- PID: Control parameters (Kp, Ki, Kd, window, threshold)
+- PID: Control parameters (Kp, Ki, Kd, window, threshold), low-temperature power limit
 - Logging: Interval, file limits
 - Safety: Temperature limits, thermal runaway settings
 - Debug: Serial/syslog output options

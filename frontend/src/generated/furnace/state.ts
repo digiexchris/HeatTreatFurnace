@@ -157,8 +157,28 @@ simulatedFaults():number {
   return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
 }
 
+selfTestStep():number {
+  const offset = this.bb!.__offset(this.bb_pos, 54);
+  return offset ? this.bb!.readUint8(this.bb_pos + offset) : 0;
+}
+
+energyKwh():number {
+  const offset = this.bb!.__offset(this.bb_pos, 56);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
+isRestored():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 58);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+restoredKilnTemp():number {
+  const offset = this.bb!.__offset(this.bb_pos, 60);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(25);
+  builder.startObject(29);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -261,12 +281,28 @@ static addSimulatedFaults(builder:flatbuffers.Builder, simulatedFaults:number) {
   builder.addFieldInt32(24, simulatedFaults, 0);
 }
 
+static addSelfTestStep(builder:flatbuffers.Builder, selfTestStep:number) {
+  builder.addFieldInt8(25, selfTestStep, 0);
+}
+
+static addEnergyKwh(builder:flatbuffers.Builder, energyKwh:number) {
+  builder.addFieldFloat32(26, energyKwh, 0.0);
+}
+
+static addIsRestored(builder:flatbuffers.Builder, isRestored:boolean) {
+  builder.addFieldInt8(27, +isRestored, +false);
+}
+
+static addRestoredKilnTemp(builder:flatbuffers.Builder, restoredKilnTemp:number) {
+  builder.addFieldFloat32(28, restoredKilnTemp, 0.0);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, programNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number):flatbuffers.Offset {
+static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, programNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number):flatbuffers.Offset {
   State.startState(builder);
   State.addMode(builder, mode);
   State.addProfileState(builder, profileState);
@@ -293,6 +329,10 @@ static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:P
   State.addElementCurrent(builder, elementCurrent);
   State.addCurrentCalibrated(builder, currentCalibrated);
   State.addSimulatedFaults(builder, simulatedFaults);
+  State.addSelfTestStep(builder, selfTestStep);
+  State.addEnergyKwh(builder, energyKwh);
+  State.addIsRestored(builder, isRestored);
+  State.addRestoredKilnTemp(builder, restoredKilnTemp);
   return State.endState(builder);
 }
 
@@ -322,7 +362,11 @@ unpack(): StateT {
     this.mainContactorClosed(),
     this.elementCurrent(),
     this.currentCalibrated(),
-    this.simulatedFaults()
+    this.simulatedFaults(),
+    this.selfTestStep(),
+    this.energyKwh(),
+    this.isRestored(),
+    this.restoredKilnTemp()
   );
 }
 
@@ -353,6 +397,10 @@ unpackTo(_o: StateT): void {
   _o.elementCurrent = this.elementCurrent();
   _o.currentCalibrated = this.currentCalibrated();
   _o.simulatedFaults = this.simulatedFaults();
+  _o.selfTestStep = this.selfTestStep();
+  _o.energyKwh = this.energyKwh();
+  _o.isRestored = this.isRestored();
+  _o.restoredKilnTemp = this.restoredKilnTemp();
 }
 }
 
@@ -382,7 +430,11 @@ constructor(
   public mainContactorClosed: boolean = false,
   public elementCurrent: number = 0.0,
   public currentCalibrated: boolean = false,
-  public simulatedFaults: number = 0
+  public simulatedFaults: number = 0,
+  public selfTestStep: number = 0,
+  public energyKwh: number = 0.0,
+  public isRestored: boolean = false,
+  public restoredKilnTemp: number = 0.0
 ){}
 
 
@@ -416,7 +468,11 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.mainContactorClosed,
     this.elementCurrent,
     this.currentCalibrated,
-    this.simulatedFaults
+    this.simulatedFaults,
+    this.selfTestStep,
+    this.energyKwh,
+    this.isRestored,
+    this.restoredKilnTemp
   );
 }
 }

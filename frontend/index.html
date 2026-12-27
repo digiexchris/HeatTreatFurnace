@@ -953,6 +953,10 @@
                 <span class="stat-label">Temp Change</span>
                 <span class="stat-value" id="dashChange">--°C/h</span>
               </div>
+              <div class="stat-item" title="Estimated from the element current and the Supply_Voltage preference, for the current or last run or manual hold">
+                <span class="stat-label">Energy</span>
+                <span class="stat-value" id="dashEnergy">-- kWh</span>
+              </div>
             </div>
           </div>
         </div>
@@ -1052,7 +1056,7 @@
         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
           <button class="btn-small primary" onclick="savePreferences()">Save Preferences</button>
           <button class="btn-small" onclick="loadPreferences()">↻ Reload</button>
-          <a class="btn-small" href="/config.conf" download="config.conf" style="text-decoration: none;">📥 Download Config</a>
+          <button class="btn-small" onclick="downloadConfig()">📥 Download Config</button>
         </div>
       </div>
 

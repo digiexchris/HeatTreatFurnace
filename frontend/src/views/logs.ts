@@ -38,20 +38,37 @@ export async function loadLogsList() {
   }
 }
 
+async function readLog(name: string): Promise<string> {
+  if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error('Not connected');
+  let text = '';
+  let isDone = false;
+  while (!isDone) {
+    // It comes in parts. Logs are plain ASCII, so characters are bytes
+    const part = await sendRequest(ws, encodeGetLogRequest(name, text.length)) as DecodedLogContentResponse;
+    text += part.content;
+    isDone = text.length >= part.size || part.content.length === 0;
+  }
+  return text;
+}
+
 export async function viewLog(name: string) {
   try {
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      window.alert('Not connected');
-      return;
-    }
-    const resp = await sendRequest(ws, encodeGetLogRequest(name)) as DecodedLogContentResponse;
-    window.alert(resp.content.slice(0, 2000) + (resp.content.length > 2000 ? '\n...(truncated)' : ''));
+    const text = await readLog(name);
+    window.alert(text.slice(0, 2000) + (text.length > 2000 ? '\n...(truncated)' : ''));
   } catch (err) {
     window.alert('Error: ' + getErrorMessage(err));
   }
 }
 
-export function downloadLog(name: string) {
-  window.open(`/logs/${encodeURIComponent(name)}`, '_blank');
+export async function downloadLog(name: string) {
+  try {
+    const url = URL.createObjectURL(new Blob([await readLog(name)], { type: 'text/csv' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    window.alert('Error: ' + getErrorMessage(err));
+  }
 }
-

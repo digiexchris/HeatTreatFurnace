@@ -30,12 +30,21 @@ name(optionalEncoding?:any):string|Uint8Array|null {
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
+offset():number {
+  const offset = this.bb!.__offset(this.bb_pos, 6);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
 static startGetLogRequest(builder:flatbuffers.Builder) {
-  builder.startObject(1);
+  builder.startObject(2);
 }
 
 static addName(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset) {
   builder.addFieldOffset(0, nameOffset, 0);
+}
+
+static addOffset(builder:flatbuffers.Builder, offset:number) {
+  builder.addFieldInt32(1, offset, 0);
 }
 
 static endGetLogRequest(builder:flatbuffers.Builder):flatbuffers.Offset {
@@ -44,27 +53,31 @@ static endGetLogRequest(builder:flatbuffers.Builder):flatbuffers.Offset {
   return offset;
 }
 
-static createGetLogRequest(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset):flatbuffers.Offset {
+static createGetLogRequest(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, offset:number):flatbuffers.Offset {
   GetLogRequest.startGetLogRequest(builder);
   GetLogRequest.addName(builder, nameOffset);
+  GetLogRequest.addOffset(builder, offset);
   return GetLogRequest.endGetLogRequest(builder);
 }
 
 unpack(): GetLogRequestT {
   return new GetLogRequestT(
-    this.name()
+    this.name(),
+    this.offset()
   );
 }
 
 
 unpackTo(_o: GetLogRequestT): void {
   _o.name = this.name();
+  _o.offset = this.offset();
 }
 }
 
 export class GetLogRequestT implements flatbuffers.IGeneratedObject {
 constructor(
-  public name: string|Uint8Array|null = null
+  public name: string|Uint8Array|null = null,
+  public offset: number = 0
 ){}
 
 
@@ -72,7 +85,8 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const name = (this.name !== null ? builder.createString(this.name!) : 0);
 
   return GetLogRequest.createGetLogRequest(builder,
-    name
+    name,
+    this.offset
   );
 }
 }

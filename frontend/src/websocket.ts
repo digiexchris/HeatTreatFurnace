@@ -248,6 +248,10 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         element_current: s.elementCurrent,
         current_calibrated: s.currentCalibrated,
         simulated_faults: s.simulatedFaults,
+        self_test_step: s.selfTestStep,
+        energy_kwh: s.energyKwh,
+        is_restored: s.isRestored,
+        restored_kiln_temp: s.restoredKilnTemp,
       };
       setState(newState);
       

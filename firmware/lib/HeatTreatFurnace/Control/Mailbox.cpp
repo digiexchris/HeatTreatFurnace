@@ -5,7 +5,7 @@ namespace HeatTreatFurnace::Control
     bool Mailbox::Submit(const Command& aCommand)
     {
         std::lock_guard<std::mutex> lock(myMutex);
-        const bool isAccepted = (aCommand.id != CommandId::Load) ? PrivReserve() : false;
+        const bool isAccepted = ((aCommand.id != CommandId::Load) && (aCommand.id != CommandId::Configure)) ? PrivReserve() : false;
 
         if (isAccepted)
         {
@@ -22,12 +22,24 @@ namespace HeatTreatFurnace::Control
 
         if (isAccepted)
         {
-            Command command;
-            command.id = CommandId::Load;
-            command.ticket = aTicket;
-            myCommands.push(command);
+            PrivPush(CommandId::Load, aTicket);
             myWaitingProfile = aProfile;
             myHasWaitingProfile = true;
+        }
+
+        return isAccepted;
+    }
+
+    bool Mailbox::SubmitSettings(std::uint32_t aTicket, const ControlSettings& someSettings)
+    {
+        std::lock_guard<std::mutex> lock(myMutex);
+        const bool isAccepted = myHasWaitingSettings ? false : PrivReserve();
+
+        if (isAccepted)
+        {
+            PrivPush(CommandId::Configure, aTicket);
+            myWaitingSettings = someSettings;
+            myHasWaitingSettings = true;
         }
 
         return isAccepted;
@@ -57,6 +69,25 @@ namespace HeatTreatFurnace::Control
     {
         std::lock_guard<std::mutex> lock(myMutex);
         return mySnapshot;
+    }
+
+    void Mailbox::GetProgram(Furnace::Profile& aProfile) const
+    {
+        std::lock_guard<std::mutex> lock(myMutex);
+        aProfile = myLoadedProfile;
+    }
+
+    ControlSettings Mailbox::TakeSettings()
+    {
+        std::lock_guard<std::mutex> lock(myMutex);
+        myHasWaitingSettings = false;
+        return myWaitingSettings;
+    }
+
+    void Mailbox::PublishProgram(const Furnace::Profile& aProfile)
+    {
+        std::lock_guard<std::mutex> lock(myMutex);
+        myLoadedProfile = aProfile;
     }
 
     bool Mailbox::TakeCommand(Command& aCommand, Furnace::Profile& aProfile)
@@ -93,6 +124,14 @@ namespace HeatTreatFurnace::Control
     {
         std::lock_guard<std::mutex> lock(myMutex);
         mySnapshot = aSnapshot;
+    }
+
+    void Mailbox::PrivPush(CommandId anId, std::uint32_t aTicket)
+    {
+        Command command;
+        command.id = anId;
+        command.ticket = aTicket;
+        myCommands.push(command);
     }
 
     bool Mailbox::PrivReserve()

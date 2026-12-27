@@ -232,6 +232,59 @@ namespace HeatTreatFurnace::Test
             CHECK_FALSE(modulator.Update(0.0F, 100ms));
         }
 
+        TEST_CASE("Power that keeps dropping to zero doesn't switch the SSR more than once a window")
+        {
+            SsrModulator modulator(5s);
+            int on = 0;
+            int switches = 0;
+            bool wasOn = false;
+            for (int i = 0; i < 10000; ++i)
+            {
+                const bool isOn = modulator.Update((i % 2) == 0 ? 2.0F : 0.0F, 100ms);
+                on += isOn ? 1 : 0;
+                switches += (isOn && !wasOn) ? 1 : 0;
+                wasOn = isOn;
+            }
+            CHECK(on <= 200);
+            CHECK(switches <= 200);
+        }
+
+        TEST_CASE("Power too small for one cycle isn't rounded up or lost")
+        {
+            SsrModulator modulator(5s);
+            int on = 0;
+            for (int i = 0; i < 10000; ++i)
+            {
+                on += modulator.Update(0.5F, 100ms) ? 1 : 0;
+            }
+            CHECK(on == doctest::Approx(50).epsilon(0.1));
+        }
+
+        TEST_CASE("The control loop itself refuses new settings while heating")
+        {
+            ControlFixture fixture;
+            Command command;
+            command.id = CommandId::SelectManual;
+            REQUIRE(fixture.mailbox.Submit(command));
+            command.id = CommandId::SetTemp;
+            command.targetTemp = 500.0F;
+            REQUIRE(fixture.mailbox.Submit(command));
+            fixture.Run(5s);
+            REQUIRE(fixture.mailbox.GetSnapshot().state == State::ManualHolding);
+
+            Reply reply;
+            while (fixture.mailbox.TakeReply(reply))
+            {
+            }
+            ControlSettings settings;
+            settings.config.maxKilnTemp = 10.0F;
+            REQUIRE(fixture.mailbox.SubmitSettings(77U, settings));
+            fixture.Run(1s);
+            REQUIRE(fixture.mailbox.TakeReply(reply));
+            CHECK(reply.result == Result::NotAllowedNow);
+            CHECK(fixture.mailbox.GetSnapshot().state == State::ManualHolding);
+        }
+
         TEST_CASE("Heat is never on without a target, a passed check, or with a fault")
         {
             std::mt19937 random(12345U);

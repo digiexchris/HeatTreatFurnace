@@ -2,13 +2,18 @@
 #define HEATTREATFURNACE_COMMUNICATION_MESSAGE_CODEC_HPP
 
 #include "Communication/Generated/furnace_generated.h"
-#include "Communication/IProfileLoader.hpp"
 #include "Communication/IStateProvider.hpp"
+#include "Storage/HistoryStore.hpp"
+#include "Storage/ProgramStore.hpp"
 #include <etl/vector.h>
 #include <cstdint>
 
 namespace HeatTreatFurnace::Communication
 {
+    /// Longest part of a log to send in one message
+    inline constexpr size_t MAX_LOG_PART = 10240;
+    using LogPart = etl::string<MAX_LOG_PART>;
+
     /**
      * @brief Maximum size for encoded FlatBuffer messages. Fits the largest program or a full program list
      */
@@ -88,18 +93,18 @@ namespace HeatTreatFurnace::Communication
          */
         static size_t EncodeProgramListResponse(
             uint32_t aRequestId,
-            const ProgramList& aPrograms,
+            const Storage::ProgramList& aPrograms,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /// Encode a program's file name and text. Returns 0 on failure
         static size_t EncodeProgramContentResponse(
             uint32_t aRequestId,
             const char* aName,
-            const ProgramContent& aContent,
+            const Storage::ProgramContent& aContent,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /**
-         * @brief Encode a PreferencesResponse with placeholder JSON
+         * @brief Encode a PreferencesResponse
          * @param aRequestId Request ID to echo back
          * @param aJson JSON string content
          * @param aOutBuffer Output buffer for encoded message
@@ -111,7 +116,7 @@ namespace HeatTreatFurnace::Communication
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /**
-         * @brief Encode a DebugInfoResponse with placeholder JSON
+         * @brief Encode a DebugInfoResponse
          * @param aRequestId Request ID to echo back
          * @param aJson JSON string content
          * @param aOutBuffer Output buffer for encoded message
@@ -120,6 +125,29 @@ namespace HeatTreatFurnace::Communication
         static size_t EncodeDebugInfoResponse(
             uint32_t aRequestId,
             const char* aJson,
+            etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
+
+        /// Encode a page of history. Returns 0 on failure
+        static size_t EncodeHistoryResponse(
+            uint32_t aRequestId,
+            const Storage::HistoryStore& aHistory,
+            const Storage::HistoryPage& aPage,
+            bool aHasMore,
+            etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
+
+        /// Encode the list of logs. Returns 0 on failure
+        static size_t EncodeLogListResponse(
+            uint32_t aRequestId,
+            const Storage::FileList& aLogs,
+            etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
+
+        /// Encode part of a log, starting at an offset. Returns 0 on failure
+        static size_t EncodeLogContentResponse(
+            uint32_t aRequestId,
+            const char* aName,
+            const LogPart& aContent,
+            uint32_t aOffset,
+            uint32_t aSize,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
     };
 } // namespace HeatTreatFurnace::Communication

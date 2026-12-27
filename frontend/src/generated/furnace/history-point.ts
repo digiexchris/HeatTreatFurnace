@@ -66,8 +66,13 @@ markerValue(optionalEncoding?:any):string|Uint8Array|null {
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
+elementCurrent():number {
+  const offset = this.bb!.__offset(this.bb_pos, 20);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
 static startHistoryPoint(builder:flatbuffers.Builder) {
-  builder.startObject(8);
+  builder.startObject(9);
 }
 
 static addTimestampMs(builder:flatbuffers.Builder, timestampMs:bigint) {
@@ -102,12 +107,16 @@ static addMarkerValue(builder:flatbuffers.Builder, markerValueOffset:flatbuffers
   builder.addFieldOffset(7, markerValueOffset, 0);
 }
 
+static addElementCurrent(builder:flatbuffers.Builder, elementCurrent:number) {
+  builder.addFieldFloat32(8, elementCurrent, 0.0);
+}
+
 static endHistoryPoint(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnTemp:number, setTemp:number, heatPercent:number, envTemp:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset):flatbuffers.Offset {
+static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnTemp:number, setTemp:number, heatPercent:number, envTemp:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset, elementCurrent:number):flatbuffers.Offset {
   HistoryPoint.startHistoryPoint(builder);
   HistoryPoint.addTimestampMs(builder, timestampMs);
   HistoryPoint.addKilnTemp(builder, kilnTemp);
@@ -118,6 +127,7 @@ static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnT
   if (markerType !== null)
     HistoryPoint.addMarkerType(builder, markerType);
   HistoryPoint.addMarkerValue(builder, markerValueOffset);
+  HistoryPoint.addElementCurrent(builder, elementCurrent);
   return HistoryPoint.endHistoryPoint(builder);
 }
 
@@ -130,7 +140,8 @@ unpack(): HistoryPointT {
     this.envTemp(),
     this.caseTemp(),
     this.markerType(),
-    this.markerValue()
+    this.markerValue(),
+    this.elementCurrent()
   );
 }
 
@@ -144,6 +155,7 @@ unpackTo(_o: HistoryPointT): void {
   _o.caseTemp = this.caseTemp();
   _o.markerType = this.markerType();
   _o.markerValue = this.markerValue();
+  _o.elementCurrent = this.elementCurrent();
 }
 }
 
@@ -156,7 +168,8 @@ constructor(
   public envTemp: number = 0.0,
   public caseTemp: number = 0.0,
   public markerType: MarkerType|null = null,
-  public markerValue: string|Uint8Array|null = null
+  public markerValue: string|Uint8Array|null = null,
+  public elementCurrent: number = 0.0
 ){}
 
 
@@ -171,7 +184,8 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.envTemp,
     this.caseTemp,
     this.markerType,
-    markerValue
+    markerValue,
+    this.elementCurrent
   );
 }
 }

@@ -35,7 +35,6 @@ namespace Simulator
         void Advance(Millis anElapsed);
 
         /// Average over the last simulated minute, in °C per hour
-        [[nodiscard]] float GetTempChange() const { return myTempChange; }
 
     private:
         [[nodiscard]] bool PrivIsPowered() const;

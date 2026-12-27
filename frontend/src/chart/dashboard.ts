@@ -12,6 +12,7 @@ import { buildProfileChartData } from './profile.js';
 import {
   encodeHistoryRequest,
   sendRequest,
+  DecodedHistoryPoint,
   DecodedHistoryResponse,
 } from '../flatbuffers.js';
 
@@ -276,37 +277,28 @@ export async function loadChartHistory() {
       return;
     }
 
-    const resp = await sendRequest(ws, encodeHistoryRequest()) as DecodedHistoryResponse;
+    // It comes in pages, oldest first
+    const points: DecodedHistoryPoint[] = [];
+    let hasMore = true;
+    while (hasMore) {
+      const since = points.length ? points[points.length - 1].t : 0;
+      const resp = await sendRequest(ws, encodeHistoryRequest(since)) as DecodedHistoryResponse;
+      points.push(...resp.data);
+      hasMore = resp.hasMore && resp.data.length > 0;
+    }
 
-    if (!resp.data || !resp.data.length) {
+    if (!points.length) {
       console.log('No history data available');
       return;
     }
 
-    chartData.timestamps = [];
-    chartData.kilnTemps = [];
-    chartData.setTemps = [];
-    chartData.envTemps = [];
-    chartData.caseTemps = [];
+    chartData.timestamps = points.map(point => point.t / 1000);
+    chartData.kilnTemps = points.map(point => point.k);
+    chartData.setTemps = points.map(point => point.s);
+    // The room temperature isn't recorded, so its line only has live points
+    chartData.envTemps = points.map(() => null);
+    chartData.caseTemps = points.map(point => point.c);
     chartData.markers = [];
-
-    for (const point of resp.data) {
-      if (point.t && point.k !== undefined && point.s !== undefined) {
-        chartData.timestamps.push(point.t / 1000);
-        chartData.kilnTemps.push(point.k);
-        chartData.setTemps.push(point.s);
-        chartData.envTemps.push(point.e !== undefined ? point.e : 22);
-        chartData.caseTemps.push(point.c !== undefined ? point.c : 28);
-
-        if (point.m) {
-          chartData.markers.push({
-            x: point.t / 1000,
-            type: String(point.m.type),
-            value: point.m.value ?? undefined,
-          });
-        }
-      }
-    }
 
     console.log('Loaded', chartData.timestamps.length, 'history points');
 
@@ -351,7 +343,7 @@ export function updateChartData() {
   const len = chartData.timestamps.length;
   if (len === 0) return;
 
-  while (chartData.envTemps.length < len) chartData.envTemps.push(22);
+  while (chartData.envTemps.length < len) chartData.envTemps.push(null);
   while (chartData.caseTemps.length < len) chartData.caseTemps.push(28);
 
   const now = getNowSeconds();

@@ -13,6 +13,9 @@ namespace HeatTreatFurnace::Control
     public:
         explicit SafetyMonitor(const ControlConfig& aConfig);
 
+        /// Call only while nothing is heating
+        void SetConfig(const ControlConfig& aConfig);
+
         /// Check the readings against the outputs in effect since the last cycle
         void Update(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits, Millis anElapsed);
 

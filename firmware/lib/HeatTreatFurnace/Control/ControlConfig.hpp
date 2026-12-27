@@ -2,6 +2,7 @@
 #define HEATTREATFURNACE_CONTROL_CONTROL_CONFIG_HPP
 
 #include "Control/ControlTypes.hpp"
+#include "Pid/PidConfig.hpp"
 
 namespace HeatTreatFurnace::Control
 {
@@ -35,6 +36,13 @@ namespace HeatTreatFurnace::Control
         std::uint32_t ssrCheckFailLimit = 3U; ///< Failed checks in a row before a fault
         Millis noRiseTime{std::chrono::minutes(15)}; ///< At full power; longer at less. 0 turns the check off
         float minRise = 5.0F;
+    };
+
+    /// Everything about control that can be changed in the preferences
+    struct ControlSettings
+    {
+        ControlConfig config;
+        Pid::PidConfig pid;
     };
 }
 

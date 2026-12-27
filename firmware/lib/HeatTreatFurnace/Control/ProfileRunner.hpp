@@ -30,6 +30,9 @@ namespace HeatTreatFurnace::Control
         void Load(const Furnace::Profile& aProfile);
         void Clear();
 
+        /// Bring back a program and place saved before a restart. Returns false, and changes nothing, if they don't fit together
+        bool Restore(const Furnace::Profile& aProfile, const RunPlace& aPlace);
+
         /// Begin a run at a position, or at the start of the program by default
         void Begin(const Position& aPosition, float aKilnTemp);
 
@@ -47,6 +50,15 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] bool IsInProgress() const;
         [[nodiscard]] bool IsCompleted() const;
         [[nodiscard]] Progress GetProgress() const;
+        [[nodiscard]] RunPlace GetPlace() const;
+        [[nodiscard]] const Furnace::Profile& GetProfile() const&;
+        void GetProfile() const&& = delete;
+
+        void AddCharge(double anAmount);
+        /// Changes whenever a program is loaded or cleared. 0 until the first one
+        [[nodiscard]] std::uint32_t GetProgramNumber() const;
+        /// Changes whenever a run begins, but not when it's resumed. 0 until the first one
+        [[nodiscard]] std::uint32_t GetRunNumber() const;
 
     private:
         [[nodiscard]] float PrivGetTarget() const;
@@ -55,6 +67,9 @@ namespace HeatTreatFurnace::Control
 
         Furnace::Profile myProfile;
         Position myPosition;
+        double myCharge = 0.0;
+        std::uint32_t myProgramNumber = 0U;
+        std::uint32_t myRunNumber = 0U;
         float myRampStartTemp = 0.0F;
         bool myIsInProgress = false;
         bool myIsCompleted = false;

@@ -44,8 +44,13 @@ dataLength():number {
   return offset ? this.bb!.__vector_len(this.bb_pos + offset) : 0;
 }
 
+hasMore():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 10);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
 static startHistoryResponse(builder:flatbuffers.Builder) {
-  builder.startObject(3);
+  builder.startObject(4);
 }
 
 static addIntervalMs(builder:flatbuffers.Builder, intervalMs:number) {
@@ -72,16 +77,21 @@ static startDataVector(builder:flatbuffers.Builder, numElems:number) {
   builder.startVector(4, numElems, 4);
 }
 
+static addHasMore(builder:flatbuffers.Builder, hasMore:boolean) {
+  builder.addFieldInt8(3, +hasMore, +false);
+}
+
 static endHistoryResponse(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createHistoryResponse(builder:flatbuffers.Builder, intervalMs:number, maxAgeMs:number, dataOffset:flatbuffers.Offset):flatbuffers.Offset {
+static createHistoryResponse(builder:flatbuffers.Builder, intervalMs:number, maxAgeMs:number, dataOffset:flatbuffers.Offset, hasMore:boolean):flatbuffers.Offset {
   HistoryResponse.startHistoryResponse(builder);
   HistoryResponse.addIntervalMs(builder, intervalMs);
   HistoryResponse.addMaxAgeMs(builder, maxAgeMs);
   HistoryResponse.addData(builder, dataOffset);
+  HistoryResponse.addHasMore(builder, hasMore);
   return HistoryResponse.endHistoryResponse(builder);
 }
 
@@ -89,7 +99,8 @@ unpack(): HistoryResponseT {
   return new HistoryResponseT(
     this.intervalMs(),
     this.maxAgeMs(),
-    this.bb!.createObjList<HistoryPoint, HistoryPointT>(this.data.bind(this), this.dataLength())
+    this.bb!.createObjList<HistoryPoint, HistoryPointT>(this.data.bind(this), this.dataLength()),
+    this.hasMore()
   );
 }
 
@@ -98,6 +109,7 @@ unpackTo(_o: HistoryResponseT): void {
   _o.intervalMs = this.intervalMs();
   _o.maxAgeMs = this.maxAgeMs();
   _o.data = this.bb!.createObjList<HistoryPoint, HistoryPointT>(this.data.bind(this), this.dataLength());
+  _o.hasMore = this.hasMore();
 }
 }
 
@@ -105,7 +117,8 @@ export class HistoryResponseT implements flatbuffers.IGeneratedObject {
 constructor(
   public intervalMs: number = 0,
   public maxAgeMs: number = 0,
-  public data: (HistoryPointT)[] = []
+  public data: (HistoryPointT)[] = [],
+  public hasMore: boolean = false
 ){}
 
 
@@ -115,7 +128,8 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   return HistoryResponse.createHistoryResponse(builder,
     this.intervalMs,
     this.maxAgeMs,
-    data
+    data,
+    this.hasMore
   );
 }
 }

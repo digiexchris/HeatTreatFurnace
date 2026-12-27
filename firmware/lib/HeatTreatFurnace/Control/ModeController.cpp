@@ -7,12 +7,28 @@ namespace HeatTreatFurnace::Control
     {
     }
 
+    void ModeController::SetConfig(const ControlConfig& aConfig)
+    {
+        myConfig = aConfig;
+    }
+
+    bool ModeController::Restore(const Furnace::Profile& aProfile, const RunPlace& aPlace)
+    {
+        bool isRestored = PrivIsProgramValid(aProfile);
+        if (isRestored)
+        {
+            isRestored = myRunner.Restore(aProfile, aPlace);
+        }
+        return isRestored;
+    }
+
     CommandSet ModeController::GetAllowed(State aState)
     {
         constexpr CommandSet LOAD = ToBit(CommandId::Load);
         constexpr CommandSet CLEAR = ToBit(CommandId::Clear);
         constexpr CommandSet START = ToBit(CommandId::Start);
         constexpr CommandSet SET_TEMP = ToBit(CommandId::SetTemp);
+        constexpr CommandSet CONFIGURE = ToBit(CommandId::Configure);
         constexpr CommandSet STOP_OFF = ToBit(CommandId::Stop) | ToBit(CommandId::Off);
         constexpr CommandSet ALWAYS = STOP_OFF | ToBit(CommandId::SelectProfile) | ToBit(CommandId::SelectManual);
 
@@ -22,12 +38,12 @@ namespace HeatTreatFurnace::Control
         {
         case State::Off:
         case State::ProfileEmpty:
-            allowed = ALWAYS | LOAD;
+            allowed = ALWAYS | LOAD | CONFIGURE;
             break;
         case State::ProfileReady:
         case State::ProfileStopped:
         case State::ProfileCompleted:
-            allowed = ALWAYS | LOAD | CLEAR | START;
+            allowed = ALWAYS | LOAD | CLEAR | START | CONFIGURE;
             break;
         case State::ProfileChecking:
             allowed = ALWAYS;
@@ -36,7 +52,7 @@ namespace HeatTreatFurnace::Control
             allowed = ALWAYS | ToBit(CommandId::CalibrateCurrent);
             break;
         case State::ManualIdle:
-            allowed = ALWAYS | LOAD | SET_TEMP;
+            allowed = ALWAYS | LOAD | SET_TEMP | CONFIGURE;
             break;
         case State::ManualChecking:
             allowed = ALWAYS | SET_TEMP;
@@ -45,7 +61,7 @@ namespace HeatTreatFurnace::Control
             allowed = ALWAYS | SET_TEMP | ToBit(CommandId::CalibrateCurrent);
             break;
         case State::Fault:
-            allowed = STOP_OFF | ToBit(CommandId::ClearFault);
+            allowed = STOP_OFF | ToBit(CommandId::ClearFault) | CONFIGURE;
             break;
         default:
             break;
@@ -102,6 +118,7 @@ namespace HeatTreatFurnace::Control
             case CommandId::None:
             case CommandId::ClearFault:
             case CommandId::CalibrateCurrent:
+            case CommandId::Configure:
             default:
                 result = Result::NotAllowedNow;
                 break;
@@ -116,6 +133,7 @@ namespace HeatTreatFurnace::Control
         if (myState == State::ManualChecking)
         {
             myState = State::ManualHolding;
+            myHoldCharge = 0.0;
         }
         else if (myState == State::ProfileChecking)
         {
@@ -225,18 +243,40 @@ namespace HeatTreatFurnace::Control
         return myRunner.GetProgress();
     }
 
+    const ProfileRunner& ModeController::GetRunner() const&
+    {
+        return myRunner;
+    }
+
+    void ModeController::AddCharge(double anAmount)
+    {
+        if (myState == State::ProfileRunning)
+        {
+            myRunner.AddCharge(anAmount);
+        }
+        else if (myState == State::ManualHolding)
+        {
+            myHoldCharge += anAmount;
+        }
+        else
+        {
+            // Not heating
+        }
+    }
+
+    double ModeController::GetHoldCharge() const
+    {
+        return myHoldCharge;
+    }
+
+    bool ModeController::IsManual() const
+    {
+        return PrivIsManualState(myState);
+    }
+
     Result ModeController::PrivLoad(const Furnace::Profile* aProfile)
     {
-        bool isValid = (aProfile != nullptr) && (!aProfile->segments.empty());
-
-        if (isValid)
-        {
-            for (const Furnace::ProfileSegment& segment : aProfile->segments)
-            {
-                isValid = isValid && PrivIsTargetValid(segment.target) &&
-                          (segment.rampTime.count() >= 0) && (segment.dwellTime.count() >= 0);
-            }
-        }
+        const bool isValid = (aProfile != nullptr) && PrivIsProgramValid(*aProfile);
 
         if (isValid)
         {
@@ -266,7 +306,9 @@ namespace HeatTreatFurnace::Control
             // Start from the beginning, or resume
         }
 
-        if (isValid)
+        // The limits may have changed since it was loaded
+        const bool isProgramValid = PrivIsProgramValid(myRunner.GetProfile());
+        if (isValid && isProgramValid)
         {
             // Applied only once the self-test passes, so cancelling it leaves the old place alone
             myStartPosition.reset();
@@ -278,7 +320,12 @@ namespace HeatTreatFurnace::Control
             myState = State::ProfileChecking;
         }
 
-        return isValid ? Result::Accepted : Result::InvalidPosition;
+        Result result = isValid ? Result::Accepted : Result::InvalidPosition;
+        if (!isProgramValid)
+        {
+            result = Result::InvalidProgram;
+        }
+        return result;
     }
 
     Result ModeController::PrivSetTemp(float aTarget)
@@ -321,6 +368,19 @@ namespace HeatTreatFurnace::Control
     {
         // Also false for NaN
         return (aTarget >= myConfig.minTargetTemp) && (aTarget <= myConfig.maxTargetTemp);
+    }
+
+    bool ModeController::PrivIsProgramValid(const Furnace::Profile& aProfile) const
+    {
+        bool isValid = !aProfile.segments.empty();
+
+        for (const Furnace::ProfileSegment& segment : aProfile.segments)
+        {
+            isValid = isValid && PrivIsTargetValid(segment.target) &&
+                      (segment.rampTime.count() >= 0) && (segment.dwellTime.count() >= 0);
+        }
+
+        return isValid;
     }
 
     bool ModeController::PrivIsProfileState(State aState)

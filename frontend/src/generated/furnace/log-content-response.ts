@@ -37,8 +37,18 @@ content(optionalEncoding?:any):string|Uint8Array|null {
   return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
 }
 
+offset():number {
+  const offset = this.bb!.__offset(this.bb_pos, 8);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+size():number {
+  const offset = this.bb!.__offset(this.bb_pos, 10);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
 static startLogContentResponse(builder:flatbuffers.Builder) {
-  builder.startObject(2);
+  builder.startObject(4);
 }
 
 static addName(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset) {
@@ -49,22 +59,34 @@ static addContent(builder:flatbuffers.Builder, contentOffset:flatbuffers.Offset)
   builder.addFieldOffset(1, contentOffset, 0);
 }
 
+static addOffset(builder:flatbuffers.Builder, offset:number) {
+  builder.addFieldInt32(2, offset, 0);
+}
+
+static addSize(builder:flatbuffers.Builder, size:number) {
+  builder.addFieldInt32(3, size, 0);
+}
+
 static endLogContentResponse(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createLogContentResponse(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset):flatbuffers.Offset {
+static createLogContentResponse(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset, offset:number, size:number):flatbuffers.Offset {
   LogContentResponse.startLogContentResponse(builder);
   LogContentResponse.addName(builder, nameOffset);
   LogContentResponse.addContent(builder, contentOffset);
+  LogContentResponse.addOffset(builder, offset);
+  LogContentResponse.addSize(builder, size);
   return LogContentResponse.endLogContentResponse(builder);
 }
 
 unpack(): LogContentResponseT {
   return new LogContentResponseT(
     this.name(),
-    this.content()
+    this.content(),
+    this.offset(),
+    this.size()
   );
 }
 
@@ -72,13 +94,17 @@ unpack(): LogContentResponseT {
 unpackTo(_o: LogContentResponseT): void {
   _o.name = this.name();
   _o.content = this.content();
+  _o.offset = this.offset();
+  _o.size = this.size();
 }
 }
 
 export class LogContentResponseT implements flatbuffers.IGeneratedObject {
 constructor(
   public name: string|Uint8Array|null = null,
-  public content: string|Uint8Array|null = null
+  public content: string|Uint8Array|null = null,
+  public offset: number = 0,
+  public size: number = 0
 ){}
 
 
@@ -88,7 +114,9 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
 
   return LogContentResponse.createLogContentResponse(builder,
     name,
-    content
+    content,
+    this.offset,
+    this.size
   );
 }
 }

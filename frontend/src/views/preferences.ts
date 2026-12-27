@@ -1,7 +1,7 @@
 // Preferences view
 
 import { ws, preferences, setPreferences } from '../state.js';
-import { escapeHtml, getErrorMessage } from '../utils.js';
+import { escapeAttr, getErrorMessage } from '../utils.js';
 import {
   encodeGetPreferencesRequest,
   encodeSavePreferencesRequest,
@@ -23,22 +23,30 @@ export async function loadPreferences() {
     const sections: Record<string, string[]> = {
       WiFi: ['WiFi_SSID', 'WiFi_Password', 'WiFi_Mode', 'WiFi_Retry_cnt'],
       'HTTP Server': ['Auth_Username', 'Auth_Password', 'HTTP_Local_JS'],
-      Time: ['NTP_Server1', 'NTP_Server2', 'NTP_Server3', 'GMT_Offset_sec', 'Daylight_Offset_sec'],
-      PID: ['PID_Window', 'PID_Kp', 'PID_Ki', 'PID_Kd', 'PID_POE', 'PID_Temp_Threshold'],
-      Logging: ['LOG_Window', 'LOG_Files_Limit'],
-      Safety: ['MIN_Temperature', 'MAX_Temperature', 'MAX_Housing_Temperature', 'Thermal_Runaway', 'Alarm_Timeout', 'MAX31855_Error_Grace_Count'],
+      Time: ['NTP_Server1', 'NTP_Server2', 'NTP_Server3', 'GMT_Offset_sec', 'Daylight_Offset_sec', 'Initial_Date', 'Initial_Time'],
+      PID: ['PID_Window', 'PID_Kp', 'PID_Ki', 'PID_Kd', 'PID_Temp_Threshold', 'PID_Band_Margin', 'PID_Integral_Limit', 'Low_Temp_Threshold', 'Low_Temp_Max_Power'],
+      'Runs and Logs': ['Run_Save_Interval', 'Supply_Voltage', 'LOG_Window', 'LOG_Files_Limit'],
+      Safety: ['MIN_Temperature', 'MAX_Temperature', 'MAX_Housing_Temperature', 'Thermal_Runaway', 'Alarm_Timeout', 'MAX31855_Error_Grace_Count', 'MAX31855_Error_Window', 'Sensor_Stale_Time'],
+      'Power Circuit': ['SSR_Settle_Time', 'Contactor_Settle_Time', 'SSR_Check_Fail_Limit', 'Current_Off_Threshold', 'Current_Min', 'Current_Max', 'Current_Tolerance'],
       Debug: ['DBG_Serial', 'DBG_Syslog', 'DBG_Syslog_Srv', 'DBG_Syslog_Port'],
     };
+
+    // Show everything, including any this page doesn't know about
+    const known = new Set(Object.values(sections).flat());
+    sections.Other = Object.keys(preferences).filter(key => !known.has(key));
+    if (!sections.Other.length) delete sections.Other;
 
     let html = '';
     for (const [section, keys] of Object.entries(sections)) {
       html += `<div class="prefs-section"><div class="prefs-section-header">${section}</div><div class="prefs-section-content">`;
       for (const key of keys) {
         if (preferences[key] !== undefined) {
-          const type = key.includes('Password') ? 'password' : 'text';
+          const isPassword = key.includes('Password');
+          const type = isPassword ? 'password' : 'text';
+          const hint = isPassword ? ' placeholder="Leave empty to keep the current one" autocomplete="new-password"' : '';
           html += `<div class="pref-row">
                 <label class="pref-label">${key}</label>
-                <div class="pref-input"><input type="${type}" id="pref_${key}" value="${escapeHtml(String(preferences[key]))}"></div>
+                <div class="pref-input"><input type="${type}" id="pref_${key}" value="${escapeAttr(String(preferences[key]))}"${hint}></div>
               </div>`;
         }
       }
@@ -48,6 +56,18 @@ export async function loadPreferences() {
   } catch (err) {
     container.innerHTML = `<p style="color:var(--error)">${getErrorMessage(err)}</p>`;
   }
+}
+
+// The saved preferences, without passwords
+export function downloadConfig() {
+  const text = Object.entries(preferences).filter(([key]) => !key.includes('Password'))
+    .map(([key, value]) => `${key} = ${value}\n`).join('');
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'config.conf';
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export async function savePreferences() {

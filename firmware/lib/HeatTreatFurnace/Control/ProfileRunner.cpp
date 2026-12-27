@@ -1,5 +1,7 @@
 #include "Control/ProfileRunner.hpp"
 
+#include "Text/Counting.hpp"
+
 namespace HeatTreatFurnace::Control
 {
     void ProfileRunner::Load(const Furnace::Profile& aProfile)
@@ -9,6 +11,8 @@ namespace HeatTreatFurnace::Control
         myPosition = startOfProgram;
         myIsInProgress = false;
         myIsCompleted = false;
+        myCharge = 0.0;
+        myProgramNumber = Text::Next(myProgramNumber);
     }
 
     void ProfileRunner::Clear()
@@ -17,8 +21,39 @@ namespace HeatTreatFurnace::Control
         Load(empty);
     }
 
+    bool ProfileRunner::Restore(const Furnace::Profile& aProfile, const RunPlace& aPlace)
+    {
+        const std::uint16_t segment = aPlace.segment;
+        const std::size_t index = segment;
+        bool isValid = !aProfile.segments.empty();
+
+        if (isValid && aPlace.isInProgress)
+        {
+            isValid = (index < aProfile.segments.size()) && (aPlace.elapsed.count() >= 0) &&
+                      (aPlace.elapsed.count() < PrivGetLength(aProfile.segments[index]).count());
+        }
+
+        if (isValid)
+        {
+            Load(aProfile);
+            if (aPlace.isInProgress)
+            {
+                myPosition.segment = index;
+                myPosition.elapsed = aPlace.elapsed;
+                myRampStartTemp = aPlace.rampStartTemp;
+                myCharge = aPlace.charge;
+                myIsInProgress = true;
+                myRunNumber = Text::Next(myRunNumber);
+            }
+        }
+
+        return isValid;
+    }
+
     void ProfileRunner::Begin(const Position& aPosition, float aKilnTemp)
     {
+        myCharge = 0.0;
+        myRunNumber = Text::Next(myRunNumber);
         myPosition = aPosition;
         myIsInProgress = true;
         myIsCompleted = false;
@@ -143,6 +178,37 @@ namespace HeatTreatFurnace::Control
         }
 
         return progress;
+    }
+
+    RunPlace ProfileRunner::GetPlace() const
+    {
+        RunPlace place;
+        place.charge = myCharge;
+        place.isInProgress = myIsInProgress;
+        place.segment = static_cast<std::uint16_t>(myPosition.segment);
+        place.elapsed = myPosition.elapsed;
+        place.rampStartTemp = myRampStartTemp;
+        return place;
+    }
+
+    const Furnace::Profile& ProfileRunner::GetProfile() const&
+    {
+        return myProfile;
+    }
+
+    void ProfileRunner::AddCharge(double anAmount)
+    {
+        myCharge += anAmount;
+    }
+
+    std::uint32_t ProfileRunner::GetProgramNumber() const
+    {
+        return myProgramNumber;
+    }
+
+    std::uint32_t ProfileRunner::GetRunNumber() const
+    {
+        return myRunNumber;
     }
 
     float ProfileRunner::PrivGetTarget() const

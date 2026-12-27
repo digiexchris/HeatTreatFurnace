@@ -9,14 +9,14 @@ namespace HeatTreatFurnace::Communication
         Control::Mailbox& aMailbox,
         ITransport& aTransport,
         IStateProvider& aStateProvider,
-        IProfileLoader& aProfileLoader,
+        const Stores& someStores,
         Log::LogService& aLogger,
         ISimulatorControls* aSimulator)
         : IMessageHandler()
           , myMailbox(aMailbox)
           , myTransport(aTransport)
           , myStateProvider(aStateProvider)
-          , myProfileLoader(aProfileLoader)
+          , myStores(someStores)
           , myLogger(aLogger)
           , mySimulator(aSimulator)
           , myWaiting()
@@ -144,7 +144,15 @@ namespace HeatTreatFurnace::Communication
                 Waiting& waiting = myWaiting.at(index);
                 const bool isAccepted = reply.result == Control::Result::Accepted;
                 waiting.isUsed = false;
-                PrivSendAck(waiting.requestId, waiting.clientId, isAccepted, isAccepted ? nullptr : Control::ToText(reply.result));
+                if (waiting.isPreferences && isAccepted)
+                {
+                    PrivSavePreferences(waiting.requestId, waiting.clientId);
+                }
+                else
+                {
+                    PrivSendAck(waiting.requestId, waiting.clientId, isAccepted, isAccepted ? nullptr : Control::ToText(reply.result));
+                }
+                myArePreferencesWaiting = myArePreferencesWaiting && (!waiting.isPreferences);
             }
         }
     }
@@ -198,16 +206,16 @@ namespace HeatTreatFurnace::Communication
         const char* programName = aCmd->program()->c_str();
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "LoadCommand received for: {}", programName);
 
-        Furnace::Profile profile;
-        if (!myProfileLoader.LoadProfile(programName, profile))
+        Storage::ErrorText error;
+        if (!myStores.programs.Load(programName, myProfile, error))
         {
-            PrivSendAck(aRequestId, aClientId, false, "Program not found, or not valid");
+            PrivSendAck(aRequestId, aClientId, false, error.c_str());
             return;
         }
 
         Control::Command command;
         command.id = Control::CommandId::Load;
-        PrivSubmit(aRequestId, aClientId, command, &profile);
+        PrivSubmit(aRequestId, aClientId, command, &myProfile);
     }
 
     void FurnaceMessageHandler::PrivHandleUnloadCommand(uint32_t aRequestId, uint32_t aClientId)
@@ -319,26 +327,18 @@ namespace HeatTreatFurnace::Communication
         }
     }
 
-    void FurnaceMessageHandler::PrivHandleHistoryRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::HistoryRequest*)
+    void FurnaceMessageHandler::PrivHandleHistoryRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::HistoryRequest* aReq)
     {
-        // TODO: Implement history retrieval
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "HistoryRequest - not implemented");
-        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "History not implemented");
+        const int64_t since = (aReq != nullptr) ? aReq->since_ms() : 0;
+        const int32_t limit = (aReq != nullptr) ? aReq->limit() : 0;
+        const bool hasMore = myStores.history.Read(since, (limit > 0) ? static_cast<size_t>(limit) : 0U, myPage);
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeHistoryResponse(aRequestId, myStores.history, myPage, hasMore, myEncodeBuffer));
     }
 
     void FurnaceMessageHandler::PrivHandleListProgramsRequest(uint32_t aRequestId, uint32_t aClientId)
     {
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "ListProgramsRequest received");
-        myProfileLoader.ListPrograms(myPrograms);
-        const auto size = MessageCodec::EncodeProgramListResponse(aRequestId, myPrograms, myEncodeBuffer);
-        if (size > 0U)
-        {
-            myTransport.Send(aClientId, myEncodeBuffer.data(), size);
-        }
-        else
-        {
-            PrivSendError(aRequestId, aClientId, ErrorCode::ServerError, "The program list is too large");
-        }
+        myStores.programs.List(myPrograms);
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProgramListResponse(aRequestId, myPrograms, myEncodeBuffer));
     }
 
     void FurnaceMessageHandler::PrivHandleGetProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetProgramRequest* aReq)
@@ -346,86 +346,145 @@ namespace HeatTreatFurnace::Communication
         if ((aReq == nullptr) || (aReq->name() == nullptr))
         {
             PrivSendError(aRequestId, aClientId, ErrorCode::BadRequest, "Missing program name");
-            return;
         }
-
-        const char* name = aReq->name()->c_str();
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "GetProgramRequest received for: {}", name);
-
-        if (!myProfileLoader.ReadProgram(name, myProgramContent))
+        else if (!myStores.programs.Read(aReq->name()->c_str(), myText))
         {
             PrivSendError(aRequestId, aClientId, ErrorCode::NotFound, "Program not found, or too large");
-            return;
-        }
-
-        const auto size = MessageCodec::EncodeProgramContentResponse(aRequestId, name, myProgramContent, myEncodeBuffer);
-        if (size > 0U)
-        {
-            myTransport.Send(aClientId, myEncodeBuffer.data(), size);
         }
         else
         {
-            PrivSendError(aRequestId, aClientId, ErrorCode::ServerError, "The program is too large");
+            PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeProgramContentResponse(aRequestId, aReq->name()->c_str(), myText, myEncodeBuffer));
         }
     }
 
-    void FurnaceMessageHandler::PrivHandleSaveProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SaveProgramRequest*)
+    void FurnaceMessageHandler::PrivHandleSaveProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SaveProgramRequest* aReq)
     {
-        // TODO: Implement program saving to storage
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "SaveProgramRequest - not implemented");
-        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "SaveProgram not implemented");
+        if ((aReq == nullptr) || (aReq->name() == nullptr) || (aReq->content() == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Missing program name or content");
+        }
+        else
+        {
+            Storage::ErrorText error;
+            const etl::string_view content(aReq->content()->c_str(), static_cast<std::size_t>(aReq->content()->size()));
+            const bool isSaved = myStores.programs.Save(aReq->name()->c_str(), content, error);
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Save program {}: {}", aReq->name()->c_str(), isSaved ? "saved" : error.c_str());
+            PrivSendAck(aRequestId, aClientId, isSaved, error.c_str());
+        }
     }
 
-    void FurnaceMessageHandler::PrivHandleDeleteProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::DeleteProgramRequest*)
+    void FurnaceMessageHandler::PrivHandleDeleteProgramRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::DeleteProgramRequest* aReq)
     {
-        // TODO: Implement program deletion from storage
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "DeleteProgramRequest - not implemented");
-        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "DeleteProgram not implemented");
+        if ((aReq == nullptr) || (aReq->name() == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Missing program name");
+        }
+        else
+        {
+            Storage::ErrorText error;
+            const bool isRemoved = myStores.programs.Remove(aReq->name()->c_str(), error);
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Delete program {}: {}", aReq->name()->c_str(), isRemoved ? "deleted" : error.c_str());
+            PrivSendAck(aRequestId, aClientId, isRemoved, error.c_str());
+        }
     }
 
     void FurnaceMessageHandler::PrivHandleGetPreferencesRequest(uint32_t aRequestId, uint32_t aClientId)
     {
-        // Return placeholder preferences
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "GetPreferencesRequest - returning placeholder");
-        constexpr const char* placeholderPrefs = R"({"placeholder": true})";
-        auto size = MessageCodec::EncodePreferencesResponse(aRequestId, placeholderPrefs, myEncodeBuffer);
-        if (size > 0U)
+        myStores.preferences.Get().WriteJson(myText);
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodePreferencesResponse(aRequestId, myText.c_str(), myEncodeBuffer));
+    }
+
+    void FurnaceMessageHandler::PrivHandleSavePreferencesRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SavePreferencesRequest* aReq)
+    {
+        Settings::Preferences::ErrorText error;
+
+        if ((aReq == nullptr) || (aReq->json() == nullptr))
         {
-            myTransport.Send(aClientId, myEncodeBuffer.data(), size);
+            PrivSendAck(aRequestId, aClientId, false, "Missing preferences");
+        }
+        else if (myArePreferencesWaiting)
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Other preferences are being saved; try again");
+        }
+        else
+        {
+            myNewPreferences = myStores.preferences.Get();
+            const etl::string_view json(aReq->json()->c_str(), static_cast<std::size_t>(aReq->json()->size()));
+            if (!myNewPreferences.ReadJson(json, error))
+            {
+                PrivSendAck(aRequestId, aClientId, false, error.c_str());
+            }
+            else if (myNewPreferences.HasSameControlSettings(myStores.preferences.Get()))
+            {
+                PrivSavePreferences(aRequestId, aClientId);
+            }
+            else
+            {
+                // Saved once the control loop accepts them, which it only does while nothing is heating
+                Control::Command command;
+                command.id = Control::CommandId::Configure;
+                PrivSubmit(aRequestId, aClientId, command);
+            }
         }
     }
 
-    void FurnaceMessageHandler::PrivHandleSavePreferencesRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SavePreferencesRequest*)
+    void FurnaceMessageHandler::PrivSavePreferences(uint32_t aRequestId, uint32_t aClientId)
     {
-        // TODO: Implement preferences saving
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "SavePreferencesRequest - not implemented");
-        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "SavePreferences not implemented");
+        const bool isSaved = myStores.preferences.Save(myNewPreferences);
+        myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Preferences changed");
+        PrivSendAck(aRequestId, aClientId, isSaved, "The preferences are in use, but couldn't be saved for the next restart");
     }
 
     void FurnaceMessageHandler::PrivHandleGetDebugInfoRequest(uint32_t aRequestId, uint32_t aClientId)
     {
-        // Return placeholder debug info
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "GetDebugInfoRequest - returning placeholder");
-        constexpr const char* placeholderDebug = R"({"version": "1.0.0", "uptime_ms": 0})";
-        auto size = MessageCodec::EncodeDebugInfoResponse(aRequestId, placeholderDebug, myEncodeBuffer);
-        if (size > 0U)
-        {
-            myTransport.Send(aClientId, myEncodeBuffer.data(), size);
-        }
+        myText.clear();
+        myStores.systemInfo.WriteJson(myText);
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeDebugInfoResponse(aRequestId, myText.c_str(), myEncodeBuffer));
     }
 
     void FurnaceMessageHandler::PrivHandleListLogsRequest(uint32_t aRequestId, uint32_t aClientId)
     {
-        // TODO: Implement log listing
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "ListLogsRequest - not implemented");
-        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "ListLogs not implemented");
+        myStores.logs.UpdateList();
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeLogListResponse(aRequestId, myStores.logs.GetList(), myEncodeBuffer));
     }
 
-    void FurnaceMessageHandler::PrivHandleGetLogRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetLogRequest*)
+    void FurnaceMessageHandler::PrivHandleGetLogRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetLogRequest* aReq)
     {
-        // TODO: Implement log retrieval
-        myLogger.Log(Log::LogLevel::Debug, "MsgHandler", "GetLogRequest - not implemented");
-        PrivSendError(aRequestId, aClientId, ErrorCode::NotImplemented, "GetLog not implemented");
+        if ((aReq == nullptr) || (aReq->name() == nullptr))
+        {
+            PrivSendError(aRequestId, aClientId, ErrorCode::BadRequest, "Missing log name");
+        }
+        else
+        {
+            const char* name = aReq->name()->c_str();
+            const uint32_t offset = aReq->offset();
+            const std::optional<uint32_t> size = myStores.logs.GetSize(name);
+            bool isRead = false;
+            if (size.has_value() && (offset <= *size))
+            {
+                isRead = myStores.logs.Read(name, offset, myText);
+            }
+            if (isRead)
+            {
+                PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeLogContentResponse(aRequestId, name, myText, offset, size.value_or(0U), myEncodeBuffer));
+            }
+            else
+            {
+                PrivSendError(aRequestId, aClientId, ErrorCode::NotFound, "Log not found");
+            }
+        }
+    }
+
+    void FurnaceMessageHandler::PrivSendEncoded(uint32_t aRequestId, uint32_t aClientId, size_t aSize)
+    {
+        if (aSize > 0U)
+        {
+            myTransport.Send(aClientId, myEncodeBuffer.data(), aSize);
+        }
+        else
+        {
+            PrivSendError(aRequestId, aClientId, ErrorCode::ServerError, "The answer is too large to send");
+        }
     }
 
     void FurnaceMessageHandler::PrivSubmit(uint32_t aRequestId, uint32_t aClientId, Control::Command aCommand, const Furnace::Profile* aProfile)
@@ -437,7 +496,17 @@ namespace HeatTreatFurnace::Communication
         {
             const auto ticket = static_cast<uint32_t>(etl::distance(myWaiting.begin(), free));
             aCommand.ticket = ticket;
-            isSubmitted = (aProfile != nullptr) ? myMailbox.SubmitLoad(ticket, *aProfile) : myMailbox.Submit(aCommand);
+            const bool isPreferences = aCommand.id == Control::CommandId::Configure;
+            if (isPreferences)
+            {
+                isSubmitted = myMailbox.SubmitSettings(ticket, myNewPreferences.GetControlSettings());
+                myArePreferencesWaiting = isSubmitted;
+            }
+            else
+            {
+                isSubmitted = (aProfile != nullptr) ? myMailbox.SubmitLoad(ticket, *aProfile) : myMailbox.Submit(aCommand);
+            }
+            free->isPreferences = isPreferences;
             free->requestId = aRequestId;
             free->clientId = aClientId;
             free->isUsed = isSubmitted;
@@ -458,7 +527,7 @@ namespace HeatTreatFurnace::Communication
 
     void FurnaceMessageHandler::PrivSendAck(uint32_t aRequestId, uint32_t aClientId, bool aSuccess, const char* aError)
     {
-        auto size = MessageCodec::EncodeAck(aRequestId, aSuccess, aError, myEncodeBuffer);
+        auto size = MessageCodec::EncodeAck(aRequestId, aSuccess, aSuccess ? nullptr : aError, myEncodeBuffer);
         if (size > 0U)
         {
             myTransport.Send(aClientId, myEncodeBuffer.data(), size);

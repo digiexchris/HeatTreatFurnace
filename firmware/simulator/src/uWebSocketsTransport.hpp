@@ -96,6 +96,7 @@ namespace Simulator
         HeatTreatFurnace::Communication::IMessageHandler* myHandler;
         HeatTreatFurnace::Communication::IWebAssetProvider* myAssetProvider;
         std::atomic<bool> myIsRunning;
+        std::atomic<bool> myIsStopRequested{false};
         uint32_t myNextClientId;
 
         // Map client ID to WebSocket pointer

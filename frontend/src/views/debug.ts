@@ -20,6 +20,7 @@ export async function loadDebugInfo() {
     const data = JSON.parse(resp.json);
 
     const sections: Record<string, string[]> = {
+      Firmware: ['VERSION', 'UPTIME_S'],
       'Chip Information': ['CHIP_ID', 'CHIP_REV', 'CHIP_MODEL', 'CHIP_CORES', 'CPU_FREQ', 'SDK_VERSION', 'MAC_ADDRESS'],
       Flash: ['SFLASH_RAM', 'FLASH_FREQ', 'FLASH_MODE', 'SKETCH_SIZE', 'SKETCH_TOTAL'],
       PSRAM: ['TOTAL_PSRAM', 'FREE_PSRAM', 'SMALEST_PSRAM', 'LARGEST_PSRAM'],

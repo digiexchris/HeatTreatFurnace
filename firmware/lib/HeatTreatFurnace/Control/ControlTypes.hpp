@@ -36,7 +36,8 @@ namespace HeatTreatFurnace::Control
         SelectProfile = 0x040U,
         SelectManual = 0x080U,
         ClearFault = 0x100U,
-        CalibrateCurrent = 0x200U
+        CalibrateCurrent = 0x200U,
+        Configure = 0x400U
     };
 
     using CommandSet = std::uint32_t;
@@ -120,6 +121,24 @@ namespace HeatTreatFurnace::Control
         float maxOff = 0.0F; ///< Anything above this counts as current while the power is off
         float minOn = 0.0F;
         float maxOn = 0.0F;
+    };
+
+    /// Added up every cycle since startup. Compare two of them to get averages
+    struct Totals
+    {
+        Millis time{0};
+        double charge = 0.0; ///< Element current over time, in amp-seconds
+        double power = 0.0; ///< Percent-seconds
+    };
+
+    /// How far a run has got. Saved so that it can be resumed after a restart
+    struct RunPlace
+    {
+        double charge = 0.0; ///< Amp-seconds used by the run so far
+        Millis elapsed{0}; ///< Time into the segment
+        float rampStartTemp = 0.0F;
+        std::uint16_t segment = 0U; ///< Counted from 0
+        bool isInProgress = false;
     };
 
     struct Calibration

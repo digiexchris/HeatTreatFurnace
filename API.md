@@ -28,7 +28,6 @@ Only the following HTTP endpoints are available:
 
 | Method | Endpoint | Purpose |
 |--------|----------|---------|
-| GET | `/logs/:filename` | Direct log file download |
 | POST | `/api/stop` | Emergency stop (HTTP fallback for safety) |
 | POST | `/api/reboot` | Reboot device |
 | POST | `/update-firmware` | Firmware upload |
@@ -75,36 +74,15 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `main_contactor_closed` | bool | K2, closed with the ON button at the furnace. Start and Set Temperature are refused while it's open |
 | `fault_code` | ushort | 0 if there is no fault |
 | `error_message` | string | Fault code and description, when there is a fault |
+| `self_test_step` | ubyte | 1 to 4 during the power self-test, otherwise 0 |
+| `energy_kwh` | float | Energy used by the current or last run, or manual hold. An estimate from the element current and `Supply_Voltage` |
+| `is_restored` | bool | A run was interrupted by a restart and can be resumed: select Profile mode, then start |
+| `restored_kiln_temp` | float | Kiln temperature when that run was last saved (°C) |
 | `is_simulator` | bool | True if connected to the simulator |
 | `time_scale` | float | Current time scale (simulator only, 1.0-100.0) |
 | `simulated_faults` | uint | Simulated faults switched on (simulator only), one bit for each `SimulatedFault` |
 
-**Bits of `allowed_commands`:** 1 load, 2 unload, 4 start, 8 set temperature, 16 stop, 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current. See the state table in [control-architecture.md](firmware/docs/control-architecture.md).
-
-#### Log Data Point
-Sent during program run at LOG_Window interval (default 10s).
-
-```json
-{
-  "type": "log",
-  "data": {
-    "timestamp": "2024-01-15T11:15:32.000Z",
-    "kiln_temp": 125.5,
-    "set_temp": 200.0,
-    "power": 85
-  }
-}
-```
-
-#### Error/Notification
-Sent when an error or notable event occurs.
-
-```json
-{
-  "type": "error",
-  "message": "Thermocouple read failure"
-}
-```
+**Bits of `allowed_commands`:** 1 load, 2 unload, 4 start, 8 set temperature, 16 stop, 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current, 1024 change preferences that affect control. See the state table in [control-architecture.md](firmware/docs/control-architecture.md).
 
 #### Command Acknowledgment
 An `Ack` follows each command once the control loop has accepted or refused it, with the command's `request_id`. If `success` is false, `error` gives the reason, and nothing has changed.
@@ -175,294 +153,82 @@ Presses ON or OFF at the simulated furnace, which closes or opens the main conta
 #### Clear Fault
 Refused while the cause is still present. Heating doesn't resume: press ON at the furnace, then select a mode and start again.
 
+### Requests
+
+Each request gets one response with the same `request_id`: the message shown, or an `Error` or a failed `Ack` with the reason.
+
+#### Programs
+
+| Request | Response |
+|---------|----------|
+| `ListProgramsRequest` | `ProgramListResponse`: name, size, and description of each |
+| `GetProgramRequest` (`name`) | `ProgramContentResponse`: the file as saved |
+| `SaveProgramRequest` (`name`, `content`) | `Ack`. An invalid program is refused with the reason, and the old one is kept |
+| `DeleteProgramRequest` (`name`) | `Ack` |
+
+Up to 32 programs of 10 KB each. Names can have up to 59 letters, digits, spaces, and `. _ -`; `.json` is added if it's missing. Editing or deleting a file doesn't change a program that's already loaded.
+
+#### Preferences
+
+| Request | Response |
+|---------|----------|
+| `GetPreferencesRequest` | `PreferencesResponse`: all preferences as JSON |
+| `SavePreferencesRequest` (`json`) | `Ack`. Send any or all of them, as numbers or text. If one is refused, nothing changes |
+
+[frontend/config.conf](frontend/config.conf) lists every preference with its default and what it does. `MAX_Temperature` can't be set above 1200.
+
+- **Passwords are never sent.** They read as empty, and saving an empty one leaves it unchanged
+- Preferences that affect control are refused while heating or checking, and otherwise take effect at once
+
+#### Temperature History
+
+`HistoryRequest` returns a `HistoryResponse` with points oldest first.
+
+| Request field | Type | Description |
+|-------|------|-------------|
+| `since_ms` | long | Only points after this time. 0 for all |
+| `limit` | int | Most points to return. 0 for as many as fit, up to 200 |
+
+If `has_more` is true, ask again with `since_ms` set to the last `timestamp_ms`. `interval_ms` is the time between points, and `max_age_ms` how far back they go: 24 hours.
+
+| Point field | Type | Description |
+|-------|------|-------------|
+| `timestamp_ms` | long | Unix timestamp in ms |
+| `kiln_temp`, `set_temp`, `case_temp` | float | °C. `set_temp` is 0 if there was no target |
+| `heat_percent` | int | Average power since the point before |
+| `element_current` | float | Average amps since the point before |
+
+`env_temp` and the marker fields aren't recorded.
+
+#### Run Logs
+
+| Request | Response |
+|---------|----------|
+| `ListLogsRequest` | `LogListResponse`: name and size of each, newest first |
+| `GetLogRequest` (`name`, `offset`) | `LogContentResponse`: up to 10 KB from `offset`, and the `size` of the whole log. Ask again from the end of each part until you have it all |
+
+Each run and each manual hold has its own CSV file, named with its start time in UTC, such as `2026-12-27_14-30-05_hardening.csv`. A row is added every `LOG_Window` seconds:
+
+```
+time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh
+2026-12-27T14:30:05Z,start,1,20.0,20.0,20.0,0,0.0,0.000
+2026-12-27T14:30:15Z,,1,21.5,20.9,20.0,50,14.8,0.010
+```
+
+- `event` is empty, or one of `start`, `resume`, `segment`, `stop`, `completed`, or `fault` with its code
+- `power_pct` and `average_a` are averages since the row before; `kwh` is the total so far
+- Rows are written every 5 minutes and at the end of the run, so a power cut can lose the last few
+- The oldest logs are deleted to keep `LOG_Files_Limit` files, and a quarter of the storage free
+
+#### Debug Info
+
+`GetDebugInfoRequest` returns a `DebugInfoResponse` with JSON. `VERSION` and `UPTIME_S` are always there; the rest depends on the hardware.
+
 ---
 
 ## HTTP API
 
-### Programs
-
-#### List Programs
-```
-GET /programs/
-```
-
-**Response:**
-```json
-{
-  "files": [
-    { "name": "program1.txt", "size": 245, "description": "Test program" },
-    { "name": "bisque.txt", "size": 512, "description": "Cone 06 bisque" }
-  ]
-}
-```
-
-#### Get Program Content
-```
-GET /programs/:filename
-```
-
-**Parameters:**
-| Param | Type | Description |
-|-------|------|-------------|
-| `filename` | path | Program filename |
-
-**Response:** `text/plain` program content
-
-**Example:**
-```
-GET /programs/program1.txt
-```
-
-#### Upload Program
-```
-POST /upload
-Content-Type: multipart/form-data
-```
-
-**Body:**
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `upload` | file | Yes | Program file (.txt, max 10KB, max 20 char filename) |
-
-**Response:** `200 OK` on success
-
-#### Delete Program
-```
-POST /delete
-Content-Type: application/json
-```
-
-**Body:**
-```json
-{ "file": "program1.txt" }
-```
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `file` | string | Yes | Filename to delete |
-
-**Response:** `200 OK` on success
-
-**Note:** Also accepts `application/x-www-form-urlencoded` for backwards compatibility.
-
----
-
-### Logs
-
-#### List Logs
-```
-GET /logs/
-```
-
-**Response:**
-```json
-{
-  "files": [
-    { "name": "2024-01-15_program1.csv", "size": 4096 },
-    { "name": "2024-01-14_test.csv", "size": 2048 }
-  ]
-}
-```
-
-#### Get Log Content
-```
-GET /logs/:filename
-```
-
-**Parameters:**
-| Param | Type | Description |
-|-------|------|-------------|
-| `filename` | path | Log filename |
-
-**Response:** `text/csv` log content
-
-**Example:**
-```
-GET /logs/2024-01-15_program1.csv
-```
-
----
-
-### Preferences
-
-#### Get Preferences
-```
-GET /api/preferences
-```
-
-**Response:**
-```json
-{
-  "WiFi_SSID": "MyNetwork",
-  "WiFi_Password": "secret",
-  "WiFi_Mode": 1,
-  "WiFi_Retry_cnt": 9,
-  "Auth_Username": "admin",
-  "Auth_Password": "hotashell",
-  "HTTP_Local_JS": 1,
-  "NTP_Server1": "0.pool.ntp.org",
-  "NTP_Server2": "1.pool.ntp.org",
-  "NTP_Server3": "2.pool.ntp.org",
-  "GMT_Offset_sec": 3600,
-  "Daylight_Offset_sec": 3600,
-  "Initial_Date": "2022-05-30",
-  "Initial_Time": "11:00:00",
-  "PID_Window": 5000,
-  "PID_Kp": 20,
-  "PID_Ki": 0.2,
-  "PID_Kd": 0.1,
-  "PID_POE": 0,
-  "PID_Temp_Threshold": -1,
-  "LOG_Window": 10,
-  "LOG_Files_Limit": 40,
-  "MIN_Temperature": 10,
-  "MAX_Temperature": 1200,
-  "MAX_Housing_Temperature": 70,
-  "Thermal_Runaway": 15,
-  "Alarm_Timeout": 5,
-  "MAX31855_Error_Grace_Count": 5,
-  "DBG_Serial": 1,
-  "DBG_Syslog": 0,
-  "DBG_Syslog_Srv": "192.168.1.2",
-  "DBG_Syslog_Port": 514
-}
-```
-
-#### Save Preferences
-```
-POST /api/preferences
-Content-Type: application/json
-```
-
-**Body:** JSON object with preference key-value pairs to update
-
-**Response:**
-```json
-{ "success": true }
-```
-
-#### Get Config File
-```
-GET /config.conf
-```
-
-**Response:** `text/plain` configuration file in INI-like format
-
----
-
-### System
-
-#### Get Temperature History
-```
-GET /api/history
-```
-
-Returns up to 24 hours of temperature data at 10 second intervals, including event markers.
-
-**Query Parameters:**
-| Param | Type | Required | Description |
-|-------|------|----------|-------------|
-| `since` | int | No | Unix timestamp (ms) - return data after this time |
-| `limit` | int | No | Max number of points to return |
-
-**Response:**
-```json
-{
-  "interval_ms": 10000,
-  "max_age_ms": 86400000,
-  "count": 360,
-  "data": [
-    { "t": 1705312800000, "k": 25.5, "s": 0, "p": 0 },
-    { "t": 1705312810000, "k": 25.6, "s": 0, "p": 0 },
-    { "t": 1705312820000, "k": 95.0, "s": 100, "p": 85, "m": { "type": "start", "value": "program1.txt" } },
-    { "t": 1705313420000, "k": 100.2, "s": 100, "p": 45, "m": { "type": "step", "value": 1 } },
-    { "t": 1705314020000, "k": 200.0, "s": 200, "p": 60, "m": { "type": "step", "value": 2 } },
-    { "t": 1705314620000, "k": 198.5, "s": 0, "p": 0, "m": { "type": "stop" } }
-  ]
-}
-```
-
-**Data Point Fields:**
-| Field | Type | Description |
-|-------|------|-------------|
-| `t` | int | Timestamp in milliseconds (Unix epoch) |
-| `k` | float | Kiln temperature (°C) |
-| `s` | float | Set/target temperature (°C) |
-| `p` | int | Heater power (0-100%) |
-| `e` | float | Environment temperature (°C) |
-| `c` | float | Case/housing temperature (°C) |
-| `m` | object | Event marker (optional) |
-
-**Marker Types:**
-| Type | Value | Description |
-|------|-------|-------------|
-| `start` | program name | Program started |
-| `stop` | - | Program stopped by user |
-| `finish` | - | Program completed successfully |
-| `pause` | - | Program paused |
-| `resume` | - | Program resumed |
-| `target` | temperature | Manual target temperature set |
-| `step` | step number | Program step completed |
-
----
-
-#### Get Debug Info
-```
-GET /api/debug
-```
-
-**Response:**
-```json
-{
-  "CHIP_ID": "ESP32-D0WDQ6",
-  "CHIP_REV": "1",
-  "CHIP_MODEL": "ESP32",
-  "CHIP_CORES": "2",
-  "CPU_FREQ": "240",
-  "SDK_VERSION": "v4.4.4",
-  "MAC_ADDRESS": "AA:BB:CC:DD:EE:FF",
-  "SFLASH_RAM": "4",
-  "FLASH_FREQ": "80",
-  "FLASH_MODE": "QIO",
-  "SKETCH_SIZE": "1234",
-  "SKETCH_TOTAL": "1966",
-  "TOTAL_PSRAM": "4096",
-  "FREE_PSRAM": "3800",
-  "SMALEST_PSRAM": "3500",
-  "LARGEST_PSRAM": "3700",
-  "TOTAL_HEAP": "320",
-  "FREE_HEAP": "180",
-  "SMALEST_HEAP": "150",
-  "LARGEST_HEAP": "170",
-  "TOTAL_KB": "1500",
-  "USED_KB": "450",
-  "VERSION": "Furnace v1.2.3"
-}
-```
-
-#### Set Target Temperature
-```
-POST /api/temperature
-Content-Type: application/json
-```
-
-**Body:**
-```json
-{ "temperature": 500.0 }
-```
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `temperature` | float | Yes | Target temperature in °C (MIN_Temperature to MAX_Temperature) |
-
-**Response:**
-```json
-{ "success": true, "temperature": 500.0 }
-```
-
-**Behavior:**
-- If no program running: Starts manual hold mode at the specified temperature
-- If program running: Overrides the current segment's target temperature
+The simulator doesn't have these yet.
 
 #### Stop Program (HTTP)
 
@@ -577,7 +343,7 @@ Programs are JSON files containing an array of temperature profile segments.
 
 **Constraints:**
 - Max file size: 10KB
-- Max filename: 20 characters
+- Max filename: 59 characters, plus `.json`
 - Allowed characters: A-Z, a-z, 0-9, `.`, `_`
 - Must end with `.json`
 - Max temperature: 1200°C

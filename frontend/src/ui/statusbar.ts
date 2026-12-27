@@ -49,13 +49,20 @@ export function updateUI() {
   if (dashStep) dashStep.textContent = s.step || '--';
   if (dashHeat) dashHeat.textContent = `${s.heat_percent || 0}%`;
   if (dashCurrent) dashCurrent.textContent = `${(s.element_current || 0).toFixed(1)} A`;
-  if (dashStart) dashStart.textContent = s.prog_start || '--';
-  if (dashEnd) dashEnd.textContent = s.prog_end || '--';
-  if (dashTime) dashTime.textContent = s.curr_time || '--';
+  const dashEnergy = document.getElementById('dashEnergy');
+  if (dashEnergy) dashEnergy.textContent = `${(s.energy_kwh || 0).toFixed(2)} kWh`;
+  if (dashStart) dashStart.textContent = formatTime(s.prog_start);
+  if (dashEnd) dashEnd.textContent = formatTime(s.prog_end);
+  if (dashTime) dashTime.textContent = formatTime(s.curr_time);
   if (dashChange) dashChange.textContent = `${(s.temp_change || 0).toFixed(1)}°C/h`;
 
   updateControls(s);
   updateModeSelector(s.mode);
+}
+
+function formatTime(time: string | null): string {
+  if (!time) return '--';
+  return new Date(time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 function setEnabled(id: string, isEnabled: boolean) {
@@ -89,9 +96,13 @@ function updateControls(s: FurnaceState) {
 
 function getHint(s: FurnaceState): string {
   if (s.mode === 1) return `Fault ${s.error_message || ''}`;
+  if (s.is_restored) {
+    return `A run was interrupted by a restart at ${s.step || 'an unknown step'}. The kiln was ${formatTemp(s.restored_kiln_temp)} then, and is ${formatTemp(s.kiln_temp)} now. `
+      + (s.mode === 2 ? 'Start resumes it' : 'Choose Profile mode to resume it');
+  }
   if (!s.main_contactor_closed) return 'Main contactor is open: press ON at the furnace before heating';
   if ((s.mode === 2 && s.profile_state === 5) || (s.mode === 3 && s.manual_state === 2)) {
-    return 'Testing the contactor and SSR before heating';
+    return `Testing the contactor and SSR before heating${s.self_test_step ? `: step ${s.self_test_step} of 4` : ''}`;
   }
   if (s.waiting_for_temperature) return 'Profile clock paused until the kiln is near its target';
   return '';

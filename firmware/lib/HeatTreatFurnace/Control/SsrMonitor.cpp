@@ -8,6 +8,12 @@ namespace HeatTreatFurnace::Control
     {
     }
 
+    void SsrMonitor::SetConfig(const ControlConfig& aConfig)
+    {
+        myConfig = aConfig;
+        Reset();
+    }
+
     FaultCode SsrMonitor::Update(float aCurrent, bool anIsSsrOn, const CurrentLimits& aLimits, Millis anElapsed)
     {
         FaultCode fault = FaultCode::None;

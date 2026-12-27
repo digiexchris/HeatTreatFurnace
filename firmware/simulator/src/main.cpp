@@ -1,18 +1,18 @@
 #include "SimulatorConfig.hpp"
 #include "SimulationRunner.hpp"
-#include "SimulatorStateProvider.hpp"
-#include "SimulatorProfileLoader.hpp"
-#include "SimulatorSafetyStorage.hpp"
+#include "SimulatorFileStore.hpp"
+#include "SimulatorSystemInfo.hpp"
 #include "FilesystemAssetProvider.hpp"
 #include "uWebSocketsTransport.hpp"
 
-#include "Communication/FurnaceMessageHandler.hpp"
+#include "App/FurnaceApp.hpp"
 #include "Log/LogService.hpp"
-#include "Storage/SafetyRecorder.hpp"
 #include "Log/ConsoleLogBackend.hpp"
 
 #include <etl/string.h>
+#include <algorithm>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <chrono>
 #include <csignal>
@@ -25,7 +25,6 @@ namespace
 
     void SignalHandler(int /*signal*/)
     {
-        std::cout << "\n[Simulator] Shutting down..." << std::endl;
         if (gTransport != nullptr)
         {
             gTransport->RequestStop();
@@ -35,9 +34,7 @@ namespace
     struct TickContext
     {
         Simulator::SimulationRunner* runner;
-        HeatTreatFurnace::Control::Mailbox* mailbox;
-        HeatTreatFurnace::Storage::SafetyRecorder* recorder;
-        HeatTreatFurnace::Communication::FurnaceMessageHandler* messageHandler;
+        HeatTreatFurnace::App::FurnaceApp* app;
         Simulator::uWebSocketsTransport* transport;
         std::chrono::steady_clock::time_point lastBroadcast;
     };
@@ -47,8 +44,7 @@ namespace
         auto* ctx = static_cast<TickContext*>(aUserData);
 
         ctx->runner->Tick();
-        ctx->recorder->Update(ctx->mailbox->GetSnapshot(), ctx->runner->GetTimeMs());
-        ctx->messageHandler->SendReplies();
+        ctx->app->Update(ctx->runner->GetTimeMs());
 
         // Broadcast state periodically
         auto now = std::chrono::steady_clock::now();
@@ -56,7 +52,7 @@ namespace
         if (sinceLastBroadcast.count() >= Simulator::Config::STATE_BROADCAST_INTERVAL_MS &&
             ctx->transport->GetClientCount() > 0)
         {
-            ctx->messageHandler->BroadcastState();
+            ctx->app->GetMessageHandler().BroadcastState();
             ctx->lastBroadcast = now;
         }
     }
@@ -71,7 +67,7 @@ int main(int argc, char* argv[])
     etl::string<Simulator::Config::MAX_PATH_LENGTH> programsDir(Simulator::Config::PROGRAMS_DIR);
     etl::string<Simulator::Config::MAX_PATH_LENGTH> webRoot(Simulator::Config::DEFAULT_WEB_ROOT);
 
-    std::string stateFile;
+    std::string dataDir;
 
     for (int i = 1; i < argc; i++)
     {
@@ -87,9 +83,9 @@ int main(int argc, char* argv[])
         {
             webRoot = argv[++i];
         }
-        else if ((std::strcmp(argv[i], "-s") == 0 || std::strcmp(argv[i], "--state-file") == 0) && i + 1 < argc)
+        else if ((std::strcmp(argv[i], "-s") == 0 || std::strcmp(argv[i], "--data-dir") == 0) && i + 1 < argc)
         {
-            stateFile = argv[++i];
+            dataDir = argv[++i];
         }
         else if (std::strcmp(argv[i], "-h") == 0 || std::strcmp(argv[i], "--help") == 0)
         {
@@ -98,7 +94,7 @@ int main(int argc, char* argv[])
                       << "  -p, --port PORT        Server port (default: " << Simulator::Config::DEFAULT_PORT << ")\n"
                       << "  -d, --programs-dir DIR Programs directory (default: " << Simulator::Config::PROGRAMS_DIR << ")\n"
                       << "  -w, --web-root DIR     Web assets directory (default: " << Simulator::Config::DEFAULT_WEB_ROOT << ")\n"
-                      << "  -s, --state-file FILE  Keep faults and calibration here through a restart (default: not kept)\n"
+                      << "  -s, --data-dir DIR     Keep preferences, logs, history, and faults here through a restart (default: not kept)\n"
                       << "  -h, --help             Show this help\n";
             return 0;
         }
@@ -112,21 +108,9 @@ int main(int argc, char* argv[])
     HeatTreatFurnace::Log::ConsoleLogBackend consoleBackend(HeatTreatFurnace::Log::LogLevel::Debug);
     HeatTreatFurnace::Log::LogService logger(&consoleBackend);
 
-    // Run the firmware's control loop against a simulated furnace
-    HeatTreatFurnace::Control::Mailbox mailbox;
-    const auto startTime = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::system_clock::now().time_since_epoch());
-    Simulator::SimulationRunner runner(mailbox, startTime.count());
-
-    Simulator::SimulatorSafetyStorage safetyStorage(stateFile);
-    HeatTreatFurnace::Storage::SafetyRecorder recorder(safetyStorage, logger);
-    runner.Restore(recorder.Load());
-
-    // Initialize state provider
-    Simulator::SimulatorStateProvider stateProvider(mailbox, runner);
-
-    // Initialize profile loader
-    Simulator::SimulatorProfileLoader profileLoader(programsDir.c_str());
+    Simulator::SimulatorFileStore files(programsDir.c_str(), dataDir);
+    Simulator::SimulatorSystemInfo systemInfo(files);
+    Simulator::SimulationRunner runner;
 
     // Initialize web asset provider
     Simulator::FilesystemAssetProvider assetProvider(webRoot.c_str());
@@ -146,19 +130,24 @@ int main(int argc, char* argv[])
         transport.SetAssetProvider(&assetProvider);
     }
 
-    // Initialize message handler
-    HeatTreatFurnace::Communication::FurnaceMessageHandler messageHandler(
-        mailbox, transport, stateProvider, profileLoader, logger, &runner);
+    // Everything outside the control loop, as on the ESP32
+    const auto history = std::make_unique<etl::circular_buffer<HeatTreatFurnace::Storage::HistoryPoint, Simulator::Config::HISTORY_POINTS>>();
+    const auto app = std::make_unique<HeatTreatFurnace::App::FurnaceApp>(HeatTreatFurnace::App::FurnaceApp::Platform{
+        files, *history, Simulator::Config::HISTORY_INTERVAL, transport, systemInfo, logger, &runner});
+    app->Load();
+
+    // Run the firmware's control loop against a simulated furnace. Simulated time may have run ahead before a restart
+    const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
+    runner.Start(app->GetMailbox(), app->GetControlSettings(), std::max<int64_t>(now.count(), app->GetLatestTimeMs()));
+    app->Restore(runner.GetLoop());
 
     // Connect transport to message handler
-    transport.SetMessageHandler(&messageHandler);
+    transport.SetMessageHandler(&app->GetMessageHandler());
 
     // Set up tick context for periodic updates
     TickContext tickCtx{
         &runner,
-        &mailbox,
-        &recorder,
-        &messageHandler,
+        app.get(),
         &transport,
         std::chrono::steady_clock::now()
     };
@@ -184,6 +173,7 @@ int main(int argc, char* argv[])
     transport.Run();
 
     // Cleanup
+    app->Flush();
     gTransport = nullptr;
 
     std::cout << "[Simulator] Stopped" << std::endl;

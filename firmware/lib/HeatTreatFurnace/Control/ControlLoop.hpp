@@ -25,6 +25,9 @@ namespace HeatTreatFurnace::Control
         /// Bring back a saved fault and calibration. Call before the first cycle
         void Restore(const SavedSafety& aSaved);
 
+        /// Bring back an interrupted run, so that Start resumes it. Call before the first cycle. Returns false if it isn't valid
+        bool RestoreRun(const Furnace::Profile& aProfile, const RunPlace& aPlace);
+
         /// Run one cycle. Pass the real time since the last one
         void Cycle(Millis anElapsed);
 
@@ -34,9 +37,11 @@ namespace HeatTreatFurnace::Control
         /// If a fault has just tripped, record what was happening and stop
         void PrivHandleFault(const Readings& aReadings);
         [[nodiscard]] Result PrivCalibrate(const Command& aCommand);
+        [[nodiscard]] Result PrivConfigure();
         [[nodiscard]] Result PrivClearFault(const Readings& aReadings);
         void PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
         [[nodiscard]] PowerRequest PrivRegulate(const Readings& aReadings, Millis anElapsed);
+        void PrivAddTotals(const Readings& aReadings, Millis anElapsed);
         void PrivPublish(const Readings& aReadings);
 
         IFurnaceIo& myIo;
@@ -53,6 +58,8 @@ namespace HeatTreatFurnace::Control
         OutputGate myOutputs;
         Furnace::Profile myIncomingProfile;
         std::optional<float> myTarget;
+        Totals myTotals;
+        std::uint32_t myPublishedProgram = 0U; ///< Its number
         float myPower = 0.0F;
         PowerSelfTest::Step myLastTestStep = PowerSelfTest::Step::Idle;
     };

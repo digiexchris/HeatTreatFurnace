@@ -149,6 +149,17 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("Control settings can only change while nothing is heating or being tested")
+        {
+            for (int i = 0; i <= static_cast<int>(State::Fault); ++i)
+            {
+                const State state = static_cast<State>(i);
+                CAPTURE(i);
+                const bool isBusy = state == State::ProfileRunning || state == State::ManualHolding || state == State::ProfileChecking || state == State::ManualChecking;
+                CHECK(((ModeController::GetAllowed(state) & ToBit(CommandId::Configure)) != 0U) == !isBusy);
+            }
+        }
+
         TEST_CASE("Starting needs the furnace switched on, but nothing else does")
         {
             const Furnace::Profile profile = ControlFixture::TwoSegments();

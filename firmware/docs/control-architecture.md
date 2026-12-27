@@ -25,7 +25,7 @@ One control task runs every 100 ms, using real elapsed time. Each layer answers 
 
 **Flash writes pause both cores.** Confirmed in the ESP-IDF docs and source: while the main flash is erased or written, tasks on both cores stop. A 4 KB erase is typically 45-100 ms and at most 400 ms (Winbond W25Q32FV, a common 4 MB part; check the chip on your module). The kiln changes far too slowly for this to matter, provided that:
 - Control uses real elapsed time, so a late cycle causes no PID or profile error
-- History lives in RAM: 24 hours at 30 seconds is 2,880 points, about 29 KB at 10 bytes each (kiln, target, case, power, current). It's saved to flash in batches every 5 minutes, so a power cut loses at most 5 minutes
+- History lives in RAM: 24 hours at 30 seconds is 2,880 points, about 46 KB at 16 bytes each (time, kiln, target, case, power, current). It's saved to flash in batches every 5 minutes, so a power cut loses at most 5 minutes
 - Logs and run metrics (current, power, energy) are batched the same way. The control task never writes to flash itself: it hands data to a task on core 0
 - Firmware updates are only allowed in Off
 - Watchdog timeouts are well above the longest pause
@@ -61,6 +61,8 @@ That's about 34 erases per block per day, or 8 years of heating 24 hours a day. 
 | Manual: Holding | – | – | – | updates target | Idle | Off | yes, heat off |
 | Fault | – | – | – | – | no change | no change | – |
 
+Changing a preference that affects control is accepted in every state except Checking, Running, and Holding. It takes effect at once, and keeps the calibration, any fault, and the place in the run. Other preferences, such as Wi-Fi, can be saved at any time.
+
 Calibrate Current is accepted only in Profile: Running and Manual: Holding. Clear Fault is accepted only in Fault.
 
 Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (see Faults).
@@ -94,12 +96,14 @@ The loaded program and its place survive a reboot, RESET, or power cut. Heating 
 | Saved | When |
 |---|---|
 | Copy of the loaded program | When it's loaded or cleared. A copy, so editing or deleting the file can't change a run part way through |
-| Place, ramp start temperature, kiln temperature, energy used so far | Every minute while running (configurable), and on Stop, a fault, a mode change, or completion |
+| Place, ramp start temperature, kiln temperature, energy used so far, name of the run log | Every minute while running (`Run_Save_Interval`), and on Stop, a fault, a mode change, or completion |
 
 - A sudden power loss costs at most a minute of progress. That part of the profile is repeated, never skipped
 - On a fault, the outputs open before anything is saved
 - On resuming, the profile clock waits until the kiln is back within the temperature band
 - The UI shows the kiln temperature now and when it was last saved, so you can decide whether to resume or start again. A kiln that has cooled a long way reheats at full power, faster than the profile's own ramp, apart from the low-temperature limit
+- Both files end with a checksum, and the place records the checksum of the program it belongs to, so a place can never be used with another program
+- A resumed run carries on in the same run log, with a `resume` row, and its energy total continues
 - A damaged or unreadable save is ignored: the program shows as not loaded, or starts from the beginning
 
 ### Power self-test
@@ -245,7 +249,7 @@ While the kiln is below a set temperature, power is capped, so a cold furnace an
 
 - It depends on the measured kiln temperature, not the target
 - It caps everything: full power below the band, and the PID's output inside it. It applies to both profiles and manual holds
-- Power means SSR duty cycle: 50% is on for half of each `PID_Window`, which gives half the average power. The current while on is still the full element current
+- Power means SSR duty cycle: 50% is on for half of each `PID_Window`, which gives half the average power. A new power takes effect at the next window, except 0%, which switches off at once. On time too short for one control cycle is saved up for a later window. The current while on is still the full element current
 - Inside the band the PID stays active while capped, with the cap as its upper output limit. The integral stops growing while the output is at the limit, and can still shrink
 - The no-rise check allows for the slower heating while capped
 - The power self-test is exempt, since it's on for only a moment
