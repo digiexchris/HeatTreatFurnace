@@ -65,6 +65,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `element_current` | float | Heating element current (A): the last one measured while the SSR was on during a run or hold, otherwise what the sensor reads now |
 | `ssr_report_number`, `ssr_report_ms`, `ssr_on_ms`, `ssr_on_current` | uint32, float | The SSR's latest whole windows, covering at least a second: how long they lasted, the time on, and the current while on (A). The number changes with each report, and is 0 before the first |
 | `last_fault_code` | uint16 | The latest fault since startup, even if it has been cleared. 0 if none |
+| `equipment` | Equipment | From the `Equipment_Type` preference: Furnace, Kiln, or Oven |
 | `current_calibrated` | bool | False until the current sensor has been calibrated |
 | `temp_change` | float | Temperature change rate (°C/hour) |
 | `step` | string | Current profile step (e.g., "2 of 7") |
@@ -74,7 +75,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `heater_contactor_closed` | bool | K1, controlled by the firmware |
 | `main_contactor_closed` | bool | K2, closed with the ON button at the furnace. Start and Set Temperature are refused while it's open |
 | `fault_code` | ushort | 0 if there is no fault |
-| `error_message` | string | Fault code and description, when there is a fault |
+| `error_message` | string | When there is a fault, such as "Error 202: Case thermocouple fault: open circuit". Uses the word for the equipment |
 | `self_test_step` | ubyte | 1 to 4 during the power self-test, otherwise 0 |
 | `energy_kwh` | float | Energy used by the current or last run, or manual hold. An estimate from the element current and `Supply_Voltage` |
 | `voltage_known` | bool | `Supply_Voltage` has been entered. Without it, every kW and kWh is 0 |
@@ -83,7 +84,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `run_time_s`, `run_waiting_s` | uint | Real time since the run's first start, and the part of it spent waiting for the furnace |
 | `run_ended` | bool | Stopped for over an hour, so Start begins a new run |
 | `hold_time_s` | uint | Real time since the manual hold began, or how long it lasted |
-| `last_run` | LastRun | The loaded profile's last run that is over: `time_s`, `has_energy`, `energy_kwh`, `end_ms` (0 if unknown), and `edited` if the profile was saved again since. Missing if there hasn't been one. Also in each `ProfileInfo` |
+| `last_run` | LastRun | The loaded profile's last run that is over: `time_s`, `has_energy`, `energy_kwh`, `end_ms` (0 if unknown), and `edited` if the profile was saved again since. Missing if there hasn't been one. Also in each `ProfileInfo`, with `length_s` and `highest_temp`, which are 0 if the file isn't a valid profile |
 | `is_restored` | bool | A run was interrupted by a restart and can be resumed: select Profile mode, then start |
 | `restored_kiln_temp` | float | Kiln temperature when that run was last saved (°C) |
 | `place_s` | uint | The place in the loaded profile, in seconds from its start. Start begins here |
@@ -101,7 +102,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 **Bits of `allowed_commands`:** 1 load, 2 unload, 4 start, 8 set temperature, 16 stop, 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current, 1024 change preferences that affect control. See the state table in [control-architecture.md](firmware/docs/control-architecture.md).
 
 #### Command Acknowledgment
-An `Ack` follows each command once the control loop has accepted or refused it, with the command's `request_id`. If `success` is false, `error` gives the reason, and nothing has changed.
+An `Ack` follows each command once the control loop has accepted or refused it, with the command's `request_id`. If `success` is false, `error` says why and what to do first, and nothing has changed. Temperatures in it are in °C.
 
 ### Client → Server Messages
 

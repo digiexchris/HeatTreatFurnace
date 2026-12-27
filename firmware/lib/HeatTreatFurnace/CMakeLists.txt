@@ -55,8 +55,10 @@ add_library(HeatTreatFurnace
         Storage/RunRecorder.cpp
         Storage/SafetyRecorder.cpp
         Storage/SafetyStorage.cpp
+        Text/Equipment.cpp
         Text/Fields.cpp
         Text/JsonReader.cpp
+        Communication/Messages.cpp
         Communication/MessageCodec.cpp
         Communication/SnapshotConverter.cpp
         Communication/FurnaceMessageHandler.cpp

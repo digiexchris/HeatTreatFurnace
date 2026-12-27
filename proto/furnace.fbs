@@ -32,6 +32,12 @@ enum ManualSubState : byte {
 }
 
 // Simulator only: the buttons on the furnace that switch the main contactor (K2)
+enum Equipment : byte {
+  Furnace = 0,
+  Kiln = 1,
+  Oven = 2
+}
+
 enum FurnaceButton : byte {
   Off = 0,
   On = 1
@@ -129,6 +135,7 @@ table State {
   ssr_on_ms: uint;  // Time on within that
   ssr_on_current: float;  // Amps while on
   last_fault_code: ushort;  // The latest fault since startup, even if it has been cleared. 0 if none
+  equipment: Equipment;  // What to call it on the page
 }
 
 table Ack {
@@ -164,6 +171,8 @@ table ProfileInfo {
   size: uint;
   description: string;
   last_run: LastRun;
+  length_s: uint;  // 0 if the file isn't a valid profile, like highest_temp
+  highest_temp: float;
 }
 
 table ProfileListResponse {

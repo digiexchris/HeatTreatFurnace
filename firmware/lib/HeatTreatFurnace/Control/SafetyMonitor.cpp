@@ -49,13 +49,11 @@ namespace HeatTreatFurnace::Control
         }
     }
 
-    bool SafetyMonitor::TryClear(const Readings& aReadings)
+    FaultCode SafetyMonitor::TryClear(const Readings& aReadings)
     {
-        const bool isPowerOff = (!aReadings.isK1Closed) && (!aReadings.isK2Closed) && (aReadings.current < myConfig.minOnCurrent);
-        const bool canClear = aReadings.isKilnValid && aReadings.isCaseValid && isPowerOff &&
-                              (PrivFindTemperatureFault(aReadings) == FaultCode::None);
+        const FaultCode cause = PrivFindCause(aReadings);
 
-        if (canClear)
+        if (cause == FaultCode::None)
         {
             myFault = FaultCode::None;
             myFollowingFault = FaultCode::None;
@@ -63,7 +61,7 @@ namespace HeatTreatFurnace::Control
             myCaseErrors.Reset();
         }
 
-        return canClear;
+        return cause;
     }
 
     bool SafetyMonitor::HasFault() const
@@ -86,14 +84,64 @@ namespace HeatTreatFurnace::Control
         return myFault;
     }
 
+    FaultCode SafetyMonitor::PrivFindCause(const Readings& aReadings) const
+    {
+        const FaultCode temperatureFault = PrivFindTemperatureFault(aReadings);
+        FaultCode cause = temperatureFault;
+
+        if (!aReadings.isKilnValid)
+        {
+            cause = FaultCode::KilnThermocouple;
+        }
+        else if (!aReadings.isCaseValid)
+        {
+            cause = FaultCode::CaseThermocouple;
+        }
+        else if (temperatureFault == FaultCode::None)
+        {
+            cause = PrivFindPowerLeftOn(aReadings);
+        }
+        else
+        {
+            // A temperature is outside its limits
+        }
+
+        return cause;
+    }
+
+    FaultCode SafetyMonitor::PrivFindPowerLeftOn(const Readings& aReadings) const
+    {
+        FaultCode cause = FaultCode::None;
+
+        if (!(aReadings.current < myConfig.minOnCurrent))
+        {
+            cause = FaultCode::SsrStuckOn;
+        }
+        else if (aReadings.isK1Closed)
+        {
+            cause = FaultCode::K1DidNotOpen;
+        }
+        else if (aReadings.isK2Closed)
+        {
+            cause = FaultCode::K2DidNotOpen;
+        }
+        else
+        {
+            // Everything is off
+        }
+
+        return cause;
+    }
+
     FaultCode SafetyMonitor::PrivFindTemperatureFault(const Readings& aReadings) const
     {
         FaultCode fault = FaultCode::None;
 
-        // The comparisons are written so that a NaN reading is a fault
+        // Stale means that nothing tried to read it, or it never answered. The comparisons are written so that a NaN
+        // reading is a fault
         if (aReadings.kilnAge.count() > myConfig.maxReadingAge.count())
         {
-            fault = FaultCode::KilnReadingStale;
+            fault = aReadings.isKilnValid ? FaultCode::KilnReadingStale : FaultCode::KilnThermocouple;
         }
         else if (!(aReadings.kilnTemp <= myConfig.maxKilnTemp))
         {
@@ -105,7 +153,7 @@ namespace HeatTreatFurnace::Control
         }
         else if (aReadings.caseAge.count() > myConfig.maxReadingAge.count())
         {
-            fault = FaultCode::CaseReadingStale;
+            fault = aReadings.isCaseValid ? FaultCode::CaseReadingStale : FaultCode::CaseThermocouple;
         }
         else if (!(aReadings.caseTemp <= myConfig.maxCaseTemp))
         {

@@ -216,22 +216,22 @@ Any fault, from any state including Checking, goes to the **Fault** state. Clear
 
 | Code | Message |
 |---|---|
-| 101 | Kiln over maximum temperature |
-| 102 | Kiln under minimum temperature |
+| 101 | Furnace over maximum temperature |
+| 102 | Furnace under minimum temperature |
 | 103 | Case over maximum temperature |
-| 104 | Kiln not heating: no temperature rise |
-| 201 | Kiln thermocouple fault |
+| 104 | Furnace not heating: no temperature rise |
+| 201 | Furnace thermocouple fault |
 | 202 | Case thermocouple fault |
-| 203 | Kiln temperature reading stale |
+| 203 | Furnace temperature reading stale |
 | 204 | Case temperature reading stale |
 | 301 | SSR stuck on: current while commanded off |
 | 302 | No or low current while commanded on: failed element, open circuit, SSR stuck off, or current sensor |
 | 303 | Current too high |
-| 304 | K1 not blocking current |
+| 304 | Heater contactor (K1) not blocking current |
 | 305 | Current sensor zero out of range |
-| 401 | K1 did not close |
-| 402 | K1 did not open |
-| 403 | K2 did not open when tripped |
+| 401 | Heater contactor (K1) did not close |
+| 402 | Heater contactor (K1) did not open |
+| 403 | Main contactor (K2) did not open when tripped |
 | 501 | Saved safety data unreadable: an earlier fault may have been lost |
 
 The message also says when it happened, for example "301 SSR stuck on: current while commanded off (power self-test step 3, kiln 24.8 °C, case 21.0 °C, 11.8 A)".
@@ -387,7 +387,7 @@ Points to know:
 
 | Fault | Detected by |
 |---|---|
-| Kiln over 1200°C, kiln under its minimum, or case over its limit | Thermocouples, configurable limits |
+| Furnace over 1200°C, kiln under its minimum, or case over its limit | Thermocouples, configurable limits |
 | Sensor failure or stale reading | MAX31855 faults, after a configurable count within a configurable time; reading older than a configurable age |
 | SSR stuck on | Current for longer than the settling time while commanded off: at once in the power self-test, or after several failed checks in a row while heating |
 | K1 and SSR both stuck on | Current while K1 is commanded open |

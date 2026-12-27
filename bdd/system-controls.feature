@@ -1,5 +1,5 @@
 Feature: System Controls
-  As a user managing the kiln controller
+  As a user managing the controller
   I want access to system-level controls
   So that I can manage the connection, and stop the furnace from a script
 

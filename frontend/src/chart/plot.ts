@@ -10,6 +10,8 @@ export interface Plot {
   top: number; // Of the scale. It starts at 0, or bottom
   bottom?: number;
   step: number; // Between labels
+  ticks?: number[]; // Where to put them instead
+  format?: (value: number) => string;
   bars?: [number, number, number][]; // From and to, in seconds ago, and the value
   faintBars?: [number, number, number][]; // Behind them
   line?: [number, number][]; // Seconds ago, and the value
@@ -31,8 +33,10 @@ export function drawPlot(id: string, plot: Plot) {
   const x = (ago: number) => LEFT + (width - LEFT - RIGHT) * (1 - Math.min(Math.max(ago / plot.span, 0), 1));
   const y = (value: number) => TOP + (height - TOP - BOTTOM) * (1 - (Math.min(Math.max(value, bottom), plot.top) - bottom) / (plot.top - bottom));
   let html = '';
-  for (let value = bottom; value <= plot.top + plot.step / 1000; value += plot.step) {
-    html += `<path class="grid" d="M${LEFT} ${y(value)}H${width - RIGHT}"/><text x="${LEFT - 6}" y="${y(value) + 4}" text-anchor="end">${+value.toFixed(2)}</text>`;
+  const ticks = plot.ticks ?? Array.from({ length: Math.floor((plot.top - bottom) / plot.step + 1.001) }, (_, i) => bottom + i * plot.step);
+  const format = plot.format ?? ((value: number) => String(+value.toFixed(2)));
+  for (const value of ticks) {
+    html += `<path class="grid" d="M${LEFT} ${y(value)}H${width - RIGHT}"/><text x="${LEFT - 6}" y="${y(value) + 4}" text-anchor="end">${format(value)}</text>`;
   }
   const isShort = plot.span <= 60;
   for (const part of [3, 2, 1, 0]) {

@@ -22,8 +22,8 @@ namespace HeatTreatFurnace::Control
         /// Latch a fault. The first one is kept as the cause, and the latest other one as a consequence
         void Trip(FaultCode aCode);
 
-        /// Returns false if the readings would trip again at once
-        bool TryClear(const Readings& aReadings);
+        /// Returns what is still wrong, or None if the fault is cleared
+        [[nodiscard]] FaultCode TryClear(const Readings& aReadings);
 
         [[nodiscard]] bool HasFault() const;
         /// False with a fault, and at startup until K2 is seen to be open
@@ -33,6 +33,8 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] FaultCode GetFollowingFault() const;
 
     private:
+        [[nodiscard]] FaultCode PrivFindCause(const Readings& aReadings) const;
+        [[nodiscard]] FaultCode PrivFindPowerLeftOn(const Readings& aReadings) const;
         [[nodiscard]] FaultCode PrivFindTemperatureFault(const Readings& aReadings) const;
         [[nodiscard]] FaultCode PrivFindPowerFault(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits) const;
 

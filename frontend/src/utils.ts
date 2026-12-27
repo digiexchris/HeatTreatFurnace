@@ -2,6 +2,9 @@
 
 import type { LastRunInfo } from './types/state.js';
 
+/** Give it to say() */
+export const NOT_CONNECTED = 'Not connected to the furnace. Wait for it to reconnect, or press Connect.';
+
 /** For example "1 h 5 min" */
 export function formatDuration(seconds: number): string {
   if (seconds > 0 && seconds < 60) return `${Math.round(seconds)} s`;
@@ -33,10 +36,6 @@ export function describeLastRun(run: LastRunInfo, nowMs: number): string {
 /** A profile's name without its file extension */
 export function toTitle(name: string): string {
   return name.replace(/\.json$/, '');
-}
-
-export function formatTemp(val: number | undefined): string {
-  return val !== undefined ? `${val.toFixed(1)}°C` : '--';
 }
 
 export function formatTimeLabel(value: number): string {

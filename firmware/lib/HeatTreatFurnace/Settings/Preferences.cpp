@@ -64,6 +64,7 @@ namespace HeatTreatFurnace::Settings
             {"PID_Band_Margin", "2", 0.0F, 50.0F, Kind::Real, true},
             {"Lid_Switch_Fitted", "1", 0.0F, 1.0F, Kind::Whole, true},
             {"Lid_Open_Limit", "15", 1.0F, 120.0F, Kind::Whole, true},
+            {"Equipment_Type", "0", 0.0F, 2.0F, Kind::Whole, false},
         }};
 
         [[nodiscard]] std::size_t FindIndex(const etl::string_view& aName)
@@ -364,6 +365,21 @@ namespace HeatTreatFurnace::Settings
         settings.pid.integralMin = -GetNumber("PID_Integral_Limit");
         settings.pid.integralMax = GetNumber("PID_Integral_Limit");
         return settings;
+    }
+
+    Text::Equipment Preferences::GetEquipment() const
+    {
+        Text::Equipment equipment = Text::Equipment::Furnace;
+        const etl::string_view value = GetText("Equipment_Type");
+        if (value == "1")
+        {
+            equipment = Text::Equipment::Kiln;
+        }
+        if (value == "2")
+        {
+            equipment = Text::Equipment::Oven;
+        }
+        return equipment;
     }
 
     bool Preferences::HasSameControlSettings(const Preferences& anOther) const

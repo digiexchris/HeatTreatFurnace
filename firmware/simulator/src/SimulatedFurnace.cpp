@@ -140,6 +140,7 @@ namespace Simulator
 
         // A failed reading keeps the last good value, and gets older
         myReadings.isKilnValid = !PrivHas(SimulatedFault::KilnThermocouple);
+        myReadings.kilnError = myReadings.isKilnValid ? HeatTreatFurnace::Control::SensorError::None : HeatTreatFurnace::Control::SensorError::OpenCircuit;
         myReadings.kilnAge = myReadings.isKilnValid ? Millis{0} : myReadings.kilnAge + anElapsed;
         if (myReadings.isKilnValid)
         {
@@ -154,6 +155,7 @@ namespace Simulator
         myReadings.boardTemp = Config::AMBIENT_TEMP + Config::BOARD_WARMTH + (normal - Config::AMBIENT_TEMP) * Config::BOARD_TEMP_FACTOR;
 
         myReadings.isCaseValid = !PrivHas(SimulatedFault::CaseThermocouple);
+        myReadings.caseError = myReadings.isCaseValid ? HeatTreatFurnace::Control::SensorError::None : HeatTreatFurnace::Control::SensorError::OpenCircuit;
         myReadings.caseAge = myReadings.isCaseValid ? Millis{0} : myReadings.caseAge + anElapsed;
         if (myReadings.isCaseValid)
         {

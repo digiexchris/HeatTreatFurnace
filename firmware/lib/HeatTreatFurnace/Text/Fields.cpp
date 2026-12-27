@@ -157,6 +157,11 @@ namespace HeatTreatFurnace::Text
         aFlag = value != 0;
     }
 
+    bool FieldReader::ReadIfPresent(const char* aName, std::int64_t& aValue) const
+    {
+        return ReadField(myText, aName, aValue);
+    }
+
     bool FieldReader::IsValid() const
     {
         return myIsValid;

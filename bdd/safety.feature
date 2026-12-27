@@ -1,5 +1,5 @@
 Feature: Safety
-  As a user operating a kiln, often from another building
+  As a user operating a furnace, often from another building
   I want the furnace to switch itself off when something is wrong, and to stay off
   So that a failed part can't cause a runaway
 
@@ -50,9 +50,9 @@ Feature: Safety
     And it should be followed by code 403
 
   @safety @no-rise
-  Scenario: The kiln thermocouple falls out of place
+  Scenario: The furnace thermocouple falls out of place
     Given the furnace is heating
-    When the kiln temperature hasn't risen for 15 minutes at full power
+    When the furnace temperature hasn't risen for 15 minutes at full power
     Then the furnace should go to the Fault state with code 104
 
   @safety @restart

@@ -2,7 +2,10 @@
 
 import { chart, chartData, profileCurve, state, isOnline } from '../state.js';
 import { isActive } from '../types/state.js';
-import { formatDuration, formatTemp, formatTimeLabel } from '../utils.js';
+import { formatDuration, formatTimeLabel } from '../utils.js';
+import { say } from '../equipment.js';
+import { convertText, formatDegrees, formatTemp, getUnit, onUnitChange } from '../units.js';
+import { formatNumber, fromCelsius, toCelsius } from '../profile.js';
 import { sendCommand } from '../commands.js';
 import { describeJump, describePlace, describeStep, findPasses, findStep, getLength, getTempAt } from './plan.js';
 import { canJump, getTimeline, resetZoom } from './dashboard.js';
@@ -94,7 +97,7 @@ function showTip() {
     if (i < 0) i = timestamps.length - 1;
     const target = chartData.targets[i];
     if (place === null && target !== null) lines.push(`Target ${formatTemp(target)}`);
-    lines.push(`Furnace ${formatTemp(chartData.kilnTemps[i])}`, `Case ${formatTemp(chartData.caseTemps[i])}`, `Power ${Math.round(chartData.powers[i])}%`);
+    lines.push(`${say('Furnace')} ${formatTemp(chartData.kilnTemps[i])}`, `Case ${formatTemp(chartData.caseTemps[i])}`, `Power ${Math.round(chartData.powers[i])}%`);
     if (chartData.waiting[i]) lines.push('Catching up to profile');
     if (chartData.lidOpen[i]) lines.push('Lid open');
   }
@@ -130,7 +133,7 @@ function fillMenu(place: number) {
   setText('jumpTitle', `${place > 0 ? `${formatDuration(place)} in` : 'Start'}, ${formatTemp(getTempAt(profileCurve, place))}`);
   setText('jumpStep', step ? `Step ${step.index + 1}, ${describeStep(step)}` : '');
   get('jumpHeat').hidden = heatBy === 0;
-  setText('jumpHeatText', `The furnace will heat up by ${heatBy}°C at full power.`);
+  setText('jumpHeatText', say(`The furnace will heat up by ${formatDegrees(heatBy)} at full power.`));
   setText('jumpNotes', notes.join(' '));
 }
 
@@ -214,10 +217,10 @@ export function setupChartPicking(container: HTMLElement) {
 function showPasses() {
   const list = get('jumpPasses');
   const value = (get('jumpTemp') as HTMLInputElement).value;
-  const key = `${state.profile_name}|${value}|${profileCurve?.durationMinutes}`;
+  const key = `${state.profile_name}|${value}${getUnit()}|${profileCurve?.durationMinutes}`;
   if (list.dataset.key === key) return;
   list.dataset.key = key;
-  const temp = parseFloat(value);
+  const temp = toCelsius(parseFloat(value), getUnit());
   const passes = profileCurve && !Number.isNaN(temp) ? findPasses(profileCurve, temp) : [];
   if (!passes.length) {
     list.textContent = Number.isNaN(temp) ? 'Enter a temperature.' : 'The profile never reaches this temperature.';
@@ -262,10 +265,16 @@ export function initJump() {
   get('jumpOpenBtn').addEventListener('click', () => {
     const list = get('jumpList');
     list.hidden = !list.hidden;
-    if (!list.hidden) (get('jumpTemp') as HTMLInputElement).value = String(Math.round(state.kiln_temp));
+    if (!list.hidden) (get('jumpTemp') as HTMLInputElement).value = formatNumber(fromCelsius(state.kiln_temp, getUnit()), 0);
     updateJump();
   });
   get('jumpTemp').addEventListener('input', showPasses);
+  onUnitChange(before => {
+    const input = get('jumpTemp') as HTMLInputElement;
+    input.value = convertText(input.value, before);
+    updateJump();
+    refreshJump();
+  });
   get('jumpStopped').addEventListener('click', event => {
     event.stopPropagation();
     if (state.stopped_place_s !== null) openMenuOnChart(state.stopped_place_s);
@@ -305,7 +314,7 @@ export function updateJump() {
     const isStopped = state.stopped_place_s === start && start > 0;
     const { heatBy, notes } = describeJump(profileCurve, start, getCurrentPlace(), state.kiln_temp);
     setText('startPlace', `Starts ${isStopped ? 'where it stopped, ' : start > 0 ? '' : 'at '}${describePlace(profileCurve, start)}`);
-    setText('startNotes', [heatBy ? `The furnace heats up by ${heatBy}°C first, as fast as it can.` : '', ...notes].filter(Boolean).join(' '));
+    setText('startNotes', [heatBy ? say(`The furnace heats up by ${formatDegrees(heatBy)} first, as fast as it can.`) : '', ...notes].filter(Boolean).join(' '));
   }
 
   const isOpen = !get('jumpList').hidden;

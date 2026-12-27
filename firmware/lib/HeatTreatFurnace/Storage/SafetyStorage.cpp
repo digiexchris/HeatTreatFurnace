@@ -9,6 +9,23 @@ namespace HeatTreatFurnace::Storage
     namespace
     {
         constexpr const char* FILE_NAME = "safety";
+
+        [[nodiscard]] Control::SensorError ReadSensorError(const Text::FieldReader& aReader, const char* aName)
+        {
+            std::int64_t value = 0;
+            Control::SensorError error = Control::SensorError::None;
+            if (aReader.ReadIfPresent(aName, value))
+            {
+                for (const Control::SensorError known : {Control::SensorError::OpenCircuit, Control::SensorError::ShortToGround, Control::SensorError::ShortToSupply})
+                {
+                    if (value == static_cast<std::int64_t>(known))
+                    {
+                        error = known;
+                    }
+                }
+            }
+            return error;
+        }
     }
 
     SafetyStorage::SafetyStorage(IFileStore& aStore)
@@ -50,6 +67,8 @@ namespace HeatTreatFurnace::Storage
             reader.Read("current_factor", saved.calibration.factor);
             reader.Read("normal_current", saved.calibration.normalCurrent);
             reader.ReadFlag("calibrated", saved.calibration.isCalibrated);
+            fault.readings.kilnError = ReadSensorError(reader, "kiln_sensor_error");
+            fault.readings.caseError = ReadSensorError(reader, "case_sensor_error");
             const bool isValid = isRead && isWhole && reader.IsValid() && (state <= MAX_STATE);
 
             if (isValid)
@@ -79,6 +98,8 @@ namespace HeatTreatFurnace::Storage
         Text::AddField(myText, "kiln_temp", std::isfinite(fault.readings.kilnTemp) ? fault.readings.kilnTemp : 0.0F);
         Text::AddField(myText, "case_temp", std::isfinite(fault.readings.caseTemp) ? fault.readings.caseTemp : 0.0F);
         Text::AddField(myText, "current", std::isfinite(fault.readings.current) ? fault.readings.current : 0.0F);
+        Text::AddField(myText, "kiln_sensor_error", static_cast<std::int64_t>(fault.readings.kilnError));
+        Text::AddField(myText, "case_sensor_error", static_cast<std::int64_t>(fault.readings.caseError));
         Text::AddFlag(myText, "k1_closed", fault.readings.isK1Closed);
         Text::AddFlag(myText, "k2_closed", fault.readings.isK2Closed);
         Text::AddFlag(myText, "k1_commanded", fault.outputs.closeK1);

@@ -76,7 +76,7 @@ namespace HeatTreatFurnace::App
 
     etl::string_view FurnaceApp::GetUpdateRefusal() const
     {
-        return (myMailbox.GetSnapshot().state == Control::State::Off) ? etl::string_view() : etl::string_view("Set the mode to Off before updating the firmware");
+        return (myMailbox.GetSnapshot().state == Control::State::Off) ? etl::string_view() : etl::string_view("Set the mode to Off, then press Upload Firmware again.");
     }
 
     Control::Mailbox& FurnaceApp::GetMailbox() &
@@ -105,7 +105,7 @@ namespace HeatTreatFurnace::App
         const std::optional<float> restoredTemp = myRunRecorder.GetRestoredTemp();
         Communication::FurnaceStateData state;
 
-        Communication::FillState(snapshot, myTimeMs, state);
+        Communication::FillState(snapshot, myTimeMs, myPreferences.Get().GetEquipment(), state);
         state.tempChange = myTempChange;
         state.energy = myRunRecorder.GetEnergy(snapshot);
         state.startTimeMs = myRunRecorder.GetStartTimeMs(snapshot);

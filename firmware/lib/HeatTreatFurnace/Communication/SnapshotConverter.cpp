@@ -1,5 +1,7 @@
 #include "Communication/SnapshotConverter.hpp"
 
+#include "Communication/Messages.hpp"
+
 #include <etl/to_string.h>
 
 namespace HeatTreatFurnace::Communication
@@ -74,47 +76,45 @@ namespace HeatTreatFurnace::Communication
 
     namespace
     {
-        void AppendNumber(etl::istring& aText, float aValue, const char* aUnit)
+        [[nodiscard]] ::Furnace::Equipment ToMessage(Text::Equipment anEquipment)
         {
-            etl::format_spec format;
-            (void)format.precision(1U);
-            (void)etl::to_string(aValue, aText, format, true);
-            (void)aText.append(aUnit);
-        }
-
-        void AppendFault(etl::istring& aText, Control::FaultCode aCode)
-        {
-            (void)etl::to_string(static_cast<uint16_t>(aCode), aText, true);
-            (void)aText.append(" ");
-            (void)aText.append(Control::ToText(aCode));
-        }
-
-        /// For example "103 Case over maximum temperature (Manual holding, kiln 500.0 °C, case 71.0 °C, 29.5 A)"
-        void FillError(const Control::Snapshot& aSnapshot, etl::istring& aText)
-        {
-            const Control::FaultRecord& record = aSnapshot.faultRecord;
-            aText.clear();
-            AppendFault(aText, aSnapshot.fault);
-            (void)aText.append(" (");
-            (void)aText.append(Control::ToText(record.state));
-            if (record.selfTestStep > 0U)
+            ::Furnace::Equipment equipment = ::Furnace::Equipment::Furnace;
+            if (anEquipment == Text::Equipment::Kiln)
             {
-                (void)aText.append(" step ");
-                (void)etl::to_string(record.selfTestStep, aText, true);
+                equipment = ::Furnace::Equipment::Kiln;
             }
-            AppendNumber(aText.append(", kiln "), record.readings.kilnTemp, " °C, case ");
-            AppendNumber(aText, record.readings.caseTemp, " °C, ");
-            AppendNumber(aText, record.readings.current, " A)");
+            if (anEquipment == Text::Equipment::Oven)
+            {
+                equipment = ::Furnace::Equipment::Oven;
+            }
+            return equipment;
+        }
+
+        /// Something may still be heating, although K2 should have cut the power
+        [[nodiscard]] bool IsPowerStuck(Control::FaultCode aCode)
+        {
+            return (aCode == Control::FaultCode::SsrStuckOn) || (aCode == Control::FaultCode::K1NotBlocking) ||
+                   (aCode == Control::FaultCode::K1DidNotOpen) || (aCode == Control::FaultCode::K2DidNotOpen);
+        }
+
+        /// For example "Error 103: Case over maximum temperature". The readings are in the log
+        void FillError(const Control::Snapshot& aSnapshot, Text::Equipment anEquipment, etl::istring& aText)
+        {
+            AppendFault(aText, aSnapshot.fault, aSnapshot.faultRecord.readings, anEquipment);
 
             if (aSnapshot.followingFault != Control::FaultCode::None)
             {
-                (void)aText.append("; then ");
-                AppendFault(aText, aSnapshot.followingFault);
+                (void)aText.append(". Then ");
+                AppendFault(aText, aSnapshot.followingFault, aSnapshot.readings, anEquipment);
+            }
+            if (IsPowerStuck(aSnapshot.fault) || IsPowerStuck(aSnapshot.followingFault))
+            {
+                (void)aText.append(". Switch off at the disconnect now.");
             }
         }
     }
 
-    void FillState(const Control::Snapshot& aSnapshot, int64_t aTimeMs, FurnaceStateData& aState)
+    void FillState(const Control::Snapshot& aSnapshot, int64_t aTimeMs, Text::Equipment anEquipment, FurnaceStateData& aState)
     {
         FillMode(aSnapshot.state, aState);
 
@@ -165,11 +165,12 @@ namespace HeatTreatFurnace::Communication
             (void)etl::to_string(aSnapshot.segmentCount, aState.step, true);
         }
 
+        aState.equipment = ToMessage(anEquipment);
         aState.faultCode = static_cast<uint16_t>(aSnapshot.fault);
         aState.errorMessage.clear();
         if (aSnapshot.fault != Control::FaultCode::None)
         {
-            FillError(aSnapshot, aState.errorMessage);
+            FillError(aSnapshot, anEquipment, aState.errorMessage);
         }
     }
 

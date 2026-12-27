@@ -1,7 +1,7 @@
 import { expect, scenario, test } from './furnace';
 import type { Operator } from './furnace';
 
-const SENSOR = 'Kiln thermocouple failed';
+const SENSOR = 'Furnace thermocouple failed';
 
 test(scenario('dashboard', 'Status bar displays current state'), async ({ operator }) => {
   await operator.open();
@@ -272,7 +272,7 @@ test(scenario('dashboard', 'Fault banner shows what went wrong'), async ({ opera
   await expect(operator.badge).toHaveText(/^Fault \d{3}$/);
   await expect(operator.faultBanner).toBeVisible();
   await expect(operator.text('errorMessage')).toHaveText(/\d{3}/);
-  await expect(operator.faultBanner).toContainText('press ON at the furnace');
+  await expect(operator.faultBanner).toContainText('Press ON at the furnace');
   await expect(operator.text('dashHeat')).toHaveText('0%');
   await expect(operator.text('dashCurrent')).toHaveText('0.0 A');
 });
@@ -441,7 +441,7 @@ test(scenario('dashboard', 'Stop, the lid, and main power are shown on every pag
   }
   await operator.text('startControls').locator('.noted').hover();
   await expect(operator.text('startNote')).toBeVisible();
-  await expect(operator.text('startNote')).toHaveText('The main power is off. Turn on the main contactor: press ON at the furnace.');
+  await expect(operator.text('startNote')).toHaveText('The main power is off. Turn on the main contactor (K2): press ON at the furnace.');
   await operator.pressOn();
   await expect(operator.text('mainPowerOff')).toBeHidden();
   await operator.setLid(true);

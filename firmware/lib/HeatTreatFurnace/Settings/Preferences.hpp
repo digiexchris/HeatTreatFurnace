@@ -2,6 +2,7 @@
 #define HEATTREATFURNACE_SETTINGS_PREFERENCES_HPP
 
 #include "Control/ControlConfig.hpp"
+#include "Text/Equipment.hpp"
 
 #include <etl/array.h>
 #include <etl/string.h>
@@ -40,7 +41,7 @@ namespace HeatTreatFurnace::Settings
     {
     public:
         static constexpr std::size_t MAX_VALUE = 64U;
-        static constexpr std::size_t COUNT = 49U;
+        static constexpr std::size_t COUNT = 50U;
         using ErrorText = etl::string<120>;
 
         /// Starts with the defaults
@@ -69,6 +70,7 @@ namespace HeatTreatFurnace::Settings
         void WriteJson(etl::istring& aJson) const;
 
         [[nodiscard]] Control::ControlSettings GetControlSettings() const;
+        [[nodiscard]] Text::Equipment GetEquipment() const;
         [[nodiscard]] bool HasSameControlSettings(const Preferences& anOther) const;
 
     private:

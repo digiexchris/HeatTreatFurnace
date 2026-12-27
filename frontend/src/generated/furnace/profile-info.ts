@@ -48,8 +48,18 @@ lastRun(obj?:LastRun):LastRun|null {
   return offset ? (obj || new LastRun()).__init(this.bb!.__indirect(this.bb_pos + offset), this.bb!) : null;
 }
 
+lengthS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 12);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+highestTemp():number {
+  const offset = this.bb!.__offset(this.bb_pos, 14);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
 static startProfileInfo(builder:flatbuffers.Builder) {
-  builder.startObject(4);
+  builder.startObject(6);
 }
 
 static addName(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset) {
@@ -68,6 +78,14 @@ static addLastRun(builder:flatbuffers.Builder, lastRunOffset:flatbuffers.Offset)
   builder.addFieldOffset(3, lastRunOffset, 0);
 }
 
+static addLengthS(builder:flatbuffers.Builder, lengthS:number) {
+  builder.addFieldInt32(4, lengthS, 0);
+}
+
+static addHighestTemp(builder:flatbuffers.Builder, highestTemp:number) {
+  builder.addFieldFloat32(5, highestTemp, 0.0);
+}
+
 static endProfileInfo(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
@@ -79,7 +97,9 @@ unpack(): ProfileInfoT {
     this.name(),
     this.size(),
     this.description(),
-    (this.lastRun() !== null ? this.lastRun()!.unpack() : null)
+    (this.lastRun() !== null ? this.lastRun()!.unpack() : null),
+    this.lengthS(),
+    this.highestTemp()
   );
 }
 
@@ -89,6 +109,8 @@ unpackTo(_o: ProfileInfoT): void {
   _o.size = this.size();
   _o.description = this.description();
   _o.lastRun = (this.lastRun() !== null ? this.lastRun()!.unpack() : null);
+  _o.lengthS = this.lengthS();
+  _o.highestTemp = this.highestTemp();
 }
 }
 
@@ -97,7 +119,9 @@ constructor(
   public name: string|Uint8Array|null = null,
   public size: number = 0,
   public description: string|Uint8Array|null = null,
-  public lastRun: LastRunT|null = null
+  public lastRun: LastRunT|null = null,
+  public lengthS: number = 0,
+  public highestTemp: number = 0.0
 ){}
 
 
@@ -111,6 +135,8 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   ProfileInfo.addSize(builder, this.size);
   ProfileInfo.addDescription(builder, description);
   ProfileInfo.addLastRun(builder, lastRun);
+  ProfileInfo.addLengthS(builder, this.lengthS);
+  ProfileInfo.addHighestTemp(builder, this.highestTemp);
 
   return ProfileInfo.endProfileInfo(builder);
 }

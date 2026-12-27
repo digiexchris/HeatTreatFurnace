@@ -29,7 +29,7 @@ namespace HeatTreatFurnace::Communication
         std::optional<LastRunData> lastRun; ///< Of the loaded profile
         etl::string<64> profileName;
         etl::string<64> step;
-        etl::string<256> errorMessage;
+        etl::string<300> errorMessage;
         float kilnTemp = 0.0f;
         float setTemp = 0.0f;
         float boardTemp = 0.0f;
@@ -55,6 +55,7 @@ namespace HeatTreatFurnace::Communication
         uint32_t profileLengthSeconds = 0U;
         uint32_t pauseLeftSeconds = 0U;
         uint16_t faultCode = 0U;
+        ::Furnace::Equipment equipment = ::Furnace::Equipment::Furnace;
         ::Furnace::FurnaceMode mode = ::Furnace::FurnaceMode::Off;
         ::Furnace::ProfileSubState profileState = ::Furnace::ProfileSubState::None;
         ::Furnace::ManualSubState manualState = ::Furnace::ManualSubState::Off;

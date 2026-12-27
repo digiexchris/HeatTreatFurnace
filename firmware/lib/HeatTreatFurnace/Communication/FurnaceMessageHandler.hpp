@@ -102,12 +102,15 @@ namespace HeatTreatFurnace::Communication
         void PrivSendError(uint32_t aRequestId, uint32_t aClientId, int32_t aCode, const char* aMessage);
 
         /// A command waiting for its answer. Its position in the table is the ticket
+        void PrivRefuse(uint32_t aRequestId, uint32_t aClientId, const Control::Reply& aReply, Control::CommandId aCommand);
+
         struct Waiting
         {
             uint32_t requestId = 0U;
             uint32_t clientId = 0U;
             bool isUsed = false;
             bool isPreferences = false;
+            Control::CommandId command = Control::CommandId::None;
         };
 
         Control::Mailbox& myMailbox;

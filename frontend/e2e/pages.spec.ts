@@ -23,7 +23,8 @@ test(scenario('navigation', 'Invalid hash route'), async ({ operator }) => {
 test(scenario('profiles-page', 'View list of profiles'), async ({ operator }) => {
   await operator.open('#/profiles');
   const row = operator.row('profilesTableBody', PROFILE);
-  await expect(row).toContainText(/\d+ B/);
+  await expect(row).toContainText('200.0°C');
+  await expect(row).toContainText(/\d+ min/);
   await expect(row).toContainText('Not run yet');
   await expect(row.locator('button')).toHaveText(['Load', 'Edit', 'Download', 'Delete', 'Preview']);
 });
@@ -86,7 +87,7 @@ test(scenario('preferences', 'Handle save error'), async ({ operator, sim }) => 
   await sim.kill();
   await expect(operator.connection).toHaveText('Reconnecting...');
   await operator.button('Save Preferences').click();
-  await expect.poll(() => operator.dialogs).toEqual(['Not connected']);
+  await expect.poll(() => operator.dialogs).toEqual(['Not connected to the furnace. Wait for it to reconnect, or press Connect.']);
 
   // What was typed survives the reconnection
   await sim.start();

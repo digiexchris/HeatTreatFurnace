@@ -38,6 +38,7 @@ namespace HeatTreatFurnace::Storage
                 {
                     Text::JsonReader reader{etl::string_view(myContent)};
                     etl::string<16> key;
+                    PrivDescribe(profile);
                     bool isReading = reader.BeginObject();
                     while (isReading)
                     {
@@ -159,6 +160,20 @@ namespace HeatTreatFurnace::Storage
         }
 
         return isValid;
+    }
+
+    void ProfileStore::PrivDescribe(ProfileInfo& anInfo)
+    {
+        ErrorText error;
+        if (ParseProfile(etl::string_view(myContent), myProfile, error))
+        {
+            anInfo.highestTemp = myProfile.startTemp;
+            for (const Furnace::ProfileSegment& segment : myProfile.segments)
+            {
+                anInfo.length += segment.rampTime + segment.dwellTime;
+                anInfo.highestTemp = etl::max(anInfo.highestTemp, segment.target);
+            }
+        }
     }
 
     bool ProfileStore::PrivCanAdd(const Name& aName)

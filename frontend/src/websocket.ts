@@ -1,5 +1,9 @@
 // WebSocket connection management
 
+import { say, setEquipment } from './equipment.js';
+import { convertMessage } from './units.js';
+import { nameSimulatedFaults } from './commands.js';
+import { relabelChart } from './chart/dashboard.js';
 import {
   ws, setWs, setState, manualDisconnect, setManualDisconnect,
   reconnectTimeout, setReconnectTimeout,
@@ -130,9 +134,9 @@ async function deliverStop(isLate: boolean) {
     } catch (err) {
       if (ws !== socket) return;
       if (err instanceof RequestTimeout) {
-        showCommandError("The furnace hasn't confirmed Stop yet. Trying again. To stop now, press OFF at the furnace.");
+        showCommandError(say("The furnace hasn't confirmed Stop yet. Trying again. To stop now, press OFF at the furnace."));
       } else {
-        showCommandError(`Stop failed: ${getErrorMessage(err)}. Press Stop again, or press OFF at the furnace.`);
+        showCommandError(`Stop failed: ${getErrorMessage(err)} ${say('Press Stop again, or press OFF at the furnace.')}`);
         setStopPressedAt(null);
       }
     }
@@ -170,12 +174,12 @@ export function changeAddress(isReset = false) {
   if (!input || !message) return;
   const address = isReset ? window.location.host : parseAddress(input.value);
   if (address === null) {
-    message.textContent = 'Enter a name or IP address, such as furnace.local or 192.168.1.50.';
+    message.textContent = 'Enter a name or IP address, such as 192.168.1.50.';
     return;
   }
   if (stopPressedAt) {
     // It would reach the wrong furnace
-    message.textContent = "A Stop is waiting to be sent to this furnace. Wait for it, or press Cancel Stop, before changing the address.";
+    message.textContent = say("A Stop is waiting to be sent to this furnace. Wait for it, or press Cancel Stop, before changing the address.");
     return;
   }
   if (address !== getAddress()) {
@@ -317,6 +321,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         lid_switch_fitted: s.lidSwitchFitted,
         fault_code: s.faultCode,
         last_fault_code: s.lastFaultCode,
+        equipment: s.equipment,
         ssr_report_number: s.ssrReportNumber,
         ssr_report_ms: s.ssrReportMs,
         ssr_on_ms: s.ssrOnMs,
@@ -326,6 +331,10 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
       setIsSimulator(s.isSimulator);
       setTimeScale(s.timeScale);
       setFurnaceNow(s.currTimeMs ? Number(s.currTimeMs) : null);
+      if (setEquipment(s.equipment)) {
+        nameSimulatedFaults();
+        relabelChart();
+      }
       showReading(newState);
       updateSimulatorUI();
       handleProfileCurveUpdate();
@@ -336,7 +345,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
     }
     case 'ack':
       log('ack', `success: ${msg.success}${msg.error ? `, error: ${msg.error}` : ''}`);
-      if (!msg.success) showCommandError(msg.error || 'The furnace refused the command');
+      if (!msg.success) showCommandError(convertMessage(msg.error || say('The furnace refused the command.')));
       break;
     case 'error':
       log('error', `Error ${msg.code}: ${msg.message}`);

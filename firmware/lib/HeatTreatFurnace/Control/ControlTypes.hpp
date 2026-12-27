@@ -71,12 +71,6 @@ namespace HeatTreatFurnace::Control
         CalibrationImplausible
     };
 
-    struct Reply
-    {
-        std::uint32_t ticket = 0U;
-        Result result = Result::Accepted;
-    };
-
     /// Codes are saved in logs. Never renumber or reuse one
     enum class FaultCode : std::uint16_t
     {
@@ -98,6 +92,13 @@ namespace HeatTreatFurnace::Control
         K1DidNotOpen = 402U,
         K2DidNotOpen = 403U,
         SavedDataDamaged = 501U
+    };
+
+    struct Reply
+    {
+        std::uint32_t ticket = 0U;
+        Result result = Result::Accepted;
+        FaultCode cause = FaultCode::None; ///< FaultCausePresent only: what is still wrong
     };
 
     enum class SsrMode : std::uint8_t
@@ -135,6 +136,15 @@ namespace HeatTreatFurnace::Control
         bool isOn = false; ///< What it's told to be now
     };
 
+    /// Why a thermocouple can't be read. Saved with a fault, so never renumber or reuse one
+    enum class SensorError : std::uint8_t
+    {
+        None = 0U, ///< Also if the reason isn't known
+        OpenCircuit = 1U,
+        ShortToGround = 2U,
+        ShortToSupply = 3U
+    };
+
     struct Readings
     {
         Millis kilnAge{0}; ///< Time since kilnTemp was last read without an error
@@ -148,6 +158,8 @@ namespace HeatTreatFurnace::Control
         SsrStatus ssr;
         bool isKilnValid = false; ///< False if the latest attempt to read it failed
         bool isCaseValid = false;
+        SensorError kilnError = SensorError::None; ///< Of the latest attempt to read it
+        SensorError caseError = SensorError::None;
         bool isK1Closed = false;
         bool isK2Closed = false;
         bool isLidClosed = false;
@@ -228,8 +240,10 @@ namespace HeatTreatFurnace::Control
     };
 
     [[nodiscard]] const char* ToText(State aState);
-    [[nodiscard]] const char* ToText(Result aResult);
+    /// These say "furnace", which AppendFor replaces with the user's equipment type
     [[nodiscard]] const char* ToText(FaultCode aCode);
+    /// Empty if there is no more to say
+    [[nodiscard]] const char* ToText(SensorError anError);
 
     /// The next number for a counter, skipping 0 when it wraps around
     [[nodiscard]] constexpr std::uint32_t NextCount(std::uint32_t aCount)

@@ -5,7 +5,9 @@ import { navigate, initRouter } from './router.js';
 
 // WebSocket connection
 import { cancelStop, changeAddress, connect, disconnect, manualConnect, sendTimeScale, showAddress } from './websocket.js';
-import { dismissStopSent } from './ui/statusbar.js';
+import { dismissStopSent, showUnit } from './ui/statusbar.js';
+import { initEquipment } from './equipment.js';
+import { setUnit } from './units.js';
 
 // Commands
 import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, initSimulatedFaults } from './commands.js';
@@ -25,6 +27,9 @@ import { loadAboutInfo } from './views/about.js';
 
 // Initialize on load
 window.addEventListener('load', () => {
+  // First, before anything is added to the page
+  initEquipment();
+  showUnit();
   initWsLogState();
   initEditor();
   initSimulatedFaults();
@@ -87,6 +92,7 @@ declare global {
     clearLog: typeof clearLog;
     setMode: typeof setMode;
     calibrateCurrent: typeof calibrateCurrent;
+    setUnit: typeof setUnit;
   }
 }
 
@@ -126,6 +132,7 @@ Object.assign(window, {
   clearLog,
   setMode,
   calibrateCurrent,
+  setUnit,
 });
 
 export {};

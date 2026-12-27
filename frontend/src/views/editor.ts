@@ -1,5 +1,7 @@
 // Profile editor: a form and a graph of the same profile
 
+import { say } from '../equipment.js';
+import { getUnit } from '../units.js';
 import { ws, preferences, previewCache, state } from '../state.js';
 import { escapeHtml, formatDuration, getErrorMessage, toTitle } from '../utils.js';
 import {
@@ -14,7 +16,7 @@ import {
   DecodedProfileContentResponse, DecodedProfileListResponse,
 } from '../flatbuffers.js';
 
-const NOT_CONNECTED = 'Not connected to the furnace.';
+const NOT_CONNECTED = () => say('Not connected to the furnace.');
 /** The same as the firmware's */
 const NAME_PATTERN = /^[A-Za-z0-9 _-][A-Za-z0-9 ._-]{0,58}$/;
 const TIME_PARTS = [['hours', 3600], ['minutes', 60], ['seconds', 1]] as const;
@@ -73,7 +75,7 @@ function getSnapshot(): string {
 }
 
 function getSocket(): WebSocket {
-  if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error(NOT_CONNECTED);
+  if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error(NOT_CONNECTED());
   return ws;
 }
 
@@ -123,7 +125,7 @@ export async function createProfile() {
     // The defaults will do until it's saved
   }
   filename = null;
-  show({ description: '', unit: 'C', startTemp: DEFAULT_START_TEMP, waitWithin: null, steps: [{ target: 500, ramp: 3600, dwell: 1800 }] }, '', 'New profile', false);
+  show({ description: '', unit: getUnit(), startTemp: DEFAULT_START_TEMP, waitWithin: null, steps: [{ target: getUnit() === 'F' ? toCelsius(1000, 'F') : 500, ramp: 3600, dwell: 1800 }] }, '', 'New profile', false);
   savedText = getSnapshot();
   input('editorName').focus();
 }
@@ -301,7 +303,7 @@ function check(): boolean {
 
   const start = readTemp('editorStart');
   if (isTempValid(start)) draft.startTemp = start;
-  report('editorStartNote', ['editorStart'], isTempValid(start) ? '' : getTempProblem(), 'The furnace goes here first, as fast as it can. Then step 1 begins.');
+  report('editorStartNote', ['editorStart'], isTempValid(start) ? '' : getTempProblem(), say('The furnace goes here first, as fast as it can. Then step 1 begins.'));
 
   draft.steps.forEach((step, i) => {
     const target = readTemp(`step${i}_target`);
@@ -323,15 +325,15 @@ function check(): boolean {
   get('editorWaitBox').hidden = isDefault;
   if (isWaitValid) draft.waitWithin = isDefault ? null : wait;
   report('editorWaitNote', ['editorWait'], isWaitValid ? '' : `Enter ${showDegrees(MIN_WAIT, 1)} or more, or 0 to never wait.`,
-    wait === 0 ? "Never waits. Dwell time counts down even if the furnace hasn't reached the target."
-      : 'The profile pauses until the furnace is this close to its target.');
+    wait === 0 ? say("Never waits. Dwell time counts down even if the furnace hasn't reached the target.")
+      : say('The profile pauses until the furnace is this close to its target.'));
 
   if (replaceName !== name) replaceName = null;
   const save = input('editorSave');
   save.disabled = !isValid;
   save.textContent = replaceName ? `Replace the existing "${replaceName}"` : 'Save Profile';
   get('editorSaveNote').textContent = state.profile_name === filename && state.mode === 2 && filename && !isCopy
-    ? 'This profile is loaded now. The furnace keeps using the old version until you load it again.' : `Saved in ${degrees()}.`;
+    ? say('This profile is loaded now. The furnace keeps using the old version until you load it again.') : `Saved in ${degrees()}.`;
   drawGraph();
   return isValid;
 }

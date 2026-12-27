@@ -33,7 +33,7 @@ test(scenario('connection', 'Manual reconnect after disconnect'), async ({ opera
 test(scenario('connection', 'Old readings never look live'), async ({ operator, sim }) => {
   await operator.open();
   await operator.run();
-  await operator.setFault('Kiln thermocouple failed', true);
+  await operator.setFault('Furnace thermocouple failed', true);
   await expect(operator.faultBanner).toBeVisible();
   await sim.kill();
   await expect(operator.connectionBanner).toContainText('Connection lost');

@@ -42,7 +42,7 @@ namespace HeatTreatFurnace::Test
                 Control::Snapshot snapshot;
                 snapshot.state = row.state;
                 FurnaceStateData state;
-                FillState(snapshot, 0, state);
+                FillState(snapshot, 0, Text::Equipment::Furnace, state);
                 CHECK(state.mode == row.mode);
                 CHECK(state.profileState == row.profile);
                 CHECK(state.manualState == row.manual);
@@ -71,7 +71,7 @@ namespace HeatTreatFurnace::Test
             snapshot.profileLength = Control::Millis{200000};
 
             FurnaceStateData data;
-            FillState(snapshot, 1000000, data);
+            FillState(snapshot, 1000000, Text::Equipment::Furnace, data);
             etl::vector<uint8_t, MAX_MESSAGE_SIZE> buffer;
             REQUIRE(MessageCodec::EncodeState(0, data, buffer) > 0);
             const auto* state = ::Furnace::GetServerEnvelope(buffer.data())->message_as_State();
@@ -97,29 +97,44 @@ namespace HeatTreatFurnace::Test
             CHECK(state->fault_code() == 0);
         }
 
-        TEST_CASE("A fault is reported with its code, message, readings and what followed")
+        TEST_CASE("A fault is reported with its code, message, and what followed")
         {
-            Control::Snapshot snapshot;
-            snapshot.state = Control::State::Fault;
-            snapshot.fault = Control::FaultCode::SsrStuckOn;
-            snapshot.faultRecord.state = Control::State::ManualChecking;
-            snapshot.faultRecord.selfTestStep = 3U;
-            snapshot.faultRecord.readings.kilnTemp = 500.04F;
-            snapshot.faultRecord.readings.caseTemp = 35.0F;
-            snapshot.faultRecord.readings.current = 11.8F;
+            using Control::FaultCode;
+            struct Row
+            {
+                FaultCode fault;
+                FaultCode following;
+                Text::Equipment equipment;
+                const char* message;
+            };
+            const Row rows[] = {
+                {FaultCode::CaseTooHot, FaultCode::None, Text::Equipment::Furnace, "Error 103: Case over maximum temperature"},
+                {FaultCode::CaseThermocouple, FaultCode::None, Text::Equipment::Furnace, "Error 202: Case thermocouple fault: open circuit"},
+                {FaultCode::KilnThermocouple, FaultCode::None, Text::Equipment::Oven, "Error 201: Oven thermocouple fault: shorted to ground"},
+                {FaultCode::KilnTooHot, FaultCode::K2DidNotOpen, Text::Equipment::Kiln,
+                 "Error 101: Kiln over maximum temperature. Then Error 403: Main contactor (K2) did not open when tripped. Switch off at the disconnect now."},
+                {FaultCode::SsrStuckOn, FaultCode::None, Text::Equipment::Furnace,
+                 "Error 301: SSR stuck on: current while commanded off. Switch off at the disconnect now."},
+                // The longest must fit
+                {FaultCode::NoHeatingCurrent, FaultCode::K2DidNotOpen, Text::Equipment::Furnace,
+                 "Error 302: No or low current while commanded on: failed element, open circuit, SSR stuck off, or current sensor. "
+                 "Then Error 403: Main contactor (K2) did not open when tripped. Switch off at the disconnect now."},
+            };
 
-            FurnaceStateData data;
-            FillState(snapshot, 0, data);
-            CHECK(data.faultCode == 301);
-            CHECK(std::string(data.errorMessage.c_str()) ==
-                "301 SSR stuck on: current while commanded off (power self-test step 3, kiln 500.0 °C, case 35.0 °C, 11.8 A)");
-
-            // The longest message must fit
-            snapshot.fault = Control::FaultCode::NoHeatingCurrent;
-            snapshot.followingFault = Control::FaultCode::K2DidNotOpen;
-            snapshot.faultRecord.readings.kilnTemp = 1199.9F;
-            FillState(snapshot, 0, data);
-            CHECK(std::string(data.errorMessage.c_str()).ends_with("; then 403 K2 did not open when tripped"));
+            for (const Row& row : rows)
+            {
+                Control::Snapshot snapshot;
+                snapshot.state = Control::State::Fault;
+                snapshot.fault = row.fault;
+                snapshot.followingFault = row.following;
+                snapshot.faultRecord.readings.kilnError = Control::SensorError::ShortToGround;
+                snapshot.faultRecord.readings.caseError = Control::SensorError::OpenCircuit;
+                FurnaceStateData data;
+                FillState(snapshot, 0, row.equipment, data);
+                CHECK(data.faultCode == static_cast<uint16_t>(row.fault));
+                CHECK(static_cast<int>(data.equipment) == static_cast<int>(row.equipment));
+                CHECK(std::string(data.errorMessage.c_str()) == row.message);
+            }
         }
     }
 }

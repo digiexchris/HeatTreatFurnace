@@ -170,7 +170,7 @@ test(scenario('editor', 'Move a point with the keyboard'), async ({ operator }) 
 
 test(scenario('editor', 'Edit a profile in °F'), async ({ operator, sim }) => {
   await edit(operator);
-  await operator.page.getByRole('button', { name: '°F' }).click();
+  await operator.text('editorUnitF').click();
   await expect(operator.text('step1_target')).toHaveValue('392');
   await expect(operator.text('editorStart')).toHaveValue('68');
   await expect(operator.text('step1_note')).toHaveText('Heats from 212°F at 18°F per minute');

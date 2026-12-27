@@ -75,6 +75,7 @@ export interface FurnaceState {
   lid_timed_out: boolean;
   lid_switch_fitted: boolean;
   fault_code: number;
+  equipment: number; // As in setEquipment
   last_fault_code: number; // Since startup, even if cleared
   // The SSR's latest whole windows. The number changes with each report
   ssr_report_number: number;
@@ -99,16 +100,16 @@ export const Allowed = {
   Jump: 2048,
 } as const;
 
-// In the order of the SimulatedFault enum
+// In the order of the SimulatedFault enum. Give them to say()
 export const SIMULATED_FAULTS = [
-  'Kiln thermocouple failed',
+  'Furnace thermocouple failed',
   'Case thermocouple failed',
   'Case overheated',
   'SSR stuck on',
-  'K1 stuck closed',
-  'K2 stuck closed',
+  'Heater contactor (K1) stuck closed',
+  'Main contactor (K2) stuck closed',
   'Element failed',
-  'Kiln thermocouple out of place',
+  'Furnace thermocouple out of place',
 ];
 
 export interface ProfileCurve {

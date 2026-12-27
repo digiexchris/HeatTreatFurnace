@@ -4,6 +4,10 @@ import { ws } from './state.js';
 import { log } from './views/system.js';
 import { showCommandError } from './ui/statusbar.js';
 import { sendStop } from './websocket.js';
+import { say } from './equipment.js';
+import { convertText, getUnit, onUnitChange } from './units.js';
+import { toCelsius } from './profile.js';
+import { NOT_CONNECTED } from './utils.js';
 import { SIMULATED_FAULTS } from './types/state.js';
 import {
   encodeStartCommand,
@@ -26,7 +30,7 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
   }
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     log('error', 'Not connected');
-    showCommandError('Not connected to the furnace. Wait for it to reconnect, or press Connect.');
+    showCommandError(say(NOT_CONNECTED));
     return;
   }
   
@@ -105,8 +109,13 @@ export function setTemperature() {
     showCommandError('Enter a temperature first.');
     return;
   }
-  sendCommand('set_temp', { temperature: temp });
+  sendCommand('set_temp', { temperature: toCelsius(temp, getUnit()) });
 }
+
+onUnitChange(before => {
+  const input = document.getElementById('tempInput') as HTMLInputElement | null;
+  if (input) input.value = convertText(input.value, before);
+});
 
 export function calibrateCurrent() {
   const input = document.getElementById('clampCurrent') as HTMLInputElement | null;
@@ -126,9 +135,17 @@ export function initSimulatedFaults() {
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.addEventListener('change', () => sendCommand('set_simulated_fault', { fault, active: box.checked }));
-    label.append(box, ` ${name}`);
+    const text = document.createElement('span');
+    text.dataset.text = name;
+    text.textContent = ` ${say(name)}`;
+    label.append(box, text);
     container.appendChild(label);
   });
+}
+
+/** After the equipment's name changes */
+export function nameSimulatedFaults() {
+  document.querySelectorAll<HTMLElement>('#simulatedFaults [data-text]').forEach(text => { text.textContent = ` ${say(text.dataset.text ?? '')}`; });
 }
 
 export function setMode(mode: number) {

@@ -51,6 +51,9 @@ namespace HeatTreatFurnace::Text
             }
         }
 
+        /// For a field that files from an older version don't have. Returns false if it's missing
+        [[nodiscard]] bool ReadIfPresent(const char* aName, std::int64_t& aValue) const;
+
         [[nodiscard]] bool IsValid() const;
 
     private:

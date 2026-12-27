@@ -1,5 +1,5 @@
 Feature: Profile Control
-  As a user operating a kiln
+  As a user operating a furnace
   I want to load, start, and stop firing profiles
   So that I can control the firing process
 
@@ -134,7 +134,7 @@ Feature: Profile Control
     And I enter "500" in the temperature input
     And I click the "Hold Temperature" button
     Then the target temperature should be set to 500°C
-    And the kiln should begin heating toward 500°C
+    And the furnace should begin heating toward 500°C
 
   @profile @execution @segments
   Scenario: Profile follows segment schedule
@@ -154,7 +154,7 @@ Feature: Profile Control
 
   @profile @execution @ramp @first-segment
   Scenario: First segment ramps from the profile's start temperature
-    Given the kiln is at 50°C
+    Given the furnace is at 50°C
     And a profile is loaded with a start temperature of 20°C and a first segment that has a ramp time
     When I start the profile
     Then the furnace should first go to within the wait setting of 20°C
@@ -163,7 +163,7 @@ Feature: Profile Control
 
   @profile @execution @ramp @first-segment-instant
   Scenario: First segment with zero ramp time jumps to target
-    Given the kiln is at 50°C
+    Given the furnace is at 50°C
     And a profile is loaded with a first segment that has zero ramp time
     When I start the profile
     Then the target temperature should immediately jump to the first segment's target
@@ -182,7 +182,7 @@ Feature: Profile Control
     When all segments have completed
     Then the status badge should show "Finished"
     And no target temperature should be shown
-    And the kiln should begin cooling toward ambient temperature
+    And the furnace should begin cooling toward ambient temperature
 
   @profile @execution @step-indicator
   Scenario: Step indicator tracks progress
@@ -193,15 +193,15 @@ Feature: Profile Control
     Then the step indicator should show "3 of 3"
 
   @profile @execution @low-temp
-  Scenario: Power is limited while the kiln is cold
-    Given the kiln is below 250°C
+  Scenario: Power is limited while the furnace is cold
+    Given the furnace is below 250°C
     When it heats toward 500°C
     Then the heater power should never be above 50%
     And above 250°C it may go to 100%
 
   @profile @execution @waiting
-  Scenario: The profile clock waits for the kiln
+  Scenario: The profile clock waits for the furnace
     Given a profile ramps faster than the furnace can heat
-    When the kiln is more than 25°C below the target
-    Then the UI should say it's waiting for the kiln
-    And the profile should continue by itself once the kiln is close
+    When the furnace is more than 25°C below the target
+    Then the UI should say it's waiting for the furnace
+    And the profile should continue by itself once the furnace is close

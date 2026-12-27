@@ -113,6 +113,9 @@
     .modes button { min-height: 44px; border: 0; background: none; color: var(--text); font-weight: 600; cursor: pointer; }
     .modes button + button { border-left: 1px solid var(--line); }
     .modes button[aria-pressed=true] { background: var(--text); color: var(--bg); }
+    .modes.unit { grid-template-columns: repeat(2, 44px); align-self: center; }
+    .modes.unit button { min-height: 36px; }
+    .fault-steps { margin: 0.25rem 0 0 1.25rem; }
     .modes button:disabled { color: #8d8d96; background: #2a2a31; cursor: not-allowed; }
     .control { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
     .control > * { flex: 1 1 130px; min-width: 0; }
@@ -711,6 +714,10 @@
     <div class="info">
       <div class="temps">
         <b id="statusKiln">--</b>
+        <span class="modes unit" role="group" aria-label="Temperature unit">
+          <button type="button" id="unitC" onclick="setUnit('C')">°C</button>
+          <button type="button" id="unitF" onclick="setUnit('F')">°F</button>
+        </span>
         <span id="statusTargetGroup" hidden>Target <i id="statusTarget">--</i></span>
       </div>
       <div class="state">
@@ -724,7 +731,7 @@
       </summary>
       <form class="menu-panel" onsubmit="event.preventDefault(); changeAddress()">
         <label for="furnaceAddress">Furnace name or IP address</label>
-        <input type="text" id="furnaceAddress" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="furnace.local">
+        <input type="text" id="furnaceAddress" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.50">
         <div class="menu-row">
           <button class="btn-small primary" type="submit" id="addressSaveBtn">Save and Connect</button>
           <button class="btn-small" type="button" id="addressResetBtn" onclick="changeAddress(true)" hidden>Use This Page's Address</button>
@@ -758,7 +765,7 @@
       </details>
     </div>
   <div class="banner" id="connectionBanner" role="alert" hidden>
-    <span class="banner-title">⚠️ <span id="connectionTitle"></span></span>
+    <span class="banner-title"><svg class="icon" aria-hidden="true"><use href="#icon-cut"/></svg> <span id="connectionTitle"></span></span>
     <span id="connectionMessage"></span>
     <button class="btn-small" id="bannerConnectBtn" onclick="manualConnect()" hidden>Connect</button>
     <span id="stopPending" class="banner-text" hidden>
@@ -773,10 +780,15 @@
     <button class="btn-small" onclick="dismissStopSent()">Dismiss</button>
   </div>
   <div class="banner" id="faultBanner" role="alert" hidden>
-    <span class="banner-title">🚨 Fault</span>
+    <span class="banner-title"><svg class="icon" aria-hidden="true"><use href="#icon-warn"/></svg> Fault</span>
     <span class="banner-text">
       <strong id="errorMessage"></strong>
-      <span>Heating is blocked. Once the cause is gone, clear the fault, then press ON at the furnace.</span>
+      <ol class="fault-steps">
+        <li>Fix the cause.</li>
+        <li>Press Clear Fault.</li>
+        <li>Press ON at the furnace.</li>
+        <li id="faultResume"></li>
+      </ol>
     </span>
     <button class="btn-small danger" id="clearFaultBtn" onclick="sendCommand('clear_fault')">Clear Fault</button>
   </div>
@@ -805,7 +817,7 @@
               <div class="jump-list" id="jumpList" hidden>
                 <button class="big" id="jumpStopped">Where it stopped</button>
                 <button class="big" id="jumpBeginning">The beginning</button>
-                <label for="jumpTemp">Where the profile reaches, °C</label>
+                <label for="jumpTemp">Where the profile reaches, <span class="display-unit">°C</span></label>
                 <input class="big" type="number" id="jumpTemp" step="any">
                 <div class="jump-list" id="jumpPasses"></div>
                 <p class="caption">Or click or tap any point on the chart.</p>
@@ -818,8 +830,8 @@
               <button class="big" id="sidebarLoadBtn" onclick="loadProfile()">Load Profile</button>
             </div>
             <div class="control" id="manualControls" hidden>
-              <label>Temperature, °C
-                <input class="big" type="number" id="tempInput" min="20" max="1200">
+              <label><span>Temperature, <span class="display-unit">°C</span></span>
+                <input class="big" type="number" id="tempInput" step="any">
               </label>
               <span class="noted"><button class="big accent" id="tempSetBtn" onclick="setTemperature()" aria-describedby="tempSetNote">Hold Temperature</button><span class="note" id="tempSetNote" role="tooltip"></span></span>
             </div>
@@ -839,10 +851,10 @@
           <div class="dashboard-main">
           <section class="card chart-card" aria-label="Temperature history">
             <div class="chart-head">
-              <button class="btn-small" id="autoScrollBtn" onclick="toggleAutoScroll()">⏸ Auto Scroll</button>
+              <button class="btn-small" id="autoScrollBtn" onclick="toggleAutoScroll()">Auto Scroll: On</button>
               <button class="btn-small chart-slide" onclick="slideChart(-0.5)" aria-label="Move the chart earlier" title="Earlier"><svg class="icon" aria-hidden="true"><use href="#icon-earlier"/></svg></button>
               <button class="btn-small chart-slide" onclick="slideChart(0.5)" aria-label="Move the chart later" title="Later"><svg class="icon" aria-hidden="true"><use href="#icon-later"/></svg></button>
-              <button class="btn-small" onclick="resetZoom()">⟲ Reset Zoom</button>
+              <button class="btn-small" onclick="resetZoom()">Reset Zoom</button>
             </div>
             <div id="chartWrapper">
               <div id="chartContainer" tabindex="0" role="group" aria-label="Temperature chart. With a profile loaded, choose a point with the left and right arrow keys, then press Enter to jump to it." aria-describedby="chartTip"></div>
@@ -882,7 +894,7 @@
       <div class="view" id="view-profiles">
         <div class="view-header">
           <h1>Profiles</h1>
-          <p>Manage firing profiles</p>
+          <p>Manage Profile</p>
         </div>
         
         <div style="margin-bottom: 1rem;">
@@ -897,13 +909,14 @@
           <thead>
             <tr>
               <th>Name</th>
-              <th class="size">Size</th>
+              <th class="size">Total Time</th>
+              <th class="size">Highest</th>
               <th>Last Run</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody id="profilesTableBody">
-            <tr><td colspan="4" style="color: var(--text-muted)">Loading...</td></tr>
+            <tr><td colspan="5" style="color: var(--text-muted)">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -912,11 +925,11 @@
       <div class="view" id="view-logs">
         <div class="view-header">
           <h1>Logs</h1>
-          <p>Profile execution logs</p>
+          <p>One for each run</p>
         </div>
         
         <div style="margin-bottom: 1rem;">
-          <button class="btn-small" onclick="loadLogsList()">↻ Refresh</button>
+          <button class="btn-small" onclick="loadLogsList()">Refresh</button>
         </div>
         
         <table class="profiles-table">
@@ -937,7 +950,7 @@
       <div class="view" id="view-preferences">
         <div class="view-header">
           <h1>Preferences</h1>
-          <p>System configuration</p>
+          <p>Settings for the furnace and this controller</p>
         </div>
         
         <div id="prefsContent">
@@ -955,12 +968,12 @@
 
         <div style="margin-top: 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap;">
           <button class="btn-small primary" onclick="savePreferences()">Save Preferences</button>
-          <button class="btn-small" onclick="loadPreferences()">↻ Reload</button>
-          <button class="btn-small" onclick="downloadConfig()">📥 Download Config</button>
+          <button class="btn-small" onclick="loadPreferences()">Reload</button>
+          <button class="btn-small" onclick="downloadConfig()">Download Config</button>
         </div>
       </div>
 
-      <!-- Debug View -->
+      <!-- System View -->
       <div class="view" id="view-system">
         <div class="view-header"><h1>System</h1></div>
         <div class="system-grid">

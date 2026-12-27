@@ -1,4 +1,5 @@
 #include "FurnaceMessageHandler.hpp"
+#include "Communication/Messages.hpp"
 
 #include "Storage/ProfileText.hpp"
 
@@ -158,9 +159,13 @@ namespace HeatTreatFurnace::Communication
                 {
                     PrivSavePreferences(waiting.requestId, waiting.clientId);
                 }
+                else if (isAccepted)
+                {
+                    PrivSendAck(waiting.requestId, waiting.clientId, true, nullptr);
+                }
                 else
                 {
-                    PrivSendAck(waiting.requestId, waiting.clientId, isAccepted, isAccepted ? nullptr : Control::ToText(reply.result));
+                    PrivRefuse(waiting.requestId, waiting.clientId, reply, waiting.command);
                 }
                 myArePreferencesWaiting = myArePreferencesWaiting && (!waiting.isPreferences);
             }
@@ -187,7 +192,7 @@ namespace HeatTreatFurnace::Communication
     {
         if (aCmd == nullptr)
         {
-            PrivSendAck(aRequestId, aClientId, false, Control::ToText(Control::Result::InvalidPosition));
+            PrivSendAck(aRequestId, aClientId, false, "Invalid JumpCommand");
         }
         else
         {
@@ -537,6 +542,7 @@ namespace HeatTreatFurnace::Communication
                 isSubmitted = (aProfile != nullptr) ? myMailbox.SubmitLoad(ticket, *aProfile) : myMailbox.Submit(aCommand);
             }
             free->isPreferences = isPreferences;
+            free->command = aCommand.id;
             free->requestId = aRequestId;
             free->clientId = aClientId;
             free->isUsed = isSubmitted;
@@ -544,7 +550,7 @@ namespace HeatTreatFurnace::Communication
 
         if (!isSubmitted)
         {
-            PrivSendAck(aRequestId, aClientId, false, "Too many commands are waiting; try again");
+            PrivSendAck(aRequestId, aClientId, false, "Too many commands are waiting. Try again.");
         }
     }
 
@@ -553,6 +559,16 @@ namespace HeatTreatFurnace::Communication
         Control::Command command;
         command.id = anId;
         PrivSubmit(aRequestId, aClientId, command);
+    }
+
+    void FurnaceMessageHandler::PrivRefuse(uint32_t aRequestId, uint32_t aClientId, const Control::Reply& aReply, Control::CommandId aCommand)
+    {
+        const Control::Snapshot snapshot = myMailbox.GetSnapshot();
+        const Settings::Preferences& preferences = myStores.preferences.Get();
+        const Control::ControlConfig config = preferences.GetControlSettings().config;
+        etl::string<160> text;
+        AppendRefusal(text, aReply, aCommand, RefusalContext{snapshot, config.minTargetTemp, config.maxTargetTemp, preferences.GetEquipment()});
+        PrivSendAck(aRequestId, aClientId, false, text.c_str());
     }
 
     void FurnaceMessageHandler::PrivSendAck(uint32_t aRequestId, uint32_t aClientId, bool aSuccess, const char* aError)

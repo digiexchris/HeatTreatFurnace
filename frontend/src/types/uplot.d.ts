@@ -12,6 +12,7 @@ declare class uPlot {
   readonly scales: { [key: string]: uPlot.Scale };
   readonly series: uPlot.Series[];
   
+  redraw(rebuildPaths?: boolean, recalcAxes?: boolean): void;
   setData(data: uPlot.AlignedData, resetScales?: boolean): void;
   setScale(key: string, minMax: { min: number; max: number }): void;
   setSize(size: { width: number; height: number }): void;

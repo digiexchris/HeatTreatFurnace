@@ -1,7 +1,8 @@
 // Preferences view
 
 import { ws, preferences, setPreferences } from '../state.js';
-import { escapeAttr, getErrorMessage } from '../utils.js';
+import { say } from '../equipment.js';
+import { escapeAttr, getErrorMessage, NOT_CONNECTED } from '../utils.js';
 import {
   encodeGetPreferencesRequest,
   encodeSavePreferencesRequest,
@@ -19,7 +20,7 @@ export async function loadPreferences() {
   if (!container) return;
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      container.innerHTML = '<p style="color:var(--text-muted)">Not connected</p>';
+      container.innerHTML = `<p style="color:var(--text-muted)">${say(NOT_CONNECTED)}</p>`;
       return;
     }
     await fetchPreferences(ws);
@@ -87,7 +88,7 @@ export async function savePreferences() {
 
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      window.alert('Not connected');
+      window.alert(say(NOT_CONNECTED));
       return;
     }
     await sendRequest(ws, encodeSavePreferencesRequest(JSON.stringify(data)));

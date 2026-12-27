@@ -1,5 +1,5 @@
 Feature: Dashboard View
-  As a user monitoring a kiln firing
+  As a user monitoring a furnace
   I want to see real-time temperature data and profile status
   So that I can track the firing progress
 
@@ -12,7 +12,7 @@ Feature: Dashboard View
   Scenario: Status bar displays current state
     Then the status bar should display:
       | field       | format                      |
-      | Kiln temp   | XXX.X°C, in large type      |
+      | Furnace temp | XXX.X°C, in large type      |
       | Target temp | XXX.X°C, only if there is one |
       | State       | such as "Off" or "Running"  |
 
@@ -224,7 +224,7 @@ Feature: Dashboard View
   @dashboard @fault
   Scenario: Fault banner shows what went wrong
     Given a profile is running
-    When the kiln thermocouple fails
+    When the furnace thermocouple fails
     Then the heater should switch off
     And the status badge should show "Fault" and its code
     And a banner should show the fault code and message

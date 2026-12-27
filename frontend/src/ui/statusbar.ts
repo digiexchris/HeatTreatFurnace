@@ -3,7 +3,9 @@
 import { state, isLoadAllowed, setIsLoadAllowed, isOnline, manualDisconnect, profileCurve, stopPressedAt } from '../state.js';
 import { Allowed, formatModeStatus, isActive, isPaused, statusIcon } from '../types/state.js';
 import type { FurnaceState } from '../types/state.js';
-import { describeLastRun, formatDuration, formatLastRun, formatTemp, toTitle } from '../utils.js';
+import { describeLastRun, formatDuration, formatLastRun, toTitle } from '../utils.js';
+import { say } from '../equipment.js';
+import { formatTemp, getUnit, onUnitChange } from '../units.js';
 import { getSavedAddress } from '../address.js';
 import { findStep } from '../chart/plan.js';
 import { updateJump } from '../chart/jump.js';
@@ -14,15 +16,8 @@ export function icon(name: string): string {
 
 export function updateUI() {
   const s = state;
-  const target = s.set_temp > 0 ? formatTemp(s.set_temp) : '--';
-
-  setText('statusKiln', formatTemp(s.kiln_temp));
-  setText('statusTarget', target);
-  setHidden('statusTargetGroup', target === '--');
+  showReadings(s);
   showStatus(statusIcon(s), formatModeStatus(s));
-
-  updateCards(s);
-  updateProgress(s);
   setText('dashCurrent', `${(s.element_current || 0).toFixed(1)} A`);
 
   document.body.classList.remove('offline');
@@ -30,6 +25,27 @@ export function updateUI() {
   updateFaultBanner(s);
   updateControls(s);
 }
+
+function showReadings(s: FurnaceState) {
+  const target = s.set_temp > 0 ? formatTemp(s.set_temp) : '--';
+  setText('statusKiln', formatTemp(s.kiln_temp));
+  setText('statusTarget', target);
+  setHidden('statusTargetGroup', target === '--');
+  updateCards(s);
+  updateProgress(s);
+}
+
+export function showUnit() {
+  const unit = getUnit();
+  for (const name of ['C', 'F']) document.getElementById(`unit${name}`)?.setAttribute('aria-pressed', String(name === unit));
+  document.querySelectorAll('.display-unit').forEach(el => { el.textContent = `°${unit}`; });
+  // Before the first reading there's nothing to convert
+  if (state.kiln_temp === undefined) return;
+  showReadings(state);
+  updateControls(state);
+}
+
+onUnitChange(showUnit);
 
 function updateCards(s: FurnaceState) {
   const isManual = s.mode === 3;
@@ -85,7 +101,7 @@ function updateProgress(s: FurnaceState) {
 
   setText('dashPlace', isLoaded ? formatDuration(s.place_s) : '--');
   setText('dashPlaceTotal', isLoaded ? `of ${formatDuration(s.profile_length_s)}` : '');
-  setText('dashProfile', s.profile_name || '--');
+  setText('dashProfile', toTitle(s.profile_name || '--'));
 
   const percent = isLoaded ? Math.round(s.place_s / s.profile_length_s * 100) : 0;
   const bar = document.getElementById('progressBar');
@@ -119,7 +135,10 @@ function setHidden(id: string, isHidden: boolean) {
 
 function updateFaultBanner(s: FurnaceState) {
   const isFault = isOnline && s.mode === 1;
-  if (isFault) setText('errorMessage', s.error_message || 'Unknown fault');
+  if (isFault) {
+    setText('errorMessage', s.error_message || 'Unknown fault');
+    setText('faultResume', s.profile_name ? 'Choose Profile and press Start to resume.' : 'Choose Manual to hold a temperature, or load a profile.');
+  }
   setHidden('faultBanner', !isFault);
 }
 
@@ -129,7 +148,7 @@ function clockTime(time: Date): string {
 
 /** Stays until dismissed, because the user may have walked away since pressing Stop */
 export function showStopSent(pressedAt: Date) {
-  setText('stopSentMessage', `The Stop you pressed at ${clockTime(pressedAt)} reached the furnace at ${clockTime(new Date())}, when the connection returned.`);
+  setText('stopSentMessage', say(`The Stop you pressed at ${clockTime(pressedAt)} reached the furnace at ${clockTime(new Date())}, when the connection returned.`));
   setHidden('stopSentBanner', false);
 }
 
@@ -144,8 +163,8 @@ export function showOffline(lastReading: Date | null) {
 
   const last = lastReading ? ` Last reading ${clockTime(lastReading)}.` : '';
   setText('connectionTitle', manualDisconnect ? 'Disconnected' : 'Connection lost');
-  setText('connectionMessage', (manualDisconnect ? 'Press Connect to connect to the furnace.' : getSavedAddress() ? `Trying ${getSavedAddress()}. Click the connection indicator to change the address.` : 'Reconnecting the web interface.')
-    + `${last}${stopPressedAt ? '' : ' To stop the furnace now, press OFF at the furnace.'}`);
+  setText('connectionMessage', (manualDisconnect ? say('Press Connect to connect to the furnace.') : getSavedAddress() ? `Trying ${getSavedAddress()}. Click the connection indicator to change the address.` : 'Reconnecting the web interface.')
+    + `${last}${stopPressedAt ? '' : say(' To stop the furnace now, press OFF at the furnace.')}`);
   setHidden('bannerConnectBtn', !manualDisconnect);
   setHidden('stopPending', !stopPressedAt);
   setText('stopPendingWhen', manualDisconnect ? 'when you press Connect' : 'as soon as it reconnects');
@@ -197,7 +216,7 @@ function updateControls(s: FurnaceState) {
 
   let blocked = '';
   if (isOnline && s.lid_open) blocked = 'The lid is open. Close it first.';
-  if (isOnline && !s.main_contactor_closed) blocked = 'The main power is off. Turn on the main contactor: press ON at the furnace.';
+  if (isOnline && !s.main_contactor_closed) blocked = say('The main power is off. Turn on the main contactor (K2): press ON at the furnace.');
   explain('startBtn', 'startNote', blocked);
   explain('tempSetBtn', 'tempSetNote', s.manual_state === 0 ? blocked : '');
   setHidden('mainPowerOff', !isOnline || s.main_contactor_closed);
@@ -231,7 +250,7 @@ function explain(buttonId: string, noteId: string, reason: string) {
 
 // What to do next, naming the buttons in the order to press them
 function getHint(s: FurnaceState): string {
-  const needs = [s.lid_open ? 'close the lid' : '', s.main_contactor_closed ? '' : 'press ON at the furnace'].filter(Boolean);
+  const needs = [s.lid_open ? 'close the lid' : '', s.main_contactor_closed ? '' : say('press ON at the furnace')].filter(Boolean);
   const on = needs.length ? `${needs.join(', ')}, then ` : '';
   const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
   const step = s.step ? ` at step ${s.step}` : '';
@@ -240,7 +259,7 @@ function getHint(s: FurnaceState): string {
   if (s.is_restored) {
     const mode = s.mode === 2 ? '' : 'choose Profile and ';
     return `Previous run interrupted${step}. ${capital(`${on}${mode}press Start to resume.`)} `
-      + `The kiln was ${formatTemp(s.restored_kiln_temp)} and is now ${formatTemp(s.kiln_temp)}.`;
+      + say(`The furnace was ${formatTemp(s.restored_kiln_temp)} and is now ${formatTemp(s.kiln_temp)}.`);
   }
   if (isPaused(s)) {
     if (!s.lid_open) return 'The lid is closed. Heating starts again in a moment.';
@@ -252,11 +271,11 @@ function getHint(s: FurnaceState): string {
     return `Stopped because the lid was open for too long. ${capital(`${on}${next}.`)}`;
   }
   if (s.mode === 0) {
-    return s.profile_name ? `${s.profile_name} is loaded. Choose Profile to use it.`
+    return s.profile_name ? `${toTitle(s.profile_name)} is loaded. Choose Profile to use it.`
       : 'Load a profile, or choose Manual to hold a temperature.';
   }
   if ((s.mode === 2 && s.profile_state === 5) || (s.mode === 3 && s.manual_state === 2)) {
-    return `Testing the contactor and SSR${s.self_test_step ? `, step ${s.self_test_step} of 4` : ''}. Heating starts if they pass.`;
+    return `Testing the heater contactor (K1) and SSR${s.self_test_step ? `, step ${s.self_test_step} of 4` : ''}. Heating starts if they pass.`;
   }
   if (s.mode === 3) {
     return s.manual_state === 1 ? 'Holding the temperature. Press Stop to switch the heat off.'
@@ -264,7 +283,7 @@ function getHint(s: FurnaceState): string {
   }
   switch (s.profile_state) {
     case 1: return capital(`${on}press Start to run the profile.`);
-    case 2: return s.waiting_for_temperature ? 'Waiting for the kiln to get close to its target. The profile continues by itself.' : '';
+    case 2: return s.waiting_for_temperature ? say('Waiting for the furnace to get close to its target. The profile continues by itself.') : '';
     case 3: return `Run stopped${step}. ${capital(`${on}press Start to resume.`)}`;
     case 4: return `Profile finished. ${capital(`${on}press Start to run it again, or load another.`)}`;
     default: return 'Choose a profile, then press Load Profile.';

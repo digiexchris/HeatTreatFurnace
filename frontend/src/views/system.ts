@@ -7,7 +7,9 @@ import { drawPlot, findStep } from '../chart/plot.js';
 import { chartData, isOnline, preferences, state, ws, wsLogEnabled, setWsLogEnabled } from '../state.js';
 import { isActive } from '../types/state.js';
 import { icon } from '../ui/statusbar.js';
-import { escapeHtml, formatDuration, formatTemp, getErrorMessage } from '../utils.js';
+import { escapeHtml, formatDuration, getErrorMessage } from '../utils.js';
+import { say } from '../equipment.js';
+import { formatTemp, formatTick, getTempTicks } from '../units.js';
 import { fetchPreferences } from './preferences.js';
 import {
   encodeGetDebugInfoRequest,
@@ -121,7 +123,7 @@ function showStatuses() {
     row('Heater contactor (K1)', ...describeK1()),
     row('SSR', ...describeSsr(isHeating)),
     state.lid_switch_fitted ? row('Lid', ...lid) : '',
-    row('Furnace thermocouple', ...describeThermocouple([201, 203])),
+    row(say('Furnace thermocouple'), ...describeThermocouple([201, 203])),
     row('Case thermocouple', ...describeThermocouple([202, 204])),
     row('Current sensor', ...describeSensor()),
     details.WATCHDOG ? row('Watchdog', details.WATCHDOG === 'ok' ? 'good' : 'bad', details.WATCHDOG === 'ok' ? 'Working' : 'Tripped') : '',
@@ -195,6 +197,12 @@ function getRange(line: [number, number][], least: number): { top: number; step:
   return { top: Math.ceil(highest * 1.02 / step) * step, step };
 }
 
+/** The same height in either unit, with round numbers beside it */
+function getTempScale(line: [number, number][], least: number) {
+  const range = getRange(line, least);
+  return { ...range, ticks: getTempTicks(0, range.top, range.step), format: formatTick };
+}
+
 function drawPlots() {
   const now = getNowSeconds();
   const amps = state.element_current || 0;
@@ -211,7 +219,7 @@ function drawPlots() {
     temps.push([now - chartData.timestamps[i], chartData.kilnTemps[i]]);
   }
   setText('tempNow', formatTemp(state.kiln_temp));
-  drawPlot('tempPlot', { span: HOUR, line: temps, ...getRange(temps, 50) });
+  drawPlot('tempPlot', { span: HOUR, line: temps, ...getTempScale(temps, 50) });
 
   const voltage = Number(preferences.Supply_Voltage) || 0;
   document.getElementById('energySection')?.toggleAttribute('hidden', !voltage || !state.current_calibrated);
@@ -224,7 +232,7 @@ function drawPlots() {
 
   const board = boardTemps.map(([time, value]): [number, number] => [now - time, value]);
   setText('boardNow', formatTemp(state.board_temp) + (boardTemps.length && now - boardTemps[0][0] < HOUR - MINUTE ? '. Recorded only while this page is open' : ''));
-  drawPlot('boardPlot', { span: HOUR, line: board, isQuiet: true, ...getRange(board, 40) });
+  drawPlot('boardPlot', { span: HOUR, line: board, isQuiet: true, ...getTempScale(board, 40) });
 }
 
 /** After an update, the furnace comes back with a new version */
@@ -237,7 +245,7 @@ function showUpdateResult(version: string, uptime: number) {
   if (uptime * 1000 > Date.now() - time) return;
   window.sessionStorage.removeItem(UPDATING_FROM);
   status.textContent = before === version
-    ? `The furnace has restarted, but still has version ${version}.`
+    ? `${say('The furnace')} has restarted, but still has version ${version}.`
     : `Updated from version ${before} to ${version}. Reload this page, in case it has changed too.`;
 }
 
@@ -296,23 +304,23 @@ export async function uploadFirmware() {
   if (!fileInput || !status) return;
 
   if (!fileInput.files || !fileInput.files.length) {
-    status.innerHTML = '<span style="color: var(--error)">Please select a .bin file</span>';
+    status.innerHTML = '<span style="color: var(--error)">Choose a .bin file first.</span>';
     return;
   }
 
   // Another website's page can't send it, and this furnace may not be the one it was meant for
   if (getSavedAddress()) {
-    status.innerHTML = `<span style="color: var(--error)">Open http://${escapeHtml(getSavedAddress())} to update that furnace's firmware</span>`;
+    status.innerHTML = `<span style="color: var(--error)">Open http://${escapeHtml(getSavedAddress())} ${say("to update that furnace's firmware.")}</span>`;
     return;
   }
 
   const file = fileInput.files[0];
   if (!file.name.endsWith('.bin')) {
-    status.innerHTML = '<span style="color: var(--error)">File must be a .bin file</span>';
+    status.innerHTML = '<span style="color: var(--error)">That file doesn\'t end in .bin. Choose another.</span>';
     return;
   }
 
-  if (!window.confirm(`Upload firmware "${file.name}" (${(file.size / 1024).toFixed(1)} KB)?\n\nThe device will restart after upload.`)) {
+  if (!window.confirm(`Upload firmware "${file.name}" (${(file.size / 1024).toFixed(1)} KB)?\n\n${say('The furnace')} restarts when the upload finishes.`)) {
     return;
   }
 
@@ -329,7 +337,7 @@ export async function uploadFirmware() {
     if (res.ok) {
       const data = await res.json();
       window.sessionStorage.setItem(UPDATING_FROM, JSON.stringify([Date.now(), before]));
-      status.textContent = data.message;
+      status.textContent = say(data.message);
     } else {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || `Upload failed: ${res.status}`);

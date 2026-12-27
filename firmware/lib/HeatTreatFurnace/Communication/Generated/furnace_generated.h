@@ -249,6 +249,39 @@ inline const char *EnumNameManualSubState(ManualSubState e) {
   return EnumNamesManualSubState()[index];
 }
 
+enum class Equipment : int8_t {
+  Furnace = 0,
+  Kiln = 1,
+  Oven = 2,
+  MIN = Furnace,
+  MAX = Oven
+};
+
+inline const Equipment (&EnumValuesEquipment())[3] {
+  static const Equipment values[] = {
+    Equipment::Furnace,
+    Equipment::Kiln,
+    Equipment::Oven
+  };
+  return values;
+}
+
+inline const char * const *EnumNamesEquipment() {
+  static const char * const names[4] = {
+    "Furnace",
+    "Kiln",
+    "Oven",
+    nullptr
+  };
+  return names;
+}
+
+inline const char *EnumNameEquipment(Equipment e) {
+  if (::flatbuffers::IsOutRange(e, Equipment::Furnace, Equipment::Oven)) return "";
+  const size_t index = static_cast<size_t>(e);
+  return EnumNamesEquipment()[index];
+}
+
 enum class FurnaceButton : int8_t {
   Off = 0,
   On = 1,
@@ -799,7 +832,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_SSR_REPORT_MS = 98,
     VT_SSR_ON_MS = 100,
     VT_SSR_ON_CURRENT = 102,
-    VT_LAST_FAULT_CODE = 104
+    VT_LAST_FAULT_CODE = 104,
+    VT_EQUIPMENT = 106
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -954,6 +988,9 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   uint16_t last_fault_code() const {
     return GetField<uint16_t>(VT_LAST_FAULT_CODE, 0);
   }
+  Furnace::Equipment equipment() const {
+    return static_cast<Furnace::Equipment>(GetField<int8_t>(VT_EQUIPMENT, 0));
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -1011,6 +1048,7 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<uint32_t>(verifier, VT_SSR_ON_MS, 4) &&
            VerifyField<float>(verifier, VT_SSR_ON_CURRENT, 4) &&
            VerifyField<uint16_t>(verifier, VT_LAST_FAULT_CODE, 2) &&
+           VerifyField<int8_t>(verifier, VT_EQUIPMENT, 1) &&
            verifier.EndTable();
   }
 };
@@ -1172,6 +1210,9 @@ struct StateBuilder {
   void add_last_fault_code(uint16_t last_fault_code) {
     fbb_.AddElement<uint16_t>(State::VT_LAST_FAULT_CODE, last_fault_code, 0);
   }
+  void add_equipment(Furnace::Equipment equipment) {
+    fbb_.AddElement<int8_t>(State::VT_EQUIPMENT, static_cast<int8_t>(equipment), 0);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1235,7 +1276,8 @@ inline ::flatbuffers::Offset<State> CreateState(
     uint32_t ssr_report_ms = 0,
     uint32_t ssr_on_ms = 0,
     float ssr_on_current = 0.0f,
-    uint16_t last_fault_code = 0) {
+    uint16_t last_fault_code = 0,
+    Furnace::Equipment equipment = Furnace::Equipment::Furnace) {
   StateBuilder builder_(_fbb);
   builder_.add_start_ms(start_ms);
   builder_.add_curr_time_ms(curr_time_ms);
@@ -1270,6 +1312,7 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_profile_name(profile_name);
   builder_.add_last_fault_code(last_fault_code);
   builder_.add_fault_code(fault_code);
+  builder_.add_equipment(equipment);
   builder_.add_voltage_known(voltage_known);
   builder_.add_run_ended(run_ended);
   builder_.add_has_stopped_place(has_stopped_place);
@@ -1343,7 +1386,8 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     uint32_t ssr_report_ms = 0,
     uint32_t ssr_on_ms = 0,
     float ssr_on_current = 0.0f,
-    uint16_t last_fault_code = 0) {
+    uint16_t last_fault_code = 0,
+    Furnace::Equipment equipment = Furnace::Equipment::Furnace) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -1399,7 +1443,8 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       ssr_report_ms,
       ssr_on_ms,
       ssr_on_current,
-      last_fault_code);
+      last_fault_code,
+      equipment);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -1754,7 +1799,9 @@ struct ProfileInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_NAME = 4,
     VT_SIZE = 6,
     VT_DESCRIPTION = 8,
-    VT_LAST_RUN = 10
+    VT_LAST_RUN = 10,
+    VT_LENGTH_S = 12,
+    VT_HIGHEST_TEMP = 14
   };
   const ::flatbuffers::String *name() const {
     return GetPointer<const ::flatbuffers::String *>(VT_NAME);
@@ -1768,6 +1815,12 @@ struct ProfileInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::LastRun *last_run() const {
     return GetPointer<const Furnace::LastRun *>(VT_LAST_RUN);
   }
+  uint32_t length_s() const {
+    return GetField<uint32_t>(VT_LENGTH_S, 0);
+  }
+  float highest_temp() const {
+    return GetField<float>(VT_HIGHEST_TEMP, 0.0f);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyOffset(verifier, VT_NAME) &&
@@ -1777,6 +1830,8 @@ struct ProfileInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            verifier.VerifyString(description()) &&
            VerifyOffset(verifier, VT_LAST_RUN) &&
            verifier.VerifyTable(last_run()) &&
+           VerifyField<uint32_t>(verifier, VT_LENGTH_S, 4) &&
+           VerifyField<float>(verifier, VT_HIGHEST_TEMP, 4) &&
            verifier.EndTable();
   }
 };
@@ -1797,6 +1852,12 @@ struct ProfileInfoBuilder {
   void add_last_run(::flatbuffers::Offset<Furnace::LastRun> last_run) {
     fbb_.AddOffset(ProfileInfo::VT_LAST_RUN, last_run);
   }
+  void add_length_s(uint32_t length_s) {
+    fbb_.AddElement<uint32_t>(ProfileInfo::VT_LENGTH_S, length_s, 0);
+  }
+  void add_highest_temp(float highest_temp) {
+    fbb_.AddElement<float>(ProfileInfo::VT_HIGHEST_TEMP, highest_temp, 0.0f);
+  }
   explicit ProfileInfoBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1813,8 +1874,12 @@ inline ::flatbuffers::Offset<ProfileInfo> CreateProfileInfo(
     ::flatbuffers::Offset<::flatbuffers::String> name = 0,
     uint32_t size = 0,
     ::flatbuffers::Offset<::flatbuffers::String> description = 0,
-    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0) {
+    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0,
+    uint32_t length_s = 0,
+    float highest_temp = 0.0f) {
   ProfileInfoBuilder builder_(_fbb);
+  builder_.add_highest_temp(highest_temp);
+  builder_.add_length_s(length_s);
   builder_.add_last_run(last_run);
   builder_.add_description(description);
   builder_.add_size(size);
@@ -1827,7 +1892,9 @@ inline ::flatbuffers::Offset<ProfileInfo> CreateProfileInfoDirect(
     const char *name = nullptr,
     uint32_t size = 0,
     const char *description = nullptr,
-    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0) {
+    ::flatbuffers::Offset<Furnace::LastRun> last_run = 0,
+    uint32_t length_s = 0,
+    float highest_temp = 0.0f) {
   auto name__ = name ? _fbb.CreateString(name) : 0;
   auto description__ = description ? _fbb.CreateString(description) : 0;
   return Furnace::CreateProfileInfo(
@@ -1835,7 +1902,9 @@ inline ::flatbuffers::Offset<ProfileInfo> CreateProfileInfoDirect(
       name__,
       size,
       description__,
-      last_run);
+      last_run,
+      length_s,
+      highest_temp);
 }
 
 struct ProfileListResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {

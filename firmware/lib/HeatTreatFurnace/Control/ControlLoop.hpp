@@ -37,7 +37,7 @@ namespace HeatTreatFurnace::Control
         void PrivHandleFault(const Readings& aReadings);
         [[nodiscard]] Result PrivCalibrate(const Command& aCommand);
         [[nodiscard]] Result PrivConfigure();
-        [[nodiscard]] Result PrivClearFault(const Readings& aReadings);
+        void PrivClearFault(const Readings& aReadings, Reply& aReply);
         void PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
         [[nodiscard]] PowerRequest PrivRegulate(const Readings& aReadings, Millis anElapsed);
         void PrivAddTotals(const Readings& aReadings, Millis anElapsed);

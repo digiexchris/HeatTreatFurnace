@@ -17,6 +17,8 @@ namespace HeatTreatFurnace::Storage
         etl::string<Furnace::MAX_PROFILE_NAME_LEN> name; ///< File name
         etl::string<MAX_LISTED_DESCRIPTION> description;
         std::uint32_t size = 0U;
+        std::chrono::seconds length{0}; ///< 0 if the file isn't a valid profile, like the next one
+        float highestTemp = 0.0F;
         std::optional<LastRun> lastRun;
     };
 
@@ -44,6 +46,8 @@ namespace HeatTreatFurnace::Storage
 
         /// Names come from the network, so this keeps them to plain file names. Returns false if it isn't one
         [[nodiscard]] static bool PrivMakeName(const etl::string_view& aName, Name& aFileName);
+        /// Fill in the length and highest temperature of the profile in myContent
+        void PrivDescribe(ProfileInfo& anInfo);
         [[nodiscard]] bool PrivCanAdd(const Name& aName);
 
         IFileStore& myStore;

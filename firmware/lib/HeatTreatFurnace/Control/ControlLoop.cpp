@@ -150,7 +150,7 @@ namespace HeatTreatFurnace::Control
             reply.ticket = command.ticket;
             if (command.id == CommandId::ClearFault)
             {
-                reply.result = PrivClearFault(aReadings);
+                PrivClearFault(aReadings, reply);
             }
             else if (command.id == CommandId::CalibrateCurrent)
             {
@@ -197,24 +197,23 @@ namespace HeatTreatFurnace::Control
         return isAllowed ? Result::Accepted : Result::NotAllowedNow;
     }
 
-    Result ControlLoop::PrivClearFault(const Readings& aReadings)
+    void ControlLoop::PrivClearFault(const Readings& aReadings, Reply& aReply)
     {
-        Result result = Result::NotAllowedNow;
+        aReply.result = Result::NotAllowedNow;
 
         if (mySafety.HasFault())
         {
-            if (mySafety.TryClear(aReadings))
+            aReply.cause = mySafety.TryClear(aReadings);
+            if (aReply.cause == FaultCode::None)
             {
                 myMode.OnFaultCleared();
-                result = Result::Accepted;
+                aReply.result = Result::Accepted;
             }
             else
             {
-                result = Result::FaultCausePresent;
+                aReply.result = Result::FaultCausePresent;
             }
         }
-
-        return result;
     }
 
     void ControlLoop::PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed)

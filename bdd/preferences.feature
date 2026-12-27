@@ -1,5 +1,5 @@
 Feature: Preferences Page
-  As a user configuring the kiln controller
+  As a user configuring the controller
   I want to view and modify system settings
   So that I can customize the controller behavior
 

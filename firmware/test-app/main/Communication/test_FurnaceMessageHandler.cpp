@@ -152,14 +152,47 @@ namespace HeatTreatFurnace::Test
             CHECK(ack.clientId == HandlerFixture::CLIENT);
         }
 
-        TEST_CASE("A refused command is acknowledged as failed, with the reason")
+        TEST_CASE("A refused command says what to do instead")
         {
             HandlerFixture fixture;
+            const auto refuse = [&](const HandlerFixture::Message& aMessage)
+            {
+                const auto ack = fixture.Send(aMessage);
+                CHECK_FALSE(ack.success);
+                return ack.error;
+            };
+            const auto start = TestClientEncoder::EncodeStartCommand(5);
+            const auto setMode = [&](::Furnace::FurnaceMode aMode) { CHECK(fixture.Send(TestClientEncoder::EncodeSetModeCommand(1, aMode)).success); };
 
-            const auto ack = fixture.Send(TestClientEncoder::EncodeStartCommand(5));
-            CHECK_FALSE(ack.success);
-            CHECK_FALSE(ack.error.empty());
-            CHECK(fixture.GetState() == State::Off);
+            CHECK(refuse(start) == "Load a profile, or choose Profile first.");
+            CHECK(refuse(TestClientEncoder::EncodeSetTempCommand(2, 100.0F)) == "Choose Manual first.");
+            CHECK(refuse(TestClientEncoder::EncodeCalibrateCurrentCommand(2, 25.0F)) == "Start heating first, so there is current to measure.");
+            setMode(::Furnace::FurnaceMode::Profile);
+            CHECK(refuse(start) == "Load a profile first.");
+            setMode(::Furnace::FurnaceMode::Manual);
+            CHECK(refuse(TestClientEncoder::EncodeSetTempCommand(3, 1500.0F)) == "Enter a temperature between 20°C and 1200°C.");
+
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetTempCommand(4, 350.0F)).success);
+            REQUIRE(fixture.control.RunUntil(State::ManualHolding, std::chrono::seconds(10)));
+            CHECK(refuse(TestClientEncoder::EncodeLoadCommand(5, "MyProfile")) == "The furnace is heating. Press Stop first.");
+            fixture.control.furnace.readings.isLidClosed = false;
+            fixture.Cycle();
+            CHECK(refuse(TestClientEncoder::EncodeLoadCommand(6, "MyProfile")) == "The furnace is paused because the lid is open. Press Stop first.");
+        }
+
+        TEST_CASE("Messages use the user's name for the equipment")
+        {
+            HandlerFixture fixture;
+            Settings::Preferences preferences;
+            Settings::Preferences::ErrorText error;
+            REQUIRE(preferences.Set("Equipment_Type", "2", error));
+            CHECK_FALSE(preferences.Set("Equipment_Type", "3", error));
+            REQUIRE(fixture.preferences.Save(preferences));
+
+            fixture.control.furnace.readings.isK2Closed = false;
+            fixture.Cycle();
+            CHECK(fixture.Send(TestClientEncoder::EncodeLoadCommand(1, "MyProfile")).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeStartCommand(2)).error == "Press ON at the oven first.");
         }
 
         TEST_CASE("Each client gets the answer to its own command")
@@ -254,10 +287,19 @@ namespace HeatTreatFurnace::Test
             fixture.Cycle();
             REQUIRE(fixture.GetState() == State::Fault);
 
-            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeClearFaultCommand(1)).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeStartCommand(1)).error == "Fix the fault, then press Clear Fault.");
+            CHECK(fixture.Send(TestClientEncoder::EncodeClearFaultCommand(1)).error ==
+                  "Error 103: Case over maximum temperature. Press Clear Fault once it's fixed.");
+
+            // What is wrong now, not what tripped it
+            fixture.control.furnace.readings.caseTemp = 30.0F;
+            fixture.control.furnace.readings.isCaseValid = false;
+            fixture.control.furnace.readings.caseError = Control::SensorError::OpenCircuit;
+            CHECK(fixture.Send(TestClientEncoder::EncodeClearFaultCommand(1)).error ==
+                  "Error 202: Case thermocouple fault: open circuit. Press Clear Fault once it's fixed.");
             CHECK(fixture.GetState() == State::Fault);
 
-            fixture.control.furnace.readings.caseTemp = 30.0F;
+            fixture.control.furnace.readings.isCaseValid = true;
             CHECK(fixture.Send(TestClientEncoder::EncodeClearFaultCommand(2)).success);
             CHECK(fixture.GetState() == State::Off);
         }

@@ -20,7 +20,7 @@ test(scenario('safety', 'The power self-test finds a failed part before heating'
 
 test(scenario('safety', 'K1 is stuck closed'), async ({ operator }) => {
   await operator.open();
-  await operator.setFault('K1 stuck closed', true);
+  await operator.setFault('Heater contactor (K1) stuck closed', true);
   await operator.expectFault(402);
 });
 
@@ -56,17 +56,17 @@ test(scenario('safety', 'A fault opens both contactors'), async ({ operator }) =
 test(scenario('safety', 'K2 stays closed when a fault trips it'), async ({ operator }) => {
   await operator.open();
   await operator.run();
-  await operator.setFault('K2 stuck closed', true);
+  await operator.setFault('Main contactor (K2) stuck closed', true);
   await operator.setFault('Case overheated', true);
   await operator.expectFault(103);
   await expect(operator.text('errorMessage')).toContainText('403');
 });
 
-test(scenario('safety', 'The kiln thermocouple falls out of place'), async ({ operator }) => {
+test(scenario('safety', 'The furnace thermocouple falls out of place'), async ({ operator }) => {
   await operator.open();
   await operator.pressOn();
   await operator.hold(500);
-  await operator.setFault('Kiln thermocouple out of place', true);
+  await operator.setFault('Furnace thermocouple out of place', true);
   await operator.setSpeed(100);
   await operator.expectFault(104, 25000);
 });

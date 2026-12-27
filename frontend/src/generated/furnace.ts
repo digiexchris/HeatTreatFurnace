@@ -8,6 +8,7 @@ export { ClientEnvelope, ClientEnvelopeT } from './furnace/client-envelope.js';
 export { ClientMessage } from './furnace/client-message.js';
 export { DebugInfoResponse, DebugInfoResponseT } from './furnace/debug-info-response.js';
 export { DeleteProfileRequest, DeleteProfileRequestT } from './furnace/delete-profile-request.js';
+export { Equipment } from './furnace/equipment.js';
 export { Error, ErrorT } from './furnace/error.js';
 export { FurnaceButton } from './furnace/furnace-button.js';
 export { FurnaceMode } from './furnace/furnace-mode.js';

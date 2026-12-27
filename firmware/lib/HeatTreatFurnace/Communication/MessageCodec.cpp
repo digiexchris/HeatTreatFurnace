@@ -183,6 +183,7 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_voltage_known(aState.isVoltageKnown);
         stateBuilder.add_power_kw(aState.powerKw);
         stateBuilder.add_last_fault_code(aState.lastFaultCode);
+        stateBuilder.add_equipment(aState.equipment);
         stateBuilder.add_ssr_report_number(aState.ssrReportNumber);
         stateBuilder.add_ssr_report_ms(aState.ssrReportMs);
         stateBuilder.add_ssr_on_ms(aState.ssrOnMs);
@@ -222,7 +223,8 @@ namespace HeatTreatFurnace::Communication
                 lastRun = Describe(*profile.lastRun, aVoltage);
             }
             const auto lastRunOffset = CreateLastRun(builder, lastRun);
-            profiles.push_back(::Furnace::CreateProfileInfo(builder, name, profile.size, description, lastRunOffset));
+            profiles.push_back(::Furnace::CreateProfileInfo(builder, name, profile.size, description, lastRunOffset,
+                                                                    static_cast<uint32_t>(profile.length.count()), profile.highestTemp));
         }
         auto profilesVector = builder.CreateVector(profiles.data(), profiles.size());
         auto response = ::Furnace::CreateProfileListResponse(builder, profilesVector);

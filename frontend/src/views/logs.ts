@@ -1,7 +1,8 @@
 // Logs view
 
 import { ws } from '../state.js';
-import { escapeHtml, escapeJs, getErrorMessage } from '../utils.js';
+import { escapeHtml, escapeJs, getErrorMessage, NOT_CONNECTED } from '../utils.js';
+import { say } from '../equipment.js';
 import {
   encodeListLogsRequest,
   encodeGetLogRequest,
@@ -15,7 +16,7 @@ export async function loadLogsList() {
   if (!tbody) return;
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted)">Not connected</td></tr>';
+      tbody.innerHTML = `<tr><td colspan="3" style="color:var(--text-muted)">${say(NOT_CONNECTED)}</td></tr>`;
       return;
     }
     const resp = await sendRequest(ws, encodeListLogsRequest()) as DecodedLogListResponse;
@@ -26,7 +27,7 @@ export async function loadLogsList() {
     tbody.innerHTML = resp.logs.map((f) => `
           <tr>
             <td>${escapeHtml(f.name)}</td>
-            <td>${f.size} B</td>
+            <td>${Math.max(1, Math.round(f.size / 1024))} kB</td>
             <td class="actions">
               <button class="btn-small" onclick="viewLog('${escapeJs(f.name)}')">View</button>
               <button class="btn-small" onclick="downloadLog('${escapeJs(f.name)}')">Download</button>
@@ -39,7 +40,7 @@ export async function loadLogsList() {
 }
 
 async function readLog(name: string): Promise<string> {
-  if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error('Not connected');
+  if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error(say(NOT_CONNECTED));
   let text = '';
   let isDone = false;
   while (!isDone) {

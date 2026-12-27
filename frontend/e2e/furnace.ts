@@ -86,7 +86,7 @@ export class Operator {
   async expectLive() {
     await expect(this.connection).toHaveText('Connected');
     await expect(this.badge).not.toHaveText(/reading|Connecting/);
-    await expect(this.text('statusKiln')).toHaveText(/^-?\d+\.\d°C$/);
+    await expect(this.text('statusKiln')).toHaveText(/^-?\d+\.\d°[CF]$/);
   }
 
   go(hash: string) {
@@ -125,12 +125,12 @@ export class Operator {
   }
 
   async pressOn() {
-    await this.page.getByTitle('Press ON at the furnace').click();
+    await this.page.getByTitle(/^Press ON at the /).click();
     await expect(this.hint).not.toContainText('Press ON');
   }
 
   async pressOff() {
-    await this.page.getByTitle('Press OFF at the furnace').click();
+    await this.page.getByTitle(/^Press OFF at the /).click();
   }
 
   async load(name = 'test-profile.json') {
@@ -192,13 +192,17 @@ export class Operator {
 
   async setPreference(name: string, value: string) {
     await this.go('#/preferences');
-    await this.text(`pref_${name}`).fill(value);
+    const input = this.text(`pref_${name}`);
+    await input.waitFor();
+    if (await input.evaluate(el => el.tagName) === 'SELECT') await input.selectOption(value);
+    else await input.fill(value);
     await this.button('Save Preferences').click();
     await expect.poll(() => this.dialogs.at(-1)).toBe('Preferences saved!');
     await this.go('#/');
   }
 
   row(table: string, name: string) {
+    name = name.replace(/\.json$/, '');
     return this.page.locator(`#${table} tr`, { has: this.page.getByRole('cell', { name, exact: true }) });
   }
 }

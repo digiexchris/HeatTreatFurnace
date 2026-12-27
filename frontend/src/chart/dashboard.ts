@@ -9,6 +9,8 @@ import {
 import { Allowed, isActive } from '../types/state.js';
 import type { FurnaceState } from '../types/state.js';
 import { formatTimeLabel, getErrorMessage } from '../utils.js';
+import { say } from '../equipment.js';
+import { formatTick, getTempTicks, getUnit, onUnitChange } from '../units.js';
 import { addPoint, createChartData, fromHistory, fromState, hasRun } from './data.js';
 import { Timeline } from './plan.js';
 import { refreshJump, setupChartPicking } from './jump.js';
@@ -90,9 +92,9 @@ function drawBackground(u: any) {
   ctx.textAlign = 'left';
   ctx.fillText('100%', bbox.left + bbox.width + 6 * r, bottom - height + 9 * r);
   ctx.font = `600 ${12 * r}px Inter, sans-serif`;
-  ctx.fillText('Furnace °C', 2 * r, 12 * r);
+  ctx.fillText(`${say('Furnace')} °${getUnit()}`, 2 * r, 12 * r);
   ctx.textAlign = 'right';
-  ctx.fillText('Case °C', ctx.canvas.width - 2 * r, 12 * r);
+  ctx.fillText(`Case °${getUnit()}`, ctx.canvas.width - 2 * r, 12 * r);
   ctx.restore();
 }
 
@@ -154,11 +156,7 @@ function getCaseRange(): [number, number] {
 
 /** None in the power strip */
 function getTicks(lowest: () => number) {
-  return (_u: unknown, _axis: number, _min: number, max: number, step: number) => {
-    const ticks = [];
-    for (let tick = Math.ceil(lowest() / step) * step; tick <= max; tick += step) ticks.push(tick);
-    return ticks;
-  };
+  return (_u: unknown, _axis: number, _min: number, max: number, step: number) => getTempTicks(lowest(), max, step);
 }
 
 function getSeriesData(): (number | null | undefined)[][] {
@@ -192,6 +190,8 @@ function getSeriesData(): (number | null | undefined)[][] {
   return [times, furnace, plan, cases, catchingUp];
 }
 
+onUnitChange(relabelChart);
+
 export function initChart() {
   if (chart || chartInitializing) return;
 
@@ -222,15 +222,15 @@ export function initChart() {
     },
     series: [
       {},
-      { label: 'Furnace', stroke: COLORS.furnace, width: 3, points },
+      { label: say('Furnace'), stroke: COLORS.furnace, width: 3, points },
       { label: 'Profile', stroke: COLORS.plan, width: 2.5, dash: [8, 6], points },
       { label: 'Case', stroke: COLORS.case, width: 2, dash: [2, 4], scale: 'case', points },
       { label: 'Catching Up To Profile', stroke: COLORS.catchingUp, width: 4, points },
     ],
     axes: [
       { stroke: COLORS.text, grid, ticks, font, size: 34, values: (_: unknown, vals: number[]) => vals.map(v => formatTimeLabel(v)) },
-      { stroke: COLORS.text, grid, ticks, font, size: 50, splits: getTicks(getLowest), values: (_: unknown, vals: number[]) => vals.map(String) },
-      { stroke: COLORS.text, grid: { show: false }, ticks, font, size: 44, scale: 'case', side: 1, splits: getTicks(() => 0), values: (_: unknown, vals: number[]) => vals.map(String) },
+      { stroke: COLORS.text, grid, ticks, font, size: 50, splits: getTicks(getLowest), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
+      { stroke: COLORS.text, grid: { show: false }, ticks, font, size: 44, scale: 'case', side: 1, splits: getTicks(() => 0), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
     ],
     legend: { show: false },
     cursor: { show: true, x: false, y: false, points: { show: false }, drag: { x: true, y: false } },
@@ -478,7 +478,7 @@ export function toggleAutoScroll() {
 export function updateAutoScrollButton() {
   const btn = document.getElementById('autoScrollBtn') as HTMLButtonElement | null;
   if (!btn) return;
-  btn.textContent = autoScrollEnabled ? '⏸ Auto Scroll' : '▶ Auto Scroll';
+  btn.textContent = autoScrollEnabled ? 'Auto Scroll: On' : 'Auto Scroll: Off';
 }
 
 /** Whether the furnace accepts a jump now, and there's a line to choose it on */
@@ -510,6 +510,13 @@ function createChartLegend() {
     });
   });
   updateLegend();
+}
+
+/** After the unit or the equipment's name changes. The lines stay where they are */
+export function relabelChart() {
+  const name = document.querySelector('#chartLegend [data-series="1"] span');
+  if (name) name.textContent = say('Furnace');
+  chart?.redraw(false, true);
 }
 
 // Only the lines that there are

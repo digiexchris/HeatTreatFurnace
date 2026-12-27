@@ -3,7 +3,7 @@ import { expect, scenario, test } from './furnace';
 test(scenario('profile-control', 'Load a profile from sidebar'), async ({ operator }) => {
   await operator.open();
   await operator.load();
-  await expect(operator.text('dashProfile')).toHaveText('test-profile.json');
+  await expect(operator.text('dashProfile')).toHaveText('test-profile');
 });
 
 test(scenario('profile-control', 'Load a profile from Profiles page'), async ({ operator }) => {
@@ -33,7 +33,7 @@ test(scenario('profile-control', 'Start a loaded profile'), async ({ operator })
   await operator.pressOn();
   await operator.load();
   await operator.text('startBtn').click();
-  await expect(operator.hint).toContainText('Testing the contactor and SSR');
+  await expect(operator.hint).toContainText('Testing the heater contactor (K1) and SSR');
   await expect(operator.badge).toHaveText('Running');
   await expect(operator.text('stopBtn')).toBeEnabled();
 });
@@ -167,7 +167,7 @@ test(scenario('profile-control', 'Cannot load a profile during a manual hold'), 
   await expect(operator.text('sidebarLoadBtn')).toBeDisabled();
 });
 
-test(scenario('profile-control', 'Power is limited while the kiln is cold'), async ({ operator }) => {
+test(scenario('profile-control', 'Power is limited while the furnace is cold'), async ({ operator }) => {
   await operator.open();
   await operator.pressOn();
   await operator.hold(500);
@@ -186,12 +186,12 @@ test(scenario('profile-control', 'Power is limited while the kiln is cold'), asy
   expect(await operator.number('statusKiln')).toBeGreaterThanOrEqual(250);
 });
 
-test(scenario('profile-control', 'The profile clock waits for the kiln'), async ({ operator }) => {
+test(scenario('profile-control', 'The profile clock waits for the furnace'), async ({ operator }) => {
   await operator.open();
   await operator.pressOn();
   await operator.load('hardening.json');
   await operator.start();
   await operator.setSpeed(100);
-  await expect(operator.hint).toContainText('Waiting for the kiln', { timeout: 15000 });
-  await expect(operator.hint).not.toContainText('Waiting for the kiln', { timeout: 15000 });
+  await expect(operator.hint).toContainText('Waiting for the furnace', { timeout: 15000 });
+  await expect(operator.hint).not.toContainText('Waiting for the furnace', { timeout: 15000 });
 });

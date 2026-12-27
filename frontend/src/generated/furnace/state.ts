@@ -3,6 +3,7 @@
 
 import * as flatbuffers from 'flatbuffers';
 
+import { Equipment } from '../furnace/equipment.js';
 import { FurnaceMode } from '../furnace/furnace-mode.js';
 import { LastRun, LastRunT } from '../furnace/last-run.js';
 import { ManualSubState } from '../furnace/manual-sub-state.js';
@@ -288,8 +289,13 @@ lastFaultCode():number {
   return offset ? this.bb!.readUint16(this.bb_pos + offset) : 0;
 }
 
+equipment():Equipment {
+  const offset = this.bb!.__offset(this.bb_pos, 106);
+  return offset ? this.bb!.readInt8(this.bb_pos + offset) : Equipment.Furnace;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(51);
+  builder.startObject(52);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -496,6 +502,10 @@ static addLastFaultCode(builder:flatbuffers.Builder, lastFaultCode:number) {
   builder.addFieldInt16(50, lastFaultCode, 0);
 }
 
+static addEquipment(builder:flatbuffers.Builder, equipment:Equipment) {
+  builder.addFieldInt8(51, equipment, Equipment.Furnace);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
@@ -554,7 +564,8 @@ unpack(): StateT {
     this.ssrReportMs(),
     this.ssrOnMs(),
     this.ssrOnCurrent(),
-    this.lastFaultCode()
+    this.lastFaultCode(),
+    this.equipment()
   );
 }
 
@@ -611,6 +622,7 @@ unpackTo(_o: StateT): void {
   _o.ssrOnMs = this.ssrOnMs();
   _o.ssrOnCurrent = this.ssrOnCurrent();
   _o.lastFaultCode = this.lastFaultCode();
+  _o.equipment = this.equipment();
 }
 }
 
@@ -666,7 +678,8 @@ constructor(
   public ssrReportMs: number = 0,
   public ssrOnMs: number = 0,
   public ssrOnCurrent: number = 0.0,
-  public lastFaultCode: number = 0
+  public lastFaultCode: number = 0,
+  public equipment: Equipment = Equipment.Furnace
 ){}
 
 
@@ -728,6 +741,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   State.addSsrOnMs(builder, this.ssrOnMs);
   State.addSsrOnCurrent(builder, this.ssrOnCurrent);
   State.addLastFaultCode(builder, this.lastFaultCode);
+  State.addEquipment(builder, this.equipment);
 
   return State.endState(builder);
 }

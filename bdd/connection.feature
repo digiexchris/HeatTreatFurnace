@@ -1,7 +1,7 @@
 Feature: WebSocket Connection Management
   As a user of the HeatTreatFurnace interface
   I want to see the connection status and control the connection
-  So that I know when the kiln is reachable and can reconnect if needed
+  So that I know when the furnace is reachable and can reconnect if needed
 
   Background:
     Given the HeatTreatFurnace frontend is loaded in a browser
@@ -109,7 +109,7 @@ Feature: WebSocket Connection Management
     Given a profile is running
     When the power is cut and comes back
     Then the status badge should show "OFF"
-    And the UI should say a run was interrupted, with its step and the kiln temperature
+    And the UI should say a run was interrupted, with its step and the furnace temperature
     And nothing should heat until someone presses ON at the furnace, chooses Profile, and clicks "Start"
     And the profile should then continue from its saved place
 

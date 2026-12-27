@@ -1,7 +1,9 @@
 // Profile preview charts
 
 import { previewCharts, previewCache, ws } from '../state.js';
-import { getErrorMessage, formatPreviewTimeLabel, cssEscape } from '../utils.js';
+import { getErrorMessage, formatPreviewTimeLabel, cssEscape, NOT_CONNECTED } from '../utils.js';
+import { say } from '../equipment.js';
+import { formatTick, getTempTicks, getUnit, onUnitChange } from '../units.js';
 import { buildCurve, parseProfile } from '../profile.js';
 import {
   encodeGetProfileRequest,
@@ -10,6 +12,8 @@ import {
 } from '../flatbuffers.js';
 
 
+onUnitChange(() => previewCharts.forEach(preview => preview.redraw(false, true)));
+
 declare const uPlot: typeof import('../types/uplot');
 
 export async function fetchProfileContent(name: string): Promise<string> {
@@ -17,7 +21,7 @@ export async function fetchProfileContent(name: string): Promise<string> {
     return previewCache.get(name) as string;
   }
   if (!ws || ws.readyState !== WebSocket.OPEN) {
-    throw new Error('Not connected');
+    throw new Error(say(NOT_CONNECTED));
   }
   const resp = await sendRequest(ws, encodeGetProfileRequest(name)) as DecodedProfileContentResponse;
   previewCache.set(name, resp.content);
@@ -65,8 +69,9 @@ export async function showProfilePreview(name: string, container?: HTMLElement) 
           stroke: '#888',
           grid: { stroke: '#2d2d3a', width: 1 },
           ticks: { stroke: '#2d2d3a' },
-          values: (_: unknown, vals: number[]) => vals.map(v => `${Math.round(v)}°C`),
-          label: 'Temperature (°C)',
+          splits: (_u: unknown, _axis: number, min: number, max: number, step: number) => getTempTicks(min, max, step),
+          values: (_: unknown, vals: number[]) => vals.map(v => `${formatTick(v)}°${getUnit()}`),
+          size: 70,
         },
       ],
       series: [

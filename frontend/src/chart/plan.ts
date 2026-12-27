@@ -1,7 +1,9 @@
 // Where the loaded profile's line goes on a chart that runs in real time
 
 import type { ChartData, ProfileCurve } from '../types/state.js';
-import { formatDuration, formatTemp } from '../utils.js';
+import { formatDuration } from '../utils.js';
+import { say } from '../equipment.js';
+import { formatDegrees, formatTemp } from '../units.js';
 
 export interface Point { time: number; temp: number }
 
@@ -76,6 +78,7 @@ export function describePlace(curve: ProfileCurve, place: number): string {
 /** Further from the target than this, the furnace catches up first */
 const CLOSE = 25;
 
+/** heatBy is in °C, and 0 if it's already close */
 export interface Consequences { heatBy: number; notes: string[] }
 
 /** What going to a place means, compared with carrying on from another */
@@ -83,7 +86,7 @@ export function describeJump(curve: ProfileCurve, place: number, from: number, k
   const difference = getTempAt(curve, place) - kilnTemp;
   const notes: string[] = [];
   if (difference < -CLOSE) {
-    notes.push(`The furnace cools down by ${Math.round(-difference)}°C first, with the heat off.${difference < -100 ? ' This can take hours.' : ''}`);
+    notes.push(say(`The furnace cools down by ${formatDegrees(-difference)} first, with the heat off.${difference < -100 ? ' This can take hours.' : ''}`));
   }
   if (place < from) notes.push(`Repeats ${formatDuration(from - place)}.`);
   let end = 0;
@@ -94,7 +97,7 @@ export function describeJump(curve: ProfileCurve, place: number, from: number, k
     end += segment.dwell;
   }
   notes.push(`${formatDuration(getLength(curve) - place)} of the profile left.`);
-  return { heatBy: difference > CLOSE ? Math.round(difference) : 0, notes };
+  return { heatBy: difference > CLOSE ? difference : 0, notes };
 }
 
 /** The history is recorded every 30 seconds, so a smaller jump can't be told from normal progress */

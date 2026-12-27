@@ -361,6 +361,8 @@ Recommendations from looking at every page and state in a browser, at desktop an
 
 **C. Reword messages, and add equipment type, units, and plain preferences**
 
+The table is done, including the notes beside it.
+
 Rules: say what happened, then what to do. Name the button exactly as it's labelled. Say "at the furnace" for physical buttons. Use one name for each thing.
 
 | Where | Now | Recommended |
@@ -388,14 +390,14 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
 | Delete a profile | "Delete profile "x"?" | "Delete "x"? This can't be undone." |
 | Lost connection | "Waiting for reconnection..." | "Reconnecting by itself. The furnace keeps running its profile." After Disconnect: "Press Connect to reconnect." | <- more like "Reconnecting web interface" after disconnect "Press connect to connect to furnace.
 
-- [ ] **DECIDED: let the user choose what the equipment is called.** New preference "Equipment type": Furnace, Kiln, or Oven. *Default: Furnace*
+- [x] **DECIDED: let the user choose what the equipment is called.** New preference "Equipment type": Furnace, Kiln, or Oven. *Default: Furnace*
   - The page uses the chosen word everywhere it now says "furnace" or "kiln": the logo and tab title, "Press ON at the oven", the temperature label on the header, dashboard, and chart, hints, faults, and refusals. At present it mixes the two: "Kiln" for the temperature and "furnace" for the equipment
   - It only changes words. Limits, tuning, and safety checks stay the same
   - **DECIDED: no exceptions on screen.** Wherever the user would see "Furnace", show their equipment type. That includes chart legends, scale titles, and tooltips ("Oven °C"), the lid, main power, start point, and catching up messages, upload and preference errors, every "?" explanation, System page labels, update messages, and the simulator's buttons. The About page and wiki name all three, because they're fixed text
   - Keep the word in one place in the page and one in the firmware, and build every message from it. *Test:* open every page and state with each choice, and fail if either of the other two words appears anywhere, including tooltips, screen reader labels, and firmware messages. Names the user typed, such as a profile called "kiln test", don't count. Leave the About page and the Equipment type list out of the test
   - Some messages come from the firmware, such as "Kiln thermocouple fault", so they have to follow the setting too
   - Names in code, saved files, and run log columns don't change with it. Avoid "a" or "an" before the word, because of "an oven"
-- [ ] **DECIDED: a °C/°F switch beside the large current temperature.** It isn't in Preferences. *Default: °C*
+- [x] **DECIDED: a °C/°F switch beside the large current temperature.** It isn't in Preferences. *Default: °C*
   - Applies to everything on screen: readings, targets, limits, preferences, the chart, hints, faults, logs, and the profile list. Always show the unit beside the number
   - It only changes what's shown, so it works at any time, even during a run. Each browser remembers its own choice, so one person's switch doesn't change another's screen
   - The firmware works only in °C, including messages and run logs. The web page converts, so the control and safety code doesn't change. Fault messages contain °C now, so the page needs the readings as numbers
@@ -407,13 +409,13 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
   - Save to 0.01 of a degree, so converting back and forth never drifts
   - A profile's description is the user's own text and isn't converted
   - Test that 1500 typed as °F never reaches the furnace as 1500°C, for manual holds, profiles, uploads, and limits
-- [ ] **Say what to check for each fault,** and move the readings to a smaller second line. For example:
+- [x] **Say what to check for each fault,** and move the readings to a smaller second line. For example:
   - *Now:* "301 SSR stuck on: current while commanded off (power self-test step 3, kiln 206.7 °C, case 25.6 °C, 30.0 A)"
   - *Recommended:* "**SSR stuck on.** Current is flowing while the SSR is switched off. Isolate the furnace at its disconnect, then replace the SSR." Smaller: "Code 301, self-test step 3, kiln 206.7°C, case 25.6°C, 30.0 A" <- "Error 301: SSR stuck on: current while commanded off" simple as that.
   - **DECIDED:** use the short form, "Error 301: SSR stuck on: current while commanded off". The readings go in the log, and what to check goes in the wiki
   - **DECIDED:** 301, 304, 402, and 403 also show "Switch off at the disconnect now." K2 should already have cut the power, except in 403, where K2 itself may be stuck. This is a second safeguard
-- [ ] **Number the steps after a fault:** 1. Fix the cause. 2. Press Clear Fault. 3. Press ON at the furnace. 4. Set the mode to Profile and press Start to resume
-- [ ] **Explain K1 and K2 where they appear:** "heater contactor (K1)", "main contactor (K2)"
+- [x] **Number the steps after a fault:** 1. Fix the cause. 2. Press Clear Fault. 3. Press ON at the furnace. 4. Set the mode to Profile and press Start to resume
+- [x] **Explain K1 and K2 where they appear:** "heater contactor (K1)", "main contactor (K2)"
 - [ ] **Preferences: use plain names, units, and a short explanation.** The page shows names from the config file, such as `MAX31855_Error_Grace_Count`, with no units. `Thermal_Runaway` 15 is minutes, `Sensor_Stale_Time` 2000 is milliseconds, and `Low_Temp_Max_Power` 50 is a percentage. Recommended: "Minutes at full power without a rise before a fault: 15 min"
   - **DECIDED:** plain English on the page, with the technical detail behind a "?" beside each setting. It opens on a tap or a key press as well as on hover, because phones have no hover
   - For example, `MAX31855_Error_Grace_Count` becomes "Bad temperature readings allowed: 5". Behind the "?": "The MAX31855 thermocouple chip reports an error when a thermocouple is broken or shorted. This many errors within the time below is a fault. One bad reading is usually electrical noise. Setting name: MAX31855_Error_Grace_Count"
@@ -624,6 +626,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [ ] Partition table with two app slots for updates plus storage; add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
+- [ ] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the MAX31855's fault bits. Messages already show it
 - [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
 - [ ] **SSR driver:** run `SsrTimer` from a GPTimer callback, which runs in the interrupt, and set the alarm to the time it returns
   - Set `CONFIG_GPTIMER_ISR_CACHE_SAFE`, and keep `SsrTimer` and what it calls in RAM, so a flash write can't make a pulse up to 0.4 s too long

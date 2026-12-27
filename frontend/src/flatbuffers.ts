@@ -2,6 +2,7 @@
  * FlatBuffers encode/decode helpers for Furnace WebSocket protocol
  */
 
+import { say } from './equipment.js';
 import * as flatbuffers from 'flatbuffers';
 
 // Import generated types
@@ -138,6 +139,7 @@ export interface DecodedState {
   lidSwitchFitted: boolean;
   faultCode: number;
   lastFaultCode: number;
+  equipment: number;
   ssrReportNumber: number;
   ssrReportMs: number;
   ssrOnMs: number;
@@ -180,6 +182,8 @@ export interface DecodedProfileInfo {
   name: string;
   size: number;
   description: string;
+  lengthS: number; // 0 if it isn't a valid profile
+  highestTemp: number;
   lastRun: LastRunInfo | null;
 }
 
@@ -562,6 +566,7 @@ function decodeState(state: State): DecodedState {
     lidSwitchFitted: state.lidSwitchFitted(),
     faultCode: state.faultCode(),
     lastFaultCode: state.lastFaultCode(),
+    equipment: state.equipment(),
     ssrReportNumber: state.ssrReportNumber(),
     ssrReportMs: state.ssrReportMs(),
     ssrOnMs: state.ssrOnMs(),
@@ -641,6 +646,8 @@ function decodeProfileListResponse(resp: ProfileListResponse, requestId: number)
         name: prog.name() || '',
         size: prog.size(),
         description: prog.description() || '',
+        lengthS: prog.lengthS(),
+        highestTemp: prog.highestTemp(),
         lastRun: decodeLastRun(prog.lastRun()),
       });
     }
@@ -811,7 +818,7 @@ export function sendRequest(
       if (response.type === 'error') {
         reject(new Error(response.message));
       } else if (response.type === 'ack' && !response.success) {
-        reject(new Error(response.error || 'The furnace refused the request'));
+        reject(new Error(response.error || say('The furnace refused the request.')));
       } else {
         resolve(response);
       }

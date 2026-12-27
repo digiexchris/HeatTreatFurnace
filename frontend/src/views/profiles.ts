@@ -1,7 +1,9 @@
 // Profiles view
 
 import { ws, isLoadAllowed, previewCache, furnaceNow } from '../state.js';
-import { escapeHtml, escapeJs, escapeAttr, getErrorMessage, describeLastRun, formatLastRun } from '../utils.js';
+import { escapeHtml, escapeJs, escapeAttr, getErrorMessage, describeLastRun, formatDuration, formatLastRun, NOT_CONNECTED, toTitle } from '../utils.js';
+import { say } from '../equipment.js';
+import { formatTemp, onUnitChange } from '../units.js';
 import { applyProfileLoadButtons } from '../ui/statusbar.js';
 import { togglePreview } from '../chart/preview.js';
 import {
@@ -23,7 +25,7 @@ export async function loadProfileSelect() {
     resp.profiles.forEach((f) => {
       const opt = document.createElement('option');
       opt.value = f.name;
-      opt.textContent = f.name;
+      opt.textContent = toTitle(f.name);
       select.appendChild(opt);
     });
   } catch (err) {
@@ -36,7 +38,7 @@ export async function loadProfileList() {
   if (!tbody) return;
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted)">Not connected</td></tr>';
+      tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted)">${say(NOT_CONNECTED)}</td></tr>`;
       return;
     }
     const resp = await sendRequest(ws, encodeListProfilesRequest()) as DecodedProfileListResponse;
@@ -49,8 +51,9 @@ export async function loadProfileList() {
       const description = escapeHtml(f.description || 'No description provided.');
       return `
             <tr>
-              <td>${escapeHtml(f.name)}</td>
-              <td class="size">${f.size} B</td>
+              <td>${escapeHtml(toTitle(f.name))}</td>
+              <td class="size">${f.lengthS ? formatDuration(f.lengthS) : '--'}</td>
+              <td class="size" data-temp="${f.lengthS ? f.highestTemp : ''}">${f.lengthS ? formatTemp(f.highestTemp) : '--'}</td>
               <td>${lastRun}</td>
               <td class="actions">
                 <button class="btn-small primary profile-load-btn"${disableAttr} onclick="sendCommand('load', {profile:'${jsName}'})">Load</button>
@@ -61,12 +64,12 @@ export async function loadProfileList() {
               </td>
             </tr>
             <tr class="profile-description-row" data-description="${attrName}">
-              <td colspan="4">
+              <td colspan="5">
                 <div class="profile-description">${description}</div>
               </td>
             </tr>
             <tr class="profile-preview-row" data-preview="${attrName}">
-              <td colspan="4">
+              <td colspan="5">
                 <div class="profile-preview">
                   <div class="profile-preview-header">
                     <span>Profile Preview</span>
@@ -80,15 +83,21 @@ export async function loadProfileList() {
     }).join('');
     applyProfileLoadButtons();
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="4" style="color:var(--error)">${getErrorMessage(err)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" style="color:var(--error)">${getErrorMessage(err)}</td></tr>`;
   }
 }
 
+onUnitChange(() => {
+  document.querySelectorAll<HTMLElement>('#profilesTableBody [data-temp]').forEach(cell => {
+    if (cell.dataset.temp) cell.textContent = formatTemp(Number(cell.dataset.temp));
+  });
+});
+
 export async function deleteProfile(name: string) {
-  if (!window.confirm(`Delete profile "${name}"?`)) return;
+  if (!window.confirm(`Delete "${toTitle(name)}"? This can't be undone.`)) return;
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      window.alert('Not connected');
+      window.alert(say(NOT_CONNECTED));
       return;
     }
     await sendRequest(ws, encodeDeleteProfileRequest(name));
