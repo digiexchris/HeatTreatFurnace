@@ -1,4 +1,5 @@
 import { expect, scenario, test } from './furnace';
+import type { Operator } from './furnace';
 
 const SENSOR = 'Kiln thermocouple failed';
 
@@ -13,7 +14,175 @@ test(scenario('dashboard', 'Status bar displays current state'), async ({ operat
 test(scenario('dashboard', 'Temperature chart displays history'), async ({ operator }) => {
   await operator.open();
   await expect(operator.page.locator('#chartContainer canvas')).toBeVisible();
-  for (const line of ['Kiln', 'Target', 'Env', 'Case']) await expect(operator.text('chartLegend')).toContainText(line);
+  const legend = operator.text('chartLegend').locator('button:visible');
+  await expect(legend).toHaveText(['Furnace', 'Case']);
+  await operator.load();
+  await expect(legend).toHaveText(['Furnace', 'Profile', 'Case']);
+});
+
+/** A point on the chart: 0 is its left edge, 1 its right */
+async function pointOnChart(operator: Operator, x: number, y = 0.5) {
+  const box = await operator.page.locator('#chartContainer .u-over').boundingBox();
+  if (!box) throw new Error('No chart');
+  return { x: box.x + box.width * x, y: box.y + box.height * y };
+}
+
+test(scenario('dashboard', 'The history stays on the chart in every mode'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setSpeed(100);
+  await expect.poll(() => operator.number('statusKiln')).toBeGreaterThan(40);
+  await operator.text('stopBtn').click();
+  await expect(operator.badge).toHaveText('Stopped');
+  const profile = operator.text('chartLegend').getByText('Profile', { exact: true });
+  await expect(profile).toBeVisible();
+  for (const mode of ['off', 'manual'] as const) {
+    await operator.setMode(mode);
+    await expect(profile).toBeHidden();
+    const { x, y } = await pointOnChart(operator, 0.66);
+    await operator.page.mouse.move(x, y);
+    await expect(operator.text('chartTip')).toContainText(/Furnace \d+\.\d°C/);
+    await expect(operator.text('chartTip')).not.toContainText('profile');
+  }
+});
+
+test(scenario('dashboard', 'A tooltip follows the mouse on the chart'), async ({ operator }) => {
+  await operator.open();
+  await operator.load();
+  const tip = operator.text('chartTip');
+  const at = async (x: number) => { const point = await pointOnChart(operator, x); await operator.page.mouse.move(point.x, point.y); };
+  await at(0.5);
+  await expect(tip).toContainText(/\d\d:\d\d\d+ min into the profileProfile \d+\.\d°CClick for options/);
+  const first = await tip.innerText();
+  await at(0.9);
+  await expect(tip).not.toHaveText(first);
+  await operator.page.mouse.down();
+  await operator.page.mouse.up();
+  await expect(operator.text('jumpMenu')).toBeVisible();
+  await operator.page.waitForTimeout(550);
+  await operator.text('jumpCancelBtn').click();
+  await at(0.4);
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('into the profile');
+});
+
+test(scenario('dashboard', 'The chart shows where the furnace was catching up'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  const band = operator.text('chartLegend').getByText('Catching Up To Profile');
+  await expect(band).toBeHidden();
+  await operator.text('jumpOpenBtn').click();
+  await operator.text('jumpTemp').fill('200');
+  await operator.text('jumpPasses').getByRole('button').first().click();
+  await operator.page.waitForTimeout(550);
+  await operator.text('jumpBtn').click();
+  await expect(operator.hint).toContainText('Waiting for the');
+  await expect(band).toBeVisible();
+  // It comes from the history after a reload
+  await operator.setSpeed(100);
+  await operator.page.waitForTimeout(2000);
+  await operator.page.reload();
+  await operator.expectLive();
+  await expect(band).toBeVisible();
+});
+
+test(scenario('dashboard', 'The start point is shown beside Start'), async ({ operator }) => {
+  await operator.open();
+  await expect(operator.text('startPoint')).toBeHidden();
+  await operator.load();
+  await expect(operator.text('startPlace')).toHaveText('Starts at the beginning: step 1, heating to 100.0°C');
+  await expect(operator.text('startNotes')).toHaveText('18 min of the profile left.');
+  await operator.pressOn();
+  await operator.start();
+  await expect(operator.text('startPlace')).toBeHidden();
+  await operator.setSpeed(20);
+  await expect.poll(() => operator.text('dashPlace').innerText()).toMatch(/^[2-4] min/);
+  await operator.text('stopBtn').click();
+  await expect(operator.badge).toHaveText('Stopped');
+  await expect(operator.text('startPlace')).toHaveText(/^Starts where it stopped, \d min in: step 1/);
+});
+
+test(scenario('dashboard', 'Choose a start point on the chart'), async ({ operator }) => {
+  await operator.open();
+  await operator.load();
+  const { x, y } = await pointOnChart(operator, 0.7, 0.8);
+  await operator.page.mouse.click(x, y);
+  const menu = operator.text('jumpMenu');
+  await expect(menu).toBeVisible();
+  const under = await operator.page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.id, [x, y]);
+  expect(under).toBe('jumpCancelBtn');
+  await expect(operator.text('jumpHeatText')).toContainText('at full power');
+  await expect(operator.text('jumpNotes')).toContainText('of the profile left');
+  // The second click of a double-click
+  await operator.page.mouse.click(x, y);
+  await expect(menu).toBeVisible();
+  await operator.page.waitForTimeout(550);
+  await operator.page.mouse.click(x, y);
+  await expect(menu).toBeHidden();
+  await expect(operator.text('startPlace')).toContainText('the beginning');
+
+  await operator.page.mouse.click(x, y, { button: 'right' });
+  const place = (await operator.text('jumpTitle').innerText()).split(' in')[0];
+  await operator.page.waitForTimeout(550);
+  await operator.text('jumpBtn').click();
+  await expect(menu).toBeHidden();
+  await expect(operator.text('startPlace')).toContainText(`Starts ${place} in`);
+  await expect(operator.badge).toHaveText('Ready');
+  await expect(operator.text('dashHeat')).toHaveText('0%');
+});
+
+test(scenario('dashboard', 'Jump during a run'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  const { x, y } = await pointOnChart(operator, 0.85, 0.8);
+  await operator.page.mouse.click(x, y);
+  await operator.page.waitForTimeout(550);
+  await operator.text('jumpBtn').click();
+  await expect(operator.text('dashStep')).toHaveText('2 of 2');
+  await expect(operator.badge).toHaveText('Running');
+});
+
+test(scenario('dashboard', 'Choose a start point from a list'), async ({ operator }) => {
+  await operator.open();
+  await operator.run();
+  await operator.setSpeed(20);
+  await expect.poll(() => operator.text('dashPlace').innerText()).toMatch(/^[2-4] min/);
+  await operator.text('stopBtn').click();
+  await expect(operator.badge).toHaveText('Stopped');
+  await operator.text('jumpOpenBtn').click();
+  const passes = operator.text('jumpPasses');
+  await operator.text('jumpTemp').fill('150');
+  await expect(passes.getByRole('button')).toHaveText(['11 min in, while heating']);
+  await operator.text('jumpTemp').fill('999');
+  await expect(passes).toHaveText('The profile never reaches this temperature.');
+  const jump = async (button: string) => {
+    await operator.text(button).click();
+    await expect(operator.text('jumpMenu')).toBeVisible();
+    await expect(operator.text('jumpMenu')).toBeInViewport({ ratio: 0.99 });
+    await operator.page.waitForTimeout(550);
+    await operator.text('jumpBtn').click();
+  };
+  await jump('jumpBeginning');
+  await expect(operator.text('startPlace')).toContainText('Starts at the beginning');
+  await jump('jumpStopped');
+  await expect(operator.text('startPlace')).toContainText('Starts where it stopped');
+});
+
+test(scenario('dashboard', 'Choose a start point with the keyboard'), async ({ operator }) => {
+  await operator.open();
+  await operator.load();
+  await operator.text('chartContainer').focus();
+  for (let i = 0; i < 3; i++) await operator.page.keyboard.press('ArrowRight');
+  await expect(operator.text('chartTip')).toContainText('3 min into the profile');
+  await operator.page.keyboard.press('ArrowRight');
+  await operator.page.keyboard.press('ArrowRight');
+  await expect(operator.text('chartTip')).toContainText('Profile 100.0°C');
+  await operator.page.keyboard.press('Enter');
+  await expect(operator.text('jumpTitle')).toHaveText('5 min in, 100.0°C');
+  await expect(operator.text('jumpCancelBtn')).toBeFocused();
+  await operator.page.keyboard.press('Escape');
+  await expect(operator.text('jumpMenu')).toBeHidden();
+  await expect(operator.text('chartContainer')).toBeFocused();
 });
 
 test(scenario('dashboard', 'Fault banner shows what went wrong'), async ({ operator }) => {
@@ -177,3 +346,24 @@ for (const [name, width, height] of [['phone', 360, 640], ['phone sideways', 844
     }
   });
 }
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true, viewport: { width: 360, height: 640 } });
+  test(scenario('dashboard', 'Choose a start point by tapping'), async ({ operator }) => {
+    await operator.open();
+    await operator.load();
+    await operator.text('chartContainer').scrollIntoViewIfNeeded();
+    const { x, y } = await pointOnChart(operator, 0.7, 0.6);
+    await operator.page.touchscreen.tap(x, y);
+    await expect(operator.text('jumpMenu')).toBeVisible();
+    await expect(operator.text('jumpMenu')).toBeInViewport({ ratio: 0.99 });
+    await operator.page.waitForTimeout(550);
+    await operator.text('jumpBtn').tap();
+    await expect(operator.text('startPlace')).toContainText('min in');
+    await operator.page.touchscreen.tap(x, y);
+    await expect(operator.text('jumpMenu')).toBeVisible();
+    await operator.disconnect();
+    await expect(operator.text('jumpMenu')).toBeHidden();
+    await expect(operator.text('startPoint')).toBeHidden();
+  });
+});

@@ -11,7 +11,8 @@ import { dismissStopSent } from './ui/statusbar.js';
 import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, initSimulatedFaults } from './commands.js';
 
 // Chart functions
-import { loadChartHistory, resetZoom, toggleAutoScroll, centerOnProfile } from './chart/dashboard.js';
+import { loadChartHistory, resetZoom, toggleAutoScroll } from './chart/dashboard.js';
+import { initJump } from './chart/jump.js';
 import { togglePreview } from './chart/preview.js';
 
 // View functions
@@ -29,6 +30,7 @@ window.addEventListener('load', () => {
   initWsLogState();
   initEditorListeners();
   initSimulatedFaults();
+  initJump();
   initRouter();
   navigate();
   connect();
@@ -79,7 +81,6 @@ declare global {
     loadAboutInfo: typeof loadAboutInfo;
     resetZoom: typeof resetZoom;
     toggleAutoScroll: typeof toggleAutoScroll;
-    centerOnProfile: typeof centerOnProfile;
     uploadFirmware: typeof uploadFirmware;
     toggleWsLog: typeof toggleWsLog;
     clearLog: typeof clearLog;
@@ -116,7 +117,6 @@ Object.assign(window, {
   loadAboutInfo,
   resetZoom,
   toggleAutoScroll,
-  centerOnProfile,
   uploadFirmware,
   toggleWsLog,
   clearLog,

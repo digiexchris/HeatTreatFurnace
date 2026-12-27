@@ -5,6 +5,8 @@ import { Allowed, formatModeStatus, isActive, isPaused, statusIcon } from '../ty
 import type { FurnaceState } from '../types/state.js';
 import { formatDuration, formatTemp } from '../utils.js';
 import { getSavedAddress } from '../address.js';
+import { findStep } from '../chart/plan.js';
+import { updateJump } from '../chart/jump.js';
 
 function icon(name: string): string {
   return `<svg class="icon" aria-hidden="true"><use href="#icon-${name}"/></svg>`;
@@ -52,25 +54,6 @@ function showStatus(iconName: string, text: string) {
   if (label.textContent !== text) label.textContent = text;
 }
 
-interface StepPlace { index: number; count: number; isDwell: boolean; target: number; from: number; left: number }
-
-function findStep(place: number): StepPlace | null {
-  const segments = profileCurve?.segments ?? [];
-  let start = 0;
-  let from = profileCurve?.temps[0] ?? 0;
-  for (const [index, segment] of segments.entries()) {
-    const rampEnd = start + segment.ramp;
-    const end = rampEnd + segment.dwell;
-    if (place < end || index === segments.length - 1) {
-      const isDwell = place >= rampEnd;
-      return { index, count: segments.length, isDwell, target: segment.target, from, left: Math.max(0, (isDwell ? end : rampEnd) - place) };
-    }
-    start = end;
-    from = segment.target;
-  }
-  return null;
-}
-
 function updateProgress(s: FurnaceState) {
   const isRunning = s.mode === 2 && s.profile_state === 2;
   const isLoaded = !!s.profile_name && s.profile_length_s > 0;
@@ -88,7 +71,7 @@ function updateProgress(s: FurnaceState) {
     (bar.firstElementChild as HTMLElement).style.width = `${percent}%`;
   }
 
-  const step = isLoaded ? findStep(s.place_s) : null;
+  const step = isLoaded ? findStep(profileCurve, s.place_s) : null;
   setText('dashStep', step ? `${step.index + 1} of ${step.count}` : s.step || '--');
   let now = '--';
   if (step) now = step.isDwell ? 'Holding' : step.target < step.from ? 'Cooling' : 'Heating';
@@ -195,6 +178,7 @@ function updateControls(s: FurnaceState) {
   explain('startBtn', 'startNote', blocked);
   explain('tempSetBtn', 'tempSetNote', s.manual_state === 0 ? blocked : '');
   setHidden('mainPowerOff', !isOnline || s.main_contactor_closed);
+  updateJump();
 
   const lid = document.getElementById('lidPanel');
   if (lid) {

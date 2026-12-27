@@ -24,6 +24,7 @@ namespace HeatTreatFurnace::Control
             Millis segmentElapsed{0};
             Millis profileElapsed{0};
             Millis profileLength{0};
+            std::optional<Millis> stoppedAt; ///< Where the run in progress would resume, even if the place has been moved since
             std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress
             std::uint16_t placeSegment = 0U; ///< 1-based, wherever the place is. 0 if nothing is loaded
             std::uint16_t segmentCount = 0U;
@@ -75,6 +76,8 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] float PrivGetTarget() const;
         [[nodiscard]] static std::size_t PrivGetNext(std::size_t anIndex);
         [[nodiscard]] static Millis PrivGetLength(const Furnace::ProfileSegment& aSegment);
+        /// Time from the start of the profile
+        [[nodiscard]] Millis PrivGetTime(const Position& aPosition) const;
 
         Furnace::Profile myProfile;
         Position myPosition;

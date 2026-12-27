@@ -1,6 +1,7 @@
 // Global application state
 
 import type { FurnaceState, EditorState, ChartData, ProfileCurve, PreferencesMap } from './types/state.js';
+import { createChartData } from './chart/data.js';
 
 // WebSocket connection
 export let ws: WebSocket | null = null;
@@ -26,16 +27,8 @@ export function setChart(c: InstanceType<typeof uPlot> | null) { chart = c; }
 export let chartInitializing = false;
 export function setChartInitializing(v: boolean) { chartInitializing = v; }
 
-export const chartData: ChartData = {
-  timestamps: [],
-  kilnTemps: [],
-  setTemps: [],
-  envTemps: [],
-  caseTemps: [],
-  markers: [],
-};
+export const chartData: ChartData = createChartData();
 
-export const CHART_MAX_POINTS = 8640; // 24h at 10s intervals
 export const CHART_MIN_WINDOW = 30 * 60; // 30 minutes minimum zoom
 
 // Chart zoom/pan state
@@ -45,9 +38,6 @@ export function setAutoScrollEnabled(v: boolean) { autoScrollEnabled = v; }
 // Profile line state
 export let profileCurve: ProfileCurve | null = null;
 export function setProfileCurve(p: ProfileCurve | null) { profileCurve = p; }
-
-export let profileCurveLocked = false;
-export function setProfileCurveLocked(v: boolean) { profileCurveLocked = v; }
 
 // Whether readings are arriving now
 export let isOnline = false;
@@ -87,16 +77,11 @@ export function setIsSimulator(v: boolean) { isSimulator = v; }
 export let timeScale = 1.0;
 export function setTimeScale(v: number) { timeScale = v; }
 
-export let simulatedNow: number | null = null;
-export function setSimulatedNow(v: number | null) { simulatedNow = v; }
+// The furnace's clock in ms, simulated or not, so that live readings line up with the history. Null if it doesn't know
+export let furnaceNow: number | null = null;
+export function setFurnaceNow(v: number | null) { furnaceNow = v; }
 
 // Reset chart data for fresh start
 export function resetChartData() {
-  chartData.timestamps = [];
-  chartData.kilnTemps = [];
-  chartData.setTemps = [];
-  chartData.envTemps = [];
-  chartData.caseTemps = [];
-  chartData.markers = [];
+  Object.assign(chartData, createChartData());
 }
-

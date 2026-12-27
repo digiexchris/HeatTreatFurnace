@@ -19,6 +19,7 @@ namespace HeatTreatFurnace::Control
         Millis segmentElapsed{0};
         Millis profileElapsed{0};
         Millis profileLength{0};
+        std::optional<Millis> stoppedAt; ///< Where the run in progress would resume, even if the place has been moved since
         float targetTemp = 0.0F; ///< Only valid if hasTarget is set
         float power = 0.0F;
         std::uint16_t segment = 0U; ///< 1-based, 0 if no run is in progress

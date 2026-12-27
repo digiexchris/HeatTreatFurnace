@@ -2,13 +2,16 @@
 
 import {
   chart, setChart, chartInitializing, setChartInitializing,
-  chartData, CHART_MAX_POINTS, CHART_MIN_WINDOW,
+  chartData, CHART_MIN_WINDOW,
   autoScrollEnabled, setAutoScrollEnabled,
-  profileCurve, profileCurveLocked, ws,
-  simulatedNow, isSimulator,
+  profileCurve, ws, state, furnaceNow, isOnline,
 } from '../state.js';
+import { Allowed, isActive } from '../types/state.js';
+import type { FurnaceState } from '../types/state.js';
 import { formatTimeLabel, getErrorMessage } from '../utils.js';
-import { buildProfileChartData } from './profile.js';
+import { addPoint, createChartData, fromHistory, fromState, hasRun } from './data.js';
+import { Timeline } from './plan.js';
+import { refreshJump, setupChartPicking } from './jump.js';
 import {
   encodeHistoryRequest,
   sendRequest,
@@ -18,51 +21,175 @@ import {
 
 declare const uPlot: typeof import('../types/uplot');
 
-/**
- * Get current time in seconds - uses simulated time when connected to simulator
- */
+const COLORS = { furnace: '#ff8a68', catchingUp: '#cfa0ff', plan: '#6fd0ee', case: '#b9b4b0', now: '#fbbf24', text: '#b9b4b0', grid: '#2d2d3a' };
+/** Height of the power strip, compared with the temperatures above it */
+const STRIP = 0.22;
+/** A longer time between points means that nothing was recorded */
+const MAX_GAP = 180;
+const HOUR = 3600;
+
+/** Set once the user zooms, until Reset Zoom */
+let isZoomed = false;
+let timeline: Timeline | null = null;
+
+/** The furnace's time in seconds */
 export function getNowSeconds(): number {
-  if (isSimulator && simulatedNow !== null) {
-    return simulatedNow / 1000;
-  }
-  return Date.now() / 1000;
+  return (furnaceNow ?? Date.now()) / 1000;
 }
 
-function nowLinePlugin() {
-  return {
-    hooks: {
-      draw: [
-        (u: any) => {
-          const ctx = u.ctx;
-          const now = getNowSeconds();
-          const xMin = u.scales.x.min;
-          const xMax = u.scales.x.max;
+/** Null unless a profile is loaded in Profile mode */
+export function getTimeline(): Timeline | null {
+  return timeline;
+}
 
-          if (now < xMin || now > xMax) return;
+function updateTimeline() {
+  timeline = profileCurve && state.mode === 2
+    ? new Timeline(profileCurve, chartData, { place: state.place_s || 0, hasRun: hasRun(state) }, getNowSeconds())
+    : null;
+}
 
-          const x = u.valToPos(now, 'x', true);
-          const top = u.bbox.top;
-          const bottom = u.bbox.top + u.bbox.height;
+function pixelRatio(): number {
+  return window.devicePixelRatio || 1;
+}
 
-          ctx.save();
-          ctx.strokeStyle = '#fbbf24';
-          ctx.lineWidth = 1;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.moveTo(x, top);
-          ctx.lineTo(x, bottom);
-          ctx.stroke();
+// Under the lines
+function drawBackground(u: any) {
+  const { ctx, bbox } = u;
+  const x = (time: number) => u.valToPos(time, 'x', true);
+  const r = pixelRatio();
+  const bottom = bbox.top + bbox.height;
+  const zero = u.valToPos(Math.max(u.scales.y.min, getLowest()), 'y', true);
+  const height = Math.max(0, bottom - zero - 8 * r);
 
-          ctx.fillStyle = '#fbbf24';
-          ctx.font = '10px Inter, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('Now', x, top - 4);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(bbox.left, bbox.top, bbox.width, bbox.height);
+  ctx.clip();
+  const { timestamps, waiting, powers } = chartData;
+  for (let i = 1; i < timestamps.length; i++) {
+    if (timestamps[i] < u.scales.x.min || timestamps[i - 1] > u.scales.x.max || timestamps[i] - timestamps[i - 1] > MAX_GAP) continue;
+    const left = x(timestamps[i - 1]);
+    const width = Math.max(1, x(timestamps[i]) - left);
+    if (waiting[i]) {
+      ctx.fillStyle = 'rgba(207, 160, 255, 0.16)';
+      ctx.fillRect(left, bbox.top, width, zero - bbox.top);
+    }
+    ctx.fillStyle = 'rgba(255, 138, 104, 0.45)';
+    ctx.fillRect(left, bottom - height * powers[i] / 100, width, height * powers[i] / 100);
+  }
+  ctx.strokeStyle = COLORS.grid;
+  ctx.lineWidth = r;
+  ctx.strokeRect(bbox.left, bottom - height, bbox.width, height);
+  ctx.restore();
 
-          ctx.restore();
-        },
-      ],
-    },
+  ctx.save();
+  ctx.fillStyle = COLORS.text;
+  ctx.font = `${12 * r}px Inter, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.fillText('Power', bbox.left - 6 * r, bottom - height / 2 + 4 * r);
+  ctx.textAlign = 'left';
+  ctx.fillText('100%', bbox.left + bbox.width + 6 * r, bottom - height + 9 * r);
+  ctx.font = `600 ${12 * r}px Inter, sans-serif`;
+  ctx.fillText('Furnace °C', 2 * r, 12 * r);
+  ctx.textAlign = 'right';
+  ctx.fillText('Case °C', ctx.canvas.width - 2 * r, 12 * r);
+  ctx.restore();
+}
+
+function drawNow(u: any) {
+  const now = getNowSeconds();
+  if (now < u.scales.x.min || now > u.scales.x.max) return;
+  const { ctx, bbox } = u;
+  const r = pixelRatio();
+  const x = u.valToPos(now, 'x', true);
+  const isStart = timeline !== null && !isActive(state) && state.profile_state !== 4;
+
+  ctx.save();
+  ctx.strokeStyle = COLORS.now;
+  ctx.fillStyle = COLORS.now;
+  ctx.lineWidth = r;
+  ctx.setLineDash([4 * r, 4 * r]);
+  ctx.beginPath();
+  ctx.moveTo(x, bbox.top);
+  ctx.lineTo(x, bbox.top + bbox.height);
+  ctx.stroke();
+  ctx.font = `600 ${12 * r}px Inter, sans-serif`;
+  const isNearEnd = x > bbox.left + bbox.width * 0.75;
+  ctx.textAlign = isNearEnd ? 'right' : x < bbox.left + bbox.width * 0.25 ? 'left' : 'center';
+  ctx.fillText(isStart ? 'Start point' : 'Now', x, bbox.top - 5 * r);
+  ctx.restore();
+
+  const temp = chartData.kilnTemps[chartData.kilnTemps.length - 1];
+  if (temp === undefined || !u.series[1].show) return;
+  ctx.save();
+  ctx.fillStyle = COLORS.furnace;
+  ctx.beginPath();
+  ctx.arc(x, u.valToPos(temp, 'y', true), 5 * r, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The bottom of the temperature scale. The power strip is below it */
+function getLowest(): number {
+  return Math.min(0, Math.floor(Math.min(0, ...chartData.kilnTemps.slice(-1), lowestVisible) / 10) * 10);
+}
+let lowestVisible = 0;
+
+function getTempRange(_u: unknown, dataMin: number | null, dataMax: number | null): [number, number] {
+  lowestVisible = dataMin ?? 0;
+  const highest = Math.max(50, dataMax ?? 0) * 1.05;
+  const step = highest > 500 ? 100 : highest > 100 ? 50 : 10;
+  const top = Math.ceil(highest / step) * step;
+  const low = getLowest();
+  return [low - (top - low) * STRIP, top];
+}
+
+/** Up to double the highest reading, so the line stays in the lower half, away from the furnace's */
+function getCaseRange(): [number, number] {
+  let highest = 10;
+  for (const temp of chartData.caseTemps) if (temp > highest) highest = temp;
+  const top = 2 * Math.ceil(highest);
+  return [-top * STRIP, top];
+}
+
+/** None in the power strip */
+function getTicks(lowest: () => number) {
+  return (_u: unknown, _axis: number, _min: number, max: number, step: number) => {
+    const ticks = [];
+    for (let tick = Math.ceil(lowest() / step) * step; tick <= max; tick += step) ticks.push(tick);
+    return ticks;
   };
+}
+
+function getSeriesData(): (number | null | undefined)[][] {
+  const { timestamps, kilnTemps, targets, caseTemps, waiting } = chartData;
+  const line = timeline?.getLine() ?? [];
+  if (!timeline && state.mode === 3 && state.set_temp > 0) {
+    line.push({ time: getNowSeconds(), temp: state.set_temp }, { time: getNowSeconds() + 24 * HOUR, temp: state.set_temp });
+  }
+  const lineStart = line.length ? line[0].time : Infinity;
+  const planned = new Map(line.map(point => [point.time, point.temp]));
+  const recorded = new Map(timestamps.map((time, i) => [time, i]));
+  const times = [...new Set([...timestamps, ...planned.keys()])].sort((a, b) => a - b);
+
+  // Undefined carries the line on across a time that only the other line has; null breaks it
+  const furnace: (number | null | undefined)[] = [];
+  const catchingUp: (number | null | undefined)[] = [];
+  const plan: (number | null | undefined)[] = [];
+  const cases: (number | null | undefined)[] = [];
+  for (const time of times) {
+    const i = recorded.get(time);
+    if (i === undefined) {
+      [furnace, catchingUp, cases].forEach(list => list.push(undefined));
+    } else {
+      furnace.push(kilnTemps[i]);
+      cases.push(caseTemps[i]);
+      catchingUp.push(waiting[i] || waiting[i + 1] ? kilnTemps[i] : null);
+    }
+    // Before the profile's line begins, the targets of whatever ran then
+    plan.push(planned.get(time) ?? (time < lineStart && i !== undefined ? targets[i] : undefined));
+  }
+  return [times, furnace, plan, cases, catchingUp];
 }
 
 export function initChart() {
@@ -74,85 +201,52 @@ export function initChart() {
   }
 
   const container = document.getElementById('chartContainer');
-  if (!container) {
-    console.warn('Chart container not found');
-    return;
-  }
-
   const dashboardView = document.getElementById('view-dashboard');
-  if (!dashboardView || !dashboardView.classList.contains('active')) {
-    return;
-  }
-
-  if (!container.offsetParent && window.getComputedStyle(container).display === 'none') {
-    return;
-  }
-
-  const width = container.clientWidth || 400;
-  if (width < 100) return;
+  if (!container || !dashboardView?.classList.contains('active') || container.clientWidth < 100) return;
 
   setChartInitializing(true);
 
-  const now = getNowSeconds();
-  const data = [
-    [now - 60, now],
-    [25, 25],
-    [0, 0],
-    [22, 22],
-    [28, 28],
-    [null, null],
-  ];
-
+  const font = '12px Inter, sans-serif';
+  const grid = { stroke: COLORS.grid, width: 1 };
+  const ticks = { stroke: COLORS.grid };
+  const points = { show: false };
   const opts = {
-    width,
-    height: 300,
-    plugins: [nowLinePlugin()],
+    width: container.clientWidth,
+    height: container.clientHeight,
+    padding: [30, null, null, null],
+    plugins: [{ hooks: { drawAxes: [drawBackground], draw: [drawNow] } }],
     scales: {
       x: { time: true },
-      y: { auto: true },
+      y: { range: getTempRange },
+      case: { range: getCaseRange },
     },
     series: [
       {},
-      { label: 'Kiln', stroke: '#ff6b4a', width: 2, points: { show: false } },
-      { label: 'Target', stroke: '#4ade80', width: 2, points: { show: false } },
-      { label: 'Env', stroke: '#888888', width: 1, points: { show: false } },
-      { label: 'Case', stroke: '#666666', width: 1, points: { show: false } },
-      { label: 'Profile', stroke: '#22d3ee', width: 2, dash: [5, 5], points: { show: false } },
+      { label: 'Furnace', stroke: COLORS.furnace, width: 3, points },
+      { label: 'Profile', stroke: COLORS.plan, width: 2.5, dash: [8, 6], points },
+      { label: 'Case', stroke: COLORS.case, width: 2, dash: [2, 4], scale: 'case', points },
+      { label: 'Catching Up To Profile', stroke: COLORS.catchingUp, width: 4, points },
     ],
     axes: [
-      {
-        stroke: '#888',
-        grid: { stroke: '#2d2d3a', width: 1 },
-        ticks: { stroke: '#2d2d3a' },
-        values: (_: unknown, vals: number[]) => vals.map(v => formatTimeLabel(v)),
-        font: '11px Inter, sans-serif',
-      },
-      {
-        stroke: '#888',
-        grid: { stroke: '#2d2d3a', width: 1 },
-        ticks: { stroke: '#2d2d3a' },
-        values: (_: unknown, vals: number[]) => vals.map(v => `${Math.round(v)}°C`),
-        font: '11px Inter, sans-serif',
-        size: 50,
-      },
+      { stroke: COLORS.text, grid, ticks, font, size: 34, values: (_: unknown, vals: number[]) => vals.map(v => formatTimeLabel(v)) },
+      { stroke: COLORS.text, grid, ticks, font, size: 50, splits: getTicks(getLowest), values: (_: unknown, vals: number[]) => vals.map(String) },
+      { stroke: COLORS.text, grid: { show: false }, ticks, font, size: 44, scale: 'case', side: 1, splits: getTicks(() => 0), values: (_: unknown, vals: number[]) => vals.map(String) },
     ],
     legend: { show: false },
-    cursor: { show: true, drag: { x: true, y: false } },
+    cursor: { show: true, x: false, y: false, points: { show: false }, drag: { x: true, y: false } },
     hooks: {
       setScale: [
-        (_u: any, key: string) => {
-          if (key === 'x') updateOverviewBar();
+        (_u: unknown, key: string) => {
+          if (key !== 'x') return;
+          updateOverviewBar();
+          refreshJump();
         },
       ],
-      ready: [
+      setSelect: [
         (u: any) => {
-          u.root.addEventListener('mousedown', (e: MouseEvent) => {
-            const target = e.target as HTMLElement;
-            if (target.tagName === 'CANVAS') {
-              setAutoScrollEnabled(false);
-              updateAutoScrollButton();
-            }
-          });
+          if (u.select.width <= 0) return;
+          isZoomed = true;
+          stopFollowing();
         },
       ],
     },
@@ -160,57 +254,41 @@ export function initChart() {
 
   window.setTimeout(() => {
     try {
-      const el = document.getElementById('chartContainer');
-      if (!el) {
-        console.warn('Chart container not found');
-        setChartInitializing(false);
-        return;
-      }
-
-      el.innerHTML = '';
-      setChart(new uPlot(opts, data, el));
+      container.innerHTML = '';
+      updateTimeline();
+      const now = getNowSeconds();
+      const data = chartData.timestamps.length ? getSeriesData() : [[now - 60, now], [null, null], [null, null], [null, null], [null, null]];
+      setChart(new uPlot(opts as any, data, container));
       setChartInitializing(false);
-      console.log('Chart initialized successfully');
 
       createChartLegend();
-      setDefaultView();
+      showDefaultView();
 
-      const resizeObserver = new ResizeObserver(() => {
-        if (chart && el.clientWidth > 0) {
-          chart.setSize({ width: el.clientWidth, height: 300 });
+      new ResizeObserver(() => {
+        if (chart && container.clientWidth > 0) {
+          chart.setSize({ width: container.clientWidth, height: container.clientHeight });
+          refreshJump();
         }
-      });
-      resizeObserver.observe(el);
+      }).observe(container);
 
-      el.addEventListener('wheel', (e: WheelEvent) => {
+      container.addEventListener('wheel', (e: WheelEvent) => {
         if (!chart) return;
         e.preventDefault();
 
-        const rect = el.getBoundingClientRect();
-        const cursorX = e.clientX - rect.left;
-        const cursorPct = cursorX / el.clientWidth;
-
-        const xMin = chart.scales.x.min;
-        const xMax = chart.scales.x.max;
-        const xRange = xMax - xMin;
-
-        const factor = e.deltaY > 0 ? 1.2 : 0.8;
-        let newRange = xRange * factor;
-
-        newRange = Math.max(CHART_MIN_WINDOW, newRange);
-        const maxRange = getChartMaxRange();
-        newRange = Math.min(maxRange, newRange);
-
-        const cursorTime = xMin + xRange * cursorPct;
-        const newMin = cursorTime - newRange * cursorPct;
-        const newMax = cursorTime + newRange * (1 - cursorPct);
-
-        chart.setScale('x', { min: newMin, max: newMax });
+        const rect = chart.root.querySelector('.u-over')!.getBoundingClientRect();
+        const cursorPct = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+        const { min, max } = chart.scales.x;
+        const range = limitRange((max - min) * (e.deltaY > 0 ? 1.2 : 0.8));
+        const cursorTime = min + (max - min) * cursorPct;
+        isZoomed = true;
+        chart.setScale('x', { min: cursorTime - range * cursorPct, max: cursorTime + range * (1 - cursorPct) });
       }, { passive: false });
 
-      setupTouchHandlers(el);
+      setupTouchHandlers(container);
+      setupChartPicking(container);
       setupOverviewBar();
       updateOverviewBar();
+      updateChartData();
     } catch (e) {
       console.error('Failed to initialize chart:', e);
       setChart(null);
@@ -219,16 +297,24 @@ export function initChart() {
   }, 100);
 }
 
+function limitRange(range: number): number {
+  return Math.max(CHART_MIN_WINDOW, Math.min(getChartMaxRange(), range));
+}
+
+function stopFollowing() {
+  setAutoScrollEnabled(false);
+  updateAutoScrollButton();
+}
+
 function setupTouchHandlers(el: HTMLElement) {
   let touchStartX: number | null = null;
   let touchStartScale: { min: number; max: number } | null = null;
   let initialPinchDistance: number | null = null;
+  let isPanning = false;
 
   el.addEventListener('touchstart', (e: TouchEvent) => {
     if (!chart) return;
     if (e.touches.length === 1) {
-      setAutoScrollEnabled(false);
-      updateAutoScrollButton();
       touchStartX = e.touches[0].clientX;
       touchStartScale = { min: chart.scales.x.min, max: chart.scales.x.max };
     } else if (e.touches.length === 2) {
@@ -244,13 +330,19 @@ function setupTouchHandlers(el: HTMLElement) {
     if (!chart || !touchStartScale) return;
 
     if (e.touches.length === 1 && touchStartX !== null) {
-      e.preventDefault();
+      // A tap picks a point, so ignore the small movements in one
       const dx = e.touches[0].clientX - touchStartX;
+      if (!isPanning && Math.abs(dx) < 10) return;
+      isPanning = true;
+      if (e.cancelable) e.preventDefault();
+      isZoomed = true;
+      stopFollowing();
       const pxPerSec = el.clientWidth / (touchStartScale.max - touchStartScale.min);
       const dt = dx / pxPerSec;
       chart.setScale('x', { min: touchStartScale.min - dt, max: touchStartScale.max - dt });
     } else if (e.touches.length === 2 && initialPinchDistance !== null) {
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
+      isZoomed = true;
       const currentDistance = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY,
@@ -258,16 +350,19 @@ function setupTouchHandlers(el: HTMLElement) {
       const scale = initialPinchDistance / currentDistance;
       const range = (touchStartScale.max - touchStartScale.min) * scale;
       const center = (touchStartScale.min + touchStartScale.max) / 2;
-      const clampedRange = Math.max(CHART_MIN_WINDOW, Math.min(getChartMaxRange(), range));
+      const clampedRange = limitRange(range);
       chart.setScale('x', { min: center - clampedRange / 2, max: center + clampedRange / 2 });
     }
   }, { passive: false });
 
-  el.addEventListener('touchend', () => {
+  const end = () => {
+    isPanning = false;
     touchStartX = null;
     touchStartScale = null;
     initialPinchDistance = null;
-  }, { passive: true });
+  };
+  el.addEventListener('touchend', end, { passive: true });
+  el.addEventListener('touchcancel', end, { passive: true });
 }
 
 export async function loadChartHistory() {
@@ -287,162 +382,76 @@ export async function loadChartHistory() {
       hasMore = resp.hasMore && resp.data.length > 0;
     }
 
-    if (!points.length) {
-      console.log('No history data available');
-      return;
-    }
-
-    chartData.timestamps = points.map(point => point.t / 1000);
-    chartData.kilnTemps = points.map(point => point.k);
-    chartData.setTemps = points.map(point => point.s);
-    // The room temperature isn't recorded, so its line only has live points
-    chartData.envTemps = points.map(() => null);
-    chartData.caseTemps = points.map(point => point.c);
-    chartData.markers = [];
-
-    console.log('Loaded', chartData.timestamps.length, 'history points');
-
-    if (chart) {
-      updateChartData();
-      if (autoScrollEnabled) {
-        setDefaultView();
-      }
-    }
+    Object.assign(chartData, createChartData());
+    points.forEach(point => addPoint(chartData, fromHistory(point)));
+    updateChartData();
   } catch (err) {
     console.warn('Failed to load chart history:', getErrorMessage(err));
   }
 }
 
-export function addChartPoint(kilnTemp: number, setTemp: number, envTemp: number, caseTemp: number) {
-  if (kilnTemp === undefined || setTemp === undefined || Number.isNaN(kilnTemp) || Number.isNaN(setTemp)) {
-    return;
-  }
-
-  const now = getNowSeconds();
-
-  chartData.timestamps.push(now);
-  chartData.kilnTemps.push(Number(kilnTemp));
-  chartData.setTemps.push(Number(setTemp));
-  chartData.envTemps.push(Number(envTemp ?? 22));
-  chartData.caseTemps.push(Number(caseTemp ?? 28));
-
-  while (chartData.timestamps.length > CHART_MAX_POINTS) {
-    chartData.timestamps.shift();
-    chartData.kilnTemps.shift();
-    chartData.setTemps.shift();
-    chartData.envTemps.shift();
-    chartData.caseTemps.shift();
-  }
-
+export function addChartPoint(newState: FurnaceState) {
+  if (Number.isNaN(newState.kiln_temp)) return;
+  addPoint(chartData, fromState(newState, getNowSeconds()));
   updateChartData();
 }
 
 export function updateChartData() {
+  updateTimeline();
   if (!chart) return;
 
-  const len = chartData.timestamps.length;
-  if (len === 0) return;
+  const { min, max } = chart.scales.x;
+  chart.setData(getSeriesData(), false);
+  if (!autoScrollEnabled) chart.setScale('x', { min, max });
+  else if (isZoomed) follow(max - min);
+  else showDefaultView();
 
-  while (chartData.envTemps.length < len) chartData.envTemps.push(null);
-  while (chartData.caseTemps.length < len) chartData.caseTemps.push(28);
-
-  const now = getNowSeconds();
-  let timestamps = [...chartData.timestamps];
-  let kilnTemps = [...chartData.kilnTemps];
-  // 0 means that there's no target
-  let setTemps: (number | null)[] = chartData.setTemps.map(temp => (temp > 0 ? temp : null));
-  let envTemps = [...chartData.envTemps];
-  let caseTemps = [...chartData.caseTemps];
-
-  if (profileCurve && profileCurve.durationMinutes > 0) {
-    const anchorTime = (profileCurveLocked && profileCurve.startTime)
-      ? profileCurve.startTime
-      : now;
-    const profileEnd = anchorTime + profileCurve.durationMinutes * 60;
-    const lastTimestamp = timestamps[timestamps.length - 1] || now;
-
-    if (profileEnd > lastTimestamp) {
-      for (let t = lastTimestamp + 60; t <= profileEnd; t += 60) {
-        timestamps.push(t);
-        kilnTemps.push(null as any);
-        setTemps.push(null as any);
-        envTemps.push(null as any);
-        caseTemps.push(null as any);
-      }
-    }
-  }
-
-  const profileTemps = buildProfileChartData(timestamps);
-
-  const currentMin = chart.scales.x.min;
-  const currentMax = chart.scales.x.max;
-  const currentRange = currentMax - currentMin;
-
-  chart.setData([
-    timestamps,
-    kilnTemps,
-    setTemps,
-    envTemps,
-    caseTemps,
-    profileTemps,
-  ], false);
-
-  if (autoScrollEnabled) {
-    const nowSec = getNowSeconds();
-    const newMin = nowSec - currentRange * 0.67;
-    const newMax = nowSec + currentRange * 0.33;
-    chart.setScale('x', { min: newMin, max: newMax });
-  } else {
-    chart.setScale('x', { min: currentMin, max: currentMax });
-  }
-
+  updateLegend();
   updateOverviewBar();
+  refreshJump();
+}
+
+function follow(range: number) {
+  const now = getNowSeconds();
+  chart?.setScale('x', { min: now - range * 0.67, max: now + range * 0.33 });
+}
+
+/** The whole profile, or the last hour or so without one */
+export function showDefaultView() {
+  if (!chart) return;
+  if (!timeline) {
+    follow(HOUR);
+    return;
+  }
+  const now = getNowSeconds();
+  const start = timeline.start;
+  const end = Math.max(timeline.end, now);
+  const range = end - start;
+  chart.setScale('x', { min: Math.min(start, now - range * 0.08) - range * 0.02, max: end + range * 0.02 });
 }
 
 export function getChartMaxRange(): number {
   const now = getNowSeconds();
-  const oldest = chartData.timestamps.length > 0 ? chartData.timestamps[0] : now - 3600;
-  const profileEnd = getProfileEndTime();
-  const rightEdge = Math.max(now + 6 * 3600, profileEnd);
-  return rightEdge - oldest;
+  const oldest = chartData.timestamps.length > 0 ? chartData.timestamps[0] : now - HOUR;
+  return Math.max(now + 6 * HOUR, getProfileEndTime()) - oldest;
 }
 
 export function getProfileEndTime(): number {
-  if (!profileCurve) return getNowSeconds();
-  const startTime = profileCurve.startTime || getNowSeconds();
-  return startTime + profileCurve.durationMinutes * 60;
+  return timeline?.end ?? getNowSeconds();
 }
 
 export function resetZoom() {
-  if (!chart) return;
-  const currentCenter = (chart.scales.x.min + chart.scales.x.max) / 2;
-  const windowSize = 60 * 60;
-  const min = currentCenter - windowSize / 2;
-  const max = currentCenter + windowSize / 2;
-  chart.setScale('x', { min, max });
-}
-
-export function setDefaultView() {
-  if (!chart) return;
-  const now = getNowSeconds();
-  const windowSize = 60 * 60;
-  const min = now - windowSize * 0.67;
-  const max = now + windowSize * 0.33;
-  chart.setScale('x', { min, max });
+  isZoomed = false;
+  setAutoScrollEnabled(true);
+  updateAutoScrollButton();
+  showDefaultView();
 }
 
 export function toggleAutoScroll() {
   if (!chart) return;
   setAutoScrollEnabled(!autoScrollEnabled);
   updateAutoScrollButton();
-
-  if (autoScrollEnabled) {
-    const currentRange = chart.scales.x.max - chart.scales.x.min;
-    const now = getNowSeconds();
-    const min = now - currentRange * 0.67;
-    const max = now + currentRange * 0.33;
-    chart.setScale('x', { min, max });
-  }
+  updateChartData();
 }
 
 export function updateAutoScrollButton() {
@@ -451,40 +460,47 @@ export function updateAutoScrollButton() {
   btn.textContent = autoScrollEnabled ? '⏸ Auto Scroll' : '▶ Auto Scroll';
 }
 
-export function centerOnProfile() {
-  setDefaultView();
+/** Whether the furnace accepts a jump now, and there's a line to choose it on */
+export function canJump(): boolean {
+  return isOnline && timeline !== null && (state.allowed_commands & Allowed.Jump) !== 0;
 }
 
+const LEGEND = [
+  { series: 1, color: COLORS.furnace, width: 4, dash: '' },
+  { series: 2, color: COLORS.plan, width: 2.5, dash: '8 6' },
+  { series: 3, color: COLORS.case, width: 2, dash: '2 4' },
+  { series: 4, color: COLORS.catchingUp, width: 5, dash: '' },
+];
+
 function createChartLegend() {
-  const legendEl = document.getElementById('chartLegend');
-  if (!legendEl || !chart) return;
+  const legend = document.getElementById('chartLegend');
+  if (!legend || !chart) return;
+  legend.innerHTML = LEGEND.map(({ series, color, width, dash }) => `<button class="chart-legend-item" data-series="${series}" aria-pressed="true" title="Show or hide this line">`
+    + `<svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash}"/></svg>`
+    + `<span>${chart!.series[series].label}</span></button>`).join('');
 
-  const series = [
-    { label: 'Kiln', color: '#ff6b4a' },
-    { label: 'Target', color: '#4ade80' },
-    { label: 'Env', color: '#888888' },
-    { label: 'Case', color: '#666666' },
-    { label: 'Profile', color: '#22d3ee', dashed: true },
-  ];
-
-  legendEl.innerHTML = series.map((s, i) => {
-    const idx = i + 1;
-    const dashStyle = s.dashed ? `border-top: 2px dashed ${s.color}` : `background: ${s.color}`;
-    return `<div class="chart-legend-item" data-series="${idx}" style="display: flex; align-items: center; gap: 0.25rem; cursor: pointer;">
-          <span style="width: 16px; height: 3px; ${dashStyle};"></span>
-          <span style="color: var(--text);">${s.label}</span>
-        </div>`;
-  }).join('');
-
-  legendEl.querySelectorAll<HTMLElement>('.chart-legend-item').forEach(item => {
+  legend.querySelectorAll<HTMLElement>('button').forEach(item => {
     item.addEventListener('click', () => {
       if (!chart) return;
-      const idx = parseInt(item.dataset.series || '0', 10);
-      const isVisible = chart.series[idx]?.show;
-      chart.setSeries(idx, { show: !isVisible });
-      item.style.opacity = isVisible ? '0.4' : '1';
+      const series = Number(item.dataset.series);
+      const isShown = !chart.series[series].show;
+      chart.setSeries(series, { show: isShown });
+      item.setAttribute('aria-pressed', String(isShown));
     });
   });
+  updateLegend();
+}
+
+// Only the lines that there are
+function updateLegend() {
+  const show = (series: number, isShown: boolean) => {
+    const item = document.querySelector<HTMLElement>(`#chartLegend [data-series="${series}"]`);
+    if (item) item.hidden = !isShown;
+    return item;
+  };
+  const plan = show(2, timeline !== null || chartData.targets.some(target => target !== null))?.querySelector('span');
+  if (plan) plan.textContent = timeline ? 'Profile' : 'Target';
+  show(4, chartData.waiting.includes(true));
 }
 
 function setupOverviewBar() {
@@ -501,8 +517,8 @@ function setupOverviewBar() {
 
   viewport.addEventListener('mousedown', (e: MouseEvent) => {
     dragging = true;
-    setAutoScrollEnabled(false);
-    updateAutoScrollButton();
+    isZoomed = true;
+    stopFollowing();
     startX = e.clientX;
     startLeft = parseFloat(viewport.style.left || '0');
     e.preventDefault();
@@ -537,8 +553,8 @@ function setupOverviewBar() {
     if (!chart) return;
     const target = e.target as HTMLElement;
     if (target.classList.contains('overview-viewport')) return;
-    setAutoScrollEnabled(false);
-    updateAutoScrollButton();
+    isZoomed = true;
+    stopFollowing();
 
     const rect = overview.getBoundingClientRect();
     const clickPct = (e.clientX - rect.left) / rect.width;

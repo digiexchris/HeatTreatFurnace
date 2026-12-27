@@ -7,6 +7,7 @@ import { sendStop } from './websocket.js';
 import { SIMULATED_FAULTS } from './types/state.js';
 import {
   encodeStartCommand,
+  encodeJumpCommand,
   encodeLoadCommand,
   encodeUnloadCommand,
   encodeSetTempCommand,
@@ -34,6 +35,9 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
   switch (action) {
     case 'start':
       encoded = encodeStartCommand();
+      break;
+    case 'jump':
+      encoded = encodeJumpCommand(params.seconds as number);
       break;
     case 'load':
       encoded = encodeLoadCommand(params.profile as string);

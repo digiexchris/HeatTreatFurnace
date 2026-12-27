@@ -49,6 +49,7 @@ export interface FurnaceState {
   is_restored: boolean;
   restored_kiln_temp: number;
   place_s: number;
+  stopped_place_s: number | null;
   profile_length_s: number;
   place_segment: number;
   lid_open: boolean;
@@ -92,12 +93,6 @@ export interface EditorState {
   savedContent: string;
 }
 
-export interface ChartMarker {
-  x: number;
-  type: string;
-  value?: string | number;
-}
-
 /** Times in seconds */
 export interface CurveSegment {
   target: number;
@@ -107,20 +102,22 @@ export interface CurveSegment {
 
 export interface ProfileCurve {
   name: string;
-  startTime: number | null;
   durationMinutes: number;
   times: number[];
   temps: number[];
   segments: CurveSegment[];
 }
 
+/** One entry in each list per point, oldest first */
 export interface ChartData {
   timestamps: number[]; // Unix seconds
   kilnTemps: number[];
-  setTemps: number[];
-  envTemps: (number | null)[];
+  targets: (number | null)[];
   caseTemps: number[];
-  markers: ChartMarker[];
+  powers: number[]; // Average since the point before, in percent
+  places: (number | null)[]; // Seconds into the profile, if a run was in progress
+  waiting: boolean[];
+  lidOpen: boolean[];
 }
 
 export type PreferencesMap = Record<string, string>;

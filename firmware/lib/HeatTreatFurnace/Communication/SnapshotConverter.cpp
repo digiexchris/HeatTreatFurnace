@@ -135,6 +135,8 @@ namespace HeatTreatFurnace::Communication
         aState.progEndMs = 0;
         aState.step.clear();
         aState.placeSeconds = ToSeconds(aSnapshot.profileElapsed);
+        aState.hasStoppedPlace = aSnapshot.stoppedAt.has_value();
+        aState.stoppedPlaceSeconds = ToSeconds(aSnapshot.stoppedAt.value_or(Control::Millis{0}));
         aState.profileLengthSeconds = ToSeconds(aSnapshot.profileLength);
         aState.placeSegment = static_cast<uint8_t>(aSnapshot.placeSegment);
         aState.isLidSwitchFitted = aSnapshot.isLidSwitchFitted;

@@ -103,6 +103,8 @@ table State {
   pause_left_s: uint;  // While paused, the time until closing the lid no longer resumes heating
   lid_timed_out: bool;  // The last run or hold stopped because the lid was open for too long
   lid_switch_fitted: bool;  // If not, lid_open is always false
+  has_stopped_place: bool;  // A stopped run can be resumed from stopped_place_s, even if the place has been moved since
+  stopped_place_s: uint;
 }
 
 table Ack {
@@ -121,6 +123,10 @@ table HistoryPoint {
   marker_type: MarkerType = null;
   marker_value: string;
   element_current: float;  // Average amps since the point before
+  place_s: uint;  // From the start of the profile. Only valid if has_place is set
+  has_place: bool;  // A run was in progress, stopped, paused, or completed
+  waiting: bool;  // The profile was waiting for the furnace to catch up
+  lid_open: bool;
 }
 
 table HistoryResponse {

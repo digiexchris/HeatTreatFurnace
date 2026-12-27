@@ -269,7 +269,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [x] **Replace the mode list and Set Mode button with three buttons:** Off, Profile, Manual. The current one is highlighted. One click instead of three, and the list can no longer show a mode the furnace isn't in. In a fault the list goes blank
 - [x] **Keep Stop visible on every page,** always enabled, in the same place. **DECIDED: it works during a lost connection too.** The page remembers it and sends it as soon as it reconnects. Until the furnace confirms it, the page says "The furnace has NOT stopped yet", with Cancel Stop and a reminder to press OFF at the furnace to stop now. This part is built; the page must stay open
 - [x] **Make kiln and target temperature the largest thing on the Dashboard.** Now all 14 values have the same weight
-- [ ] **DECIDED: the chart keeps showing the temperature history in every state,** including Off and Manual with nothing set. Changing mode never clears it; only the profile line goes away
+- [x] **DECIDED: the chart keeps showing the temperature history in every state,** including Off and Manual with nothing set. Changing mode never clears it; only the profile line goes away
 - [x] **Add progress for a run:** segment, ramp or dwell, time left in the segment, and finish time. Mark the finish time as moving while the profile waits for the kiln
 - [ ] **DECIDED: replace the text editor with a form and a graph.** See the mockup. Both edit the same profile, so a change in one shows in the other
   - *Form:* name, description, and for each step its target, ramp time, and dwell time. Add and remove steps, and move them up and down
@@ -285,7 +285,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - **DECIDED:** a file that doesn't say which unit it's in is refused, with the line to add. Never guess: 500 could be either
   - **DECIDED:** the page checks everything in the browser before sending anything to the furnace, so mistakes show at once
   - Ask before replacing a profile with the same name
-- [ ] **DECIDED: the user can choose where a profile starts, at any time,** including a point it has already passed. See the mockup
+- [x] **DECIDED: the user can choose where a profile starts, at any time,** including a point it has already passed. See the mockup
   - The start point is always shown beside Start, with what it means: how far the furnace must first heat or cool, any dwell it skips, what it repeats, and how much of the profile is left
   - After Stop, it's where the run stopped, so Stop then Start simply carries on. For a newly loaded profile, it's the beginning
   - **On the chart:** a tooltip follows the mouse with the time and temperature at that point. Clicking, tapping, or right-clicking opens a small box there with Cancel and Jump to Here. Arrow keys and Enter do the same
@@ -308,20 +308,24 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - **DECIDED:** a lid panel beside Stop on every page: green with "Lid closed", orange with "Lid open", each with its own icon, so it doesn't rely on colour. Grey with "Lid unknown" while the connection is lost
   - While a run or manual hold is paused, the state beside the temperature changes to "Paused" with a pause icon. The hint says "Paused because the lid is open. Heating starts again by itself when the lid closes. If it stays open, the run stops in 12 min.", counting down
   - Start and Hold Temperature are disabled while it's open, with "The lid is open. Close it first." Stop, Off, and Jump still work
-  - *Built:* the lid in the firmware library, message format, simulator controls, and run log, and the Paused state and hints on the page. The lid panel is built too. Still to do: the lid in the history, with the chart changes. Tested: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
+  - *Built:* the lid in the firmware library, message format, simulator controls, and run log, and the Paused state and hints on the page. The lid panel and the lid in the history are built too; the chart's tooltip shows it. Tested: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
   - **Proposed:** a "Lid switch fitted" preference, on by default and only changeable in Off, for equipment without one
   - **DECIDED: after 15 minutes open, the run ends as if Stop had been pressed:** Stopped for a profile, Ready for a manual hold. K1 and the SSR are already off from the moment the lid opened; this only cancels the automatic restart. "Minutes the lid can stay open during a run" in Preferences, from 1 to 120 (`Lid_Open_Limit`). It can't be disabled, or closing the lid days later could start heating. The hint then says why it stopped and how to carry on
 - [ ] **DECIDED: change the dashboard chart and cards**
-  - *Built so far:* the Power (percentage only), Case, Profile Time, and Energy cards. Still to do: kW, Time Held, Run Time, Last Run, the "since" line, and everything about the chart. Until the System page exists, element current, Board Temp, K1, and K2 are on the Debug page
+  - *Built so far:* the Power (percentage only), Case, Profile Time, and Energy cards. Still to do: kW, Time Held, Run Time, Last Run, and the "since" line. Until the System page exists, element current, Board Temp, K1, and K2 are on the Debug page
   - Case temperature gets its own scale on the right, up to double its highest reading, rounded up to an even number. It has a dotted line, so it doesn't rely on colour
   - **DECIDED:** no names beside the lines. A legend under the chart shows each line's colour and style, and each scale has a title: "Furnace °C" on the left, "Case °C" on the right. The run log chart does the same. The case entry just says "Case"; the title on the right shows which scale it uses
+  - *Chart, built:* everything below for the dashboard. The run log chart is in section E
+    - It opens on the whole profile, or the last hour without one. Reset Zoom goes back to that
+    - It holds at least 24 hours however long the page stays open. Before, live readings pushed the history out in little over an hour
+    - The part of a profile before the start point is drawn leading up to now, so it can still be clicked
   - A thin strip under the temperatures shows average heating power. The SSR switches every few seconds, so on a chart hours long its pulses would merge into a solid block
   - **DECIDED:** the strip follows the PID. Each point is the average power since the one before, which the history already records every 30 seconds, so the page only needs to draw it
   - **DECIDED: cards** are Power, Case, Profile Time ("1 h 5 min of 3 h 25 min"), Run Time, Energy, and Last Run. In Manual: Power, Case, Time Held, and Energy. Element current, Board Temp, and K2 move to the System page
   - **Run Time** is real time since the first Start, so it's longer than Profile Time when the profile waits. The line underneath says how much: "12 min of it catching up"
   - **DECIDED: show where the furnace was catching up.** That part of the furnace's line is solid purple, over a shaded band, with "Catching Up To Profile" in the legend. The run log chart does the same, and lists each one with the time it added
     - The chart runs in real time, so the planned line is stretched where the profile waited, and the rest moves later
-    - *Firmware:* history and run logs must record the place in the profile and whether it was waiting at each point. The page can't work it out reliably from temperatures
+    - *Firmware:* history and run logs must record the place in the profile and whether it was waiting at each point. The page can't work it out reliably from temperatures. *Built,* for the dashboard chart. The run log has the `place_s` and `waiting` columns, ready for its own chart in section E
     - Only waiting for the furnace counts, not an open lid. Show the band when the profile clock is waiting, so with the wait turned off there's never one
   - **Power** is one moment: the present duty and what it works out to, such as "72%, 5.1 kW"
   - **Energy** says what it covers, in its title and a line underneath:

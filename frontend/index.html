@@ -103,6 +103,7 @@
 
     /* Dashboard */
     .dashboard-grid { display: grid; gap: 0.9rem; grid-template: "act" "progress" "chart" "cards" / minmax(0, 1fr); }
+    .dashboard-side, .dashboard-main { display: contents; }
     .act { grid-area: act; display: grid; gap: 0.75rem; align-content: start; }
     .act p:empty { display: none; }
     .progress { grid-area: progress; }
@@ -135,8 +136,7 @@
     .cards { display: grid; gap: 0.6rem; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
     .cards > div { padding: 12px 14px; border-radius: 8px; background: var(--surface); }
     .cards dd:not(.caption) { font-size: 1.25rem; }
-    .chart-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
-    #chartLegend { flex: 1 1 14rem; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.8rem; }
+    .chart-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.5rem; }
 
     /* Tablet: pages down the side */
     @media (min-width: 700px) {
@@ -155,9 +155,11 @@
 
     /* Sideways tablet and desktop: controls beside the chart */
     @media (min-width: 1000px) {
-      .dashboard-grid { grid-template: "chart act" auto "chart progress" auto "cards progress" 1fr / minmax(0, 1fr) 320px; }
-      .dashboard-grid:has(.progress[hidden]) { grid-template: "chart act" auto "cards act" 1fr / minmax(0, 1fr) 320px; }
-      .act, .progress { align-self: start; }
+      .dashboard-grid, .dashboard-grid:has(.progress[hidden]) { grid-template: "main side" / minmax(0, 1fr) 320px; }
+      .dashboard-side, .dashboard-main { display: grid; gap: 0.9rem; align-content: start; grid-template-columns: minmax(0, 1fr); }
+      .dashboard-side { grid-area: side; }
+      .dashboard-main { grid-area: main; }
+      .dashboard-side > *, .dashboard-main > * { grid-area: auto; }
     }
 
     @media (min-width: 1200px) {
@@ -182,6 +184,11 @@
       .stop { min-height: 52px; min-width: 0; }
       .menu-panel { left: auto; right: 0; }
       .dashboard-grid, .dashboard-grid:has(.progress[hidden]) { grid-template: "chart" "act" "progress" "cards" / minmax(0, 1fr); }
+      .dashboard-side, .dashboard-main { display: contents; }
+      .act { grid-area: act; }
+      .progress { grid-area: progress; }
+      .chart-card { grid-area: chart; }
+      .cards { grid-area: cards; }
     }
 
     /* Simulator Controls */
@@ -639,23 +646,30 @@
       gap: 1.5rem;
     }
     
-    /* Chart Legend */
-    #chartLegend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
-      padding: 0.5rem 0;
-      font-size: 0.75rem;
+    /* Chart */
+    #chartWrapper { position: relative; }
+    #chartContainer { height: 340px; cursor: crosshair; touch-action: pan-y; }
+    #chartCursor, #chartPin { position: absolute; width: 0; border-left: 2px dashed var(--text); pointer-events: none; }
+    #chartPin { border-left-style: solid; }
+    #chartTip {
+      position: absolute; top: 34px; z-index: 2; padding: 8px 12px; border-radius: 8px;
+      background: var(--text); color: var(--bg); font-size: 0.875rem; line-height: 1.4; white-space: nowrap; pointer-events: none;
     }
-    
-    .chart-legend-item {
-      transition: opacity 0.15s;
+    #jumpMenu {
+      position: absolute; z-index: 10; width: min(290px, calc(100% - 16px)); display: grid; gap: 8px; padding: 14px;
+      background: var(--surface); border: 2px solid var(--text); border-radius: 12px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); font-size: 0.95rem;
     }
-    
-    .chart-legend-item:hover {
-      opacity: 0.8;
-    }
-    
+    #jumpMenu[hidden], .jump-heat[hidden] { display: none; }
+    .jump-heat { display: flex; gap: 10px; align-items: flex-start; color: var(--accent); }
+    .start-point, .jump-list { display: grid; gap: 8px; }
+    .start-point[hidden], .jump-list[hidden] { display: none; }
+    .jump-list { font-size: 0.95rem; }
+
+    #chartLegend { display: flex; flex-wrap: wrap; gap: 0 1rem; font-size: 0.85rem; }
+    .chart-legend-item { display: flex; align-items: center; gap: 0.4rem; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+    .chart-legend-item[aria-pressed=false] { opacity: 0.45; text-decoration: line-through; }
+    .chart-legend-item[hidden] { display: none; }
+
     /* Chart Overview Bar */
     #chartOverview {
       background: var(--surface-2);
@@ -791,6 +805,7 @@
       <div class="view active" id="view-dashboard">
         <h1 class="sr-only">Dashboard</h1>
         <div class="dashboard-grid">
+          <div class="dashboard-side">
           <section class="card act" aria-label="Controls">
             <p id="controlHint" role="status"></p>
             <div class="modes" role="group" aria-label="Mode">
@@ -801,6 +816,19 @@
             <div class="control" id="startControls" hidden>
               <span class="noted"><button class="big go" id="startBtn" onclick="sendCommand('start')" aria-describedby="startNote">Start</button><span class="note" id="startNote" role="tooltip"></span></span>
               <button class="big" id="sidebarClearBtn" onclick="clearProfile()">Clear Profile</button>
+            </div>
+            <div class="start-point" id="startPoint" hidden>
+              <p id="startPlace"></p>
+              <p class="caption" id="startNotes"></p>
+              <button class="big" id="jumpOpenBtn" aria-expanded="false" aria-controls="jumpList">Jump to Another Point</button>
+              <div class="jump-list" id="jumpList" hidden>
+                <button class="big" id="jumpStopped">Where it stopped</button>
+                <button class="big" id="jumpBeginning">The beginning</button>
+                <label for="jumpTemp">Where the profile reaches, °C</label>
+                <input class="big" type="number" id="jumpTemp" step="any">
+                <div class="jump-list" id="jumpPasses"></div>
+                <p class="caption">Or click or tap any point on the chart.</p>
+              </div>
             </div>
             <div class="control" id="loadControls">
               <select class="big" id="profileSelect" aria-label="Profile">
@@ -825,16 +853,29 @@
               <div><dt id="dashEndTitle">Finishes</dt><dd id="dashEnd">--</dd><dd class="caption" id="dashEndNote"></dd></div>
             </dl>
           </section>
+          </div>
 
+          <div class="dashboard-main">
           <section class="card chart-card" aria-label="Temperature history">
             <div class="chart-head">
-              <div id="chartLegend"></div>
               <button class="btn-small" id="autoScrollBtn" onclick="toggleAutoScroll()">⏸ Auto Scroll</button>
               <button class="btn-small" onclick="resetZoom()">⟲ Reset Zoom</button>
             </div>
-            <div id="chartWrapper" style="width: 100%; position: relative;">
-              <div id="chartContainer" style="width: 100%; height: 300px;"></div>
+            <div id="chartWrapper">
+              <div id="chartContainer" tabindex="0" role="group" aria-label="Temperature chart. With a profile loaded, choose a point with the left and right arrow keys, then press Enter to jump to it." aria-describedby="chartTip"></div>
+              <div id="chartCursor" hidden></div>
+              <div id="chartPin" hidden></div>
+              <div id="chartTip" hidden></div>
+              <div id="jumpMenu" role="dialog" aria-labelledby="jumpTitle" hidden>
+                <b id="jumpTitle"></b>
+                <p id="jumpStep"></p>
+                <p class="jump-heat" id="jumpHeat"><svg class="icon" aria-hidden="true"><use href="#icon-heat"/></svg><b id="jumpHeatText"></b></p>
+                <p id="jumpNotes"></p>
+                <button class="big" id="jumpCancelBtn">Cancel</button>
+                <button class="big go" id="jumpBtn">Jump to Here</button>
+              </div>
             </div>
+            <div id="chartLegend" role="group" aria-label="Lines on the chart"></div>
             <div id="chartOverview" style="width: 100%; height: 40px; margin-top: 8px;"></div>
           </section>
 
@@ -844,6 +885,7 @@
             <div><dt>Profile Time</dt><dd id="dashPlace">--</dd><dd class="caption" id="dashPlaceTotal"></dd></div>
             <div><dt id="dashEnergyTitle">Energy, This Profile</dt><dd id="dashEnergy">--</dd></div>
           </dl>
+          </div>
         </div>
       </div>
 

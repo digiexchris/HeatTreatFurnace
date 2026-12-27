@@ -30,6 +30,7 @@ namespace HeatTreatFurnace::Communication
         float energy = 0.0f; ///< kWh
         float restoredKilnTemp = 0.0f;
         uint32_t placeSeconds = 0U;
+        uint32_t stoppedPlaceSeconds = 0U; ///< Only valid if hasStoppedPlace is set
         uint32_t profileLengthSeconds = 0U;
         uint32_t pauseLeftSeconds = 0U;
         uint16_t faultCode = 0U;
@@ -45,6 +46,7 @@ namespace HeatTreatFurnace::Communication
         uint8_t selfTestStep = 0U;
         bool isRestored = false;
         uint8_t placeSegment = 0U;
+        bool hasStoppedPlace = false;
         bool isLidSwitchFitted = false;
         bool isLidOpen = false;
         bool hasLidTimedOut = false;

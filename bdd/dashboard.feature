@@ -23,11 +23,35 @@ Feature: Dashboard View
   @dashboard @chart
   Scenario: Temperature chart displays history
     Then the temperature chart should be visible
-    And the chart should show the last 24 hours of temperature data
-    And the chart should have a "Kiln" line in orange
-    And the chart should have a "Target" line in green dashed style
-    And the chart should have an "Env" line in gray
-    And the chart should have a "Case" line in gray
+    And the chart should show up to the last 24 hours of temperature data
+    And a legend under the chart should show each line's colour and style:
+      | line     | style                                              |
+      | Furnace  | solid                                              |
+      | Target   | dashed, named "Profile" while a profile is loaded  |
+      | Case     | dotted, on its own scale on the right              |
+    And a strip under the temperatures should show the average heating power
+
+  @dashboard @chart
+  Scenario: The history stays on the chart in every mode
+    Given a profile has been run and stopped
+    When I change the mode to Off, then to Manual
+    Then the temperature history should stay on the chart
+    And only the profile's line should go away
+
+  @dashboard @chart @tooltip
+  Scenario: A tooltip follows the mouse on the chart
+    When I move the mouse over the chart
+    Then a tooltip should show the time and the furnace, case, and power at that time
+    And with a profile loaded, it should show how far into the profile that is and its temperature
+    And it should still follow the mouse after a click
+
+  @dashboard @chart @catch-up
+  Scenario: The chart shows where the furnace was catching up
+    Given a profile is running
+    When the profile waits for the furnace to get close to its target
+    Then that part of the furnace's line should be solid purple over a shaded band
+    And the legend should include "Catching Up To Profile"
+    And the profile's line should be level there, with the rest of it moved later
 
   @dashboard @chart @real-time
   Scenario: Chart updates in real-time
@@ -46,7 +70,7 @@ Feature: Dashboard View
   @dashboard @chart @pan
   Scenario: Chart pan controls
     Given the chart is displaying temperature history
-    When I click and drag on the chart
+    When I drag a finger across the chart
     Then the chart should pan left or right
     And auto-scroll should be disabled
 
@@ -54,8 +78,9 @@ Feature: Dashboard View
   Scenario: Reset zoom button
     Given the chart has been zoomed in
     When I click the "Reset Zoom" button
-    Then the chart should return to the default 1-hour view
-    And the current time should be positioned at 67% from the left
+    Then the chart should show the whole profile
+    And without a profile, it should show 1 hour, with the current time 67% from the left
+    And the chart should follow the current time again
 
   @dashboard @chart @auto-scroll
   Scenario: Auto-scroll toggle
@@ -78,32 +103,32 @@ Feature: Dashboard View
     Then the main chart should pan to the corresponding position
 
   @dashboard @chart @profile-line
-  Scenario: Profile line overlay when loaded but not started
+  Scenario: Profile line before a run
     Given a profile is loaded but not started
-    Then the chart should display the profile line as a cyan dashed line
-    And the profile should follow the current time (start at "now")
-    And the profile should NOT drift to the left as time passes
+    Then the chart should show the whole profile as a blue dashed line
+    And its start point should be at the current time
 
   @dashboard @chart @profile-line @start-temp
   Scenario: Profile line starts at the profile's start temperature
-    Given the kiln is currently at 75°C
+    Given the furnace is currently at 75°C
     When I load a profile with a start temperature of 20°C
     Then the profile line should start at 20°C on the chart
     And if the first segment has a ramp time, the profile should slope from 20°C to the first target
     And if the first segment has zero ramp time, the profile should show a vertical jump from 20°C
 
   @dashboard @chart @profile-line
-  Scenario: Profile line anchors when started
-    Given a profile is loaded and started
-    Then the profile should be anchored to the profile start time
-    And the profile should move left as time passes (locked to history)
+  Scenario: Profile line during a run
+    Given a profile is running
+    Then the part already run should stay where it was in the history
+    And the rest should begin at the current time
+    And reloading the page should show the same line
 
   @dashboard @chart @profile-line
-  Scenario: Profile line resets when new profile loaded
-    Given a profile was previously run and stopped
-    When I load a different profile
-    Then the profile should reset to follow current time
-    And the profile should NOT remain anchored to the previous profile's start time
+  Scenario: Profile line while a run is stopped or paused
+    Given a profile is running
+    When I stop it, or open the lid
+    Then the profile's line should be level from there to the current time
+    And the rest should begin at the current time
 
   @dashboard @chart @profile-line
   Scenario: Profile line cleared when unloaded
@@ -111,41 +136,61 @@ Feature: Dashboard View
     When I click the "Clear Profile" button
     Then the profile line should be removed from the chart
 
-  @dashboard @chart @profile-line
-  Scenario: Profile line restores correctly on page reload while running
+  @dashboard @start-point
+  Scenario: The start point is shown beside Start
+    Given a profile is loaded
+    Then the page should show where the profile starts
+    And how far the furnace must first heat or cool, what is skipped or repeated, and how much is left
+    And after a stop, the start point should be where the run stopped
+
+  @dashboard @start-point
+  Scenario: Choose a start point on the chart
+    Given a profile is loaded
+    When I click a point on the chart
+    Then a small box should open with Cancel under the mouse, above "Jump to Here"
+    And it should say what jumping there means
+    And its buttons should ignore clicks for the first half second
+    When I click "Jump to Here"
+    Then the profile should start from that point
+    And nothing should heat until I press Start
+
+  @dashboard @start-point @touch
+  Scenario: Choose a start point by tapping
+    Given a profile is loaded, on a phone
+    When I tap a point on the chart
+    Then the same box should open, and fit on the screen
+    When the connection is lost
+    Then the box should close
+
+  @dashboard @start-point
+  Scenario: Jump during a run
     Given a profile is running
-    When I reload the page
-    Then the profile should be anchored to the original profile start time
-    And the profile should NOT reset to follow current time
+    When I click a point on the chart and click "Jump to Here"
+    Then the run should go there at once and keep running
 
-  @dashboard @chart @profile-line
-  Scenario: Profile line restores correctly on page reload after stopped
-    Given a profile was run and then stopped
-    When I reload the page
-    Then the profile should remain anchored to the original profile start time
-    And the profile should show where the profile was relative to history
+  @dashboard @start-point
+  Scenario: Choose a start point from a list
+    Given a profile was stopped
+    When I click "Jump to Another Point"
+    Then I can choose where it stopped, the beginning, or where the profile reaches a temperature
+    And every time it reaches that temperature should be listed, marked "while heating" or "while cooling"
+    And choosing one should open the same box on the chart
 
-  @dashboard @chart @profile-line
-  Scenario: Profile line stays anchored when stopped
-    Given a profile is running
-    When I stop the profile
-    Then the profile should remain anchored to the original start time
-    And the profile should NOT reset to follow current time
-
-  @dashboard @chart @profile-line
-  Scenario: Profile line re-anchors when restarted
-    Given a profile was run and then stopped
-    And the profile is anchored to the original start time
-    When I start the same profile again (without loading a new one)
-    Then the profile should anchor to the NEW start time
-    And the profile should NOT remain at the old start time
+  @dashboard @start-point @keyboard
+  Scenario: Choose a start point with the keyboard
+    Given a profile is loaded
+    When I move to the chart and press the arrow keys
+    Then the tooltip should move through the profile
+    When I press Enter
+    Then the same box should open, with Cancel selected
+    And Escape should close it
 
   @dashboard @fault
   Scenario: Fault banner shows what went wrong
     Given a profile is running
     When the kiln thermocouple fails
     Then the heater should switch off
-    And the status badge should show "FAULT"
+    And the status badge should show "Fault" and its code
     And a banner should show the fault code and message
     And the banner should say how to continue
 

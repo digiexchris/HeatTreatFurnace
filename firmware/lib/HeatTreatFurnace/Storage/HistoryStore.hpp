@@ -17,7 +17,11 @@ namespace HeatTreatFurnace::Storage
         std::int16_t targetTemp = 0; ///< 0 if there was none
         std::int16_t caseTemp = 0;
         std::int16_t current = 0; ///< Average since the point before
+        std::uint32_t place = 0U; ///< Seconds into the profile, if hasPlace is set
         std::uint8_t power = 0U; ///< Average since the point before, in percent
+        bool hasPlace = false; ///< A run was in progress, stopped, paused, or completed
+        bool isWaiting = false; ///< The profile was waiting for the furnace to catch up
+        bool isLidOpen = false;
     };
 
     using HistoryBuffer = etl::icircular_buffer<HistoryPoint>;

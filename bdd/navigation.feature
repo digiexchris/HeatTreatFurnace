@@ -57,6 +57,5 @@ Feature: Navigation
   Scenario: Header controls persist across navigation
     Given I am on the Dashboard view
     When I navigate to the Preferences view
-    Then the sidebar control buttons should still be visible
-    And the profile dropdown should still be accessible
+    Then the temperatures, state, lid, and Stop should still be visible
 

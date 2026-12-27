@@ -212,8 +212,18 @@ lidSwitchFitted():boolean {
   return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
 }
 
+hasStoppedPlace():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 76);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+stoppedPlaceS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 78);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(36);
+  builder.startObject(38);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -360,12 +370,20 @@ static addLidSwitchFitted(builder:flatbuffers.Builder, lidSwitchFitted:boolean) 
   builder.addFieldInt8(35, +lidSwitchFitted, +false);
 }
 
+static addHasStoppedPlace(builder:flatbuffers.Builder, hasStoppedPlace:boolean) {
+  builder.addFieldInt8(36, +hasStoppedPlace, +false);
+}
+
+static addStoppedPlaceS(builder:flatbuffers.Builder, stoppedPlaceS:number) {
+  builder.addFieldInt32(37, stoppedPlaceS, 0);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, profileNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number, placeS:number, profileLengthS:number, placeSegment:number, lidOpen:boolean, pauseLeftS:number, lidTimedOut:boolean, lidSwitchFitted:boolean):flatbuffers.Offset {
+static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:ProfileSubState, manualState:ManualSubState, profileNameOffset:flatbuffers.Offset, kilnTemp:number, setTemp:number, envTemp:number, caseTemp:number, heatPercent:number, tempChange:number, stepOffset:flatbuffers.Offset, progStartMs:bigint, progEndMs:bigint, currTimeMs:bigint, errorMessageOffset:flatbuffers.Offset, isSimulator:boolean, timeScale:number, allowedCommands:number, faultCode:number, waitingForTemperature:boolean, heaterContactorClosed:boolean, mainContactorClosed:boolean, elementCurrent:number, currentCalibrated:boolean, simulatedFaults:number, selfTestStep:number, energyKwh:number, isRestored:boolean, restoredKilnTemp:number, placeS:number, profileLengthS:number, placeSegment:number, lidOpen:boolean, pauseLeftS:number, lidTimedOut:boolean, lidSwitchFitted:boolean, hasStoppedPlace:boolean, stoppedPlaceS:number):flatbuffers.Offset {
   State.startState(builder);
   State.addMode(builder, mode);
   State.addProfileState(builder, profileState);
@@ -403,6 +421,8 @@ static createState(builder:flatbuffers.Builder, mode:FurnaceMode, profileState:P
   State.addPauseLeftS(builder, pauseLeftS);
   State.addLidTimedOut(builder, lidTimedOut);
   State.addLidSwitchFitted(builder, lidSwitchFitted);
+  State.addHasStoppedPlace(builder, hasStoppedPlace);
+  State.addStoppedPlaceS(builder, stoppedPlaceS);
   return State.endState(builder);
 }
 
@@ -443,7 +463,9 @@ unpack(): StateT {
     this.lidOpen(),
     this.pauseLeftS(),
     this.lidTimedOut(),
-    this.lidSwitchFitted()
+    this.lidSwitchFitted(),
+    this.hasStoppedPlace(),
+    this.stoppedPlaceS()
   );
 }
 
@@ -485,6 +507,8 @@ unpackTo(_o: StateT): void {
   _o.pauseLeftS = this.pauseLeftS();
   _o.lidTimedOut = this.lidTimedOut();
   _o.lidSwitchFitted = this.lidSwitchFitted();
+  _o.hasStoppedPlace = this.hasStoppedPlace();
+  _o.stoppedPlaceS = this.stoppedPlaceS();
 }
 }
 
@@ -525,7 +549,9 @@ constructor(
   public lidOpen: boolean = false,
   public pauseLeftS: number = 0,
   public lidTimedOut: boolean = false,
-  public lidSwitchFitted: boolean = false
+  public lidSwitchFitted: boolean = false,
+  public hasStoppedPlace: boolean = false,
+  public stoppedPlaceS: number = 0
 ){}
 
 
@@ -570,7 +596,9 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.lidOpen,
     this.pauseLeftS,
     this.lidTimedOut,
-    this.lidSwitchFitted
+    this.lidSwitchFitted,
+    this.hasStoppedPlace,
+    this.stoppedPlaceS
   );
 }
 }

@@ -5,7 +5,7 @@ import {
   reconnectTimeout, setReconnectTimeout,
   RECONNECT_INTERVAL_MS, SILENCE_TIMEOUT_MS, resetChartData,
   state,
-  setIsSimulator, setTimeScale, setSimulatedNow, isSimulator, timeScale,
+  setIsSimulator, setTimeScale, setFurnaceNow, isSimulator, timeScale,
   setIsOnline, stopPressedAt, setStopPressedAt,
 } from './state.js';
 import type { FurnaceState, FurnaceModeCode, ProfileSubStateCode, ManualSubStateCode, IncomingMessage } from './types/state.js';
@@ -225,10 +225,8 @@ function handleMessage(msg: IncomingMessage) {
 
   if (msg.type === 'state') {
     showReading(msg.data as FurnaceState);
-    if (state.kiln_temp !== undefined && state.set_temp !== undefined) {
-      addChartPoint(state.kiln_temp, state.set_temp, state.env_temp, state.case_temp);
-    }
     handleProfileCurveUpdate();
+    addChartPoint(state);
   }
 }
 
@@ -301,6 +299,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         is_restored: s.isRestored,
         restored_kiln_temp: s.restoredKilnTemp,
         place_s: s.placeS,
+        stopped_place_s: s.stoppedPlaceS,
         profile_length_s: s.profileLengthS,
         place_segment: s.placeSegment,
         lid_open: s.lidOpen,
@@ -309,20 +308,14 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         lid_switch_fitted: s.lidSwitchFitted,
         fault_code: s.faultCode,
       };
-      // Before the rest of the page, which uses the simulated time
+      // Before the rest of the page, which uses the furnace's time
       setIsSimulator(s.isSimulator);
       setTimeScale(s.timeScale);
-      if (s.isSimulator && s.currTimeMs) {
-        setSimulatedNow(Number(s.currTimeMs));
-      } else {
-        setSimulatedNow(null);
-      }
+      setFurnaceNow(s.currTimeMs ? Number(s.currTimeMs) : null);
       showReading(newState);
       updateSimulatorUI();
-      if (newState.kiln_temp !== undefined && newState.set_temp !== undefined) {
-        addChartPoint(newState.kiln_temp, newState.set_temp, newState.env_temp, newState.case_temp);
-      }
       handleProfileCurveUpdate();
+      addChartPoint(newState);
       break;
     }
     case 'ack':

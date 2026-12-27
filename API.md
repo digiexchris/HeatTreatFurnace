@@ -80,6 +80,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `place_s` | uint | The place in the loaded profile, in seconds from its start. Start begins here |
 | `profile_length_s` | uint | Length of the loaded profile (seconds) |
 | `place_segment` | ubyte | Segment of that place, from 1. 0 if no profile is loaded |
+| `has_stopped_place`, `stopped_place_s` | bool, uint | Where a stopped run would resume, even if the place has been moved since |
 | `lid_open` | bool | The lid is open, so Start and Set temp are refused |
 | `pause_left_s` | uint | While paused, seconds until the run or hold stops for good |
 | `lid_timed_out` | bool | The last run or hold stopped because the lid was open for too long |
@@ -211,6 +212,9 @@ If `has_more` is true, ask again with `since_ms` set to the last `timestamp_ms`.
 | `kiln_temp`, `set_temp`, `case_temp` | float | °C. `set_temp` is 0 if there was no target |
 | `heat_percent` | int | Average power since the point before |
 | `element_current` | float | Average amps since the point before |
+| `has_place`, `place_s` | bool, uint | Whether a run was in progress, stopped, paused, or completed, and how far into the profile it was |
+| `waiting` | bool | The profile was waiting for the furnace to catch up |
+| `lid_open` | bool | The lid was open |
 
 `env_temp` and the marker fields aren't recorded.
 
@@ -224,13 +228,14 @@ If `has_more` is true, ask again with `since_ms` set to the last `timestamp_ms`.
 Each run and each manual hold has its own CSV file, named with its start time in UTC, such as `2026-12-27_14-30-05_hardening.csv`. A row is added every `LOG_Window` seconds:
 
 ```
-time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh
-2026-12-27T14:30:05Z,start,1,20.0,20.0,20.0,0,0.0,0.000
-2026-12-27T14:30:15Z,,1,21.5,20.9,20.0,50,14.8,0.010
+time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waiting
+2026-12-27T14:30:05Z,start,1,20.0,20.0,20.0,0,0.0,0.000,0,0
+2026-12-27T14:30:15Z,,1,21.5,20.9,20.0,50,14.8,0.010,10,0
 ```
 
 - `event` is empty, or one of `start`, `resume`, `segment`, `jump`, `lid open`, `stop`, `completed`, or `fault` with its code
 - `power_pct` and `average_a` are averages since the row before; `kwh` is the total so far
+- `place_s` is how far into the profile it is, empty for a manual hold. `waiting` is 1 while the profile waits for the furnace to catch up
 - Rows are written every 5 minutes and at the end of the run, so a power cut can lose the last few
 - The oldest logs are deleted to keep `LOG_Files_Limit` files, and a quarter of the storage free
 

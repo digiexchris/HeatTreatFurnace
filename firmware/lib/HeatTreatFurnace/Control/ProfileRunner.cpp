@@ -185,19 +185,16 @@ namespace HeatTreatFurnace::Control
         {
             progress.placeSegment = static_cast<std::uint16_t>(PrivGetNext(myPosition.segment));
             progress.segmentElapsed = myPosition.elapsed;
-            progress.profileElapsed = myPosition.elapsed;
+            progress.profileElapsed = PrivGetTime(myPosition);
+        }
+        if (myIsInProgress && ((!myIsMoved) || myStoppedAt.has_value()))
+        {
+            progress.stoppedAt = PrivGetTime(myIsMoved ? *myStoppedAt : myPosition);
         }
 
-        std::size_t index = 0U;
         for (const Furnace::ProfileSegment& segment : myProfile.segments)
         {
-            const Millis length = PrivGetLength(segment);
-            progress.profileLength += length;
-            if (index < myPosition.segment)
-            {
-                progress.profileElapsed += length;
-            }
-            index = PrivGetNext(index);
+            progress.profileLength += PrivGetLength(segment);
         }
 
         return progress;
@@ -241,6 +238,18 @@ namespace HeatTreatFurnace::Control
     std::uint32_t ProfileRunner::GetJumpNumber() const
     {
         return myJumpNumber;
+    }
+
+    Millis ProfileRunner::PrivGetTime(const Position& aPosition) const
+    {
+        Millis time = aPosition.elapsed;
+        std::size_t index = 0U;
+        while (index < aPosition.segment)
+        {
+            time += PrivGetLength(myProfile.segments[index]);
+            index = PrivGetNext(index);
+        }
+        return time;
     }
 
     float ProfileRunner::PrivGetTarget() const

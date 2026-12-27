@@ -700,7 +700,9 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_LID_OPEN = 68,
     VT_PAUSE_LEFT_S = 70,
     VT_LID_TIMED_OUT = 72,
-    VT_LID_SWITCH_FITTED = 74
+    VT_LID_SWITCH_FITTED = 74,
+    VT_HAS_STOPPED_PLACE = 76,
+    VT_STOPPED_PLACE_S = 78
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -810,6 +812,12 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   bool lid_switch_fitted() const {
     return GetField<uint8_t>(VT_LID_SWITCH_FITTED, 0) != 0;
   }
+  bool has_stopped_place() const {
+    return GetField<uint8_t>(VT_HAS_STOPPED_PLACE, 0) != 0;
+  }
+  uint32_t stopped_place_s() const {
+    return GetField<uint32_t>(VT_STOPPED_PLACE_S, 0);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -851,6 +859,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<uint32_t>(verifier, VT_PAUSE_LEFT_S, 4) &&
            VerifyField<uint8_t>(verifier, VT_LID_TIMED_OUT, 1) &&
            VerifyField<uint8_t>(verifier, VT_LID_SWITCH_FITTED, 1) &&
+           VerifyField<uint8_t>(verifier, VT_HAS_STOPPED_PLACE, 1) &&
+           VerifyField<uint32_t>(verifier, VT_STOPPED_PLACE_S, 4) &&
            verifier.EndTable();
   }
 };
@@ -967,6 +977,12 @@ struct StateBuilder {
   void add_lid_switch_fitted(bool lid_switch_fitted) {
     fbb_.AddElement<uint8_t>(State::VT_LID_SWITCH_FITTED, static_cast<uint8_t>(lid_switch_fitted), 0);
   }
+  void add_has_stopped_place(bool has_stopped_place) {
+    fbb_.AddElement<uint8_t>(State::VT_HAS_STOPPED_PLACE, static_cast<uint8_t>(has_stopped_place), 0);
+  }
+  void add_stopped_place_s(uint32_t stopped_place_s) {
+    fbb_.AddElement<uint32_t>(State::VT_STOPPED_PLACE_S, stopped_place_s, 0);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1015,11 +1031,14 @@ inline ::flatbuffers::Offset<State> CreateState(
     bool lid_open = false,
     uint32_t pause_left_s = 0,
     bool lid_timed_out = false,
-    bool lid_switch_fitted = false) {
+    bool lid_switch_fitted = false,
+    bool has_stopped_place = false,
+    uint32_t stopped_place_s = 0) {
   StateBuilder builder_(_fbb);
   builder_.add_curr_time_ms(curr_time_ms);
   builder_.add_prog_end_ms(prog_end_ms);
   builder_.add_prog_start_ms(prog_start_ms);
+  builder_.add_stopped_place_s(stopped_place_s);
   builder_.add_pause_left_s(pause_left_s);
   builder_.add_profile_length_s(profile_length_s);
   builder_.add_place_s(place_s);
@@ -1038,6 +1057,7 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_kiln_temp(kiln_temp);
   builder_.add_profile_name(profile_name);
   builder_.add_fault_code(fault_code);
+  builder_.add_has_stopped_place(has_stopped_place);
   builder_.add_lid_switch_fitted(lid_switch_fitted);
   builder_.add_lid_timed_out(lid_timed_out);
   builder_.add_lid_open(lid_open);
@@ -1093,7 +1113,9 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     bool lid_open = false,
     uint32_t pause_left_s = 0,
     bool lid_timed_out = false,
-    bool lid_switch_fitted = false) {
+    bool lid_switch_fitted = false,
+    bool has_stopped_place = false,
+    uint32_t stopped_place_s = 0) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -1134,7 +1156,9 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       lid_open,
       pause_left_s,
       lid_timed_out,
-      lid_switch_fitted);
+      lid_switch_fitted,
+      has_stopped_place,
+      stopped_place_s);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -1223,7 +1247,11 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_CASE_TEMP = 14,
     VT_MARKER_TYPE = 16,
     VT_MARKER_VALUE = 18,
-    VT_ELEMENT_CURRENT = 20
+    VT_ELEMENT_CURRENT = 20,
+    VT_PLACE_S = 22,
+    VT_HAS_PLACE = 24,
+    VT_WAITING = 26,
+    VT_LID_OPEN = 28
   };
   int64_t timestamp_ms() const {
     return GetField<int64_t>(VT_TIMESTAMP_MS, 0);
@@ -1252,6 +1280,18 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   float element_current() const {
     return GetField<float>(VT_ELEMENT_CURRENT, 0.0f);
   }
+  uint32_t place_s() const {
+    return GetField<uint32_t>(VT_PLACE_S, 0);
+  }
+  bool has_place() const {
+    return GetField<uint8_t>(VT_HAS_PLACE, 0) != 0;
+  }
+  bool waiting() const {
+    return GetField<uint8_t>(VT_WAITING, 0) != 0;
+  }
+  bool lid_open() const {
+    return GetField<uint8_t>(VT_LID_OPEN, 0) != 0;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int64_t>(verifier, VT_TIMESTAMP_MS, 8) &&
@@ -1264,6 +1304,10 @@ struct HistoryPoint FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyOffset(verifier, VT_MARKER_VALUE) &&
            verifier.VerifyString(marker_value()) &&
            VerifyField<float>(verifier, VT_ELEMENT_CURRENT, 4) &&
+           VerifyField<uint32_t>(verifier, VT_PLACE_S, 4) &&
+           VerifyField<uint8_t>(verifier, VT_HAS_PLACE, 1) &&
+           VerifyField<uint8_t>(verifier, VT_WAITING, 1) &&
+           VerifyField<uint8_t>(verifier, VT_LID_OPEN, 1) &&
            verifier.EndTable();
   }
 };
@@ -1299,6 +1343,18 @@ struct HistoryPointBuilder {
   void add_element_current(float element_current) {
     fbb_.AddElement<float>(HistoryPoint::VT_ELEMENT_CURRENT, element_current, 0.0f);
   }
+  void add_place_s(uint32_t place_s) {
+    fbb_.AddElement<uint32_t>(HistoryPoint::VT_PLACE_S, place_s, 0);
+  }
+  void add_has_place(bool has_place) {
+    fbb_.AddElement<uint8_t>(HistoryPoint::VT_HAS_PLACE, static_cast<uint8_t>(has_place), 0);
+  }
+  void add_waiting(bool waiting) {
+    fbb_.AddElement<uint8_t>(HistoryPoint::VT_WAITING, static_cast<uint8_t>(waiting), 0);
+  }
+  void add_lid_open(bool lid_open) {
+    fbb_.AddElement<uint8_t>(HistoryPoint::VT_LID_OPEN, static_cast<uint8_t>(lid_open), 0);
+  }
   explicit HistoryPointBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1320,15 +1376,23 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPoint(
     float case_temp = 0.0f,
     ::flatbuffers::Optional<Furnace::MarkerType> marker_type = ::flatbuffers::nullopt,
     ::flatbuffers::Offset<::flatbuffers::String> marker_value = 0,
-    float element_current = 0.0f) {
+    float element_current = 0.0f,
+    uint32_t place_s = 0,
+    bool has_place = false,
+    bool waiting = false,
+    bool lid_open = false) {
   HistoryPointBuilder builder_(_fbb);
   builder_.add_timestamp_ms(timestamp_ms);
+  builder_.add_place_s(place_s);
   builder_.add_element_current(element_current);
   builder_.add_marker_value(marker_value);
   builder_.add_case_temp(case_temp);
   builder_.add_env_temp(env_temp);
   builder_.add_set_temp(set_temp);
   builder_.add_kiln_temp(kiln_temp);
+  builder_.add_lid_open(lid_open);
+  builder_.add_waiting(waiting);
+  builder_.add_has_place(has_place);
   if(marker_type) { builder_.add_marker_type(*marker_type); }
   builder_.add_heat_percent(heat_percent);
   return builder_.Finish();
@@ -1344,7 +1408,11 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPointDirect(
     float case_temp = 0.0f,
     ::flatbuffers::Optional<Furnace::MarkerType> marker_type = ::flatbuffers::nullopt,
     const char *marker_value = nullptr,
-    float element_current = 0.0f) {
+    float element_current = 0.0f,
+    uint32_t place_s = 0,
+    bool has_place = false,
+    bool waiting = false,
+    bool lid_open = false) {
   auto marker_value__ = marker_value ? _fbb.CreateString(marker_value) : 0;
   return Furnace::CreateHistoryPoint(
       _fbb,
@@ -1356,7 +1424,11 @@ inline ::flatbuffers::Offset<HistoryPoint> CreateHistoryPointDirect(
       case_temp,
       marker_type,
       marker_value__,
-      element_current);
+      element_current,
+      place_s,
+      has_place,
+      waiting,
+      lid_open);
 }
 
 struct HistoryResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {

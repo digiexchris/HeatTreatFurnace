@@ -41,7 +41,7 @@ test(scenario('connection', 'Old readings never look live'), async ({ operator, 
   await expect(operator.faultBanner).toBeHidden();
   await expect(operator.page.locator('.cards')).toHaveCSS('opacity', '0.65');
   await expect(operator.text('statusKiln')).toHaveText(/^\d/);
-  const controls = operator.page.locator('.act :is(button, input, select):enabled');
+  const controls = operator.page.locator('.act :is(button, input, select):enabled:visible');
   await expect(controls).toHaveCount(0);
   for (const id of ['stopBtn', 'disconnectBtn']) await expect(operator.text(id)).toBeEnabled();
   for (const page of ['profiles', 'logs', 'preferences', 'debug', 'about']) {

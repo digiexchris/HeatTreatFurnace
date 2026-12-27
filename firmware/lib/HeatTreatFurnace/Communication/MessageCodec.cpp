@@ -154,6 +154,8 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_is_restored(aState.isRestored);
         stateBuilder.add_restored_kiln_temp(aState.restoredKilnTemp);
         stateBuilder.add_place_s(aState.placeSeconds);
+        stateBuilder.add_has_stopped_place(aState.hasStoppedPlace);
+        stateBuilder.add_stopped_place_s(aState.stoppedPlaceSeconds);
         stateBuilder.add_profile_length_s(aState.profileLengthSeconds);
         stateBuilder.add_place_segment(aState.placeSegment);
         stateBuilder.add_lid_open(aState.isLidOpen);
@@ -278,6 +280,10 @@ namespace HeatTreatFurnace::Communication
             pointBuilder.add_case_temp(static_cast<float>(point.caseTemp) * TENTH);
             pointBuilder.add_element_current(static_cast<float>(point.current) * TENTH);
             pointBuilder.add_heat_percent(point.power);
+            pointBuilder.add_place_s(point.place);
+            pointBuilder.add_has_place(point.hasPlace);
+            pointBuilder.add_waiting(point.isWaiting);
+            pointBuilder.add_lid_open(point.isLidOpen);
             points.push_back(pointBuilder.Finish());
         }
         const auto pointsVector = builder.CreateVector(points.data(), points.size());

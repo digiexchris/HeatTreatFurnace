@@ -13,6 +13,7 @@ import { ServerMessage } from './generated/furnace/server-message.js';
 // Commands
 import { StartCommand } from './generated/furnace/start-command.js';
 import { StopCommand } from './generated/furnace/stop-command.js';
+import { JumpCommand } from './generated/furnace/jump-command.js';
 import { LoadCommand } from './generated/furnace/load-command.js';
 import { UnloadCommand } from './generated/furnace/unload-command.js';
 import { SetTempCommand } from './generated/furnace/set-temp-command.js';
@@ -118,6 +119,7 @@ export interface DecodedState {
   isRestored: boolean;
   restoredKilnTemp: number;
   placeS: number;
+  stoppedPlaceS: number | null;
   profileLengthS: number;
   placeSegment: number;
   lidOpen: boolean;
@@ -143,6 +145,9 @@ export interface DecodedHistoryPoint {
   s: number;
   p: number;
   c: number;
+  place: number | null;
+  isWaiting: boolean;
+  isLidOpen: boolean;
   m?: { type: number; value: string | null };
 }
 
@@ -263,6 +268,17 @@ export function encodeStopCommand(): Uint8Array {
   const cmd = StopCommand.endStopCommand(builder);
   
   return createEnvelope(builder, getNextRequestId(), ClientMessage.StopCommand, cmd);
+}
+
+/** Move to a place in the loaded profile, in seconds from its start */
+export function encodeJumpCommand(seconds: number): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  JumpCommand.startJumpCommand(builder);
+  JumpCommand.addSeconds(builder, seconds);
+  const cmd = JumpCommand.endJumpCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.JumpCommand, cmd);
 }
 
 export function encodeLoadCommand(profile: string): Uint8Array {
@@ -512,6 +528,7 @@ function decodeState(state: State): DecodedState {
     isRestored: state.isRestored(),
     restoredKilnTemp: state.restoredKilnTemp(),
     placeS: state.placeS(),
+    stoppedPlaceS: state.hasStoppedPlace() ? state.stoppedPlaceS() : null,
     profileLengthS: state.profileLengthS(),
     placeSegment: state.placeSegment(),
     lidOpen: state.lidOpen(),
@@ -546,6 +563,9 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
         s: point.setTemp(),
         p: point.heatPercent(),
         c: point.caseTemp(),
+        place: point.hasPlace() ? point.placeS() : null,
+        isWaiting: point.waiting(),
+        isLidOpen: point.lidOpen(),
       };
       
       const markerValue = point.markerValue();

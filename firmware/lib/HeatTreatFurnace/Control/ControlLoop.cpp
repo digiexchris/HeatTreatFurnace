@@ -273,6 +273,7 @@ namespace HeatTreatFurnace::Control
         snapshot.segmentCount = progress.segmentCount;
         snapshot.segmentElapsed = progress.segmentElapsed;
         snapshot.profileElapsed = progress.profileElapsed;
+        snapshot.stoppedAt = progress.stoppedAt;
         snapshot.profileLength = progress.profileLength;
         snapshot.targetTemp = myTarget.value_or(0.0F);
         snapshot.hasTarget = myTarget.has_value();

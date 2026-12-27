@@ -17,7 +17,7 @@ namespace HeatTreatFurnace::Storage
         /// Each holds half of the buffer, so the two older ones always cover all of it
         constexpr std::uint32_t FILE_COUNT = 3U;
         constexpr etl::array<const char*, FILE_COUNT> FILES{{"history-0", "history-1", "history-2"}};
-        constexpr std::size_t MAX_ROW = 48U;
+        constexpr std::size_t MAX_ROW = 64U;
         constexpr std::int64_t MS_PER_SECOND = 1000;
 
         [[nodiscard]] std::int16_t ToTenths(float aValue)
@@ -52,6 +52,20 @@ namespace HeatTreatFurnace::Storage
             return isValid;
         }
 
+        [[nodiscard]] bool TakeFlag(etl::string_view& aText, bool& aValue)
+        {
+            std::uint8_t value = 0U;
+            const bool isNumber = TakeNumber(aText, value);
+            aValue = value == 1U;
+            return isNumber && (value <= 1U);
+        }
+
+        [[nodiscard]] bool HasPlace(Control::State aState)
+        {
+            return (aState == Control::State::ProfileChecking) || (aState == Control::State::ProfileRunning) ||
+                   (aState == Control::State::ProfilePaused) || (aState == Control::State::ProfileStopped) || (aState == Control::State::ProfileCompleted);
+        }
+
         [[nodiscard]] bool ParsePoint(const etl::string_view& aLine, HistoryPoint& aPoint)
         {
             etl::string_view rest = aLine;
@@ -61,7 +75,11 @@ namespace HeatTreatFurnace::Storage
             const bool hasCaseTemp = TakeNumber(rest, aPoint.caseTemp);
             const bool hasCurrent = TakeNumber(rest, aPoint.current);
             const bool hasPower = TakeNumber(rest, aPoint.power);
-            return hasTime && hasKilnTemp && hasTargetTemp && hasCaseTemp && hasCurrent && hasPower;
+            const bool isPlace = TakeNumber(rest, aPoint.place);
+            const bool isHasPlace = TakeFlag(rest, aPoint.hasPlace);
+            const bool isWaiting = TakeFlag(rest, aPoint.isWaiting);
+            const bool isLidOpen = TakeFlag(rest, aPoint.isLidOpen);
+            return hasTime && hasKilnTemp && hasTargetTemp && hasCaseTemp && hasCurrent && hasPower && isPlace && isHasPlace && isWaiting && isLidOpen;
         }
     }
 
@@ -113,6 +131,13 @@ namespace HeatTreatFurnace::Storage
             point.kilnTemp = ToTenths(aSnapshot.readings.kilnTemp);
             point.targetTemp = ToTenths(aSnapshot.hasTarget ? aSnapshot.targetTemp : 0.0F);
             point.caseTemp = ToTenths(aSnapshot.readings.caseTemp);
+            point.hasPlace = HasPlace(aSnapshot.state);
+            if (point.hasPlace)
+            {
+                point.place = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::seconds>(aSnapshot.profileElapsed).count());
+            }
+            point.isWaiting = aSnapshot.isWaitingForTemperature;
+            point.isLidOpen = !aSnapshot.isLidClosed;
             if (seconds > 0.0)
             {
                 const auto power = static_cast<float>((aSnapshot.totals.power - myTotals.power) / seconds);
@@ -248,7 +273,11 @@ namespace HeatTreatFurnace::Storage
             AppendNumber(myText, static_cast<std::int64_t>(aPoint.targetTemp), ",");
             AppendNumber(myText, static_cast<std::int64_t>(aPoint.caseTemp), ",");
             AppendNumber(myText, static_cast<std::int64_t>(aPoint.current), ",");
-            AppendNumber(myText, static_cast<std::int64_t>(aPoint.power), "\n");
+            AppendNumber(myText, static_cast<std::int64_t>(aPoint.power), ",");
+            AppendNumber(myText, static_cast<std::int64_t>(aPoint.place), ",");
+            (void)myText.append(aPoint.hasPlace ? "1," : "0,");
+            (void)myText.append(aPoint.isWaiting ? "1," : "0,");
+            (void)myText.append(aPoint.isLidOpen ? "1\n" : "0\n");
             myWaitingCount = Text::Next(myWaitingCount);
         }
     }

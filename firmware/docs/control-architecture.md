@@ -25,7 +25,7 @@ One control task runs every 100 ms, using real elapsed time. Each layer answers 
 
 **Flash writes pause both cores.** Confirmed in the ESP-IDF docs and source: while the main flash is erased or written, tasks on both cores stop. A 4 KB erase is typically 45-100 ms and at most 400 ms (Winbond W25Q32FV, a common 4 MB part; check the chip on your module). The kiln changes far too slowly for this to matter, provided that:
 - Control uses real elapsed time, so a late cycle causes no PID or profile error
-- History lives in RAM: 24 hours at 30 seconds is 2,880 points, about 46 KB at 16 bytes each (time, kiln, target, case, power, current). It's saved to flash in batches every 5 minutes, so a power cut loses at most 5 minutes
+- History lives in RAM: 24 hours at 30 seconds is 2,880 points, about 58 KB at 20 bytes each (time, kiln, target, case, power, current, place in the profile, and whether it was waiting or the lid was open). It's saved to flash in batches every 5 minutes, so a power cut loses at most 5 minutes
 - Logs and run metrics (current, power, energy) are batched the same way. The control task never writes to flash itself: it hands data to a task on core 0
 - Firmware updates are only allowed in Off. The ESP32 confirms the update to the UI and then reboots itself. There's no reboot command: use RESET at the furnace
 - Watchdog timeouts are well above the longest pause

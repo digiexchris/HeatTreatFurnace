@@ -398,7 +398,11 @@ namespace HeatTreatFurnace::Test
             CHECK(energy == doctest::Approx(world.boot->Get().totals.charge * 240.0 / 3.6e6).epsilon(0.01));
             CHECK(energy > 0.1F);
             const std::string& log = world.files.At(Folder::Logs, world.GetLogNames().at(0));
-            const std::string last = log.substr(log.rfind(',') + 1);
+            std::string last = log.substr(log.rfind('\n', log.size() - 2) + 1);
+            for (int i = 0; i < 8; ++i)
+            {
+                last.erase(0, last.find(',') + 1);
+            }
             CHECK(std::stof(last) == doctest::Approx(energy).epsilon(0.01));
         }
 
@@ -497,12 +501,84 @@ namespace HeatTreatFurnace::Test
             CHECK(read(30).size() == 100);
         }
 
+        TEST_CASE("History and the run log record the place in the profile, waiting, and the lid")
+        {
+            World world;
+            const auto last = [&world] { return world.boot->history.back(); };
+            CHECK(world.boot->Send(TestClientEncoder::EncodeLoadCommand(1, "test")) == "");
+            world.boot->Run(20s);
+            CHECK_FALSE(last().hasPlace);
+            CHECK_FALSE(world.boot->app.GetCurrentState().hasStoppedPlace);
+
+            world.StartRun();
+            world.boot->Run(3min);
+            CHECK(last().hasPlace);
+            const auto place = static_cast<int>(std::chrono::duration_cast<std::chrono::seconds>(world.boot->Get().profileElapsed).count());
+            CHECK(place > 60);
+            CHECK(static_cast<int>(last().place) == doctest::Approx(place).epsilon(0.15));
+            CHECK_FALSE(last().isWaiting);
+            CHECK_FALSE(last().isLidOpen);
+
+            // Far ahead, so it has to catch up
+            CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(3, 1500)) == "");
+            world.boot->Run(15s);
+            CHECK(last().isWaiting);
+            CHECK(last().place == 1500);
+            CHECK(last().power > 0);
+
+            const auto* page = world.boot->Ask(TestClientEncoder::EncodeHistoryRequest(4, 0, 0))->message_as_HistoryResponse();
+            REQUIRE(page != nullptr);
+            const auto* sent = page->data()->Get(page->data()->size() - 1);
+            CHECK(sent->waiting());
+            CHECK(sent->has_place());
+            CHECK(sent->place_s() == 1500);
+            CHECK_FALSE(sent->lid_open());
+
+            // An open lid isn't catching up
+            world.furnace.readings.isLidClosed = false;
+            world.boot->Run(15s);
+            CHECK(last().isLidOpen);
+            CHECK_FALSE(last().isWaiting);
+            CHECK(last().hasPlace);
+            world.furnace.readings.isLidClosed = true;
+
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            world.boot->Run(6min);
+            CHECK(last().hasPlace);
+            CHECK(last().place == 1500);
+            CHECK_FALSE(last().isWaiting);
+            const std::string& log = world.files.At(Folder::Logs, world.GetLogNames()[0]);
+            CHECK(Count(log, ",1500,1\n") >= 1);
+
+            // Where it stopped is still known once the start point is moved
+            CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(5, 60)) == "");
+            CHECK(world.boot->app.GetCurrentState().placeSeconds == 60);
+            CHECK(world.boot->app.GetCurrentState().hasStoppedPlace);
+            CHECK(world.boot->app.GetCurrentState().stoppedPlaceSeconds == 1500);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(5, 1500)) == "");
+
+            const auto saved = world.boot->history.back();
+            world.Restart();
+            REQUIRE(world.boot->history.size() > 10);
+            const Storage::HistoryPoint* restored = nullptr;
+            for (const Storage::HistoryPoint& point : world.boot->history)
+            {
+                restored = (point.isLidOpen && point.place == saved.place) ? &point : restored;
+            }
+            REQUIRE(restored != nullptr);
+            CHECK(restored->hasPlace);
+
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetModeCommand(6, ::Furnace::FurnaceMode::Manual)) == "");
+            world.boot->Run(15s);
+            CHECK_FALSE(last().hasPlace);
+        }
+
         TEST_CASE("Damaged history rows are skipped, and the rest stay in order")
         {
             World world;
             const std::int64_t now = world.timeMs / 1000;
-            const auto row = [now](int anOffset) { return std::to_string(now + anOffset) + ",200,0,200,0,0\n"; };
-            world.files.files[{Folder::State, "history-1"}] = row(-50) + row(-40) + row(-45) + "junk\n" + std::to_string(now - 35) + ",99999,0,0,0,0\n" + row(-30) + "17983";
+            const auto row = [now](int anOffset) { return std::to_string(now + anOffset) + ",200,0,200,0,0,0,0,0,0\n"; };
+            world.files.files[{Folder::State, "history-1"}] = row(-50) + row(-40) + row(-45) + "junk\n" + std::to_string(now - 35) + ",99999,0,0,0,0,0,0,0,0\n" + std::to_string(now - 34) + ",200,0,200,0,0,0,2,0,0\n" + std::to_string(now - 33) + ",200,0,200,0,0\n" + row(-30) + "17983";
             world.Restart();
             std::vector<std::int64_t> times;
             for (const Storage::HistoryPoint& point : world.boot->history)
@@ -521,7 +597,7 @@ namespace HeatTreatFurnace::Test
             Storage::HistoryPage page;
             while (!page.full())
             {
-                page.push_back({4000000000U, 12000, 12000, 700, 600, 100U});
+                page.push_back({4000000000U, 12000, 12000, 700, 600, 4000000000U, 100U, true, true, true});
             }
             etl::circular_buffer<Storage::HistoryPoint, 4> buffer;
             const Storage::HistoryStore store(world.files, buffer, 10s, world.boot->logger);

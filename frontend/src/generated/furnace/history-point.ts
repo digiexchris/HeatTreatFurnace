@@ -71,8 +71,28 @@ elementCurrent():number {
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
 
+placeS():number {
+  const offset = this.bb!.__offset(this.bb_pos, 22);
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
+}
+
+hasPlace():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 24);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+waiting():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 26);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+lidOpen():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 28);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
 static startHistoryPoint(builder:flatbuffers.Builder) {
-  builder.startObject(9);
+  builder.startObject(13);
 }
 
 static addTimestampMs(builder:flatbuffers.Builder, timestampMs:bigint) {
@@ -111,12 +131,28 @@ static addElementCurrent(builder:flatbuffers.Builder, elementCurrent:number) {
   builder.addFieldFloat32(8, elementCurrent, 0.0);
 }
 
+static addPlaceS(builder:flatbuffers.Builder, placeS:number) {
+  builder.addFieldInt32(9, placeS, 0);
+}
+
+static addHasPlace(builder:flatbuffers.Builder, hasPlace:boolean) {
+  builder.addFieldInt8(10, +hasPlace, +false);
+}
+
+static addWaiting(builder:flatbuffers.Builder, waiting:boolean) {
+  builder.addFieldInt8(11, +waiting, +false);
+}
+
+static addLidOpen(builder:flatbuffers.Builder, lidOpen:boolean) {
+  builder.addFieldInt8(12, +lidOpen, +false);
+}
+
 static endHistoryPoint(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnTemp:number, setTemp:number, heatPercent:number, envTemp:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset, elementCurrent:number):flatbuffers.Offset {
+static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnTemp:number, setTemp:number, heatPercent:number, envTemp:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset, elementCurrent:number, placeS:number, hasPlace:boolean, waiting:boolean, lidOpen:boolean):flatbuffers.Offset {
   HistoryPoint.startHistoryPoint(builder);
   HistoryPoint.addTimestampMs(builder, timestampMs);
   HistoryPoint.addKilnTemp(builder, kilnTemp);
@@ -128,6 +164,10 @@ static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnT
     HistoryPoint.addMarkerType(builder, markerType);
   HistoryPoint.addMarkerValue(builder, markerValueOffset);
   HistoryPoint.addElementCurrent(builder, elementCurrent);
+  HistoryPoint.addPlaceS(builder, placeS);
+  HistoryPoint.addHasPlace(builder, hasPlace);
+  HistoryPoint.addWaiting(builder, waiting);
+  HistoryPoint.addLidOpen(builder, lidOpen);
   return HistoryPoint.endHistoryPoint(builder);
 }
 
@@ -141,7 +181,11 @@ unpack(): HistoryPointT {
     this.caseTemp(),
     this.markerType(),
     this.markerValue(),
-    this.elementCurrent()
+    this.elementCurrent(),
+    this.placeS(),
+    this.hasPlace(),
+    this.waiting(),
+    this.lidOpen()
   );
 }
 
@@ -156,6 +200,10 @@ unpackTo(_o: HistoryPointT): void {
   _o.markerType = this.markerType();
   _o.markerValue = this.markerValue();
   _o.elementCurrent = this.elementCurrent();
+  _o.placeS = this.placeS();
+  _o.hasPlace = this.hasPlace();
+  _o.waiting = this.waiting();
+  _o.lidOpen = this.lidOpen();
 }
 }
 
@@ -169,7 +217,11 @@ constructor(
   public caseTemp: number = 0.0,
   public markerType: MarkerType|null = null,
   public markerValue: string|Uint8Array|null = null,
-  public elementCurrent: number = 0.0
+  public elementCurrent: number = 0.0,
+  public placeS: number = 0,
+  public hasPlace: boolean = false,
+  public waiting: boolean = false,
+  public lidOpen: boolean = false
 ){}
 
 
@@ -185,7 +237,11 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
     this.caseTemp,
     this.markerType,
     markerValue,
-    this.elementCurrent
+    this.elementCurrent,
+    this.placeS,
+    this.hasPlace,
+    this.waiting,
+    this.lidOpen
   );
 }
 }
