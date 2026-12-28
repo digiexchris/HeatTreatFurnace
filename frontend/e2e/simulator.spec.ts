@@ -140,12 +140,12 @@ test(scenario('simulator', 'Worn elements bring a reminder to calibrate'), async
 
 test(scenario('simulator', 'Start with the furnace hotter than the start temperature'), async ({ operator }) => {
   await operator.open();
-  await operator.setCondition('Room temperature', 40);
+  await operator.setCondition('Room temperature', 30);
   await operator.setCondition('Heat needed to warm up', 20);
   await operator.pressOn();
-  await operator.hold(150);
+  await operator.hold(120);
   await operator.setSpeed(20);
-  await expect.poll(() => operator.number('statusKiln'), { timeout: 20000 }).toBeGreaterThan(130);
+  await expect.poll(() => operator.number('statusKiln'), { timeout: 20000 }).toBeGreaterThan(100);
   await operator.text('stopBtn').click();
   await operator.setMode('profile');
   await operator.load();
@@ -153,6 +153,6 @@ test(scenario('simulator', 'Start with the furnace hotter than the start tempera
   await expect(operator.hint).toContainText('Waiting for the');
   await expect(operator.text('dashHeat')).toHaveText('0%');
   await operator.setSpeed(100);
-  await expect(operator.hint).not.toContainText('Waiting for the', { timeout: 40000 });
+  await expect(operator.hint).not.toContainText('Waiting for the', { timeout: 20000 });
   await expect(operator.badge).toHaveText('Running');
 });
