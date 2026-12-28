@@ -131,7 +131,13 @@ Open **Conditions** in the page header to change what the furnace is like. Value
 | K1 switching time | 100 ms | Preferences allow 250 ms |
 | K2 switching time | 50 ms | How long it takes to drop out |
 
-Element current also falls by 4% between 400 and 1000 °C, as the elements' resistance rises.
+Element current also falls as the elements heat up, following the resistance table in [Kanthal's A-1 datasheet](https://www.kanthal.com/en/products/material-datasheets/wire/resistance-heating-wire-and-resistance-wire/kanthal-a-1/):
+
+| Temperature | Up to 400 °C | 500 °C | 600 to 700 °C | 800 to 900 °C | 1000 to 1300 °C | 1400 °C |
+|---|---|---|---|---|---|---|
+| Resistance, compared with cold | 1.00 | 1.01 | 1.02 | 1.03 | 1.04 | 1.05 |
+
+The elements are taken to be as hot as the kiln. Real ones run hotter while they're on.
 
 ### Time Scaling
 

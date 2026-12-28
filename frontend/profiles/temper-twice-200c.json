@@ -1,0 +1,21 @@
+{
+  "description": "Example: temper hardened tool steel twice at 200 C, cooling between. Check the temperature for your steel",
+  "unit": "C",
+  "segments": [
+    {
+      "target": 200,
+      "ramp_time": { "hours": 0, "minutes": 45, "seconds": 0 },
+      "dwell_time": { "hours": 2, "minutes": 0, "seconds": 0 }
+    },
+    {
+      "target": 50,
+      "ramp_time": { "hours": 2, "minutes": 0, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 10, "seconds": 0 }
+    },
+    {
+      "target": 200,
+      "ramp_time": { "hours": 0, "minutes": 45, "seconds": 0 },
+      "dwell_time": { "hours": 2, "minutes": 0, "seconds": 0 }
+    }
+  ]
+}

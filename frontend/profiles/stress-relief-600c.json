@@ -1,0 +1,16 @@
+{
+  "description": "Example: stress relief for mild steel. Heat slowly, hold for an hour, then cool slowly in the furnace",
+  "unit": "C",
+  "segments": [
+    {
+      "target": 600,
+      "ramp_time": { "hours": 3, "minutes": 0, "seconds": 0 },
+      "dwell_time": { "hours": 1, "minutes": 0, "seconds": 0 }
+    },
+    {
+      "target": 300,
+      "ramp_time": { "hours": 3, "minutes": 0, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 0, "seconds": 0 }
+    }
+  ]
+}

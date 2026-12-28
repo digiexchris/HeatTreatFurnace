@@ -17,10 +17,10 @@ namespace Simulator::Config
     constexpr float OPEN_LID_COOLING = 8.0f; ///< Times faster than with the lid closed
     constexpr float CASE_TEMP_FACTOR = 0.03f; // Case temp is this fraction of kiln temp above ambient
     constexpr float ELEMENT_CURRENT = 30.0f; // Amps, when cold
-    // Kanthal A-1's resistance is about 4% higher from 1000 degC than below 400 degC
-    constexpr float ELEMENT_WARMING_TEMP = 400.0f;
-    constexpr float ELEMENT_HOT_TEMP = 1000.0f;
-    constexpr float ELEMENT_HOT_RESISTANCE = 0.04f;
+    /// Resistance of Kanthal A-1 compared with cold, at every 100 degC from 0 to 1400. From its datasheet's
+    /// "temperature factor of resistivity", which is rounded to 0.01
+    constexpr std::array<float, 15> ELEMENT_RESISTANCE{1.00f, 1.00f, 1.00f, 1.00f, 1.00f, 1.01f, 1.02f, 1.02f, 1.03f, 1.03f, 1.04f, 1.04f, 1.04f, 1.04f, 1.05f};
+    constexpr float ELEMENT_RESISTANCE_STEP = 100.0f;
     constexpr float BOARD_WARMTH = 5.0f; // degC above ambient, from its own electronics
     constexpr float BOARD_TEMP_FACTOR = 0.6f; // The board is near the case, and gets this share of its temperature above ambient
     constexpr std::chrono::nanoseconds HALF_MAINS_CYCLE{8333333}; // 60 Hz

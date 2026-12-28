@@ -297,7 +297,7 @@ namespace HeatTreatFurnace::Control
 
     bool ProfileRunner::PrivIsNearBeginning() const
     {
-        const Millis beginning = PrivGetProfileLength() / 20; // 5%
+        const Millis beginning = PrivGetProfileLength() / 5; // 20%
         return PrivGetTime(myPosition).count() <= beginning.count();
     }
 

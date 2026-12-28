@@ -1,5 +1,6 @@
 {
   "description": "Pristige Optima PLA Burnout. Run dry cycle first at 150c for several hours",
+  "unit": "C",
   "segments": [
     {
       "target": 750,

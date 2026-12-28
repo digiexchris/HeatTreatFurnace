@@ -138,7 +138,7 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 |-------|------|----------|-------------|
 | `seconds` | uint | Yes | Seconds from the start of the profile. Refused at or past its end |
 
-A jump during a run, or while paused, stays in the same run. After Stop, Start carries on with the same run, unless the new place is in the first 5% of the profile.
+A jump during a run, or while paused, stays in the same run. After Stop, Start carries on with the same run, unless the new place is in the first 20% of the profile.
 
 #### Set Lid (simulator only)
 
@@ -204,7 +204,7 @@ Each request gets one response with the same `request_id`: the message shown, or
 | `SaveProfileRequest` (`name`, `content`) | `Ack`. An invalid profile is refused with the reason, and the old one is kept |
 | `DeleteProfileRequest` (`name`) | `Ack` |
 
-Up to 32 profiles of 10 KB each. Names can have up to 59 letters, digits, spaces, and `. _ -`; `.json` is added if it's missing. Editing or deleting a file doesn't change a profile that's already loaded.
+Up to 32 profiles of 10 KB each. Names can have up to 59 letters, digits, spaces, and `. _ -`; `.json` is added if it's missing. Editing or deleting a file doesn't change a profile that's already loaded: load it again to use the changes.
 
 #### Preferences
 

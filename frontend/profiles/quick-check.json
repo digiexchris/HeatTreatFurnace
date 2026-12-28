@@ -1,0 +1,21 @@
+{
+  "description": "Try the controller: a short run at low temperatures, up and then down",
+  "unit": "C",
+  "segments": [
+    {
+      "target": 60,
+      "ramp_time": { "hours": 0, "minutes": 5, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 5, "seconds": 0 }
+    },
+    {
+      "target": 100,
+      "ramp_time": { "hours": 0, "minutes": 5, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 5, "seconds": 0 }
+    },
+    {
+      "target": 70,
+      "ramp_time": { "hours": 0, "minutes": 10, "seconds": 0 },
+      "dwell_time": { "hours": 0, "minutes": 5, "seconds": 0 }
+    }
+  ]
+}

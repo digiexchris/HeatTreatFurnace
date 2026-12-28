@@ -212,7 +212,7 @@ namespace HeatTreatFurnace::Test
         TEST_CASE("Moving a stopped run keeps the same run, unless it's moved back to near the beginning")
         {
             ControlFixture fixture;
-            fixture.Load(ControlFixture::TwoSegments()); // 30 minutes long, so the beginning is the first 90 s
+            fixture.Load(ControlFixture::TwoSegments()); // 30 minutes long, so the beginning is the first 6
             fixture.Start();
             fixture.RunUntil(State::ProfileRunning, 5s);
             fixture.Run(59900ms);
@@ -232,7 +232,7 @@ namespace HeatTreatFurnace::Test
             fixture.RunUntil(State::ProfileRunning, 5s);
             CHECK(fixture.Get().runNumber == 1U); // Where it stopped, though that's near the beginning
 
-            for (const auto& [time, run] : {std::pair{std::chrono::seconds(20min), 1U}, {91s, 1U}, {90s, 2U}, {0s, 3U}})
+            for (const auto& [time, run] : {std::pair{std::chrono::seconds(20min), 1U}, {361s, 1U}, {360s, 2U}, {0s, 3U}})
             {
                 CAPTURE(time.count());
                 const RunPlace before = fixture.Get().place;

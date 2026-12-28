@@ -127,6 +127,13 @@ namespace HeatTreatFurnace::Test
             rig.Run(6s);
             CHECK(rig.furnace.Read().ssr.onCurrent == doctest::Approx(27.0F));
             rig.furnace.SetCondition(SimulatedCondition::ElementWear, 0.0F);
+            for (const auto& [temp, resistance] : {std::pair{300.0F, 1.0F}, {500.0F, 1.01F}, {750.0F, 1.025F}})
+            {
+                CAPTURE(temp);
+                rig.TimeUntil([&rig, temp] { return rig.furnace.GetKilnTemp() >= temp; }, 3h);
+                rig.Run(5s); // Time for the next check
+                CHECK(rig.furnace.Read().ssr.onCurrent == doctest::Approx(30.0F / resistance).epsilon(0.001));
+            }
             rig.TimeUntil([&rig] { return rig.furnace.GetKilnTemp() >= 995.0F; }, 3h);
             rig.Run(10min);
             CHECK(rig.Get().fault == FaultCode::None);

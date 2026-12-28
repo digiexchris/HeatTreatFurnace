@@ -70,7 +70,7 @@ Start and Set temp marked * are also refused while the lid is open, with "The li
 **Jump** sets the place in the profile, in seconds from its start. It's accepted in Profile: Ready, Stopped, Completed, Running, and Paused.
 
 - While Running or Paused, it's the same run, with no new self-test, and K1 doesn't move
-- While Stopped, a later Start carries on with the same run from the new place, unless that's in the first 5% of the profile, which begins a new one. Going back to exactly where it stopped always resumes. Completed becomes Ready
+- While Stopped, a later Start carries on with the same run from the new place, unless that's in the first 20% of the profile, which begins a new one. Going back to exactly where it stopped always resumes. Completed becomes Ready
 - Nothing heats until Start, and Start always begins at the current place
 - The ramp in step 1 begins at the profile's own start temperature (`start_temp`, 20°C if it doesn't say), so the planned line is the same wherever the run starts
 

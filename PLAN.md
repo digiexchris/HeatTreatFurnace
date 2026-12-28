@@ -336,7 +336,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
     - Leave out "since" while the time isn't known
   - **DECIDED: show the time and energy of the last run of each profile,** on the Profiles page and in the Last Run card: "3 h 40 min, 14.8 kWh", or "Not run yet". The time is real time, including catching up. Just the last run, not an average. This replaces estimating energy before a run
     - **DECIDED:** a run stopped before the end counts too, because that's a normal way to use a profile
-    - **DECIDED:** a run is over when it completes, the profile is cleared, another is loaded, it's started again from near the beginning (the first 5% of the profile), or it has been stopped for an hour. There's no minimum length
+    - **DECIDED:** a run is over when it completes, the profile is cleared, another is loaded, it's started again from near the beginning (the first 20% of the profile), or it has been stopped for an hour. There's no minimum length
     - After that hour, the place is kept, and Start from there begins a new run. The hour starts again if the furnace restarts
     - **DECIDED:** time in Manual never counts towards a profile's run, before it or after it. A hold can't be linked to a profile: there may be several in a row, or no profile at all
     - Save the figures separately from the profile and its logs, so they aren't in downloads and survive deleting a log. Saving changes to a profile keeps them, marked "before the last edit". Deleting the profile deletes them
@@ -737,13 +737,28 @@ The design changed a lot along the way. Read every document in the project again
 
 **Done when:** every document has been read against the code, and someone new could set up, build, and run the simulator from the documents alone.
 
+## Phase 7.7: Create the folder of Markdown pages behind the GitHub wiki
+
+The web page already links to wiki pages that don't exist. This phase makes the folder they come from, with enough on each page that no link is dead. Phase 8 writes the rest. It doesn't depend on any other phase, so it can be done sooner.
+
+- [ ] Create `docs/wiki/`, with one Markdown file for each page. GitHub names each page after its file, so `PID-Window.md` becomes `/wiki/PID-Window`
+- [ ] `Home.md` with links to every page, and `_Sidebar.md` for the menu
+- [ ] Move the drafts there from `docs/user/`, renamed to match the web page's links: fault codes, profile file format, and choosing a PID window. Update the links to them in this plan and the other documents
+- [ ] Write the pages that the web page links to and that have no draft: `Element-current` (why it changes, calibrating, Detect Element Current, and the reminder) and `Energy` (how it's worked out, and what each figure covers)
+- [ ] A test that every wiki link in the web page has a file in `docs/wiki/`, and that links between the pages work
+- [ ] A script that copies the folder to the wiki. A GitHub wiki is its own git repository, separate from this one, so the folder here is the original and changes made on GitHub's website would be overwritten
+- [ ] **You:** switch the wiki on in the repository's settings and create its first page there. GitHub doesn't create the wiki's repository until then
+- [ ] **You:** run the script to publish, now and after each change
+
+**Done when:** every help link in the web page opens a page with an answer.
+
 ## Phase 8: Write the user guides, and publish them as a wiki
 
-For the person building or running the furnace, not the developer. **DECIDED:** it's published as the project's GitHub wiki, and none of it is stored on the controller. Until the wiki exists, drafts live in `docs/user/`. Plain words, no code, and the same names as the buttons on screen.
+For the person building or running the furnace, not the developer. **DECIDED:** it's published as the project's GitHub wiki, and none of it is stored on the controller. The pages live in `docs/wiki/`, from Phase 7.7. Until then, drafts are in `docs/user/`. Plain words, no code, and the same names as the buttons on screen.
 
 - [x] First draft of the [fault codes](docs/user/fault-codes.md): what each one means and what to check
 - [ ] Update the fault codes with the final Phase 4.5 wording, and link each fault message in the web page to its entry in the wiki. The message itself must say enough to act on, because the link needs internet. A test checks that every code in the firmware is on the page
-- [ ] Create the GitHub wiki, move the drafts there, and point the web page's Help and About links at it
+- [ ] Fill in the pages from Phase 7.7, and publish them
 - [ ] `README.md` for the project: what it is, pictures, what it can and can't do, and links to the guides
 - [ ] Quick start: ON button, load a profile, Start, Stop, and what a normal run looks like
 - [ ] Everyday use: modes, manual hold, resuming after a stop, fault, or power cut, run logs, and energy
@@ -817,4 +832,4 @@ The software cutoff does not replace an independent hardware over-temperature cu
 
 ## Order of the phases
 
-Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4.7 run in sequence, and Phases 5 and 5.5 follow them. Phase 6 needs Phase 4. Update documentation alongside each phase, use Phase 7 to write what's missing, and Phase 7.5 to check every document against the finished code. Phase 8 follows, once the wording is final. Phase 9 comes last, and Phase 8's wiring guide is finished with it.
+Phase A comes first; Phase 0 can run alongside it. Phases 0 to 4.7 run in sequence, and Phases 5 and 5.5 follow them. Phase 6 needs Phase 4. Update documentation alongside each phase, use Phase 7 to write what's missing, and Phase 7.5 to check every document against the finished code. Phase 7.7 sets up the wiki's folder, and can be done at any time. Phase 8 follows, once the wording is final. Phase 9 comes last, and Phase 8's wiring guide is finished with it.

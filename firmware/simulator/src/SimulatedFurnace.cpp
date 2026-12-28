@@ -227,9 +227,13 @@ namespace Simulator
 
     float SimulatedFurnace::PrivGetElementCurrent() const
     {
-        const float warmth = std::clamp((myKilnTemp - Config::ELEMENT_WARMING_TEMP) / (Config::ELEMENT_HOT_TEMP - Config::ELEMENT_WARMING_TEMP), 0.0f, 1.0f);
+        constexpr auto LAST = static_cast<float>(Config::ELEMENT_RESISTANCE.size() - 1);
+        const float place = std::clamp(myKilnTemp / Config::ELEMENT_RESISTANCE_STEP, 0.0f, LAST);
+        const auto below = static_cast<size_t>(place);
+        const size_t above = std::min(below + 1, Config::ELEMENT_RESISTANCE.size() - 1);
+        const float resistance = std::lerp(Config::ELEMENT_RESISTANCE[below], Config::ELEMENT_RESISTANCE[above], place - static_cast<float>(below));
         const float wear = 1.0f - GetCondition(SimulatedCondition::ElementWear) / 100.0f;
-        return Config::ELEMENT_CURRENT * GetCondition(SimulatedCondition::LineVoltage) / 100.0f * wear / (1.0f + Config::ELEMENT_HOT_RESISTANCE * warmth);
+        return Config::ELEMENT_CURRENT * GetCondition(SimulatedCondition::LineVoltage) / 100.0f * wear / resistance;
     }
 
     bool SimulatedFurnace::PrivHas(::Furnace::SimulatedFault aFault) const

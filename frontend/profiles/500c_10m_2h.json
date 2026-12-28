@@ -1,5 +1,6 @@
 {
   "description": "Heat to 500c over 10 min, heat to 500c over 10 mins, soak for 2 hours",
+  "unit": "C",
   "segments": [
     {
       "target": 500,
