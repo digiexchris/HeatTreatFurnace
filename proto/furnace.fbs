@@ -55,7 +55,8 @@ enum SimulatedFault : byte {
   KilnThermocoupleDisplaced = 7,
   LidSwitchChattering = 8,
   LidSwitchDisconnected = 9,  // Reads as open
-  LidContactsDisagree = 10  // The one in K1's coil circuit stays open
+  LidContactsDisagree = 10,  // The one in K1's coil circuit stays open
+  StartButtonStuck = 11  // On the front panel, since startup
 }
 
 // Simulator only: what the furnace and its parts are like

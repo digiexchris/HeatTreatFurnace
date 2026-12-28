@@ -45,7 +45,8 @@ namespace HeatTreatFurnace::Control
     void CurrentMeter::Track(float aReading)
     {
         // An average over the last few measurements, so it follows the elements as they warm up
-        myAverageCount = std::min(NextCount(myAverageCount), std::max(myConfig.minCalibrationReadings, 1U));
+        constexpr std::uint32_t MIN_COUNT = 1U;
+        myAverageCount = std::min(NextCount(myAverageCount), std::max(myConfig.minCalibrationReadings, MIN_COUNT));
         const auto count = static_cast<float>(myAverageCount);
         if (count >= 1.0F)
         {

@@ -44,6 +44,36 @@ namespace HeatTreatFurnace::Test
         }
     }
 
+    TEST_SUITE("Front panel buttons")
+    {
+        TEST_CASE("A button stuck since startup is a fault that can't be cleared until it's released")
+        {
+            struct Row
+            {
+                StuckButton button;
+                FaultCode fault;
+            };
+            for (const Row& row : {Row{StuckButton::Start, FaultCode::StartButtonStuck}, Row{StuckButton::Stop, FaultCode::StopButtonStuck},
+                                   Row{StuckButton::Knob, FaultCode::KnobStuck}})
+            {
+                ControlFixture fixture;
+                Hold(fixture, 200.0F);
+                fixture.furnace.readings.stuckButton = row.button;
+                fixture.Run(200ms);
+                CHECK(fixture.Get().state == State::Fault);
+                CHECK(fixture.Get().fault == row.fault);
+                CheckAllOff(fixture);
+
+                fixture.Run(5s);
+                CHECK(fixture.Send(CommandId::ClearFault) == Result::FaultCausePresent);
+                fixture.furnace.readings.stuckButton = StuckButton::None;
+                fixture.Run(200ms);
+                CHECK(fixture.Send(CommandId::ClearFault) == Result::Accepted);
+                CHECK(fixture.Get().state == State::Off);
+            }
+        }
+    }
+
     TEST_SUITE("SSR checks while heating")
     {
         TEST_CASE("An SSR stuck on trips even though its on checks pass")

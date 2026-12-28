@@ -619,7 +619,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Turning the knob quickly moves 5 times as far, on the graph and for temperatures
   - Dim the screen after 10 minutes untouched, and shift the picture a pixel now and then, because an OLED wears where it's lit. Using it or a fault brightens it
 - [x] **DECIDED:** a 2.42 inch screen, 128 by 64 pixels. The temperature is about 12 mm tall and the small text about 3 mm
-- [ ] Check which chip the 2.42 inch screen has, usually an SSD1309, and that the SSD1306 driver works with it
+- [x] Check which chip the 2.42 inch screen has: an SSD1309, which works with the SSD1306 driver
 
 **Build**
 
@@ -627,6 +627,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [x] Always show the state and temperature, and the target when there is one. A fault, open lid, or main power off takes over the main screen and says what to do
 - [x] Stop acts at once from any screen. Start says what it will do first, and needs a second press, at least half a second later, so a bouncing or double press can't start the heat
 - [x] Debounce the buttons and encoder. A button that's stuck when the furnace starts up does nothing, and START is ignored while STOP is held
+  - **DECIDED: a button stuck at startup is a fault,** 601 START, 602 STOP, or 603 the knob, if it's still closed after 3 seconds. It trips K2 and can't be cleared until the button opens
 - [x] Show the furnace's name and IP address. Phase 5 fills them in
 - [x] Use the chosen equipment type. The panel has its own temperature unit (`Panel_Unit`), because the web page's °C/°F switch belongs to each browser
 - [x] A virtual panel in the PC simulator, opened with "Front Panel" beside the other simulator controls, with browser tests
@@ -638,10 +639,16 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 
 - [ ] Replace the demo in `firmware/esp32/main`; fix its CMake files, which name a missing `Log.cpp` and `../components`
 - [ ] Make the library build as an ESP-IDF component as well as on the host
+  - The code itself now compiles for the ESP32-S3: a trial build found 16 places where its integer types differ from a PC's. The component files are still to do
+  - ETL throws exceptions on every build, because `etl_profile.h` sets `ETL_THROW_EXCEPTIONS` to 0 and ETL only looks at whether it's set. Decide what an ETL error should do on the ESP32
+- [ ] **Make it fit in RAM.** This is tighter than flash. In the trial build, `FurnaceApp` needs 127 KB and the history 58 KB. After those and ESP-IDF's own code and data, about 25 KB is left for Wi-Fi, the web server, and the tasks, and Wi-Fi alone needs more than that. The largest parts are the message handler (45 KB, mostly 12 KB message buffers) and the profile store (20 KB), and several stores each keep their own 6 KB text buffer that could be shared. Either shrink `FurnaceApp`, or use a module with PSRAM and keep the history and buffers there. The control loop stays in internal RAM either way
 - [ ] Update `LogBackend` to the current logging interface; drop spdlog
   - *Why:* `firmware/esp32/main/LogBackend.*` passes logs to the ESP32's logger, but was written for an older version of the library's class and no longer compiles. spdlog is a second logging library used only by the demo; `LogService` already does the job
 - [x] Fix the library's `LogBackend::ShouldLog`, which was inverted: it rejected the messages its comment says to keep
 - [ ] Set the target to `esp32s3`. Choose the module first: two app slots, the web page, and storage need to fit in its flash
+  - *Measured with a trial build* that links the whole library, Wi-Fi, web server, updates, NTP, and the screen, SPI, I2C, and ADC drivers: 1.26 MB optimised for size, or 1.38 MB with the default setting. The web page adds 0.09 MB compressed. *Expected when finished:* 1.4 to 1.6 MB for each app slot
+  - **4 MB works, but storage is tight:** two slots of 1.6 MB leave about 0.7 MB. A quarter is kept free, and history and profiles take some, so run logs get about 0.4 MB. At 10 seconds a row that's about 15 hours of heating, then the oldest logs are deleted. 30 seconds a row gives three times as much
+  - 8 MB or more removes the limit. Check the board with `esptool.py flash_id`
 - [ ] Partition table with two app slots for updates plus storage; add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
@@ -685,6 +692,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [ ] Firmware update with rollback, refused unless the furnace is OFF
 - [ ] HTTP endpoints as in `API.md`: use `GetUpdateRefusal`, tell the browser the update succeeded before rebooting, and refuse requests from other websites, including WebSocket connections
 - [ ] **Front panel:** connect the shared `FrontPanel` to a real screen, knob, and buttons
+  - **DECIDED:** the screen is an SSD1309. Use ESP-IDF's own SSD1306 driver in `esp_lcd`, which the user has confirmed works with it
+  - Pass `PanelInput::GetStuckButton` to the control loop in `Readings`
   - Call `PanelInput::Sample` about every millisecond, and pass what it `Take`s to `FrontPanel::Handle` on the network task. Wake that task when there's an event, so STOP isn't delayed
   - Draw the screen from a low-priority task on core 0, only when the picture changes. A missing or failing screen must not delay anything else, and it should come back when reconnected
   - Lower the brightness while `IsDimmed`
@@ -712,6 +721,9 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 
 **ACCEPTED:** 4 MB flash and no PSRAM assumed.
 **LITTLEFS:** use LittleFS instead of the documented SPIFFS. It handles power loss better but adds a dependency.
+**DECIDED:** prefer Espressif's drivers, and ask before adding any third-party dependency.
+
+**DECIDE:** LittleFS for the ESP32 is a third-party component (`joltwallet/littlefs`), so it needs approval. *Proposed:* use it, because a file is either fully replaced or untouched if the power fails. The alternatives that come with ESP-IDF are SPIFFS, which can lose files that way, and FAT with wear levelling, which can be corrupted by it.
 
 **Done when:** the firmware builds in CI, boots to OFF, and passes the bench checks below.
 - [ ] An allowed-addresses preference for connecting from another furnace's page. The live connection refuses pages from anywhere else, or any website you visit could control the furnace. The simulator doesn't check this yet

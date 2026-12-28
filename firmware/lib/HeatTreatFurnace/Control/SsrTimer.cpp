@@ -91,7 +91,8 @@ namespace HeatTreatFurnace::Control
     {
         constexpr Micros MAX_CHECK_INTERVAL{5'000'000};
         const Micros cycle = std::max(myCommand.mainsCycle, Micros{1});
-        const std::int32_t power = std::clamp(myCommand.power, 0, SsrCommand::FULL_POWER);
+        constexpr std::int32_t NO_POWER = 0;
+        const std::int32_t power = std::clamp(myCommand.power, NO_POWER, SsrCommand::FULL_POWER);
         const Micros checkTime = cycle * ((PrivGetCheckTime() + cycle - Micros{1}) / cycle);
         const Micros window = cycle * std::max<std::int64_t>((std::chrono::duration_cast<Micros>(myCommand.window) + (cycle / 2)) / cycle, 1);
         const Heat owedBefore = myOwed;

@@ -84,6 +84,44 @@ namespace HeatTreatFurnace::Test
             CHECK_FALSE(events.isStopPressed);
         }
 
+        TEST_CASE("A button that stays closed from startup is reported as stuck, until it opens")
+        {
+            struct Row
+            {
+                bool PanelContacts::* contact;
+                Control::StuckButton button;
+            };
+            for (const Row& row : {Row{&PanelContacts::start, Control::StuckButton::Start}, Row{&PanelContacts::stop, Control::StuckButton::Stop},
+                                   Row{&PanelContacts::knob, Control::StuckButton::Knob}})
+            {
+                Hands hands;
+                hands.input = PanelInput{};
+                hands.contacts.*row.contact = true;
+                hands.Wait(2900ms);
+                CHECK(hands.input.GetStuckButton() == Control::StuckButton::None);
+                hands.Wait(200ms);
+                CHECK(hands.input.GetStuckButton() == row.button);
+                hands.Wait(60s);
+                CHECK(hands.input.GetStuckButton() == row.button);
+                hands.Move(hands.contacts.*row.contact, false);
+                CHECK(hands.input.GetStuckButton() == Control::StuckButton::None);
+            }
+        }
+
+        TEST_CASE("A button held at startup for a moment, or for long later on, isn't stuck")
+        {
+            Hands hands;
+            hands.input = PanelInput{};
+            hands.contacts.start = true;
+            hands.Wait(2s);
+            hands.Move(hands.contacts.start, false);
+            hands.Wait(10s);
+            CHECK(hands.input.GetStuckButton() == Control::StuckButton::None);
+            hands.Move(hands.contacts.start, true);
+            hands.Wait(60s);
+            CHECK(hands.input.GetStuckButton() == Control::StuckButton::None);
+        }
+
         TEST_CASE("A button stuck since startup does nothing until it has been let go")
         {
             PanelInput input;

@@ -590,7 +590,7 @@ namespace HeatTreatFurnace::Test
         {
             for (const char* name : {"furnace", "kiln"})
             {
-                for (int number = 100; number < 600; ++number)
+                for (int number = 100; number < 700; ++number)
                 {
                     const auto code = static_cast<FaultCode>(number);
                     if (std::string(Control::ToText(code)) == "Unknown")

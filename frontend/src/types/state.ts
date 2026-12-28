@@ -120,6 +120,7 @@ export const SIMULATED_FAULTS = [
   'Lid switch chattering',
   'Lid switch disconnected',
   'Lid switch contacts disagree',
+  'START button stuck since startup',
 ];
 
 // In the order of the SimulatedCondition enum

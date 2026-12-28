@@ -592,7 +592,8 @@ namespace HeatTreatFurnace::Panel
 
         constexpr std::uint32_t MARK_REACH = 2U; ///< Pixels on each side of the middle
         const Range range = GetRange(profile);
-        const std::uint32_t last = etl::max(Text::Subtract(length, 1U), 1U);
+        constexpr std::uint32_t MIN_LAST = 1U;
+        const std::uint32_t last = etl::max(Text::Subtract(length, 1U), MIN_LAST);
         std::uint32_t previous = GetHeight(range, profile.startTemp);
         for (std::uint32_t column = 0U; column < GRAPH_WIDTH; ++column)
         {

@@ -12,5 +12,6 @@ export enum SimulatedFault {
   KilnThermocoupleDisplaced = 7,
   LidSwitchChattering = 8,
   LidSwitchDisconnected = 9,
-  LidContactsDisagree = 10
+  LidContactsDisagree = 10,
+  StartButtonStuck = 11
 }

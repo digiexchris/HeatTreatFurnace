@@ -50,6 +50,7 @@ namespace HeatTreatFurnace::Panel
             myIsReady = true;
         }
         PrivTurn(someContacts);
+        myStartupTime += anElapsed;
 
         const bool isKnobPressed = myKnob.Update(someContacts.knob, anElapsed);
         const bool isStartPressed = myStart.Update(someContacts.start, anElapsed);
@@ -66,6 +67,33 @@ namespace HeatTreatFurnace::Panel
         const PanelEvents none;
         myEvents = none;
         return events;
+    }
+
+    Control::StuckButton PanelInput::GetStuckButton() const
+    {
+        // Before this, it may only be held for a moment
+        constexpr Control::Millis STUCK_TIME{3000};
+        const bool isLongEnough = myStartupTime.count() >= STUCK_TIME.count();
+        Control::StuckButton button = Control::StuckButton::None;
+
+        if (isLongEnough && (!myStart.HasOpened()))
+        {
+            button = Control::StuckButton::Start;
+        }
+        else if (isLongEnough && (!myStop.HasOpened()))
+        {
+            button = Control::StuckButton::Stop;
+        }
+        else if (isLongEnough && (!myKnob.HasOpened()))
+        {
+            button = Control::StuckButton::Knob;
+        }
+        else
+        {
+            // Not stuck
+        }
+
+        return button;
     }
 
     void PanelInput::PrivTurn(const PanelContacts& someContacts)
@@ -120,9 +148,15 @@ namespace HeatTreatFurnace::Panel
                 myTime = Control::Millis{0};
                 myIsClosed = anIsClosed;
                 isPressed = anIsClosed;
+                myHasOpened = myHasOpened || (!anIsClosed);
             }
         }
         return isPressed;
+    }
+
+    bool PanelInput::Button::HasOpened() const
+    {
+        return myHasOpened;
     }
 
     bool PanelInput::Button::IsClosed() const

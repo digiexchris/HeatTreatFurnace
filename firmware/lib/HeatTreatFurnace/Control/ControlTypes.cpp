@@ -76,6 +76,12 @@ namespace HeatTreatFurnace::Control
             return "Main contactor (K2) did not open when tripped";
         case FaultCode::SavedDataDamaged:
             return "Saved safety data unreadable: an earlier fault may have been lost";
+        case FaultCode::StartButtonStuck:
+            return "START button stuck on the front panel";
+        case FaultCode::StopButtonStuck:
+            return "STOP button stuck on the front panel";
+        case FaultCode::KnobStuck:
+            return "Knob stuck pressed on the front panel";
         default:
             return "Unknown";
         }

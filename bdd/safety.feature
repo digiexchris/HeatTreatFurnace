@@ -25,6 +25,12 @@ Feature: Safety
     When K1 reads closed while it should be open
     Then the furnace should go to the Fault state with code 402
 
+  @safety @panel
+  Scenario: A front panel button is stuck when the furnace starts up
+    Given START on the front panel has been pressed since startup
+    Then the furnace should go to the Fault state with code 601
+    And the fault can't be cleared until START is released
+
   @safety @ssr
   Scenario: The SSR sticks on while heating
     Given the furnace is heating

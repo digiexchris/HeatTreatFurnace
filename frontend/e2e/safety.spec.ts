@@ -24,6 +24,17 @@ test(scenario('safety', 'K1 is stuck closed'), async ({ operator }) => {
   await operator.expectFault(402);
 });
 
+test(scenario('safety', 'A front panel button is stuck when the furnace starts up'), async ({ operator }) => {
+  await operator.open();
+  await operator.setFault('START button stuck since startup', true);
+  await operator.expectFault(601);
+  await operator.text('clearFaultBtn').click();
+  await expect(operator.commandError).toHaveText("Error 601: START button stuck on the front panel. Press Clear Fault once it's fixed.");
+  await operator.setFault('START button stuck since startup', false);
+  await operator.text('clearFaultBtn').click();
+  await expect(operator.badge).toHaveText('Off');
+});
+
 test(scenario('safety', 'The SSR sticks on while heating'), async ({ operator }) => {
   await operator.open();
   await operator.pressOn();

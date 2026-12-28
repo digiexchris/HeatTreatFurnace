@@ -112,7 +112,7 @@ Tick **Lid open** in the page header to open the lid. A run or manual hold pause
 
 ### Simulated Faults
 
-Open **Faults** in the page header to switch faults on and off: failed or displaced thermocouples, an overheated case, a stuck SSR or contactor, and a failed element. Switch the fault off before clearing it in the UI. The no-rise fault for a displaced thermocouple takes 15 simulated minutes at full power, or 30 below 250 °C, so speed up time first.
+Open **Faults** in the page header to switch faults on and off: failed or displaced thermocouples, an overheated case, a stuck SSR or contactor, a failed element, and a front panel START button that has been stuck since startup. Switch the fault off before clearing it in the UI. The no-rise fault for a displaced thermocouple takes 15 simulated minutes at full power, or 30 below 250 °C, so speed up time first.
 
 The lid switch can chatter or be disconnected, which both read as an open lid. "Contacts disagree" means the lid reads closed while its other contact keeps K1's coil off, which the self-test finds as fault 401.
 

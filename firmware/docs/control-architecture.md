@@ -233,6 +233,9 @@ Any fault, from any state including Checking, goes to the **Fault** state. Clear
 | 402 | Heater contactor (K1) did not open |
 | 403 | Main contactor (K2) did not open when tripped |
 | 501 | Saved safety data unreadable: an earlier fault may have been lost |
+| 601 | START button stuck on the front panel |
+| 602 | STOP button stuck on the front panel |
+| 603 | Knob stuck pressed on the front panel |
 
 The message also says when it happened, for example "301 SSR stuck on: current while commanded off (power self-test step 3, kiln 24.8 °C, case 21.0 °C, 11.8 A)".
 
@@ -349,6 +352,7 @@ A 128 by 64 pixel screen, a knob that turns and presses, and START and STOP butt
 - **Only START can start the heat,** and only when pressed again at least half a second after the screen has asked. The knob only chooses. A jump during a run is confirmed the same way
 - **STOP acts at once from any screen.** If there's no room for the command, it's sent again until there is. It also cancels a start that's on its way. It's a command, not a safety device: the E-stop and OFF don't depend on the ESP32
 - START is ignored while STOP is held, and a button that's already closed at startup does nothing until it's released
+- **A button that's closed at startup and still closed 3 seconds later is a fault** (601 to 603). `PanelInput::GetStuckButton` reports it and the driver passes it on in `Readings`, so the control loop trips it like any other. It can be cleared once the button has opened. A button held down later isn't a fault
 - Untouched for 30 seconds (`Panel_Timeout`, 5 to 600), it goes back to the main screen and drops any question it was asking
 - Untouched for 10 minutes, it dims, and the first turn or press of the knob only brightens it. START and STOP still act. A fault brightens it too
 - If the web page changes what a question was about, the question is dropped

@@ -196,6 +196,15 @@ namespace HeatTreatFurnace::Panel
         case Control::FaultCode::SavedDataDamaged:
             text = "Saved safety data is unreadable";
             break;
+        case Control::FaultCode::StartButtonStuck:
+            text = "START button is stuck";
+            break;
+        case Control::FaultCode::StopButtonStuck:
+            text = "STOP button is stuck";
+            break;
+        case Control::FaultCode::KnobStuck:
+            text = "Knob is stuck pressed";
+            break;
         case Control::FaultCode::None:
         default:
             break;

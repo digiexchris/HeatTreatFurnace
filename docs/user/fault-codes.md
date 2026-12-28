@@ -72,6 +72,16 @@ K1 is the heater contactor, which the controller closes while heating. K2 is the
 |---|---|---|---|
 | 501 | Saved safety data unreadable: an earlier fault may have been lost | The controller couldn't read its record of past faults when it started | Check the furnace for signs of a problem before clearing it. Calibrate the current sensor again if it shows as uncalibrated |
 
+## Front panel
+
+These appear a few seconds after the controller starts, if a button was already pressed and hasn't been let go.
+
+| Code | Message | What it means | What to check |
+|---|---|---|---|
+| 601 | START button stuck on the front panel | START has read as pressed ever since the controller started | Check that nothing is pressing it. Then look for a jammed button or a shorted wire |
+| 602 | STOP button stuck on the front panel | The same, for STOP. The STOP button may not work, so use OFF or the E-stop if you need to | The same, for STOP |
+| 603 | Knob stuck pressed on the front panel | The same, for the knob. The panel's menu can't be used until it's free | The same, for the knob |
+
 ## Reading the message
 
 A message can include when the fault happened and the readings at that moment:

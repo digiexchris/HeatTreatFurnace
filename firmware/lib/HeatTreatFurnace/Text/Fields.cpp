@@ -246,12 +246,13 @@ namespace HeatTreatFurnace::Text
         const auto day = std::chrono::floor<std::chrono::days>(time);
         const std::chrono::year_month_day date(day);
         const std::chrono::hh_mm_ss clock(std::chrono::floor<std::chrono::seconds>(time - day));
+        const std::chrono::months month = (date.month() - std::chrono::January) + std::chrono::months{1};
 
-        AppendPadded(aText, static_cast<std::int64_t>(static_cast<std::int32_t>(date.year())), 4U);
+        AppendPadded(aText, (date.year() - std::chrono::year{0}).count(), 4U);
         (void)aText.append("-");
-        AppendPadded(aText, static_cast<std::int64_t>(static_cast<std::uint32_t>(date.month())), 2U);
+        AppendPadded(aText, month.count(), 2U);
         (void)aText.append("-");
-        AppendPadded(aText, static_cast<std::int64_t>(static_cast<std::uint32_t>(date.day())), 2U);
+        AppendPadded(aText, (date.day() - std::chrono::day{0}).count(), 2U);
         (void)aText.append("T");
         AppendPadded(aText, clock.hours().count(), 2U);
         (void)aText.append(":");

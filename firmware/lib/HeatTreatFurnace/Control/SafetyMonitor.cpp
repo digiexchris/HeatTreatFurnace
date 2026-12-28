@@ -31,6 +31,7 @@ namespace HeatTreatFurnace::Control
         Trip(isCaseFailing ? FaultCode::CaseThermocouple : FaultCode::None);
         Trip(PrivFindTemperatureFault(aReadings));
         Trip(PrivFindPowerFault(aReadings, anOutputs, aLimits));
+        Trip(PrivFindStuckButton(aReadings));
     }
 
     void SafetyMonitor::Trip(FaultCode aCode)
@@ -99,7 +100,8 @@ namespace HeatTreatFurnace::Control
         }
         else if (temperatureFault == FaultCode::None)
         {
-            cause = PrivFindPowerLeftOn(aReadings);
+            const FaultCode powerFault = PrivFindPowerLeftOn(aReadings);
+            cause = (powerFault == FaultCode::None) ? PrivFindStuckButton(aReadings) : powerFault;
         }
         else
         {
@@ -131,6 +133,29 @@ namespace HeatTreatFurnace::Control
         }
 
         return cause;
+    }
+
+    FaultCode SafetyMonitor::PrivFindStuckButton(const Readings& aReadings)
+    {
+        FaultCode fault = FaultCode::None;
+
+        switch (aReadings.stuckButton)
+        {
+        case StuckButton::Start:
+            fault = FaultCode::StartButtonStuck;
+            break;
+        case StuckButton::Stop:
+            fault = FaultCode::StopButtonStuck;
+            break;
+        case StuckButton::Knob:
+            fault = FaultCode::KnobStuck;
+            break;
+        case StuckButton::None:
+        default:
+            break;
+        }
+
+        return fault;
     }
 
     FaultCode SafetyMonitor::PrivFindTemperatureFault(const Readings& aReadings) const

@@ -35,6 +35,7 @@ namespace HeatTreatFurnace::Control
     private:
         [[nodiscard]] FaultCode PrivFindCause(const Readings& aReadings) const;
         [[nodiscard]] FaultCode PrivFindPowerLeftOn(const Readings& aReadings) const;
+        [[nodiscard]] static FaultCode PrivFindStuckButton(const Readings& aReadings);
         [[nodiscard]] FaultCode PrivFindTemperatureFault(const Readings& aReadings) const;
         [[nodiscard]] FaultCode PrivFindPowerFault(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits) const;
 

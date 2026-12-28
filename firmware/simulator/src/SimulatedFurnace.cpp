@@ -130,7 +130,7 @@ namespace Simulator
         const uint32_t bit = 1U << static_cast<uint32_t>(aFault);
         myFaults = anIsActive ? (myFaults | bit) : (myFaults & ~bit);
 
-        // Thermocouple failures aren't here, because only the readings show them
+        // Thermocouple failures and the stuck button aren't here, because only the readings show them
         switch (aFault)
         {
             case SimulatedFault::CaseOverheated:
@@ -189,6 +189,8 @@ namespace Simulator
         }
 
         myReadings.boardTemp = static_cast<float>(myModel.GetBoardTemp());
+        myReadings.stuckButton = PrivHas(SimulatedFault::StartButtonStuck) ? HeatTreatFurnace::Control::StuckButton::Start
+                                                                           : HeatTreatFurnace::Control::StuckButton::None;
 
         myReadings.isCaseValid = !PrivHas(SimulatedFault::CaseThermocouple);
         myReadings.caseError = myReadings.isCaseValid ? HeatTreatFurnace::Control::SensorError::None : HeatTreatFurnace::Control::SensorError::OpenCircuit;

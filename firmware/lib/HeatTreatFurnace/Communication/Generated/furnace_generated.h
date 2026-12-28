@@ -342,11 +342,12 @@ enum class SimulatedFault : int8_t {
   LidSwitchChattering = 8,
   LidSwitchDisconnected = 9,
   LidContactsDisagree = 10,
+  StartButtonStuck = 11,
   MIN = KilnThermocouple,
-  MAX = LidContactsDisagree
+  MAX = StartButtonStuck
 };
 
-inline const SimulatedFault (&EnumValuesSimulatedFault())[11] {
+inline const SimulatedFault (&EnumValuesSimulatedFault())[12] {
   static const SimulatedFault values[] = {
     SimulatedFault::KilnThermocouple,
     SimulatedFault::CaseThermocouple,
@@ -358,13 +359,14 @@ inline const SimulatedFault (&EnumValuesSimulatedFault())[11] {
     SimulatedFault::KilnThermocoupleDisplaced,
     SimulatedFault::LidSwitchChattering,
     SimulatedFault::LidSwitchDisconnected,
-    SimulatedFault::LidContactsDisagree
+    SimulatedFault::LidContactsDisagree,
+    SimulatedFault::StartButtonStuck
   };
   return values;
 }
 
 inline const char * const *EnumNamesSimulatedFault() {
-  static const char * const names[12] = {
+  static const char * const names[13] = {
     "KilnThermocouple",
     "CaseThermocouple",
     "CaseOverheated",
@@ -376,13 +378,14 @@ inline const char * const *EnumNamesSimulatedFault() {
     "LidSwitchChattering",
     "LidSwitchDisconnected",
     "LidContactsDisagree",
+    "StartButtonStuck",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameSimulatedFault(SimulatedFault e) {
-  if (::flatbuffers::IsOutRange(e, SimulatedFault::KilnThermocouple, SimulatedFault::LidContactsDisagree)) return "";
+  if (::flatbuffers::IsOutRange(e, SimulatedFault::KilnThermocouple, SimulatedFault::StartButtonStuck)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesSimulatedFault()[index];
 }

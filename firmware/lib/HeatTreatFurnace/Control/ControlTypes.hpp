@@ -94,7 +94,10 @@ namespace HeatTreatFurnace::Control
         K1DidNotClose = 401U,
         K1DidNotOpen = 402U,
         K2DidNotOpen = 403U,
-        SavedDataDamaged = 501U
+        SavedDataDamaged = 501U,
+        StartButtonStuck = 601U,
+        StopButtonStuck = 602U,
+        KnobStuck = 603U
     };
 
     struct Reply
@@ -148,6 +151,15 @@ namespace HeatTreatFurnace::Control
         ShortToSupply = 3U
     };
 
+    /// The front panel's button that was already closed at startup and hasn't opened since
+    enum class StuckButton : std::uint8_t
+    {
+        None,
+        Start,
+        Stop,
+        Knob
+    };
+
     struct Readings
     {
         Millis kilnAge{0}; ///< Time since kilnTemp was last read without an error
@@ -166,6 +178,7 @@ namespace HeatTreatFurnace::Control
         bool isK1Closed = false;
         bool isK2Closed = false;
         bool isLidClosed = false;
+        StuckButton stuckButton = StuckButton::None; ///< From PanelInput
     };
 
     /// What the control cycle wants the outputs to be
