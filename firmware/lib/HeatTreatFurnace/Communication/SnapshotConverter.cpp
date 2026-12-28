@@ -90,13 +90,6 @@ namespace HeatTreatFurnace::Communication
             return equipment;
         }
 
-        /// Something may still be heating, although K2 should have cut the power
-        [[nodiscard]] bool IsPowerStuck(Control::FaultCode aCode)
-        {
-            return (aCode == Control::FaultCode::SsrStuckOn) || (aCode == Control::FaultCode::K1NotBlocking) ||
-                   (aCode == Control::FaultCode::K1DidNotOpen) || (aCode == Control::FaultCode::K2DidNotOpen);
-        }
-
         /// For example "Error 103: Case over maximum temperature". The readings are in the log
         void FillError(const Control::Snapshot& aSnapshot, Text::Equipment anEquipment, etl::istring& aText)
         {
@@ -112,6 +105,12 @@ namespace HeatTreatFurnace::Communication
                 (void)aText.append(". Switch off at the disconnect now.");
             }
         }
+    }
+
+    bool IsPowerStuck(Control::FaultCode aCode)
+    {
+        return (aCode == Control::FaultCode::SsrStuckOn) || (aCode == Control::FaultCode::K1NotBlocking) ||
+               (aCode == Control::FaultCode::K1DidNotOpen) || (aCode == Control::FaultCode::K2DidNotOpen);
     }
 
     void FillState(const Control::Snapshot& aSnapshot, int64_t aTimeMs, Text::Equipment anEquipment, FurnaceStateData& aState)

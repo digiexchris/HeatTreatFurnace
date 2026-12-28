@@ -172,29 +172,33 @@ namespace HeatTreatFurnace::Communication
     void FurnaceMessageHandler::SendReplies()
     {
         Control::Reply reply;
-
         while (myMailbox.TakeReply(reply))
         {
-            const auto index = static_cast<std::size_t>(reply.ticket);
-            if (index < myWaiting.size())
+            SendReply(reply);
+        }
+    }
+
+    void FurnaceMessageHandler::SendReply(const Control::Reply& aReply)
+    {
+        const auto index = static_cast<std::size_t>(aReply.ticket);
+        if (index < myWaiting.size())
+        {
+            Waiting& waiting = myWaiting.at(index);
+            const bool isAccepted = aReply.result == Control::Result::Accepted;
+            waiting.isUsed = false;
+            if (waiting.isPreferences && isAccepted)
             {
-                Waiting& waiting = myWaiting.at(index);
-                const bool isAccepted = reply.result == Control::Result::Accepted;
-                waiting.isUsed = false;
-                if (waiting.isPreferences && isAccepted)
-                {
-                    PrivSavePreferences(waiting.requestId, waiting.clientId);
-                }
-                else if (isAccepted)
-                {
-                    PrivSendAck(waiting.requestId, waiting.clientId, true, nullptr);
-                }
-                else
-                {
-                    PrivRefuse(waiting.requestId, waiting.clientId, reply, waiting.command);
-                }
-                myArePreferencesWaiting = myArePreferencesWaiting && (!waiting.isPreferences);
+                PrivSavePreferences(waiting.requestId, waiting.clientId);
             }
+            else if (isAccepted)
+            {
+                PrivSendAck(waiting.requestId, waiting.clientId, true, nullptr);
+            }
+            else
+            {
+                PrivRefuse(waiting.requestId, waiting.clientId, aReply, waiting.command);
+            }
+            myArePreferencesWaiting = myArePreferencesWaiting && (!waiting.isPreferences);
         }
     }
 

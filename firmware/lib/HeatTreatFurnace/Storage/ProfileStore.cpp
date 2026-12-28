@@ -56,6 +56,22 @@ namespace HeatTreatFurnace::Storage
         }
     }
 
+    void ProfileStore::ListNames(ProfileNames& someNames)
+    {
+        someNames.clear();
+        myStore.List(Folder::Profiles, myFiles);
+        for (const FileInfo& file : myFiles)
+        {
+            Name name;
+            const bool isJson = etl::string_view(file.name).ends_with(EXTENSION);
+            const bool isNameValid = PrivMakeName(etl::string_view(file.name), name);
+            if (isJson && isNameValid && (!someNames.full()))
+            {
+                someNames.push_back(name);
+            }
+        }
+    }
+
     bool ProfileStore::Read(const etl::string_view& aName, ProfileContent& aContent)
     {
         Name name;

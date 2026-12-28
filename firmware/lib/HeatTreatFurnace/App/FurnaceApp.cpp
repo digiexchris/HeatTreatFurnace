@@ -23,7 +23,8 @@ namespace HeatTreatFurnace::App
           myElements(aPlatform.files, aPlatform.logger),
           myMessageHandler(myMailbox, aPlatform.transport, *this,
                            Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, myElements, myClock, aPlatform.systemInfo},
-                           aPlatform.logger, aPlatform.simulator)
+                           aPlatform.logger, aPlatform.simulator),
+          myPanel(Panel::FrontPanel::Services{myMailbox, myProfiles, myPreferences, aPlatform.logger})
     {
     }
 
@@ -62,7 +63,7 @@ namespace HeatTreatFurnace::App
 
         // Before anything slower, so a fault is saved as soon as possible
         mySafetyRecorder.Update(snapshot, myClock.GetTimeMs());
-        myMessageHandler.SendReplies();
+        PrivPassReplies();
         PrivApplyPreferences();
         myRunRecorder.Update(snapshot);
         myHistory.Update(snapshot, myClock.GetSeconds());
@@ -112,6 +113,11 @@ namespace HeatTreatFurnace::App
         return myMessageHandler;
     }
 
+    Panel::FrontPanel& FurnaceApp::GetPanel() &
+    {
+        return myPanel;
+    }
+
     Communication::FurnaceStateData FurnaceApp::GetCurrentState() const
     {
         const Control::Snapshot snapshot = myMailbox.GetSnapshot();
@@ -152,6 +158,22 @@ namespace HeatTreatFurnace::App
         }
 
         return state;
+    }
+
+    void FurnaceApp::PrivPassReplies()
+    {
+        Control::Reply reply;
+        while (myMailbox.TakeReply(reply))
+        {
+            if (reply.ticket == Panel::FrontPanel::TICKET)
+            {
+                myPanel.OnReply(reply);
+            }
+            else
+            {
+                myMessageHandler.SendReply(reply);
+            }
+        }
     }
 
     void FurnaceApp::PrivApplyPreferences()

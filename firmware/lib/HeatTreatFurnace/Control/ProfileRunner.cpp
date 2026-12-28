@@ -312,16 +312,21 @@ namespace HeatTreatFurnace::Control
 
     float ProfileRunner::GetTarget() const
     {
-        const Furnace::ProfileSegment& segment = myProfile.segments[myPosition.segment];
+        return GetTargetAt(myPosition);
+    }
+
+    float ProfileRunner::GetTargetAt(const Position& aPosition) const
+    {
+        const Furnace::ProfileSegment& segment = myProfile.segments[aPosition.segment];
         const Millis rampTime = segment.rampTime;
         float target = segment.target;
 
-        if (myPosition.elapsed.count() < rampTime.count())
+        if (aPosition.elapsed.count() < rampTime.count())
         {
             // Known from the profile alone, so the planned line is the same wherever the run starts
-            const std::size_t index = myPosition.segment;
+            const std::size_t index = aPosition.segment;
             const float rampStart = (index > 0U) ? myProfile.segments[index - 1U].target : myProfile.startTemp;
-            const float fraction = static_cast<float>(myPosition.elapsed.count()) / static_cast<float>(rampTime.count());
+            const float fraction = static_cast<float>(aPosition.elapsed.count()) / static_cast<float>(rampTime.count());
             target = rampStart + ((segment.target - rampStart) * fraction);
         }
 

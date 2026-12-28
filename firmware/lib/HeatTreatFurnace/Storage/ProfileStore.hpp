@@ -23,6 +23,7 @@ namespace HeatTreatFurnace::Storage
     };
 
     using ProfileList = etl::vector<ProfileInfo, MAX_PROFILES>;
+    using ProfileNames = etl::vector<etl::string<Furnace::MAX_PROFILE_NAME_LEN>, MAX_PROFILES>;
     using ProfileContent = etl::string<MAX_PROFILE_SIZE>;
 
     /// The profiles, kept as JSON files. Names may be given with or without ".json"
@@ -33,6 +34,8 @@ namespace HeatTreatFurnace::Storage
 
         /// Sorted by name
         void List(ProfileList& aProfiles);
+        /// The same names, without reading each file
+        void ListNames(ProfileNames& someNames);
         [[nodiscard]] bool Read(const etl::string_view& aName, ProfileContent& aContent);
 
         /// Each of these explains a failure in the error text

@@ -3,6 +3,7 @@
 
 #include "Communication/FurnaceMessageHandler.hpp"
 #include "Control/ControlLoop.hpp"
+#include "Panel/FrontPanel.hpp"
 #include "Storage/ElementStore.hpp"
 #include "Storage/RunRecorder.hpp"
 #include "Storage/SafetyRecorder.hpp"
@@ -57,9 +58,13 @@ namespace HeatTreatFurnace::App
         [[nodiscard]] Control::ControlSettings GetControlSettings() const;
         [[nodiscard]] Communication::FurnaceMessageHandler& GetMessageHandler() &;
 
+        /// Pass it the operator's events and the real time, on the same task as Update
+        [[nodiscard]] Panel::FrontPanel& GetPanel() &;
+
         [[nodiscard]] Communication::FurnaceStateData GetCurrentState() const override;
 
     private:
+        void PrivPassReplies();
         void PrivApplyPreferences();
         void PrivUpdateTempChange(const Control::Snapshot& aSnapshot);
 
@@ -78,6 +83,7 @@ namespace HeatTreatFurnace::App
         Storage::RunRecorder myRunRecorder;
         Storage::ElementStore myElements;
         Communication::FurnaceMessageHandler myMessageHandler;
+        Panel::FrontPanel myPanel;
         Storage::SavedRun mySavedRun;
         std::uint32_t myClockChange = 0U;
         Control::Millis myRateTime{0};

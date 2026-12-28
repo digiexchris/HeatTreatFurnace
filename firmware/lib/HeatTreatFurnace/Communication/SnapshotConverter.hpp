@@ -8,6 +8,9 @@
 
 namespace HeatTreatFurnace::Communication
 {
+    /// Something may still be heating, although K2 should have cut the power
+    [[nodiscard]] bool IsPowerStuck(Control::FaultCode aCode);
+
     /**
      * @brief Fill in everything the control snapshot knows
      * @param aSnapshot The control task's latest snapshot

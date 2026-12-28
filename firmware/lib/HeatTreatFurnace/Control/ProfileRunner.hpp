@@ -58,6 +58,8 @@ namespace HeatTreatFurnace::Control
 
         /// The target at the current place
         [[nodiscard]] float GetTarget() const;
+        /// The target at any place, which must come from FindTime
+        [[nodiscard]] float GetTargetAt(const Position& aPosition) const;
 
         /// Position for a time counted from the start of the profile. Returns false if it's past the end
         [[nodiscard]] bool FindTime(Millis aTime, Position& aPosition) const;

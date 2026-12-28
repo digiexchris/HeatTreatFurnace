@@ -50,6 +50,8 @@ add_executable(test_app
         main/Settings/test_Preferences.cpp
         main/Text/test_Text.cpp
         main/App/test_FurnaceApp.cpp
+        main/Panel/test_PanelInput.cpp
+        main/Panel/test_FrontPanel.cpp
         main/Log/test_LogBackend.cpp
         main/Pid/test_PidController.cpp
         main/Communication/test_MessageCodec.cpp

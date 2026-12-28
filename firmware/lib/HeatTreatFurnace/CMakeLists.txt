@@ -44,6 +44,11 @@ add_library(HeatTreatFurnace
         Log/LogService.hpp
         Log/ConsoleLogBackend.cpp
         Log/ConsoleLogBackend.hpp
+        Panel/FrontPanel.cpp
+        Panel/FrontPanelDraw.cpp
+        Panel/PanelInput.cpp
+        Panel/PanelScreen.cpp
+        Panel/PanelText.cpp
         Pid/PidController.cpp
         Settings/Preferences.cpp
         Settings/PreferencesStore.cpp

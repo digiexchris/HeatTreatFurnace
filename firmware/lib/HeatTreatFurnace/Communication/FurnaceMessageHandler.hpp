@@ -62,6 +62,8 @@ namespace HeatTreatFurnace::Communication
 
         /// Acknowledge the commands that the control loop has answered
         void SendReplies();
+        /// The same for one answer. Does nothing if the command came from elsewhere
+        void SendReply(const Control::Reply& aReply);
 
         /**
          * @brief Broadcast current state to all clients

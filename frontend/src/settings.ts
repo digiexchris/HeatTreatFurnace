@@ -55,6 +55,13 @@ export const SETTING_GROUPS: SettingGroup[] = [
     ],
   },
   {
+    title: 'Front panel',
+    settings: [
+      whole('Panel_Timeout', 'Seconds before the panel goes back to its main screen', 5, 600, 'Counts from the last time a button or the knob was used. Anything you were choosing is dropped, and a run carries on as it was.'),
+      { name: 'Panel_Unit', label: 'Temperature unit on the panel', kind: 'choice', min: 0, max: 1, isWhole: true, choices: ['°C', '°F'], help: "Only for the screen on the furnace. This page's unit is chosen at the top of the page." },
+    ],
+  },
+  {
     title: 'Runs and logs',
     settings: [
       whole('LOG_Window', 'Seconds between rows in a run log', 0, 3600, 'A shorter time gives more detail and larger logs. 0 turns run logs off.'),

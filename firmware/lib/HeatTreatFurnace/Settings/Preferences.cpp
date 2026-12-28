@@ -61,6 +61,8 @@ namespace HeatTreatFurnace::Settings
             {"Lid_Switch_Fitted", "1", 0.0F, 1.0F, Kind::Whole, true},
             {"Lid_Open_Limit", "15", 1.0F, 120.0F, Kind::Whole, true},
             {"Drift_Reminder", "1", 0.0F, 1.0F, Kind::Whole, false},
+            {"Panel_Timeout", "30", 5.0F, 600.0F, Kind::Whole, false},
+            {"Panel_Unit", "0", 0.0F, 1.0F, Kind::Whole, false},
             {"Equipment_Type", "0", 0.0F, 2.0F, Kind::Whole, false},
         }};
 

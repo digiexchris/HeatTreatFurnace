@@ -1,6 +1,7 @@
 #ifndef HEATTREATFURNACE_TEXT_COUNTING_HPP
 #define HEATTREATFURNACE_TEXT_COUNTING_HPP
 
+#include <cstdint>
 #include <limits>
 
 namespace HeatTreatFurnace::Text
@@ -26,6 +27,14 @@ namespace HeatTreatFurnace::Text
     {
         constexpr T NONE = 0U;
         return (aNumber < anOther) ? NONE : (aNumber - anOther);
+    }
+
+    /// Multiplies unsigned numbers, stopping at the largest instead of wrapping
+    [[nodiscard]] constexpr std::uint32_t Multiply(std::uint32_t aNumber, std::uint32_t anOther)
+    {
+        constexpr std::uint64_t MAX = std::numeric_limits<std::uint32_t>::max();
+        const std::uint64_t product = static_cast<std::uint64_t>(aNumber) * static_cast<std::uint64_t>(anOther);
+        return static_cast<std::uint32_t>((product < MAX) ? product : MAX);
     }
 }
 
