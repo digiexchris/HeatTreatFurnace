@@ -425,7 +425,7 @@ test(scenario('dashboard', 'New elements are learned again'), async ({ operator 
   await expect(operator.text('calibrationStatus')).toHaveText('Calibrated');
   await operator.setSpeed(1);
   await operator.text('learnBtn').click();
-  await operator.answer('Calibrate the element current again?', 'Calibrate Element Current');
+  await operator.answer('Clear the saved element current curve?', 'Clear Curve');
   await expect(operator.text('calibrationStatus')).toHaveText('Calibrated');
   await operator.go('#/');
   await expect(operator.text('dashEnergy')).toHaveText('Calibrating...');

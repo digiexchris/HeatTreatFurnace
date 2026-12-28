@@ -260,14 +260,14 @@ Feature: Dashboard View
   Scenario: Calibrate the current sensor
     Given the furnace is heating
     And the element current is marked as uncalibrated
-    When I enter a clamp meter reading and click "Calibrate"
+    When I enter a clamp meter reading and click "Calibrate Current Sensor"
     Then the element current should match the clamp meter
     And it should no longer be marked as uncalibrated
 
   @dashboard @current-sensor
   Scenario: New elements are learned again
     Given the current sensor is calibrated
-    When I click "Calibrate Element Current" in Preferences and confirm
+    When I click "Clear Saved Element Current Curve" in Preferences and confirm
     Then the sensor should stay calibrated
     And the energy card should show "Calibrating..." while it learns the new elements' current
     And then show kWh again, with nothing lost from the total

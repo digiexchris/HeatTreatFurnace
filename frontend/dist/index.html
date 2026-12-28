@@ -1087,10 +1087,10 @@
           <p class="caption">While heating, measure the element current with a clamp meter while the SSR is on, and enter it here. The sensor now reads <strong id="dashCurrent">-- A</strong>.</p>
           <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
             <input type="number" id="clampCurrent" aria-label="Clamp meter reading in amps" placeholder="Amps" min="0" step="0.1" style="width: 7rem;" disabled>
-            <button class="btn-small" id="calibrateBtn" onclick="calibrateCurrent()" disabled>Calibrate</button>
+            <button class="btn-small" id="calibrateBtn" onclick="calibrateCurrent()" disabled>Calibrate Current Sensor</button>
           </div>
           <p class="field-note" id="ageingStatus"></p>
-          <button class="btn-small" id="learnBtn" onclick="learnCurrent()" disabled>Calibrate Element Current</button>
+          <button class="btn-small" id="learnBtn" onclick="learnCurrent()" disabled>Clear Saved Element Current Curve</button>
         </div>
 
         <button class="btn-small" style="margin-top: 1rem;" onclick="downloadConfig()">Download Config</button>

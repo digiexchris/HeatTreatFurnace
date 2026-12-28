@@ -339,7 +339,7 @@ Opening the lid stops the heat. Closing it carries on from the same place, with 
 - Until a band is learned, energy is counted with the last measured current, and the UI says it's calibrating. Calibrating also corrects what this run has counted so far
 - A run or manual hold is one measurement. Its drift is the middle value over its bands, and it needs at least 3. A profile run is over when it can no longer resume, not at each stop
 - `ElementStore` saves the table and the last 5 results. When all 5 are past a 10% step in the same direction, the UI suggests calibrating again. It can be dismissed until the next step, or turned off with `Drift_Reminder`. It's never a fault
-- **New elements:** Learn Current clears the table but keeps the sensor's calibration. The fixed `Current_Min` and `Current_Max` apply until the first band is learned. It's refused while the sensor isn't calibrated
+- **New elements:** "Clear Saved Element Current Curve" clears the table but keeps the sensor's calibration. The fixed `Current_Min` and `Current_Max` apply until the first band is learned. It's refused while the sensor isn't calibrated
 
 ## 3. Hardware safety
 
