@@ -94,7 +94,8 @@ namespace FurnaceBench
         /// None means there's no external watchdog
         void SetWatchdogTimeout(std::optional<Millis> aTimeout);
 
-        /// ON closes K2 only if everything else in its coil circuit is closed
+        /// ON closes K2 only if everything else in its coil circuit is closed. It's held for a moment, as by a finger, so K2
+        /// also closes if the controller only allows it just afterwards
         void PressOn();
         void PressOff();
         /// The RESET button, or a power cut to the controller. Clears the watchdog latch and drops K2
@@ -161,6 +162,7 @@ namespace FurnaceBench
         bool myK2Hold = false;
         bool myK1Coil = false; ///< Commanded on, with the lid switch's contact closed
         bool myK2Latched = false; ///< By ON, until its circuit breaks
+        Millis myOnPress{0}; ///< How much longer ON is held
         bool myK2Coil = false;
         bool myIsK1Closed = false;
         bool myIsK2Closed = false;

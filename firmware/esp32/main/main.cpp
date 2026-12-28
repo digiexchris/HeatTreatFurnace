@@ -1,30 +1,39 @@
-#include "hello_world.h"
-#include <cstdio>
+#include "App/FirmwareVersion.hpp"
+#include "EspLogBackend.hpp"
+#include "LittleFsFileStore.hpp"
+#include "Log/LogService.hpp"
 
+#include <driver/gpio.h>
+#include <esp_err.h>
+#include <sdkconfig.h>
 
-#include <array>
-#include <numeric>
-
-#include "spdlog/spdlog.h"
-#include "spdlog/sinks/stdout_color_sinks.h"
-#include "spdlog/fmt/bin_to_hex.h"
-
-auto main_log = spdlog::stdout_color_mt("main", spdlog::color_mode::always);
-
-extern "C" void app_main(void)
+namespace
 {
-    spdlog::set_level(spdlog::level::trace); // Set global log level to trace
-    spdlog::set_pattern("[%t] [%C-%m-%d %H:%M:%S.%e] [%n] [%^%l%$] %v");
+    /// Every output off. The K2 trip relay is off too, so K2 can't close until the control loop finds no fault
+    void SwitchOutputsOff()
+    {
+        for (const int number : {CONFIG_FURNACE_PIN_SSR, CONFIG_FURNACE_PIN_K1, CONFIG_FURNACE_PIN_K2_TRIP, CONFIG_FURNACE_PIN_WATCHDOG})
+        {
+            const auto pin = static_cast<gpio_num_t>(number);
+            ESP_ERROR_CHECK(gpio_set_level(pin, 0)); // Before it becomes an output
+            ESP_ERROR_CHECK(gpio_set_direction(pin, GPIO_MODE_OUTPUT));
+        }
+    }
+}
 
-    main_log->trace("spdlog on ESP{}", 32);
+extern "C" void app_main()
+{
+    SwitchOutputsOff();
 
-    std::string str{"ESP32"};
-    main_log->debug("  |{:20}|", str);        // |ESP32               |
-    main_log->info("   |{:<20}|", str);       // |ESP32               |
-    main_log->warn("|{:_>20}|", str);         // |_______________ESP32|
-    main_log->error("  |{:_^20}|", str);      // |_______ESP32________|
+    using HeatTreatFurnace::Log::LogLevel;
+    static Esp32::EspLogBackend logBackend(LogLevel::Info);
+    static HeatTreatFurnace::Log::LogService logger(&logBackend);
+    logger.Log(LogLevel::Info, "Main", "Firmware {}", HeatTreatFurnace::App::GetFirmwareVersion());
 
-    std::array<char, 64> a;
-    std::iota(a.begin(), a.end(), 1);
-    main_log->critical("{:s:X}", spdlog::to_hex(a));
+    static Esp32::LittleFsFileStore files;
+    if (files.Mount())
+    {
+        const HeatTreatFurnace::Storage::Space space = files.GetSpace();
+        logger.Log(LogLevel::Info, "Main", "Storage has {} of {} KB free", space.free / 1024U, space.total / 1024U);
+    }
 }

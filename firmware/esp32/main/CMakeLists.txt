@@ -1,4 +1,3 @@
-idf_component_register(SRCS "Log.cpp" "main.cpp"
-                       INCLUDE_DIRS "."
-                       REQUIRES spdlog)
-
+idf_component_register(SRCS main.cpp
+        PRIV_REQUIRES HeatTreatFurnace LittleFsStorage EspLogging esp_driver_gpio)
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wshadow -Wconversion)

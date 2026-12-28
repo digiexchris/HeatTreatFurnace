@@ -1,0 +1,5 @@
+dependencies:
+  # joltwallet/littlefs v1.23.4, pinned by commit. Contains LittleFS v2.11.3
+  littlefs:
+    git: https://github.com/joltwallet/esp_littlefs.git
+    version: 999328e76f1af43e8c12ba5e26dbce48a757eb9c

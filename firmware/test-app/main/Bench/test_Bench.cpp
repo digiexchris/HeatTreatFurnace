@@ -203,6 +203,7 @@ namespace FurnaceBench::Test
                 rig.Run(100ms);
                 CHECK_FALSE(rig.outputs.isK2FeedbackClosed);
                 CHECK(rig.Do({"button", "on"}).starts_with("K2 can't close: "));
+                rig.Run(300ms); // Until ON is let go
                 aRepair();
                 rig.Run(100ms);
                 CHECK_FALSE(rig.outputs.isK2FeedbackClosed);

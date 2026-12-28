@@ -1,0 +1,19 @@
+menu "Furnace pins"
+
+    config FURNACE_PIN_SSR
+        int "SSR"
+        default 4
+
+    config FURNACE_PIN_K1
+        int "Heater contactor K1"
+        default 5
+
+    config FURNACE_PIN_K2_TRIP
+        int "Fault trip relay for K2 (on while there's no fault)"
+        default 6
+
+    config FURNACE_PIN_WATCHDOG
+        int "External watchdog pulse"
+        default 7
+
+endmenu

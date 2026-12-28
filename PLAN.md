@@ -637,19 +637,25 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 
 ## Phase 5: Run the controller on the real ESP32: sensors, outputs, storage, and Wi-Fi
 
-- [ ] Replace the demo in `firmware/esp32/main`; fix its CMake files, which name a missing `Log.cpp` and `../components`
-- [ ] Make the library build as an ESP-IDF component as well as on the host
-  - The code itself now compiles for the ESP32-S3: a trial build found 16 places where its integer types differ from a PC's. The component files are still to do
-  - ETL throws exceptions on every build, because `etl_profile.h` sets `ETL_THROW_EXCEPTIONS` to 0 and ETL only looks at whether it's set. Decide what an ETL error should do on the ESP32
-- [ ] **Make it fit in RAM.** This is tighter than flash. In the trial build, `FurnaceApp` needs 127 KB and the history 58 KB. After those and ESP-IDF's own code and data, about 25 KB is left for Wi-Fi, the web server, and the tasks, and Wi-Fi alone needs more than that. The largest parts are the message handler (45 KB, mostly 12 KB message buffers) and the profile store (20 KB), and several stores each keep their own 6 KB text buffer that could be shared. Either shrink `FurnaceApp`, or use a module with PSRAM and keep the history and buffers there. The control loop stays in internal RAM either way
-- [ ] Update `LogBackend` to the current logging interface; drop spdlog
-  - *Why:* `firmware/esp32/main/LogBackend.*` passes logs to the ESP32's logger, but was written for an older version of the library's class and no longer compiles. spdlog is a second logging library used only by the demo; `LogService` already does the job
+- [x] Replace the demo in `firmware/esp32/main`; fix its CMake files, which name a missing `Log.cpp` and `../components`. It now switches the outputs off and opens the storage. The rest is added below
+- [x] Make the library build as an ESP-IDF component as well as on the host
+  - An ETL or fmt error throws, nothing catches it, and the ESP32 restarts with its outputs off
+  - fmt's regional number formats are turned off (`FMT_USE_LOCALE=0`). They aren't used, and added about 225 KB
+- [ ] Look for other unused code once Wi-Fi and the web server are in: check the size of each component with `idf.py size-components`, and turn off ESP-IDF options that aren't needed
+- [ ] **Make it fit in RAM.** This is tighter than flash. In the trial build, `FurnaceApp` needs 127 KB and the history 58 KB. After those and ESP-IDF's own code and data, about 25 KB is left for Wi-Fi, the web server, and the tasks, and Wi-Fi alone needs more than that. The largest parts are the message handler (45 KB, mostly 12 KB message buffers) and the profile store (20 KB), and several stores each keep their own 6 KB text buffer that could be shared. **DECIDED:** assume the module has PSRAM, keep the history and buffers there, and optimise later. The control loop stays in internal RAM. PSRAM is turned on for quad modules (R2). An R8 module needs `CONFIG_SPIRAM_MODE_OCT`
+- [ ] **Review the vendor header warnings together with the user.** They're hidden for now
+  - *Old-style casts* in ETL (`array.h`, `private/pvoidvector.h`) and in ESP-IDF's macros (`esp_attr.h`)
+  - *Conversions that may change a value* in fmt (`format.h`, around lines 2537 to 2600): a 64-bit number put in a 32-bit size
+  - ETL and fmt are marked `SYSTEM` in the library's `CMakeLists.txt`, which hides theirs only. ESP-IDF's come from macros used in our own files, so `LittleFsStorage` is built without `-Wold-style-cast`, and our code there isn't checked for it either
+  - To see them again: remove `SYSTEM`, add `-Wold-style-cast` to that component, and build `firmware/esp32`
+- [x] Update `LogBackend` to the current logging interface, as `EspLogBackend`; drop spdlog
 - [x] Fix the library's `LogBackend::ShouldLog`, which was inverted: it rejected the messages its comment says to keep
-- [ ] Set the target to `esp32s3`. Choose the module first: two app slots, the web page, and storage need to fit in its flash
-  - *Measured with a trial build* that links the whole library, Wi-Fi, web server, updates, NTP, and the screen, SPI, I2C, and ADC drivers: 1.26 MB optimised for size, or 1.38 MB with the default setting. The web page adds 0.09 MB compressed. *Expected when finished:* 1.4 to 1.6 MB for each app slot
-  - **4 MB works, but storage is tight:** two slots of 1.6 MB leave about 0.7 MB. A quarter is kept free, and history and profiles take some, so run logs get about 0.4 MB. At 10 seconds a row that's about 15 hours of heating, then the oldest logs are deleted. 30 seconds a row gives three times as much
+- [x] Set the target to `esp32s3`
+  - **DECIDED:** assume there's enough flash, and optimise later. The layout still fits 4 MB, so it runs on any module
+  - *Measured with a trial build* that links the whole library, Wi-Fi, web server, updates, NTP, and the screen, SPI, I2C, and ADC drivers: 1.04 MB, optimised for size. The web page adds 0.09 MB compressed. *Expected when finished:* 1.2 to 1.4 MB for each 1.6 MB app slot
+  - With 4 MB of flash, run logs get about 0.4 MB. At 10 seconds a row that's about 15 hours of heating, then the oldest logs are deleted. 30 seconds a row gives three times as much
   - 8 MB or more removes the limit. Check the board with `esptool.py flash_id`
-- [ ] Partition table with two app slots for updates plus storage; add `sdkconfig.defaults`
+- [x] Partition table with two app slots for updates (1.6 MB each) plus storage (768 KB); add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
 - [ ] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the MAX31855's fault bits. Messages already show it
@@ -677,10 +683,14 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - **If it can't, add a calibration routine.** Heat at full power from cold to the highest working temperature, and record the current all the way. Cool down, then do it again with a dwell every 50°C, long enough to settle, and record that. From the two, work out the right current for what the furnace is doing at any moment
     - Why two passes: the elements are always hotter than the furnace while heating, and by more at full power than while holding. That's fine, as long as the same furnace temperature and power always give the same current. The two passes show whether they do
   - **DECIDED: ageing and line voltage are told apart by time.** The reminder needs 5 runs in a row, and there's rarely more than one run a day, so a day of low voltage can't set it off. A supply that stays lower for good would, and recalibrating is right then too
-- [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: profiles, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
+- [x] Implement `IFileStore` on LittleFS, as `LittleFsFileStore`. `Write` writes a temporary file and renames it, so a file is replaced completely or not at all
+  - Tested on emulated boards by `firmware/esp32-test/run.sh`, including 60 power cuts at random moments
+  - It formats the partition only if it's blank. Damaged storage is left alone, so its files can still be recovered, and nothing is saved
+- [ ] Tell the user when the storage can't be read, and give them a way to format it
 - [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
 - [ ] Get the time over NTP, from the servers in the preferences, and pass it to `FurnaceApp::SetInternetTime` whenever it arrives. Nothing waits for it
-- [ ] Outputs are set to off first thing at boot
+- [x] Outputs are set to off first thing at boot
+- [ ] Copy each incoming WebSocket message to a buffer aligned to 8 bytes before passing it to `FurnaceMessageHandler`. FlatBuffers reads numbers straight from it. The simulator's web server doesn't align them, which a PC tolerates, so fix it there too
 - [ ] Report the System page's details from the ESP32, with the names listed under Debug Info in `API.md`, and build the firmware version into its app with `GetFirmwareVersion`
 - [ ] Control task alone on core 1 at high priority; Wi-Fi, web server, files, and logs on core 0. Network loss never affects control
 - [ ] Start pulsing the external watchdog well within its 8 s timeout after boot, and show in the UI when its latch has tripped
@@ -719,11 +729,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 | Encoder A / B / push | 40 / 41 / 42 |
 | Panel Start / Stop | 2 / 14 |
 
-**ACCEPTED:** 4 MB flash and no PSRAM assumed.
-**LITTLEFS:** use LittleFS instead of the documented SPIFFS. It handles power loss better but adds a dependency.
+**DECIDED:** use LittleFS, from the third-party component `joltwallet/littlefs`, instead of the documented SPIFFS. It's pinned to the commit of its stable release v1.23.4.
 **DECIDED:** prefer Espressif's drivers, and ask before adding any third-party dependency.
-
-**DECIDE:** LittleFS for the ESP32 is a third-party component (`joltwallet/littlefs`), so it needs approval. *Proposed:* use it, because a file is either fully replaced or untouched if the power fails. The alternatives that come with ESP-IDF are SPIFFS, which can lose files that way, and FAT with wear levelling, which can be corrupted by it.
 
 **Done when:** the firmware builds in CI, boots to OFF, and passes the bench checks below.
 - [ ] An allowed-addresses preference for connecting from another furnace's page. The live connection refuses pages from anywhere else, or any website you visit could control the furnace. The simulator doesn't check this yet

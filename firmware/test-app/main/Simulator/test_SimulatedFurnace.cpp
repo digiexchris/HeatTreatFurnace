@@ -385,6 +385,33 @@ namespace HeatTreatFurnace::Test
             CHECK(std::chrono::abs(place.runTime - strong.Get().place.runTime - place.waitTime) < 1min);
         }
 
+        TEST_CASE("ON is held for a moment, so pressing it right after clearing a fault closes K2")
+        {
+            Rig rig;
+            rig.furnace.SetFault(SimulatedFault::StartButtonStuck, true);
+            CHECK(rig.RunToFault(1s) == FaultCode::StartButtonStuck);
+            rig.Run(1s);
+            CHECK(!rig.Get().readings.isK2Closed);
+            rig.furnace.SetFault(SimulatedFault::StartButtonStuck, false);
+
+            SUBCASE("Before the controller lets K2 close")
+            {
+                rig.furnace.PressButton(true);
+                CHECK(rig.Send(CommandId::ClearFault) == Result::Accepted);
+                rig.Run(1s);
+                CHECK(rig.Get().readings.isK2Closed);
+            }
+
+            SUBCASE("Long before the fault is cleared")
+            {
+                rig.furnace.PressButton(true);
+                rig.Run(1s);
+                CHECK(rig.Send(CommandId::ClearFault) == Result::Accepted);
+                rig.Run(1s);
+                CHECK(!rig.Get().readings.isK2Closed);
+            }
+        }
+
         TEST_CASE("Light and heavy furnaces both hold their temperature")
         {
             for (const float capacity : {30.0F, 100.0F, 400.0F})

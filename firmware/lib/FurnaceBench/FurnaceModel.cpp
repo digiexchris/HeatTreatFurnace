@@ -16,6 +16,7 @@ namespace FurnaceBench
         constexpr double BOARD_SHARE = 0.6; ///< The board is near the case, and gets this share of its warmth
         constexpr double PROBE_TIME = 10.0; ///< Seconds for a thermocouple to settle after being moved
         constexpr Millis LID_CHATTER{300}; ///< Between changes of a chattering lid switch
+        constexpr Millis PRESS_TIME{200}; ///< How long a press of ON lasts
 
         /// Resistance of Kanthal A-1 compared with cold, at every 100 C from 0 to 1400. From its datasheet's
         /// "temperature factor of resistivity", which is rounded to 0.01
@@ -62,7 +63,8 @@ namespace FurnaceBench
 
         // Any break in the coil circuit drops K2 until ON is pressed again
         myK2Hold = someCoils.k2Hold;
-        myK2Latched = myK2Latched && PrivIsK2CircuitClosed();
+        myK2Latched = (myK2Latched || myOnPress > Millis{0}) && PrivIsK2CircuitClosed();
+        myOnPress = std::max(myOnPress - anElapsed, Millis{0});
         myK2Time = myK2Latched == myK2Coil ? myK2Time + anElapsed : Millis{0};
         myK2Coil = myK2Latched;
         if (myK2Time >= GetDelay(Condition::K2Delay))
@@ -105,16 +107,19 @@ namespace FurnaceBench
     void FurnaceModel::PressOn()
     {
         myK2Latched = myK2Latched || PrivIsK2CircuitClosed();
+        myOnPress = PRESS_TIME;
     }
 
     void FurnaceModel::PressOff()
     {
         myK2Latched = false;
+        myOnPress = Millis{0};
     }
 
     void FurnaceModel::Reset()
     {
         myK2Latched = false;
+        myOnPress = Millis{0};
         myIsWatchdogTripped = false;
         myWatchdogTime = Millis{0};
     }

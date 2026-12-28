@@ -16,3 +16,8 @@ bak/
 /cmake-build-clang-coverage/
 /cmake-build-clang-event-trace/
 *.profraw
+
+# ESP-IDF
+managed_components/
+firmware/esp32/sdkconfig
+firmware/esp32-test/sdkconfig

@@ -142,6 +142,7 @@ export class Operator {
 
   async pressOn() {
     await this.page.getByTitle(/^Press ON at the /).click();
+    await expect(this.text('mainPowerOff')).toBeHidden();
     await expect(this.hint).not.toContainText('Press ON');
   }
 

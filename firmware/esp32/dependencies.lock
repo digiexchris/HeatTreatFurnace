@@ -1,0 +1,20 @@
+dependencies:
+  idf:
+    source:
+      type: idf
+    version: 5.5.7
+  littlefs:
+    component_hash: 90291ef50eef47aa6170be041d4ec6c30e10a7257f02d036cf55036ce7de20df
+    dependencies:
+    - name: idf
+      version: '>=5.0'
+    source:
+      git: https://github.com/joltwallet/esp_littlefs.git
+      path: .
+      type: git
+    version: 999328e76f1af43e8c12ba5e26dbce48a757eb9c
+direct_dependencies:
+- littlefs
+manifest_hash: 81e4e3c8915ba30abad8127246d8614ccaaf97bb38b4a1f6695a919972f0453b
+target: esp32s3
+version: 2.0.0
