@@ -7,7 +7,7 @@ import type { Unit } from '../profile.js';
 import { getWindowRange, SETTING_GROUPS } from '../settings.js';
 import type { Setting } from '../settings.js';
 import { getUnit, onUnitChange } from '../units.js';
-import { escapeAttr, escapeHtml, getErrorMessage, NOT_CONNECTED } from '../utils.js';
+import { escapeAttr, escapeHtml, getErrorMessage, NOT_CONNECTED, saveFile } from '../utils.js';
 import {
   encodeGetPreferencesRequest,
   encodeSavePreferencesRequest,
@@ -232,12 +232,7 @@ export function discardPreferences() {
 export function downloadConfig() {
   const text = Object.entries(preferences).filter(([key]) => !key.includes('Password'))
     .map(([key, value]) => `${key} = ${value}\n`).join('');
-  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'config.conf';
-  link.click();
-  URL.revokeObjectURL(url);
+  saveFile('config.conf', text, 'text/plain');
 }
 
 /** The furnace uses the names from its settings file */

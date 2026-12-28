@@ -480,9 +480,10 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
 
 **E. Smaller improvements: run log charts, energy, and current drift**
 
-- [ ] Save and error messages in the page instead of browser pop-ups
-- [ ] View a run log as a chart with its energy and result. It's raw text in a pop-up, cut off at 2,000 characters
+- [x] Save and error messages in the page instead of browser pop-ups. A question never covers Stop
+- [x] View a run log as a chart with its energy and result. It was raw text in a pop-up, cut off at 2,000 characters
   - Show the whole run: planned and actual temperature, power below, events marked on the chart and listed, and the result, run time, highest temperature, and energy at the top. See the mockup
+- [ ] Work out the energy from a table of the element current
   - **DECIDED:** energy = line voltage × current from a table × time the SSR is on. It replaces adding up the measured current every cycle
   - Count time only while K1 and K2 are closed. Show "Calibrate the current sensor to see energy" until it's calibrated, instead of a figure from the default factor
   - The current sensor still checks every SSR switch for faults. Only the energy figure stops using it
@@ -501,7 +502,7 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
   - The 30% current limits, which are safety checks, stay on whatever that preference says. They compare against the reference
 - [x] Mark changed preferences, and keep Save visible without scrolling through all 50
 - [x] Hide empty sections on the System page
-- [ ] Put the kiln temperature and state in the browser tab's title, for example "512°C RUNNING"
+- [x] Put the kiln temperature and state in the browser tab's title, for example "512°C RUNNING"
 
 **F. Keep history and logs in order without a clock or the internet**
 

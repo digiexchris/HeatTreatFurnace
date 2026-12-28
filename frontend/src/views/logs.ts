@@ -1,7 +1,13 @@
 // Logs view
 
-import { ws } from '../state.js';
-import { escapeHtml, escapeJs, getErrorMessage, NOT_CONNECTED } from '../utils.js';
+import { furnaceNow, state, ws } from '../state.js';
+import { escapeHtml, formatDay, formatDuration, getErrorMessage, NOT_CONNECTED, saveFile } from '../utils.js';
+import { showError } from '../ui/ask.js';
+import { formatTemp, onUnitChange } from '../units.js';
+import { isActive } from '../types/state.js';
+import { parseLog, summarize } from '../log.js';
+import type { LogRow } from '../log.js';
+import { drawLogChart, removeLogChart } from '../chart/log.js';
 import { say } from '../equipment.js';
 import {
   encodeListLogsRequest,
@@ -29,8 +35,8 @@ export async function loadLogsList() {
             <td>${escapeHtml(f.name)}</td>
             <td>${Math.max(1, Math.round(f.size / 1024))} kB</td>
             <td class="actions">
-              <button class="btn-small" onclick="viewLog('${escapeJs(f.name)}')">View</button>
-              <button class="btn-small" onclick="downloadLog('${escapeJs(f.name)}')">Download</button>
+              <button class="btn-small" data-view-log="${escapeHtml(f.name)}">View Chart</button>
+              <button class="btn-small" data-download-log="${escapeHtml(f.name)}">Download</button>
             </td>
           </tr>
         `).join('');
@@ -52,24 +58,96 @@ async function readLog(name: string): Promise<string> {
   return text;
 }
 
-export async function viewLog(name: string) {
+/** Such as "hardening" from 2026-12-27_14-30-05_hardening.csv */
+function getTitle(name: string): string {
+  return name.replace(/^[\d-]+_[\d-]+_/, '').replace(/\.csv$/, '');
+}
+
+function getResult(end: string, last: LogRow): string {
+  if (end === 'completed') return 'Completed';
+  if (end === 'lid open') return 'Paused';
+  if (end.startsWith('fault')) return `Fault ${end.slice(6)}`;
+  if (end !== '') return 'Stopped';
+  // Rows are written every 5 minutes
+  const isRecent = (furnaceNow ?? Date.now()) / 1000 - last.time < 600;
+  return isActive(state) && isRecent ? 'Running' : 'Cut off';
+}
+
+let shown: { name: string; rows: LogRow[] } | null = null;
+
+const get = (id: string) => document.getElementById(id)!;
+
+/** Shows the log named in the page's address */
+export async function loadLog() {
+  const name = decodeURIComponent(window.location.hash.split('/').slice(2).join('/'));
+  shown = null;
+  removeLogChart();
+  showError('logError', '');
+  get('logTitle').textContent = getTitle(name);
+  get('logWhen').textContent = 'Loading...';
+  get('logDetails').hidden = true;
+  get('logCards').innerHTML = '';
   try {
-    const text = await readLog(name);
-    window.alert(text.slice(0, 2000) + (text.length > 2000 ? '\n...(truncated)' : ''));
+    const rows = parseLog(await readLog(name));
+    // Another log may have been opened meanwhile
+    if (get('view-log').classList.contains('active') && window.location.hash.endsWith(encodeURIComponent(name))) {
+      shown = { name, rows };
+      showLog();
+    }
   } catch (err) {
-    window.alert('Error: ' + getErrorMessage(err));
+    get('logWhen').textContent = '';
+    showError('logError', `${getTitle(name)} can't be shown`, getErrorMessage(err));
   }
 }
 
-export async function downloadLog(name: string) {
+function showLog() {
+  if (!shown) return;
+  const { rows } = shown;
+  const last = rows[rows.length - 1];
+  const summary = summarize(rows);
+  const result = getResult(summary.end, last);
+  const now = furnaceNow ?? Date.now();
+  const clock = (time: number) => new Date(time * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const day = (time: number) => formatDay(time * 1000, now);
+  const [from, to] = [rows[0].time, last.time];
+  const end = result === 'Running' ? 'now' : `${day(to) === day(from) ? '' : `${day(to)}, `}${clock(to)}`;
+  const start = `${day(from)}, ${clock(from)} to ${end}`;
+
+  if (summary.isManual) get('logTitle').textContent = 'Manual hold';
+  get('logWhen').textContent = start[0].toUpperCase() + start.slice(1);
+  const energy = summary.energyKwh;
+  get('logCards').innerHTML = [
+    ['Result', result, result === 'Cut off' ? 'The log ends without a stop, such as after a power cut' : ''],
+    ['Run Time', formatDuration(summary.duration), ''],
+    ['Highest', Number.isFinite(summary.highest) ? formatTemp(summary.highest) : '--', ''],
+    ['Energy', energy === null ? 'Not known' : `${energy.toFixed(energy < 1 ? 2 : 1)} kWh`, ''],
+  ].map(([title, value, note]) => `<div><dt>${title}</dt><dd>${value}</dd>${note ? `<dd class="caption">${note}</dd>` : ''}</div>`).join('');
+  get('logEvents').innerHTML = summary.events.map((event, i) => `<li><b>${i + 1}</b><span>${clock(event.time)}</span><span>${
+    escapeHtml(event.text.replace('{temp}', event.temp === null ? '' : formatTemp(event.temp)))}</span></li>`).join('');
+  get('logPlanName').textContent = summary.isManual ? 'Target' : 'Profile';
+  get('logWaitKey').hidden = !rows.some(row => row.isWaiting);
+  get('logDetails').hidden = false;
+  drawLogChart(get('logChart'), rows, summary.events);
+}
+
+onUnitChange(showLog);
+
+export function initLogs() {
+  document.addEventListener('click', event => {
+    const { viewLog, downloadLog } = (event.target as HTMLElement).dataset;
+    if (viewLog) window.location.hash = `#/log/${encodeURIComponent(viewLog)}`;
+    if (downloadLog) void saveLog(downloadLog, 'logsError');
+  });
+  get('logDownload').addEventListener('click', () => {
+    if (shown) void saveLog(shown.name, 'logError');
+  });
+}
+
+async function saveLog(name: string, errorId: string) {
+  showError(errorId, '');
   try {
-    const url = URL.createObjectURL(new Blob([await readLog(name)], { type: 'text/csv' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(name, await readLog(name), 'text/csv');
   } catch (err) {
-    window.alert('Error: ' + getErrorMessage(err));
+    showError(errorId, `${name} wasn't downloaded`, getErrorMessage(err));
   }
 }

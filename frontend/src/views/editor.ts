@@ -3,7 +3,8 @@
 import { say } from '../equipment.js';
 import { getUnit } from '../units.js';
 import { ws, preferences, previewCache, state } from '../state.js';
-import { escapeHtml, formatDuration, getErrorMessage, toTitle } from '../utils.js';
+import { formatDuration, getErrorMessage, saveFile, toTitle } from '../utils.js';
+import { ask, showError } from '../ui/ask.js';
 import {
   buildCurve, checkLimits, DEFAULT_START_TEMP, formatNumber, fromCelsius, fromCelsiusDegrees, MAX_STEPS, MAX_TIME, MIN_TARGET, MIN_WAIT,
   parseProfile, splitTime, toCelsius, toCelsiusDegrees, writeProfile,
@@ -79,8 +80,8 @@ function getSocket(): WebSocket {
   return ws;
 }
 
-export function showProfilesError(title: string, message = '') {
-  get('profilesError').innerHTML = title && `<div class="notice bad"><b>${escapeHtml(title)}</b><span>${escapeHtml(message)}</span></div>`;
+function showProfilesError(title: string, message = '') {
+  showError('profilesError', title, message);
 }
 
 /** Shows an uploaded file's problem, with a link to the format */
@@ -90,8 +91,9 @@ function showUploadError(name: string, message: string) {
     '<a href="https://github.com/digiexchris/HeatTreatFurnace/wiki/Profile-file-format" target="_blank" rel="noopener">Profile file format</a>');
 }
 
-function isDiscardAgreed(): boolean {
-  return !draft || getSnapshot() === savedText || window.confirm('Discard your changes to this profile?');
+async function isDiscardAgreed(): Promise<boolean> {
+  return !draft || getSnapshot() === savedText
+    || ask('Discard your changes?', `${getName() || 'This profile'} hasn't been saved.`, 'Discard Changes', true);
 }
 
 function show(profile: Profile, name: string, title: string, isSaved: boolean) {
@@ -117,7 +119,7 @@ async function loadSurroundings(socket: WebSocket) {
 }
 
 export async function createProfile() {
-  if (!isDiscardAgreed()) return;
+  if (!await isDiscardAgreed()) return;
   showProfilesError('');
   try {
     await loadSurroundings(getSocket());
@@ -131,7 +133,7 @@ export async function createProfile() {
 }
 
 export async function editProfile(name: string) {
-  if (!isDiscardAgreed()) return;
+  if (!await isDiscardAgreed()) return;
   showProfilesError('');
   try {
     const socket = getSocket();
@@ -163,7 +165,7 @@ export async function uploadProfile(file: File) {
     }
     const profile = parseProfile(text);
     checkLimits(profile, getLimits());
-    if (!isDiscardAgreed()) return;
+    if (!await isDiscardAgreed()) return;
     filename = null;
     show(profile, toTitle(file.name), 'Check the uploaded profile', false);
   } catch (err) {
@@ -175,12 +177,7 @@ export async function downloadProfile(name: string) {
   showProfilesError('');
   try {
     const { content } = await sendRequest(getSocket(), encodeGetProfileRequest(name)) as DecodedProfileContentResponse;
-    const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(name, content, 'application/json');
   } catch (err) {
     showProfilesError(`${toTitle(name)} wasn't downloaded`, getErrorMessage(err));
   }
@@ -208,8 +205,8 @@ export async function saveProfile() {
   }
 }
 
-export function cancelEdit() {
-  if (!isDiscardAgreed()) return;
+export async function cancelEdit() {
+  if (!await isDiscardAgreed()) return;
   draft = null;
   window.location.hash = '#/profiles';
 }

@@ -4,7 +4,7 @@ import { chart } from './state.js';
 import { initChart } from './chart/dashboard.js';
 import { loadProfileList } from './views/profiles.js';
 import { openEditor } from './views/editor.js';
-import { loadLogsList } from './views/logs.js';
+import { loadLog, loadLogsList } from './views/logs.js';
 import { arePreferencesChanged, loadPreferences } from './views/preferences.js';
 import { loadSystem } from './views/system.js';
 import { loadAboutInfo } from './views/about.js';
@@ -28,7 +28,8 @@ export function navigate() {
     n.classList.toggle('active',
       href === `#/${hash}` ||
       (hash === '' && href === '#/') ||
-      (viewId === 'editor' && href === '#/profiles'),
+      (viewId === 'editor' && href === '#/profiles') ||
+      (viewId === 'log' && href === '#/logs'),
     );
     n.toggleAttribute('aria-current', false);
     if (n.classList.contains('active')) n.setAttribute('aria-current', 'page');
@@ -49,6 +50,7 @@ function loadView(viewId: string) {
   if (viewId === 'profiles') loadProfileList();
   if (viewId === 'editor') openEditor();
   if (viewId === 'logs') loadLogsList();
+  if (viewId === 'log') void loadLog();
   // What was typed is still there when coming back to the page
   if (viewId === 'preferences' && !arePreferencesChanged()) loadPreferences();
   if (viewId === 'system') loadSystem();

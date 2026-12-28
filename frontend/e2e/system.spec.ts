@@ -37,7 +37,8 @@ test(scenario('system', 'Upload firmware'), async ({ operator }, info) => {
   await operator.open('#/system');
   await operator.text('firmwareFile').setInputFiles(firmware(info, 0xE9, 1_200_000));
   await operator.button('Upload Firmware').click();
-  expect(operator.dialogs[0]).toContain('firmware.bin');
+  await expect(operator.text('askMessage')).toContainText('firmware.bin');
+  await operator.answer('Upload firmware?', 'Upload');
   await expect(operator.text('firmwareStatus')).toContainText('Update successful. The furnace is rebooting');
   await expect(operator.connection).toHaveText('Reconnecting...');
   await operator.expectLive();
@@ -46,9 +47,9 @@ test(scenario('system', 'Upload firmware'), async ({ operator }, info) => {
 
 test(scenario('system', 'Cancel firmware upload'), async ({ operator }, info) => {
   await operator.open('#/system');
-  operator.answer = { accept: false };
   await operator.text('firmwareFile').setInputFiles(firmware(info, 0xE9));
   await operator.button('Upload Firmware').click();
+  await operator.answer('Upload firmware?', 'Cancel');
   await operator.page.waitForTimeout(1500);
   await expect(operator.text('firmwareStatus')).toBeEmpty();
   await expect(operator.connection).toHaveText('Connected');
@@ -59,6 +60,7 @@ test(scenario('system', 'Refuse an unsuitable firmware upload'), async ({ operat
   const upload = async (path: string) => {
     await operator.text('firmwareFile').setInputFiles(path);
     await operator.button('Upload Firmware').click();
+    await operator.answer('Upload firmware?', 'Upload');
   };
   await upload(firmware(info, 0x00));
   await expect(operator.text('firmwareStatus')).toContainText("isn't an ESP32 firmware file");

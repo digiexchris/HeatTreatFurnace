@@ -15,14 +15,29 @@ Feature: Logs Page
       | column | description                    |
       | Name   | Log filename (date_profile)    |
       | Size   | File size in bytes             |
-    And each log row should have View and Download buttons
+    And each log row should have View Chart and Download buttons
 
   @logs @view
-  Scenario: View a log file
-    When I click the "View" button for a log file
-    Then the log content should be displayed
-    And the content should be in CSV format
-    And I should be able to scroll through the content
+  Scenario: View a run as a chart
+    When I click the "View Chart" button for a log file
+    Then I should see the planned and actual temperature, and the power below them
+    And I should see the result, run time, highest temperature, and energy
+    And each event should be numbered on the chart and listed with its time
+    And the time spent catching up should be shaded and listed
+
+  @logs @view
+  Scenario: Every way that a run can end
+    Then a run that finished should say "Completed"
+    And a run that was stopped should say "Stopped"
+    And a run that a fault stopped should say the fault's code
+    And a run that a power cut stopped should say "Cut off"
+    And a run in progress should say "Running"
+
+  @logs @view
+  Scenario: A log that can't be shown
+    Given a log file is damaged
+    When I click its "View Chart" button
+    Then the page should say so, and still let me download it
 
   @logs @download
   Scenario: Download a log file

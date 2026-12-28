@@ -15,7 +15,7 @@ export class Simulator {
   readonly profilesDir: string;
   private process: ChildProcess | null = null;
 
-  constructor(private readonly dir: string, private readonly port: number) {
+  constructor(readonly dir: string, private readonly port: number) {
     this.url = `http://localhost:${port}`;
     this.profilesDir = join(dir, 'profiles');
     mkdirSync(dir, { recursive: true });
@@ -57,16 +57,15 @@ export class Simulator {
 
 /** The web page, in the operator's terms */
 export class Operator {
+  /** The browser's own pop-ups. The page should never open one */
   readonly dialogs: string[] = [];
   readonly errors: string[] = [];
-  /** What to do with the next dialogs: accept, optionally with an answer, or dismiss */
-  answer: { accept: boolean; text?: string } = { accept: true };
 
   constructor(readonly page: Page, private readonly sim: Simulator) {
     page.on('pageerror', error => this.errors.push(String(error)));
     page.on('dialog', dialog => {
       this.dialogs.push(dialog.message());
-      void (this.answer.accept ? dialog.accept(this.answer.text) : dialog.dismiss());
+      void dialog.dismiss();
     });
   }
 
@@ -91,6 +90,13 @@ export class Operator {
 
   go(hash: string) {
     return this.page.evaluate(h => { window.location.hash = h; }, hash);
+  }
+
+  /** Answer the question that the page is asking */
+  async answer(question: string, answer: string) {
+    const dialog = this.page.getByRole('dialog', { name: question });
+    await dialog.getByRole('button', { name: answer, exact: true }).click();
+    await expect(dialog).toBeHidden();
   }
 
   button(name: string) {
@@ -219,6 +225,7 @@ export const test = base.extend<{ sim: Simulator; operator: Operator }>({
     const operator = new Operator(page, sim);
     await use(operator);
     expect(operator.errors).toEqual([]);
+    expect(operator.dialogs).toEqual([]);
   },
 });
 

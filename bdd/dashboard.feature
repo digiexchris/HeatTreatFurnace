@@ -288,3 +288,10 @@ Feature: Dashboard View
     And I should see when it finishes
     When I stop it
     Then I should see the time left instead
+
+  @dashboard @tab
+  Scenario: See the state while another tab is in front
+    Given a profile is running at 512°C
+    Then the browser tab's title should be "512°C RUNNING"
+    When the connection is lost
+    Then the browser tab's title should be "NO CONNECTION"

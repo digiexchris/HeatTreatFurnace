@@ -3,6 +3,7 @@
 import { ws, isLoadAllowed, previewCache, furnaceNow } from '../state.js';
 import { escapeHtml, escapeJs, escapeAttr, getErrorMessage, describeLastRun, formatDuration, formatLastRun, NOT_CONNECTED, toTitle } from '../utils.js';
 import { say } from '../equipment.js';
+import { ask, showError } from '../ui/ask.js';
 import { formatTemp, onUnitChange } from '../units.js';
 import { applyProfileLoadButtons } from '../ui/statusbar.js';
 import { togglePreview } from '../chart/preview.js';
@@ -94,18 +95,16 @@ onUnitChange(() => {
 });
 
 export async function deleteProfile(name: string) {
-  if (!window.confirm(`Delete "${toTitle(name)}"? This can't be undone.`)) return;
+  showError('profilesError', '');
+  if (!await ask(`Delete ${toTitle(name)}?`, "This can't be undone.", 'Delete', true)) return;
   try {
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      window.alert(say(NOT_CONNECTED));
-      return;
-    }
+    if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error(say(NOT_CONNECTED));
     await sendRequest(ws, encodeDeleteProfileRequest(name));
     previewCache.delete(name);
     void loadProfileList();
     void loadProfileSelect();
   } catch (err) {
-    window.alert('Error: ' + getErrorMessage(err));
+    showError('profilesError', `${toTitle(name)} wasn't deleted`, getErrorMessage(err));
   }
 }
 

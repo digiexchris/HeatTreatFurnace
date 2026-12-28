@@ -52,7 +52,7 @@ test(scenario('dashboard', 'A tooltip follows the mouse on the chart'), async ({
   const tip = operator.text('chartTip');
   const at = async (x: number) => { const point = await pointOnChart(operator, x); await operator.page.mouse.move(point.x, point.y); };
   await at(0.5);
-  await expect(tip).toContainText(/\d\d:\d\d\d+ min into the profileProfile \d+\.\d°CClick for options/);
+  await expect(tip).toContainText(/\d+:\d\d [AP]M\d+ min into the profileProfile \d+\.\d°CClick for options/);
   const first = await tip.innerText();
   await at(0.9);
   await expect(tip).not.toHaveText(first);
@@ -90,8 +90,8 @@ test(scenario('dashboard', 'The chart shows where the furnace was catching up'),
 async function timeOnChart(operator: Operator, x: number) {
   const point = await pointOnChart(operator, x);
   await operator.page.mouse.move(point.x, point.y);
-  const [hours, minutes] = (await operator.text('chartTip').locator('b').innerText()).split(':').map(Number);
-  return hours * 60 + minutes;
+  const [, hours, minutes, half] = (await operator.text('chartTip').locator('b').innerText()).match(/^(\d+):(\d+) ([AP]M)$/)!;
+  return Number(hours) % 12 * 60 + Number(minutes) + (half === 'PM' ? 720 : 0);
 }
 const minutesBetween = (from: number, to: number) => (to - from + 1440) % 1440;
 /** Either way round, even across midnight */
@@ -493,4 +493,13 @@ test.describe('touch', () => {
     await expect(operator.text('jumpMenu')).toBeHidden();
     await expect(operator.text('startPoint')).toBeHidden();
   });
+});
+
+test(scenario('dashboard', 'See the state while another tab is in front'), async ({ operator, sim }) => {
+  await operator.open();
+  await expect(operator.page).toHaveTitle('20°C OFF');
+  await operator.run();
+  await expect(operator.page).toHaveTitle(/^\d+°C RUNNING$/);
+  await sim.kill();
+  await expect(operator.page).toHaveTitle('NO CONNECTION');
 });

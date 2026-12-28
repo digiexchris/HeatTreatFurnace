@@ -41,13 +41,22 @@ export function toTitle(name: string): string {
 
 export function formatTimeLabel(value: number): string {
   const date = new Date(value * 1000);
-  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 export function formatPreviewTimeLabel(baseMs: number, offsetMinutes: number): string {
   const ms = baseMs + Math.round(offsetMinutes * 60 * 1000);
   const date = new Date(ms);
-  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+export function saveFile(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 export function getErrorMessage(err: unknown): string {

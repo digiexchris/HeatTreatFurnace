@@ -41,6 +41,16 @@ async function visitAll(operator: Operator, sim: Simulator, check: (name: string
   await operator.page.click('#stopBtn');
   await expect(operator.badge).toHaveText('Stopped');
   await check('stopped');
+  await operator.go('#/logs');
+  await operator.button('View Chart').click();
+  await expect(operator.page.locator('#logChart canvas')).toBeVisible();
+  await check('log');
+  await operator.go('#/profiles');
+  await operator.row('profilesTableBody', 'test-profile.json').getByText('Delete').click();
+  await expect(operator.text('ask')).toBeVisible();
+  await check('question');
+  await operator.answer('Delete test-profile?', 'Cancel');
+  await operator.go('#/');
   await operator.setMode('manual');
   await check('manual');
   await operator.hold(90);
@@ -79,7 +89,7 @@ function findProblems() {
     if ((box.width < 43.5 || box.height < 43.5) && getComputedStyle(el).display !== 'inline' && !el.matches('[type=range]')) problems.push(`hard to touch, ${Math.round(box.width)}×${Math.round(box.height)}: ${name(el)}`);
     const inContent = el.closest('.content') !== null;
     return { el: target, left: box.left, right: box.right, top: inContent ? Math.max(box.top, content.top) : box.top, bottom: inContent ? Math.min(box.bottom, content.bottom) : box.bottom };
-  }).filter(box => box.bottom > box.top && !box.el.closest('.prefs-bar, #jumpMenu, .menu-panel'));
+  }).filter(box => box.bottom > box.top && !box.el.closest('.prefs-bar, #jumpMenu, .menu-panel, dialog'));
   const bar = document.querySelector('.prefs-bar')?.getBoundingClientRect();
   controls.forEach((a, i) => controls.slice(i + 1).forEach(b => {
     if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) return;

@@ -304,12 +304,11 @@ test(scenario('editor', 'Cancel editing without changes'), async ({ operator }) 
 test(scenario('editor', 'Keep editing after cancel prompt'), async ({ operator }) => {
   await edit(operator);
   await operator.text('step0_target').fill('90');
-  operator.answer = { accept: false };
-  await operator.button('Discard Changes').click();
+  await operator.text('view-editor').getByText('Discard Changes').click();
+  await operator.answer('Discard your changes?', 'Cancel');
   await expect(operator.text('view-editor')).toBeVisible();
   await expect(operator.text('step0_target')).toHaveValue('90');
-  operator.answer = { accept: true };
-  await operator.button('Discard Changes').click();
+  await operator.text('view-editor').getByText('Discard Changes').click();
+  await operator.answer('Discard your changes?', 'Discard Changes');
   await expect(operator.text('view-profiles')).toBeVisible();
-  expect(operator.dialogs).toHaveLength(2);
 });

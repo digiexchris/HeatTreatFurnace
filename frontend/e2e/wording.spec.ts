@@ -30,7 +30,7 @@ NAMES.forEach((name, type) => {
     await operator.setPreference('Equipment_Type', String(type));
     const capital = name[0].toUpperCase() + name.slice(1);
     await expect(operator.page.locator('.logo')).toHaveText(capital);
-    await expect(operator.page).toHaveTitle(capital);
+    await expect(operator.page).toHaveTitle('20°C OFF');
     await expect(operator.page.locator('#chartLegend')).toContainText(capital);
 
     await check('off');

@@ -65,7 +65,8 @@ export async function showProfilePreview(name: string, container?: HTMLElement) 
           grid: { stroke: () => COLORS.grid, width: 1 },
           ticks: { stroke: () => COLORS.grid },
           values: (_: unknown, vals: number[]) => vals.map(v => formatPreviewTimeLabel(baseMs, v)),
-          label: 'Time (hh:mm)',
+          space: 80,
+          label: 'Time',
         },
         {
           stroke: () => COLORS.text,

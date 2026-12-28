@@ -19,6 +19,7 @@ export function updateUI() {
   showReadings(s);
   showStatus(statusIcon(s), formatModeStatus(s));
   setText('dashCurrent', `${(s.element_current || 0).toFixed(1)} A`);
+  showInTab(`${formatTemp(s.kiln_temp, 0)} ${formatModeStatus(s).toUpperCase()}`);
 
   document.body.classList.remove('offline');
   setHidden('connectionBanner', true);
@@ -123,6 +124,11 @@ function updateProgress(s: FurnaceState) {
   setText('dashEndNote', isRunning && s.waiting_for_temperature ? 'Later while it waits' : '');
 }
 
+/** So it can be seen while another tab is in front */
+function showInTab(text: string) {
+  if (document.title !== text) document.title = text;
+}
+
 function setText(id: string, text: string) {
   const el = document.getElementById(id);
   if (el && el.textContent !== text) el.textContent = text;
@@ -143,7 +149,7 @@ function updateFaultBanner(s: FurnaceState) {
 }
 
 function clockTime(time: Date): string {
-  return time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
 /** Stays until dismissed, because the user may have walked away since pressing Stop */
@@ -161,6 +167,7 @@ export function showOffline(lastReading: Date | null) {
   document.body.classList.add('offline');
   showStatus('cut', lastReading ? `Last reading ${clockTime(lastReading)}` : 'No reading');
 
+  showInTab(manualDisconnect ? 'DISCONNECTED' : 'NO CONNECTION');
   const last = lastReading ? ` Last reading ${clockTime(lastReading)}.` : '';
   setText('connectionTitle', manualDisconnect ? 'Disconnected' : 'Connection lost');
   setText('connectionMessage', (manualDisconnect ? say('Press Connect to connect to the furnace.') : getSavedAddress() ? `Trying ${getSavedAddress()}. Click the connection indicator to change the address.` : 'Reconnecting the web interface.')
@@ -177,7 +184,7 @@ function formatTime(time: string | null): string {
   if (!time) return '--';
   const date = new Date(time);
   const isToday = date.toDateString() === new Date(state.curr_time).toDateString();
-  return isToday ? clockTime(date) : date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return isToday ? clockTime(date) : date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 function setEnabled(id: string, isEnabled: boolean) {

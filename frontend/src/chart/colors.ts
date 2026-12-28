@@ -2,7 +2,7 @@
 
 const NAMES = {
   furnace: '--heat', catchingUp: '--wait', plan: '--plan', case: '--case', now: '--now', text: '--text-soft', grid: '--primary',
-  power: '--heat-fill', waiting: '--wait-fill',
+  label: '--text', onLabel: '--bg', power: '--heat-fill', waiting: '--wait-fill',
 };
 
 export const COLORS = { ...NAMES };

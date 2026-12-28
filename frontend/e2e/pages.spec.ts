@@ -41,13 +41,20 @@ test(scenario('profiles-page', 'Toggle preview off'), async ({ operator }) => {
 test(scenario('profiles-page', 'Delete a profile'), async ({ operator, sim }) => {
   await operator.open('#/profiles');
   const row = operator.row('profilesTableBody', PROFILE);
-  operator.answer = { accept: false };
+  const question = `Delete ${PROFILE.replace('.json', '')}?`;
   await row.getByText('Delete').click();
+  await expect(operator.page.locator('#askNo')).toBeFocused();
+  await operator.answer(question, 'Cancel');
+  await row.getByText('Delete').click();
+  await operator.page.keyboard.press('Escape');
+  await expect(operator.text('ask')).toBeHidden();
   await expect(row).toBeVisible();
-  operator.answer = { accept: true };
+  expect(sim.hasProfile(PROFILE)).toBe(true);
   await row.getByText('Delete').click();
+  // Stop is never covered by a question
+  await operator.text('stopBtn').click({ trial: true });
+  await operator.answer(question, 'Delete');
   await expect(row).toHaveCount(0);
-  expect(operator.dialogs).toHaveLength(2);
   expect(sim.hasProfile(PROFILE)).toBe(false);
 });
 

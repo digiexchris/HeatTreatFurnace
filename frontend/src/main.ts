@@ -21,7 +21,7 @@ import { togglePreview } from './chart/preview.js';
 // View functions
 import { loadProfileList, deleteProfile } from './views/profiles.js';
 import { createProfile, editProfile, downloadProfile, saveProfile, cancelEdit, setEditorUnit, initEditor } from './views/editor.js';
-import { loadLogsList, viewLog, downloadLog } from './views/logs.js';
+import { initLogs, loadLogsList } from './views/logs.js';
 import { discardPreferences, downloadConfig, initPreferences, savePreferences } from './views/preferences.js';
 import { loadSystem, toggleWsLog, clearLog, initWsLogState, uploadFirmware } from './views/system.js';
 import { loadAboutInfo } from './views/about.js';
@@ -37,6 +37,7 @@ window.addEventListener('load', () => {
   initEditor();
   initSimulatedFaults();
   initJump();
+  initLogs();
   initRouter();
   navigate();
   connect();
@@ -80,8 +81,6 @@ declare global {
     loadProfileList: typeof loadProfileList;
     togglePreview: typeof togglePreview;
     loadLogsList: typeof loadLogsList;
-    viewLog: typeof viewLog;
-    downloadLog: typeof downloadLog;
     discardPreferences: typeof discardPreferences;
     savePreferences: typeof savePreferences;
     downloadConfig: typeof downloadConfig;
@@ -120,8 +119,6 @@ Object.assign(window, {
   loadProfileList,
   togglePreview,
   loadLogsList,
-  viewLog,
-  downloadLog,
   discardPreferences,
   savePreferences,
   downloadConfig,

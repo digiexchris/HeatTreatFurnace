@@ -545,7 +545,7 @@
     .banner-text { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 0.15rem; }
 
     /* Old readings must not look live */
-    .offline .temps, .offline .cards, .offline .chart-card, .offline .progress { filter: grayscale(1); opacity: 0.85; }
+    .offline .temps, .offline #view-dashboard .cards, .offline .chart-card, .offline .progress { filter: grayscale(1); opacity: 0.85; }
     
     /* Preferences View */
     .prefs { display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); max-width: 720px; }
@@ -598,6 +598,33 @@
     body.offline .system-grid .plot, body.offline .status-list { opacity: 0.85; filter: grayscale(1); }
     @media (min-width: 900px) { .system-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (min-width: 1500px) { .system-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+    /* Log View */
+    .log-buttons { margin-bottom: 0.9rem; }
+    .log-buttons .big { width: auto; }
+    .link { display: flex; align-items: center; text-decoration: none; font-weight: 600; }
+    .log-details { display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); }
+    .log-details .cards { grid-area: auto; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+    .log-details h2 { font-size: 1rem; }
+    #logChart { height: 340px; }
+    .log-keys { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; padding-top: 0.5rem; }
+    .log-key { display: flex; align-items: center; gap: 0.4rem; }
+    #logEvents { list-style: none; }
+    #logEvents li { display: grid; grid-template-columns: 26px auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+    #logEvents b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--text); color: var(--bg); font-size: 0.8rem; }
+    @media (min-width: 1000px) {
+      .log-details { grid-template-columns: minmax(0, 1fr) 340px; }
+      .log-details .cards { grid-column: 1 / -1; }
+      #logChart { height: clamp(340px, calc(100dvh - 420px), 640px); }
+    }
+
+    /* Over the page, but under the header, so that Stop always works */
+    .ask-cover { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.6); }
+    .top { position: relative; z-index: 30; }
+    .ask { position: fixed; z-index: 25; inset: 0; margin: auto; height: fit-content; width: min(420px, calc(100vw - 32px)); padding: 20px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
+    .ask h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
+    .ask p { margin: 8px 0 18px; overflow-wrap: anywhere; }
+    .ask-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
 
     .more-links { display: grid; gap: 0.75rem; }
     .more-links a { display: flex; align-items: center; font-weight: 600; text-decoration: none; }
@@ -986,6 +1013,7 @@
           <p>One for each run</p>
         </div>
         
+        <div id="logsError" role="alert"></div>
         <div style="margin-bottom: 1rem;">
           <button class="btn-small" onclick="loadLogsList()">Refresh</button>
         </div>
@@ -1002,6 +1030,30 @@
             <tr><td colspan="3" class="caption">Loading...</td></tr>
           </tbody>
         </table>
+      </div>
+
+      <!-- Log View -->
+      <div class="view" id="view-log">
+        <div class="tool-row log-buttons">
+          <a class="big link" href="#/logs">Back to Logs</a>
+          <button class="big" id="logDownload">Download</button>
+        </div>
+        <div class="view-header">
+          <h1 id="logTitle"></h1>
+          <p id="logWhen" role="status"></p>
+        </div>
+        <div id="logError" role="alert"></div>
+        <div class="log-details" id="logDetails" hidden>
+          <dl class="cards" id="logCards"></dl>
+          <section class="card" aria-label="Temperature and power for the whole run">
+            <div id="logChart"></div>
+            <div class="log-keys"><span class="log-key"><svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" style="stroke: var(--heat)" stroke-width="4" stroke-dasharray=""/></svg><span>Furnace</span></span><span class="log-key"><svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" style="stroke: var(--plan)" stroke-width="2.5" stroke-dasharray="8 6"/></svg><span id="logPlanName">Profile</span></span><span class="log-key" id="logWaitKey"><svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" style="stroke: var(--wait)" stroke-width="5" stroke-dasharray=""/></svg><span>Catching Up To Profile</span></span></div>
+          </section>
+          <section class="card" aria-labelledby="logEventsTitle">
+            <h2 id="logEventsTitle">Events</h2>
+            <ol id="logEvents"></ol>
+          </section>
+        </div>
       </div>
 
       <!-- Preferences View -->
@@ -1146,6 +1198,15 @@
 
   <script src="/uPlot.iife.min.js"></script>
   <script src="app.js"></script>
+  <div class="ask-cover" id="askCover" hidden></div>
+  <dialog class="ask" id="ask" aria-labelledby="askTitle" aria-describedby="askMessage">
+    <h2 id="askTitle"></h2>
+    <p id="askMessage"></p>
+    <div class="ask-buttons">
+      <button class="btn-small" id="askNo" autofocus>Cancel</button>
+      <button class="btn-small" id="askYes"></button>
+    </div>
+  </dialog>
 </body>
 </html>
 

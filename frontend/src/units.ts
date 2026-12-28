@@ -32,8 +32,8 @@ export function setUnit(newUnit: Unit) {
   listeners.forEach(listener => listener(before));
 }
 
-export function formatTemp(temp: number | undefined): string {
-  return temp !== undefined ? `${fromCelsius(temp, unit).toFixed(1)}°${unit}` : '--';
+export function formatTemp(temp: number | undefined, decimals = 1): string {
+  return temp !== undefined ? `${fromCelsius(temp, unit).toFixed(decimals)}°${unit}` : '--';
 }
 
 /** A difference between temperatures, to a whole degree */

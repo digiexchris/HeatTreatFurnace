@@ -12,6 +12,7 @@ import { formatTimeLabel, getErrorMessage } from '../utils.js';
 import { say } from '../equipment.js';
 import { formatTick, getTempTicks, getUnit, onUnitChange } from '../units.js';
 import { COLORS, onColorChange } from './colors.js';
+import { STRIP, addStrip, drawPower, pixelRatio } from './strip.js';
 import { addPoint, createChartData, fromHistory, fromState, hasRun } from './data.js';
 import { Timeline } from './plan.js';
 import { refreshJump, setupChartPicking } from './jump.js';
@@ -24,8 +25,6 @@ import {
 
 declare const uPlot: typeof import('../types/uplot');
 
-/** Height of the power strip, compared with the temperatures above it */
-const STRIP = 0.22;
 /** A longer time between points means that nothing was recorded */
 const MAX_GAP = 180;
 const HOUR = 3600;
@@ -50,50 +49,14 @@ function updateTimeline() {
     : null;
 }
 
-function pixelRatio(): number {
-  return window.devicePixelRatio || 1;
-}
-
-// Under the lines
 function drawBackground(u: any) {
-  const { ctx, bbox } = u;
-  const x = (time: number) => u.valToPos(time, 'x', true);
+  drawPower(u, chartData, getLowest(), MAX_GAP);
+  const { ctx } = u;
   const r = pixelRatio();
-  const bottom = bbox.top + bbox.height;
-  const zero = u.valToPos(Math.max(u.scales.y.min, getLowest()), 'y', true);
-  const height = Math.max(0, bottom - zero - 8 * r);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(bbox.left, bbox.top, bbox.width, bbox.height);
-  ctx.clip();
-  const { timestamps, waiting, powers } = chartData;
-  for (let i = 1; i < timestamps.length; i++) {
-    if (timestamps[i] < u.scales.x.min || timestamps[i - 1] > u.scales.x.max || timestamps[i] - timestamps[i - 1] > MAX_GAP) continue;
-    const left = x(timestamps[i - 1]);
-    const width = Math.max(1, x(timestamps[i]) - left);
-    if (waiting[i]) {
-      ctx.fillStyle = COLORS.waiting;
-      ctx.fillRect(left, bbox.top, width, zero - bbox.top);
-    }
-    ctx.fillStyle = COLORS.power;
-    ctx.fillRect(left, bottom - height * powers[i] / 100, width, height * powers[i] / 100);
-  }
-  ctx.strokeStyle = COLORS.grid;
-  ctx.lineWidth = r;
-  ctx.strokeRect(bbox.left, bottom - height, bbox.width, height);
-  ctx.restore();
-
   ctx.save();
   ctx.fillStyle = COLORS.text;
-  ctx.font = `${12 * r}px Inter, sans-serif`;
   ctx.textAlign = 'right';
-  ctx.fillText('Power', bbox.left - 6 * r, bottom - height / 2 + 4 * r);
-  ctx.textAlign = 'left';
-  ctx.fillText('100%', bbox.left + bbox.width + 6 * r, bottom - height + 9 * r);
   ctx.font = `600 ${12 * r}px Inter, sans-serif`;
-  ctx.fillText(`${say('Furnace')} °${getUnit()}`, 2 * r, 12 * r);
-  ctx.textAlign = 'right';
   ctx.fillText(`Case °${getUnit()}`, ctx.canvas.width - 2 * r, 12 * r);
   ctx.restore();
 }
@@ -139,11 +102,7 @@ let lowestVisible = 0;
 
 function getTempRange(_u: unknown, dataMin: number | null, dataMax: number | null): [number, number] {
   lowestVisible = dataMin ?? 0;
-  const highest = Math.max(50, dataMax ?? 0) * 1.05;
-  const step = highest > 500 ? 100 : highest > 100 ? 50 : 10;
-  const top = Math.ceil(highest / step) * step;
-  const low = getLowest();
-  return [low - (top - low) * STRIP, top];
+  return addStrip(getLowest(), dataMax ?? 0);
 }
 
 /** Up to double the highest reading, so the line stays in the lower half, away from the furnace's */
@@ -229,7 +188,7 @@ export function initChart() {
       { label: 'Catching Up To Profile', stroke: () => COLORS.catchingUp, width: 4, points },
     ],
     axes: [
-      { stroke: () => COLORS.text, grid, ticks, font, size: 34, values: (_: unknown, vals: number[]) => vals.map(v => formatTimeLabel(v)) },
+      { stroke: () => COLORS.text, grid, ticks, font, size: 34, space: 80, values: (_: unknown, vals: number[]) => vals.map(v => formatTimeLabel(v)) },
       { stroke: () => COLORS.text, grid, ticks, font, size: 50, splits: getTicks(getLowest), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
       { stroke: () => COLORS.text, grid: { show: false }, ticks, font, size: 44, scale: 'case', side: 1, splits: getTicks(() => 0), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
     ],

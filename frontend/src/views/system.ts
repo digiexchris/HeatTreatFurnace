@@ -9,6 +9,7 @@ import { isActive } from '../types/state.js';
 import { icon } from '../ui/statusbar.js';
 import { escapeHtml, formatDuration, getErrorMessage } from '../utils.js';
 import { say } from '../equipment.js';
+import { ask } from '../ui/ask.js';
 import { formatTemp, formatTick, getTempTicks } from '../units.js';
 import { fetchPreferences } from './preferences.js';
 import {
@@ -320,7 +321,7 @@ export async function uploadFirmware() {
     return;
   }
 
-  if (!window.confirm(`Upload firmware "${file.name}" (${(file.size / 1024).toFixed(1)} KB)?\n\n${say('The furnace')} restarts when the upload finishes.`)) {
+  if (!await ask('Upload firmware?', `${file.name}, ${(file.size / 1024).toFixed(1)} kB. ${say('The furnace')} restarts when the upload finishes.`, 'Upload')) {
     return;
   }
 
