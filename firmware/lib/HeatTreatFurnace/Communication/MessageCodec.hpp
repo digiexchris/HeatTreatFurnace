@@ -119,6 +119,14 @@ namespace HeatTreatFurnace::Communication
             const char* aJson,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
+        /// The parts of a backup that aren't preferences or profiles. Returns the size, or 0 on failure
+        static size_t EncodeBackupResponse(
+            uint32_t aRequestId,
+            const etl::string_view& aCalibration,
+            const etl::string_view& someElements,
+            const etl::string_view& someLastRuns,
+            etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
+
         /**
          * @brief Encode a DebugInfoResponse
          * @param aRequestId Request ID to echo back

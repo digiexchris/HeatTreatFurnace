@@ -30,7 +30,7 @@ namespace HeatTreatFurnace::Control
         return isAccepted;
     }
 
-    bool Mailbox::SubmitSettings(std::uint32_t aTicket, const ControlSettings& someSettings)
+    bool Mailbox::SubmitSettings(std::uint32_t aTicket, const ControlSettings& someSettings, const std::optional<Measurements>& someMeasurements)
     {
         std::lock_guard<std::mutex> lock(myMutex);
         const bool isAccepted = myHasWaitingSettings ? false : PrivReserve();
@@ -39,6 +39,7 @@ namespace HeatTreatFurnace::Control
         {
             PrivPush(CommandId::Configure, aTicket);
             myWaitingSettings = someSettings;
+            myWaitingMeasurements = someMeasurements;
             myHasWaitingSettings = true;
         }
 
@@ -82,6 +83,12 @@ namespace HeatTreatFurnace::Control
         std::lock_guard<std::mutex> lock(myMutex);
         myHasWaitingSettings = false;
         return myWaitingSettings;
+    }
+
+    std::optional<Measurements> Mailbox::TakeMeasurements()
+    {
+        std::lock_guard<std::mutex> lock(myMutex);
+        return myWaitingMeasurements;
     }
 
     void Mailbox::PublishProfile(const Furnace::Profile& aProfile)

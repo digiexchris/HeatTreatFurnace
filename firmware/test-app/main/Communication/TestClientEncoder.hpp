@@ -1,11 +1,22 @@
 #pragma once
 
+#include <string>
 #include "Communication/Generated/furnace_generated.h"
 #include "Communication/MessageCodec.hpp"
 #include <etl/vector.h>
 
 namespace HeatTreatFurnace::Test
 {
+    /// What a page sends to restore a backup
+    struct Backup
+    {
+        std::string preferences;
+        std::string calibration;
+        std::string elements;
+        std::string last_runs;
+        bool check_only = false;
+    };
+
     /**
      * @brief Helper class for encoding client messages in tests
      *
@@ -263,6 +274,20 @@ namespace HeatTreatFurnace::Test
             flatbuffers::FlatBufferBuilder builder(1024);
             const auto json = builder.CreateString(aJson);
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::SavePreferencesRequest, ::Furnace::CreateSavePreferencesRequest(builder, json).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeGetBackupRequest(uint32_t aRequestId)
+        {
+            flatbuffers::FlatBufferBuilder builder(64);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::GetBackupRequest, ::Furnace::CreateGetBackupRequest(builder).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeRestoreBackupRequest(uint32_t aRequestId, const Backup& aBackup)
+        {
+            flatbuffers::FlatBufferBuilder builder(1024);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::RestoreBackupRequest,
+                          ::Furnace::CreateRestoreBackupRequestDirect(builder, aBackup.preferences.c_str(), aBackup.calibration.c_str(), aBackup.elements.c_str(),
+                                                                      aBackup.last_runs.c_str(), aBackup.check_only).Union());
         }
 
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSaveProfileRequest(uint32_t aRequestId, const char* aName, const char* aContent)

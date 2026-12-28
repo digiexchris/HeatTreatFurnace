@@ -298,6 +298,22 @@ namespace HeatTreatFurnace::Communication
         return CopyToBuffer(builder, aOutBuffer);
     }
 
+    size_t MessageCodec::EncodeBackupResponse(
+        uint32_t aRequestId,
+        const etl::string_view& aCalibration,
+        const etl::string_view& someElements,
+        const etl::string_view& someLastRuns,
+        etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer)
+    {
+        flatbuffers::FlatBufferBuilder builder(INITIAL_BUILDER_SIZE);
+        const auto calibration = builder.CreateString(aCalibration.data(), aCalibration.size());
+        const auto elements = builder.CreateString(someElements.data(), someElements.size());
+        const auto lastRuns = builder.CreateString(someLastRuns.data(), someLastRuns.size());
+        const auto response = ::Furnace::CreateBackupResponse(builder, calibration, elements, lastRuns);
+        builder.Finish(::Furnace::CreateServerEnvelope(builder, aRequestId, ::Furnace::ServerMessage::BackupResponse, response.Union()));
+        return CopyToBuffer(builder, aOutBuffer);
+    }
+
     size_t MessageCodec::EncodeDebugInfoResponse(
         uint32_t aRequestId,
         const char* aJson,

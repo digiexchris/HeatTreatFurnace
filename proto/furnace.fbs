@@ -225,6 +225,13 @@ table DebugInfoResponse {
   json: string;  // Debug info as JSON string
 }
 
+// What a backup needs beyond the preferences and profiles. Each part is text with a checksum: return it unchanged
+table BackupResponse {
+  calibration: string;
+  elements: string;
+  last_runs: string;
+}
+
 table LogInfo {
   name: string;
   size: uint;
@@ -306,6 +313,16 @@ table DeleteProfileRequest { name: string (required); }
 table GetPreferencesRequest {}
 table SavePreferencesRequest { json: string (required); }
 
+table GetBackupRequest {}
+// Replace the preferences and measurements. Restore the profiles first, because a last run needs its profile
+table RestoreBackupRequest {
+  preferences: string (required);  // As in SavePreferencesRequest
+  calibration: string (required);
+  elements: string (required);
+  last_runs: string (required);
+  check_only: bool;  // Answer whether it can be restored, without changing anything
+}
+
 table GetDebugInfoRequest {}
 
 table ListLogsRequest {}
@@ -349,7 +366,9 @@ union ClientMessage {
   DismissDriftCommand,
   SetClockCommand,
   SetInternetCommand,  // Simulator only
-  SetSimulatedConditionCommand  // Simulator only
+  SetSimulatedConditionCommand,  // Simulator only
+  GetBackupRequest,
+  RestoreBackupRequest
 }
 
 union ServerMessage {
@@ -362,7 +381,8 @@ union ServerMessage {
   DebugInfoResponse,
   LogListResponse,
   LogContentResponse,
-  Error
+  Error,
+  BackupResponse
 }
 
 table ClientEnvelope {

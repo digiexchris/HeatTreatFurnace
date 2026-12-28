@@ -245,6 +245,13 @@ namespace HeatTreatFurnace::Control
     inline constexpr std::uint32_t ELEMENT_BAND_COUNT = 28U; ///< Up to 1400 °C
     using ElementBands = etl::array<ElementBand, ELEMENT_BAND_COUNT>;
 
+    /// From a backup
+    struct Measurements
+    {
+        Calibration calibration;
+        ElementBands bands{};
+    };
+
     struct ElementReport
     {
         ElementBands bands{};

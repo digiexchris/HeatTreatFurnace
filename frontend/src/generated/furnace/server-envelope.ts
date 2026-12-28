@@ -4,6 +4,7 @@
 import * as flatbuffers from 'flatbuffers';
 
 import { Ack, AckT } from '../furnace/ack.js';
+import { BackupResponse, BackupResponseT } from '../furnace/backup-response.js';
 import { DebugInfoResponse, DebugInfoResponseT } from '../furnace/debug-info-response.js';
 import { Error, ErrorT } from '../furnace/error.js';
 import { HistoryResponse, HistoryResponseT } from '../furnace/history-response.js';
@@ -114,7 +115,7 @@ export class ServerEnvelopeT implements flatbuffers.IGeneratedObject {
 constructor(
   public requestId: number = 0,
   public messageType: ServerMessage = ServerMessage.NONE,
-  public message: AckT|DebugInfoResponseT|ErrorT|HistoryResponseT|LogContentResponseT|LogListResponseT|PreferencesResponseT|ProfileContentResponseT|ProfileListResponseT|StateT|null = null
+  public message: AckT|BackupResponseT|DebugInfoResponseT|ErrorT|HistoryResponseT|LogContentResponseT|LogListResponseT|PreferencesResponseT|ProfileContentResponseT|ProfileListResponseT|StateT|null = null
 ){}
 
 

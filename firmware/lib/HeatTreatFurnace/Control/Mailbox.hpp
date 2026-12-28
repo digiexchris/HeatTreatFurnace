@@ -68,7 +68,8 @@ namespace HeatTreatFurnace::Control
         /// Returns false if the queue is full or an earlier profile is still waiting
         [[nodiscard]] bool SubmitLoad(std::uint32_t aTicket, const Furnace::Profile& aProfile);
         /// Returns false if the queue is full or earlier settings are still waiting
-        [[nodiscard]] bool SubmitSettings(std::uint32_t aTicket, const ControlSettings& someSettings);
+        [[nodiscard]] bool SubmitSettings(std::uint32_t aTicket, const ControlSettings& someSettings,
+                                          const std::optional<Measurements>& someMeasurements = std::nullopt);
         [[nodiscard]] bool TakeReply(Reply& aReply);
         [[nodiscard]] Snapshot GetSnapshot() const;
         /// Copy the loaded profile. It has no segments if nothing is loaded
@@ -78,6 +79,8 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] bool TakeCommand(Command& aCommand, Furnace::Profile& aProfile);
         /// The settings for the Configure command that was just taken
         [[nodiscard]] ControlSettings TakeSettings();
+        /// The same, for the measurements that came with them. Call it first
+        [[nodiscard]] std::optional<Measurements> TakeMeasurements();
         void PublishProfile(const Furnace::Profile& aProfile);
         void PostReply(const Reply& aReply);
         void Publish(const Snapshot& aSnapshot);
@@ -93,6 +96,7 @@ namespace HeatTreatFurnace::Control
         Furnace::Profile myWaitingProfile;
         Furnace::Profile myLoadedProfile;
         ControlSettings myWaitingSettings;
+        std::optional<Measurements> myWaitingMeasurements;
         Snapshot mySnapshot;
         std::size_t myReservedCount = 0U; ///< Commands accepted whose replies haven't been collected
         bool myHasWaitingProfile = false;

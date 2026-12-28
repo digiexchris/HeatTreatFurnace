@@ -30,6 +30,7 @@ set(FURNACE_SOURCES
         Pid/PidController.cpp
         Settings/Preferences.cpp
         Settings/PreferencesStore.cpp
+        Storage/CalibrationText.cpp
         Storage/ElementStore.cpp
         Storage/FurnaceClock.cpp
         Storage/HistoryStore.cpp

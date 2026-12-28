@@ -22,7 +22,7 @@ namespace HeatTreatFurnace::App
           myRunRecorder(aPlatform.files, myLogs, myLastRuns, myClock, myMailbox, aPlatform.logger),
           myElements(aPlatform.files, aPlatform.logger),
           myMessageHandler(myMailbox, aPlatform.transport, *this,
-                           Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, myElements, myClock, aPlatform.systemInfo},
+                           Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, myElements, myClock, aPlatform.systemInfo, myLastRuns},
                            aPlatform.logger, aPlatform.simulator),
           myPanel(Panel::FrontPanel::Services{myMailbox, myProfiles, myPreferences, aPlatform.logger})
     {

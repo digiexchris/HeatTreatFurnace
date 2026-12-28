@@ -35,34 +35,12 @@ namespace HeatTreatFurnace::Storage
         Control::ElementBands bands{};
         if (ReadAll(myStore, Folder::State, FILE_NAME, myText))
         {
-            const etl::string_view text(myText);
-            Text::FieldReader reader(text);
-            std::int64_t dismissed = 0;
-            std::uint32_t driftCount = 0U;
-            reader.Read("dismissed_percent", dismissed);
-            reader.ReadWhole("run_count", driftCount);
-            etl::vector<float, RUN_COUNT> drifts;
-            while ((drifts.size() < driftCount) && (!drifts.full()))
-            {
-                float drift = 0.0F;
-                reader.Read(MakeName("run_", drifts.size()).c_str(), drift);
-                drifts.push_back(drift);
-            }
-            std::size_t index = 0U;
-            for (Control::ElementBand& band : bands)
-            {
-                reader.Read(MakeName("current_", index).c_str(), band.current);
-                reader.Read(MakeName("reference_", index).c_str(), band.reference);
-                index = Text::Next(index);
-            }
-
-            constexpr std::int64_t MAX_PERCENT = 1000;
-            const bool isWhole = Text::IsSealed(text);
-            const bool isDismissedValid = (dismissed >= -MAX_PERCENT) && (dismissed <= MAX_PERCENT);
-            if (isWhole && reader.IsValid() && isDismissedValid)
+            Drifts drifts;
+            std::int32_t dismissed = 0;
+            if (PrivRead(etl::string_view(myText), bands, drifts, dismissed))
             {
                 myDrifts = drifts;
-                myDismissed = static_cast<std::int32_t>(dismissed);
+                myDismissed = dismissed;
                 mySaved.bands = bands;
             }
             else
@@ -72,6 +50,53 @@ namespace HeatTreatFurnace::Storage
             }
         }
         return bands;
+    }
+
+    etl::string_view ElementStore::Write()
+    {
+        PrivWrite();
+        return etl::string_view(myText);
+    }
+
+    bool ElementStore::Read(const etl::string_view& aText, Control::ElementBands& someBands)
+    {
+        Drifts drifts;
+        std::int32_t dismissed = 0;
+        const bool isRead = PrivRead(aText, someBands, drifts, dismissed);
+        const bool isPossible = etl::all_of(someBands.begin(), someBands.end(), [](const Control::ElementBand& aBand)
+        {
+            return std::isfinite(aBand.current) && std::isfinite(aBand.reference) && (aBand.current >= 0.0F) && (aBand.reference >= 0.0F);
+        });
+        return isRead && isPossible;
+    }
+
+    bool ElementStore::PrivRead(const etl::string_view& aText, Control::ElementBands& someBands, Drifts& someDrifts, std::int32_t& aDismissed)
+    {
+        Text::FieldReader reader(aText);
+        std::int64_t dismissed = 0;
+        std::uint32_t driftCount = 0U;
+        reader.Read("dismissed_percent", dismissed);
+        reader.ReadWhole("run_count", driftCount);
+        while ((someDrifts.size() < driftCount) && (!someDrifts.full()))
+        {
+            float drift = 0.0F;
+            reader.Read(MakeName("run_", someDrifts.size()).c_str(), drift);
+            someDrifts.push_back(drift);
+        }
+        std::size_t index = 0U;
+        for (Control::ElementBand& band : someBands)
+        {
+            reader.Read(MakeName("current_", index).c_str(), band.current);
+            reader.Read(MakeName("reference_", index).c_str(), band.reference);
+            index = Text::Next(index);
+        }
+
+        constexpr std::int64_t MAX_PERCENT = 1000;
+        const bool isWhole = Text::IsSealed(aText);
+        const bool isDismissedValid = (dismissed >= -MAX_PERCENT) && (dismissed <= MAX_PERCENT);
+        const bool isValid = isWhole && reader.IsValid() && isDismissedValid;
+        aDismissed = isValid ? static_cast<std::int32_t>(dismissed) : 0;
+        return isValid;
     }
 
     void ElementStore::Update(const Control::ElementReport& aReport)
@@ -141,7 +166,7 @@ namespace HeatTreatFurnace::Storage
         return drift;
     }
 
-    void ElementStore::PrivSave()
+    void ElementStore::PrivWrite()
     {
         myText.clear();
         Text::AddField(myText, "dismissed_percent", static_cast<std::int64_t>(myDismissed));
@@ -160,7 +185,11 @@ namespace HeatTreatFurnace::Storage
             index = Text::Next(index);
         }
         Text::Seal(myText);
+    }
 
+    void ElementStore::PrivSave()
+    {
+        PrivWrite();
         const bool isSaved = myStore.Write(Folder::State, FILE_NAME, etl::string_view(myText));
         if ((!isSaved) && (!myHasSaveFailed))
         {

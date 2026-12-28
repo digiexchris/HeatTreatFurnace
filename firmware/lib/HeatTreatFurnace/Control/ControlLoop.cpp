@@ -251,6 +251,7 @@ namespace HeatTreatFurnace::Control
 
     Result ControlLoop::PrivConfigure()
     {
+        const std::optional<Measurements> measurements = myMailbox.TakeMeasurements();
         // Taken even if it's refused, to make room for the next ones
         const ControlSettings settings = myMailbox.TakeSettings();
         const bool isAllowed = (ModeController::GetAllowed(myMode.GetState()) & ToBit(CommandId::Configure)) != 0U;
@@ -267,9 +268,32 @@ namespace HeatTreatFurnace::Control
             mySafety.SetConfig(settings.config);
             mySsrMonitor.SetConfig(settings.config);
             myMode.SetConfig(settings.config);
+
+            // One that was never calibrated has nothing better than what's here
+            if (measurements.has_value() && measurements->calibration.isCalibrated)
+            {
+                PrivReplace(*measurements);
+            }
         }
 
         return isAllowed ? Result::Accepted : Result::NotAllowedNow;
+    }
+
+    void ControlLoop::PrivReplace(const Measurements& someMeasurements)
+    {
+        const float before = myMeter.GetCalibration().factor;
+        Calibration calibration = someMeasurements.calibration;
+        // Measured at every start, so this one is newer
+        calibration.zero = myMeter.GetCalibration().zero;
+        myMeter.SetCalibration(calibration);
+        myElements.Replace(someMeasurements.bands);
+
+        const float change = myMeter.GetCalibration().factor / before;
+        if (std::isfinite(change))
+        {
+            myMode.ScaleUsage(static_cast<double>(change));
+            myOnCurrent *= change;
+        }
     }
 
     void ControlLoop::PrivClearFault(const Readings& aReadings, Reply& aReply)

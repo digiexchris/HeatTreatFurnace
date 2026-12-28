@@ -10,6 +10,9 @@ import { ClientEnvelope } from './generated/furnace/client-envelope.js';
 import { ServerEnvelope } from './generated/furnace/server-envelope.js';
 import { ClientMessage } from './generated/furnace/client-message.js';
 import { ServerMessage } from './generated/furnace/server-message.js';
+import { BackupResponse } from './generated/furnace/backup-response.js';
+import { GetBackupRequest } from './generated/furnace/get-backup-request.js';
+import { RestoreBackupRequest } from './generated/furnace/restore-backup-request.js';
 
 // Commands
 import { StartCommand } from './generated/furnace/start-command.js';
@@ -221,6 +224,14 @@ export interface DecodedPreferencesResponse {
   json: string;
 }
 
+export interface DecodedBackupResponse {
+  type: 'backup';
+  requestId: number;
+  calibration: string;
+  elements: string;
+  lastRuns: string;
+}
+
 export interface DecodedDebugInfoResponse {
   type: 'debugInfo';
   requestId: number;
@@ -263,6 +274,7 @@ export type DecodedServerMessage =
   | DecodedProfileListResponse
   | DecodedProfileContentResponse
   | DecodedPreferencesResponse
+  | DecodedBackupResponse
   | DecodedDebugInfoResponse
   | DecodedLogListResponse
   | DecodedLogContentResponse
@@ -535,6 +547,18 @@ export function encodeSavePreferencesRequest(json: string): Uint8Array {
   const req = SavePreferencesRequest.endSavePreferencesRequest(builder);
   
   return createEnvelope(builder, getNextRequestId(), ClientMessage.SavePreferencesRequest, req);
+}
+
+export function encodeGetBackupRequest(): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.GetBackupRequest, GetBackupRequest.createGetBackupRequest(builder));
+}
+
+export function encodeRestoreBackupRequest(preferences: string, parts: { calibration: string; elements: string; lastRuns: string }, isCheckOnly: boolean): Uint8Array {
+  const builder = new flatbuffers.Builder(4096);
+  const [json, calibration, elements, lastRuns] = [preferences, parts.calibration, parts.elements, parts.lastRuns].map(text => builder.createString(text));
+  const request = RestoreBackupRequest.createRestoreBackupRequest(builder, json, calibration, elements, lastRuns, isCheckOnly);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.RestoreBackupRequest, request);
 }
 
 export function encodeGetDebugInfoRequest(): Uint8Array {
@@ -834,6 +858,11 @@ export function decodeServerMessage(data: ArrayBuffer): DecodedServerMessage | n
     case ServerMessage.PreferencesResponse: {
       const resp = envelope.message(new PreferencesResponse());
       if (resp) return decodePreferencesResponse(resp, requestId);
+      break;
+    }
+    case ServerMessage.BackupResponse: {
+      const resp = envelope.message(new BackupResponse());
+      if (resp) return { type: 'backup', requestId, calibration: resp.calibration() || '', elements: resp.elements() || '', lastRuns: resp.lastRuns() || '' };
       break;
     }
     case ServerMessage.DebugInfoResponse: {

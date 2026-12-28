@@ -2,6 +2,8 @@
 
 #include "Panel/PanelInput.hpp"
 
+#include <algorithm>
+#include <random>
 #include <vector>
 
 namespace HeatTreatFurnace::Test
@@ -142,6 +144,58 @@ namespace HeatTreatFurnace::Test
             const PanelEvents events = hands.input.Take();
             CHECK(events.isStopPressed);
             CHECK_FALSE(events.isStartPressed);
+        }
+
+        TEST_CASE("The knob counts right with random bounce, read at any moment")
+        {
+            // An EC11's datasheet gives up to 3 ms of bounce at each change. This is up to 5, in steps of 0.1 ms, read every 1 ms
+            std::mt19937 random(1U);
+            const auto pick = [&random](int aMin, int aMax) { return std::uniform_int_distribution<int>(aMin, aMax)(random); };
+            for (const int restTime : {500, 60}) // From slow to 40 clicks a second, in 0.1 ms
+            {
+                CAPTURE(restTime);
+                PanelInput input;
+                PanelContacts contacts;
+                int time = 0;
+                const auto wait = [&](int aTime)
+                {
+                    for (int i = 0; i < aTime; ++i)
+                    {
+                        ++time;
+                        if (time % 10 == 0)
+                        {
+                            input.Sample(contacts, 1ms);
+                        }
+                    }
+                };
+                const auto move = [&](bool& aContact, bool anIsClosed)
+                {
+                    for (int left = pick(0, 50); left > 0;)
+                    {
+                        const int part = std::min(left, pick(1, 15));
+                        aContact = !aContact;
+                        wait(part);
+                        left -= part;
+                    }
+                    aContact = anIsClosed;
+                    wait(pick(restTime / 2, restTime));
+                };
+                wait(1000);
+                (void)input.Take();
+                for (int turn = 0; turn < 20000; ++turn)
+                {
+                    const bool isRight = pick(0, 1) == 1;
+                    bool& first = isRight ? contacts.encoderA : contacts.encoderB;
+                    bool& second = isRight ? contacts.encoderB : contacts.encoderA;
+                    move(first, true);
+                    move(second, true);
+                    move(first, false);
+                    move(second, false);
+                    const PanelEvents events = input.Take();
+                    REQUIRE(events.clicksRight == (isRight ? 1U : 0U));
+                    REQUIRE(events.clicksLeft == (isRight ? 0U : 1U));
+                }
+            }
         }
 
         TEST_CASE("The knob counts clicks both ways")

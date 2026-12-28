@@ -48,6 +48,9 @@ struct PreferencesResponseBuilder;
 struct DebugInfoResponse;
 struct DebugInfoResponseBuilder;
 
+struct BackupResponse;
+struct BackupResponseBuilder;
+
 struct LogInfo;
 struct LogInfoBuilder;
 
@@ -134,6 +137,12 @@ struct GetPreferencesRequestBuilder;
 
 struct SavePreferencesRequest;
 struct SavePreferencesRequestBuilder;
+
+struct GetBackupRequest;
+struct GetBackupRequestBuilder;
+
+struct RestoreBackupRequest;
+struct RestoreBackupRequestBuilder;
 
 struct GetDebugInfoRequest;
 struct GetDebugInfoRequestBuilder;
@@ -540,11 +549,13 @@ enum class ClientMessage : uint8_t {
   SetClockCommand = 26,
   SetInternetCommand = 27,
   SetSimulatedConditionCommand = 28,
+  GetBackupRequest = 29,
+  RestoreBackupRequest = 30,
   MIN = NONE,
-  MAX = SetSimulatedConditionCommand
+  MAX = RestoreBackupRequest
 };
 
-inline const ClientMessage (&EnumValuesClientMessage())[29] {
+inline const ClientMessage (&EnumValuesClientMessage())[31] {
   static const ClientMessage values[] = {
     ClientMessage::NONE,
     ClientMessage::StartCommand,
@@ -574,13 +585,15 @@ inline const ClientMessage (&EnumValuesClientMessage())[29] {
     ClientMessage::DismissDriftCommand,
     ClientMessage::SetClockCommand,
     ClientMessage::SetInternetCommand,
-    ClientMessage::SetSimulatedConditionCommand
+    ClientMessage::SetSimulatedConditionCommand,
+    ClientMessage::GetBackupRequest,
+    ClientMessage::RestoreBackupRequest
   };
   return values;
 }
 
 inline const char * const *EnumNamesClientMessage() {
-  static const char * const names[30] = {
+  static const char * const names[32] = {
     "NONE",
     "StartCommand",
     "StopCommand",
@@ -610,13 +623,15 @@ inline const char * const *EnumNamesClientMessage() {
     "SetClockCommand",
     "SetInternetCommand",
     "SetSimulatedConditionCommand",
+    "GetBackupRequest",
+    "RestoreBackupRequest",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameClientMessage(ClientMessage e) {
-  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::SetSimulatedConditionCommand)) return "";
+  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::RestoreBackupRequest)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesClientMessage()[index];
 }
@@ -737,6 +752,14 @@ template<> struct ClientMessageTraits<Furnace::SetSimulatedConditionCommand> {
   static const ClientMessage enum_value = ClientMessage::SetSimulatedConditionCommand;
 };
 
+template<> struct ClientMessageTraits<Furnace::GetBackupRequest> {
+  static const ClientMessage enum_value = ClientMessage::GetBackupRequest;
+};
+
+template<> struct ClientMessageTraits<Furnace::RestoreBackupRequest> {
+  static const ClientMessage enum_value = ClientMessage::RestoreBackupRequest;
+};
+
 bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *obj, ClientMessage type);
 bool VerifyClientMessageVector(::flatbuffers::Verifier &verifier, const ::flatbuffers::Vector<::flatbuffers::Offset<void>> *values, const ::flatbuffers::Vector<ClientMessage> *types);
 
@@ -752,11 +775,12 @@ enum class ServerMessage : uint8_t {
   LogListResponse = 8,
   LogContentResponse = 9,
   Error = 10,
+  BackupResponse = 11,
   MIN = NONE,
-  MAX = Error
+  MAX = BackupResponse
 };
 
-inline const ServerMessage (&EnumValuesServerMessage())[11] {
+inline const ServerMessage (&EnumValuesServerMessage())[12] {
   static const ServerMessage values[] = {
     ServerMessage::NONE,
     ServerMessage::State,
@@ -768,13 +792,14 @@ inline const ServerMessage (&EnumValuesServerMessage())[11] {
     ServerMessage::DebugInfoResponse,
     ServerMessage::LogListResponse,
     ServerMessage::LogContentResponse,
-    ServerMessage::Error
+    ServerMessage::Error,
+    ServerMessage::BackupResponse
   };
   return values;
 }
 
 inline const char * const *EnumNamesServerMessage() {
-  static const char * const names[12] = {
+  static const char * const names[13] = {
     "NONE",
     "State",
     "Ack",
@@ -786,13 +811,14 @@ inline const char * const *EnumNamesServerMessage() {
     "LogListResponse",
     "LogContentResponse",
     "Error",
+    "BackupResponse",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameServerMessage(ServerMessage e) {
-  if (::flatbuffers::IsOutRange(e, ServerMessage::NONE, ServerMessage::Error)) return "";
+  if (::flatbuffers::IsOutRange(e, ServerMessage::NONE, ServerMessage::BackupResponse)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesServerMessage()[index];
 }
@@ -839,6 +865,10 @@ template<> struct ServerMessageTraits<Furnace::LogContentResponse> {
 
 template<> struct ServerMessageTraits<Furnace::Error> {
   static const ServerMessage enum_value = ServerMessage::Error;
+};
+
+template<> struct ServerMessageTraits<Furnace::BackupResponse> {
+  static const ServerMessage enum_value = ServerMessage::BackupResponse;
 };
 
 bool VerifyServerMessage(::flatbuffers::Verifier &verifier, const void *obj, ServerMessage type);
@@ -2424,6 +2454,85 @@ inline ::flatbuffers::Offset<DebugInfoResponse> CreateDebugInfoResponseDirect(
       json__);
 }
 
+struct BackupResponse FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef BackupResponseBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_CALIBRATION = 4,
+    VT_ELEMENTS = 6,
+    VT_LAST_RUNS = 8
+  };
+  const ::flatbuffers::String *calibration() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_CALIBRATION);
+  }
+  const ::flatbuffers::String *elements() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_ELEMENTS);
+  }
+  const ::flatbuffers::String *last_runs() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_LAST_RUNS);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyOffset(verifier, VT_CALIBRATION) &&
+           verifier.VerifyString(calibration()) &&
+           VerifyOffset(verifier, VT_ELEMENTS) &&
+           verifier.VerifyString(elements()) &&
+           VerifyOffset(verifier, VT_LAST_RUNS) &&
+           verifier.VerifyString(last_runs()) &&
+           verifier.EndTable();
+  }
+};
+
+struct BackupResponseBuilder {
+  typedef BackupResponse Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_calibration(::flatbuffers::Offset<::flatbuffers::String> calibration) {
+    fbb_.AddOffset(BackupResponse::VT_CALIBRATION, calibration);
+  }
+  void add_elements(::flatbuffers::Offset<::flatbuffers::String> elements) {
+    fbb_.AddOffset(BackupResponse::VT_ELEMENTS, elements);
+  }
+  void add_last_runs(::flatbuffers::Offset<::flatbuffers::String> last_runs) {
+    fbb_.AddOffset(BackupResponse::VT_LAST_RUNS, last_runs);
+  }
+  explicit BackupResponseBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<BackupResponse> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<BackupResponse>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<BackupResponse> CreateBackupResponse(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    ::flatbuffers::Offset<::flatbuffers::String> calibration = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> elements = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> last_runs = 0) {
+  BackupResponseBuilder builder_(_fbb);
+  builder_.add_last_runs(last_runs);
+  builder_.add_elements(elements);
+  builder_.add_calibration(calibration);
+  return builder_.Finish();
+}
+
+inline ::flatbuffers::Offset<BackupResponse> CreateBackupResponseDirect(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    const char *calibration = nullptr,
+    const char *elements = nullptr,
+    const char *last_runs = nullptr) {
+  auto calibration__ = calibration ? _fbb.CreateString(calibration) : 0;
+  auto elements__ = elements ? _fbb.CreateString(elements) : 0;
+  auto last_runs__ = last_runs ? _fbb.CreateString(last_runs) : 0;
+  return Furnace::CreateBackupResponse(
+      _fbb,
+      calibration__,
+      elements__,
+      last_runs__);
+}
+
 struct LogInfo FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef LogInfoBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
@@ -3749,6 +3858,144 @@ inline ::flatbuffers::Offset<SavePreferencesRequest> CreateSavePreferencesReques
       json__);
 }
 
+struct GetBackupRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef GetBackupRequestBuilder Builder;
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           verifier.EndTable();
+  }
+};
+
+struct GetBackupRequestBuilder {
+  typedef GetBackupRequest Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  explicit GetBackupRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<GetBackupRequest> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<GetBackupRequest>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<GetBackupRequest> CreateGetBackupRequest(
+    ::flatbuffers::FlatBufferBuilder &_fbb) {
+  GetBackupRequestBuilder builder_(_fbb);
+  return builder_.Finish();
+}
+
+struct RestoreBackupRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef RestoreBackupRequestBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_PREFERENCES = 4,
+    VT_CALIBRATION = 6,
+    VT_ELEMENTS = 8,
+    VT_LAST_RUNS = 10,
+    VT_CHECK_ONLY = 12
+  };
+  const ::flatbuffers::String *preferences() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_PREFERENCES);
+  }
+  const ::flatbuffers::String *calibration() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_CALIBRATION);
+  }
+  const ::flatbuffers::String *elements() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_ELEMENTS);
+  }
+  const ::flatbuffers::String *last_runs() const {
+    return GetPointer<const ::flatbuffers::String *>(VT_LAST_RUNS);
+  }
+  bool check_only() const {
+    return GetField<uint8_t>(VT_CHECK_ONLY, 0) != 0;
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyOffsetRequired(verifier, VT_PREFERENCES) &&
+           verifier.VerifyString(preferences()) &&
+           VerifyOffsetRequired(verifier, VT_CALIBRATION) &&
+           verifier.VerifyString(calibration()) &&
+           VerifyOffsetRequired(verifier, VT_ELEMENTS) &&
+           verifier.VerifyString(elements()) &&
+           VerifyOffsetRequired(verifier, VT_LAST_RUNS) &&
+           verifier.VerifyString(last_runs()) &&
+           VerifyField<uint8_t>(verifier, VT_CHECK_ONLY, 1) &&
+           verifier.EndTable();
+  }
+};
+
+struct RestoreBackupRequestBuilder {
+  typedef RestoreBackupRequest Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_preferences(::flatbuffers::Offset<::flatbuffers::String> preferences) {
+    fbb_.AddOffset(RestoreBackupRequest::VT_PREFERENCES, preferences);
+  }
+  void add_calibration(::flatbuffers::Offset<::flatbuffers::String> calibration) {
+    fbb_.AddOffset(RestoreBackupRequest::VT_CALIBRATION, calibration);
+  }
+  void add_elements(::flatbuffers::Offset<::flatbuffers::String> elements) {
+    fbb_.AddOffset(RestoreBackupRequest::VT_ELEMENTS, elements);
+  }
+  void add_last_runs(::flatbuffers::Offset<::flatbuffers::String> last_runs) {
+    fbb_.AddOffset(RestoreBackupRequest::VT_LAST_RUNS, last_runs);
+  }
+  void add_check_only(bool check_only) {
+    fbb_.AddElement<uint8_t>(RestoreBackupRequest::VT_CHECK_ONLY, static_cast<uint8_t>(check_only), 0);
+  }
+  explicit RestoreBackupRequestBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<RestoreBackupRequest> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<RestoreBackupRequest>(end);
+    fbb_.Required(o, RestoreBackupRequest::VT_PREFERENCES);
+    fbb_.Required(o, RestoreBackupRequest::VT_CALIBRATION);
+    fbb_.Required(o, RestoreBackupRequest::VT_ELEMENTS);
+    fbb_.Required(o, RestoreBackupRequest::VT_LAST_RUNS);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<RestoreBackupRequest> CreateRestoreBackupRequest(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    ::flatbuffers::Offset<::flatbuffers::String> preferences = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> calibration = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> elements = 0,
+    ::flatbuffers::Offset<::flatbuffers::String> last_runs = 0,
+    bool check_only = false) {
+  RestoreBackupRequestBuilder builder_(_fbb);
+  builder_.add_last_runs(last_runs);
+  builder_.add_elements(elements);
+  builder_.add_calibration(calibration);
+  builder_.add_preferences(preferences);
+  builder_.add_check_only(check_only);
+  return builder_.Finish();
+}
+
+inline ::flatbuffers::Offset<RestoreBackupRequest> CreateRestoreBackupRequestDirect(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    const char *preferences = nullptr,
+    const char *calibration = nullptr,
+    const char *elements = nullptr,
+    const char *last_runs = nullptr,
+    bool check_only = false) {
+  auto preferences__ = preferences ? _fbb.CreateString(preferences) : 0;
+  auto calibration__ = calibration ? _fbb.CreateString(calibration) : 0;
+  auto elements__ = elements ? _fbb.CreateString(elements) : 0;
+  auto last_runs__ = last_runs ? _fbb.CreateString(last_runs) : 0;
+  return Furnace::CreateRestoreBackupRequest(
+      _fbb,
+      preferences__,
+      calibration__,
+      elements__,
+      last_runs__,
+      check_only);
+}
+
 struct GetDebugInfoRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef GetDebugInfoRequestBuilder Builder;
   bool Verify(::flatbuffers::Verifier &verifier) const {
@@ -3972,6 +4219,12 @@ struct ClientEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::SetSimulatedConditionCommand *message_as_SetSimulatedConditionCommand() const {
     return message_type() == Furnace::ClientMessage::SetSimulatedConditionCommand ? static_cast<const Furnace::SetSimulatedConditionCommand *>(message()) : nullptr;
   }
+  const Furnace::GetBackupRequest *message_as_GetBackupRequest() const {
+    return message_type() == Furnace::ClientMessage::GetBackupRequest ? static_cast<const Furnace::GetBackupRequest *>(message()) : nullptr;
+  }
+  const Furnace::RestoreBackupRequest *message_as_RestoreBackupRequest() const {
+    return message_type() == Furnace::ClientMessage::RestoreBackupRequest ? static_cast<const Furnace::RestoreBackupRequest *>(message()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_REQUEST_ID, 4) &&
@@ -4094,6 +4347,14 @@ template<> inline const Furnace::SetSimulatedConditionCommand *ClientEnvelope::m
   return message_as_SetSimulatedConditionCommand();
 }
 
+template<> inline const Furnace::GetBackupRequest *ClientEnvelope::message_as<Furnace::GetBackupRequest>() const {
+  return message_as_GetBackupRequest();
+}
+
+template<> inline const Furnace::RestoreBackupRequest *ClientEnvelope::message_as<Furnace::RestoreBackupRequest>() const {
+  return message_as_RestoreBackupRequest();
+}
+
 struct ClientEnvelopeBuilder {
   typedef ClientEnvelope Table;
   ::flatbuffers::FlatBufferBuilder &fbb_;
@@ -4177,6 +4438,9 @@ struct ServerEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::Error *message_as_Error() const {
     return message_type() == Furnace::ServerMessage::Error ? static_cast<const Furnace::Error *>(message()) : nullptr;
   }
+  const Furnace::BackupResponse *message_as_BackupResponse() const {
+    return message_type() == Furnace::ServerMessage::BackupResponse ? static_cast<const Furnace::BackupResponse *>(message()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_REQUEST_ID, 4) &&
@@ -4225,6 +4489,10 @@ template<> inline const Furnace::LogContentResponse *ServerEnvelope::message_as<
 
 template<> inline const Furnace::Error *ServerEnvelope::message_as<Furnace::Error>() const {
   return message_as_Error();
+}
+
+template<> inline const Furnace::BackupResponse *ServerEnvelope::message_as<Furnace::BackupResponse>() const {
+  return message_as_BackupResponse();
 }
 
 struct ServerEnvelopeBuilder {
@@ -4380,6 +4648,14 @@ inline bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *o
       auto ptr = reinterpret_cast<const Furnace::SetSimulatedConditionCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
+    case ClientMessage::GetBackupRequest: {
+      auto ptr = reinterpret_cast<const Furnace::GetBackupRequest *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case ClientMessage::RestoreBackupRequest: {
+      auto ptr = reinterpret_cast<const Furnace::RestoreBackupRequest *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
     default: return true;
   }
 }
@@ -4439,6 +4715,10 @@ inline bool VerifyServerMessage(::flatbuffers::Verifier &verifier, const void *o
     }
     case ServerMessage::Error: {
       auto ptr = reinterpret_cast<const Furnace::Error *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case ServerMessage::BackupResponse: {
+      auto ptr = reinterpret_cast<const Furnace::BackupResponse *>(obj);
       return verifier.VerifyTable(ptr);
     }
     default: return true;

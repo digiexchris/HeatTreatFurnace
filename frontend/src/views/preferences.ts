@@ -7,7 +7,7 @@ import type { Unit } from '../profile.js';
 import { getWindowRange, SETTING_GROUPS } from '../settings.js';
 import type { Setting } from '../settings.js';
 import { getUnit, onUnitChange } from '../units.js';
-import { escapeAttr, escapeHtml, getErrorMessage, NOT_CONNECTED, saveFile } from '../utils.js';
+import { escapeAttr, escapeHtml, getErrorMessage, NOT_CONNECTED } from '../utils.js';
 import {
   encodeGetPreferencesRequest,
   encodeSavePreferencesRequest,
@@ -23,8 +23,6 @@ interface Field {
   /** As the furnace has it, and as it was first shown */
   saved: string;
   shown: string;
-  /** From a backup, which can have more decimals than are shown */
-  restored?: { value: string; shown: string };
 }
 
 let fields: Field[] = [];
@@ -78,14 +76,13 @@ function readField(field: Field): { value: string; problem: string } {
   const { setting } = field;
   const shown = getText(field);
   if (!isChanged(field)) return { value: field.saved, problem: '' };
-  const isRestored = field.restored?.shown === shown;
   if (setting.kind === 'text' || setting.kind === 'password') {
     const { length } = new TextEncoder().encode(shown);
     return { value: shown, problem: length > (setting.max ?? 0) ? `Too long. The most is ${setting.max} characters.` : '' };
   }
   if (!isNumber(setting) || (setting.canBeEmpty && shown === '')) return { value: shown, problem: '' };
 
-  const value = isRestored ? parseNumber(field.restored!.value) : toSaved(setting, parseNumber(shown), getUnit());
+  const value = toSaved(setting, parseNumber(shown), getUnit());
   const isOff = setting.zeroIsOff === true && value === 0;
   const isInRange = value >= (setting.min ?? 0) && value <= (setting.max ?? 0);
   const isValid = (isInRange || isOff) && (!setting.isWhole || Number.isInteger(value));
@@ -227,95 +224,13 @@ export function arePreferencesChanged(): boolean {
 
 export function discardPreferences() {
   fields.forEach(field => setText(field, field.shown));
-  showBackupResult('');
   showStatus('');
   showState();
-}
-
-/** The "name = value" lines of a backup, by the same rules as the furnace's own file */
-export function readBackup(text: string): Map<string, string> {
-  const values = new Map<string, string>();
-  for (const line of text.replace(/^\uFEFF/, '').split('\n').map(part => part.trim())) {
-    const equals = line.indexOf('=');
-    if (equals > 0 && !line.startsWith('#')) values.set(line.slice(0, equals).trim(), line.slice(equals + 1).trim());
-  }
-  return values;
-}
-
-/** Fills in the form, for the user to check and save. Returns false if the setting can't hold the value */
-function restoreField(field: Field, value: string): boolean {
-  const { setting, input } = field;
-  if (value === field.saved) {
-    setText(field, field.shown);
-    return true;
-  }
-  if (setting.kind === 'switch' && value !== '0' && value !== '1') return false;
-  if (input instanceof HTMLSelectElement && ![...input.options].some(option => option.value === value)) return false;
-  const number = parseNumber(value);
-  const shown = isNumber(setting) && !Number.isNaN(number) ? toShown(setting, number, getUnit()) : value;
-  setText(field, shown);
-  field.restored = { value, shown };
-  return true;
-}
-
-export async function uploadPreferences(file: File) {
-  if (fields.length === 0) {
-    showBackupResult(`${file.name} wasn't uploaded. ${say(NOT_CONNECTED)}`, true);
-    return;
-  }
-  // Far more than every preference at its longest
-  const values = file.size > 65536 ? new Map<string, string>() : readBackup(await file.text());
-  const known = fields.filter(({ setting }) => values.has(setting.name));
-  if (known.length === 0) {
-    showBackupResult(`${file.name} wasn't uploaded. It has no preferences in it.`, true);
-    return;
-  }
-
-  const notUsed = [...values.keys()].filter(name => !getField(name));
-  for (const field of known) {
-    const value = values.get(field.setting.name)!;
-    // An empty password means that it wasn't backed up
-    if (field.setting.kind === 'password' && value === '') continue;
-    if (!restoreField(field, value)) notUsed.push(field.setting.name);
-  }
-  const missing = fields.filter(({ setting }) => setting.kind !== 'password' && !values.has(setting.name));
-  const count = fields.filter(isChanged).length;
-  const wrong = fields.filter(field => readField(field).problem).length;
-  showStatus('');
-  showState();
-  showBackupResult([
-    count ? `${file.name} is filled in, but not saved yet. Check the ${count === 1 ? 'setting' : `${count} settings`} marked "Changed", then press Save Preferences.`
-      : `${file.name} has the same settings as the ones saved now. There's nothing to save.`,
-    wrong ? `${wrong === 1 ? 'One needs' : `${wrong} need`} correcting first.` : '',
-    missing.length > 5 ? `${missing.length} settings aren't in the file, and are left as they are.` : '',
-    missing.length && missing.length <= 5 ? `Not in the file, so left as they are: ${missing.map(({ setting }) => say(setting.label)).join('; ')}.` : '',
-    notUsed.length ? `Not used, because this version doesn't know the setting or its value: ${notUsed.join(', ')}.` : '',
-  ].filter(Boolean).join('\n'), wrong > 0);
-}
-
-function showBackupResult(message: string, isError = false) {
-  const result = document.getElementById('backupResult')!;
-  result.textContent = message;
-  result.classList.toggle('problem', isError);
-}
-
-// The saved preferences, without passwords
-export function downloadPreferences() {
-  if (fields.length === 0) {
-    showBackupResult(say(NOT_CONNECTED), true);
-    return;
-  }
-  showBackupResult('');
-  const text = Object.entries(preferences).filter(([key]) => !key.includes('Password'))
-    .map(([key, value]) => `${key} = ${value}\n`).join('');
-  const now = new Date();
-  const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
-  saveFile(`preferences-${day}.conf`, text, 'text/plain');
 }
 
 /** The furnace uses the names from its settings file */
-function useLabels(message: string): string {
-  return fields.reduce((result, { setting }) => result.replace(new RegExp(`\\b${setting.name}\\b`, 'g'), `"${say(setting.label)}"`), message);
+export function useLabels(message: string, settings = fields.map(({ setting }) => setting)): string {
+  return settings.reduce((result, setting) => result.replace(new RegExp(`\\b${setting.name}\\b`, 'g'), `"${say(setting.label)}"`), message);
 }
 
 export async function savePreferences() {
@@ -351,7 +266,6 @@ export async function savePreferences() {
     field.saved = isPassword ? '' : value;
     field.shown = isPassword ? '' : shown;
   }
-  showBackupResult('');
   showStatus('Preferences saved.');
   showState();
 }
@@ -367,26 +281,14 @@ onUnitChange(before => {
     const { setting, saved } = field;
     const wasChanged = isChanged(field);
     const typed = parseNumber(getText(field));
-    const { restored } = field;
-    const isRestored = restored?.shown === getText(field);
     field.shown = toShown(setting, Number(saved), getUnit());
     if (!wasChanged) setText(field, field.shown);
-    else if (Number.isNaN(typed)) continue;
-    else if (restored && isRestored) {
-      restored.shown = toShown(setting, parseNumber(restored.value), getUnit());
-      setText(field, restored.shown);
-    }
-    else setText(field, toShown(setting, toSaved(setting, typed, before), getUnit()));
+    else if (!Number.isNaN(typed)) setText(field, toShown(setting, toSaved(setting, typed, before), getUnit()));
   }
   if (fields.length) renamePreferences();
 });
 
 export function initPreferences() {
-  const upload = document.getElementById('prefsUpload') as HTMLInputElement | null;
-  upload?.addEventListener('change', () => {
-    const file = upload.files?.[0];
-    if (file) void uploadPreferences(file).finally(() => { upload.value = ''; });
-  });
   const container = document.getElementById('prefsContent');
   container?.addEventListener('input', () => {
     showStatus('');

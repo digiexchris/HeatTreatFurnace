@@ -468,6 +468,103 @@ namespace HeatTreatFurnace::Test
             CHECK(boot->Get().calibration.isCalibrated);
         }
 
+        TEST_CASE("A backup restores everything on another controller, and a bad one changes nothing")
+        {
+            World old;
+            CHECK(old.boot->Preferences(R"({"Supply_Voltage":240,"PID_Kp":33,"MAX_Temperature":1100})") == "");
+            old.StartRun();
+            old.boot->Run(4min);
+            CHECK(old.boot->Send(TestClientEncoder::EncodeCalibrateCurrentCommand(1, 17.5F)) == "");
+            REQUIRE(old.boot->RunUntil(State::ProfileCompleted, 2h));
+            CHECK(old.boot->Send(TestClientEncoder::EncodeStopCommand(2)) == "");
+            old.boot->Run(1s);
+
+            Backup backup;
+            backup.preferences = old.boot->Ask(TestClientEncoder::EncodeGetPreferencesRequest(3))->message_as_PreferencesResponse()->json()->str();
+            const auto* const response = old.boot->Ask(TestClientEncoder::EncodeGetBackupRequest(4))->message_as_BackupResponse();
+            REQUIRE(response != nullptr);
+            backup.calibration = response->calibration()->str();
+            backup.elements = response->elements()->str();
+            backup.last_runs = response->last_runs()->str();
+            const Snapshot before = old.boot->Get();
+            const auto lastRun = old.boot->app.GetCurrentState().lastRun;
+            REQUIRE(lastRun.has_value());
+
+            World other;
+            other.timeMs += 1000LL * 86400LL * 30LL;
+            other.boot->Run(1h);
+            const auto files = other.files.files;
+            const auto restore = [&other](const Backup& aBackup) { return other.boot->Send(TestClientEncoder::EncodeRestoreBackupRequest(5, aBackup)); };
+
+            // Checking alone changes nothing, and neither does a backup that's wrong in one place
+            backup.check_only = true;
+            CHECK(restore(backup) == "");
+            backup.check_only = false;
+            for (std::string Backup::* part : {&Backup::calibration, &Backup::elements,
+                                                                       &Backup::last_runs})
+            {
+                Backup damaged = backup;
+                std::string& text = damaged.*part;
+                text.at(text.find('.') - 1) = (text.at(text.find('.') - 1) == '9') ? '8' : '9';
+                CHECK(restore(damaged) == "The measurements in the backup are damaged");
+                (damaged.*part).clear();
+                CHECK(restore(damaged) == "The measurements in the backup are damaged");
+            }
+            Backup wrong = backup;
+            wrong.preferences = R"({"PID_Kp":44,"MAX_Temperature":5000})";
+            CHECK(restore(wrong).find("MAX_Temperature") != std::string::npos);
+            CHECK_FALSE(other.boot->Get().calibration.isCalibrated);
+            CHECK(other.files.files.at({Folder::Profiles, "test.json"}) == files.at({Folder::Profiles, "test.json"}));
+            CHECK_FALSE(other.boot->app.GetCurrentState().isVoltageKnown);
+
+            CHECK(restore(backup) == "");
+            other.boot->Run(1s);
+            for (int start = 0; start < 2; ++start)
+            {
+                CHECK(other.boot->app.GetControlSettings().pid.kp == doctest::Approx(33.0));
+                CHECK(other.boot->app.GetCurrentState().isVoltageKnown);
+                const Snapshot after = other.boot->Get();
+                CHECK(after.calibration.isCalibrated);
+                CHECK(after.calibration.factor == doctest::Approx(before.calibration.factor));
+                CHECK(after.calibration.normalCurrent == doctest::Approx(17.5F));
+                int learned = 0;
+                for (std::size_t band = 0; band < after.elements.bands.size(); ++band)
+                {
+                    CHECK(after.elements.bands.at(band).current == doctest::Approx(before.elements.bands.at(band).current));
+                    CHECK(after.elements.bands.at(band).reference == doctest::Approx(before.elements.bands.at(band).reference));
+                    learned += after.elements.bands.at(band).current > 0.0F ? 1 : 0;
+                }
+                CHECK(learned > 0);
+                CHECK(other.boot->Send(TestClientEncoder::EncodeLoadCommand(6, "test.json")) == "");
+                other.boot->Run(1s);
+                const auto restored = other.boot->app.GetCurrentState().lastRun;
+                REQUIRE(restored.has_value());
+                CHECK(restored->energy == doctest::Approx(lastRun->energy).epsilon(0.001));
+                CHECK(restored->endTimeMs == lastRun->endTimeMs);
+                other.Restart();
+            }
+        }
+
+        TEST_CASE("A backup isn't restored while heating, and one without a calibration keeps the furnace's own")
+        {
+            World world;
+            Backup backup;
+            backup.preferences = "{}";
+            const auto* const response = world.boot->Ask(TestClientEncoder::EncodeGetBackupRequest(1))->message_as_BackupResponse();
+            backup.calibration = response->calibration()->str();
+            backup.elements = response->elements()->str();
+            backup.last_runs = response->last_runs()->str();
+
+            world.StartRun();
+            world.boot->Run(4min);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeCalibrateCurrentCommand(2, 17.5F)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeRestoreBackupRequest(3, backup)).find("Press Stop first") != std::string::npos);
+            CHECK(world.boot->Get().state == State::ProfileRunning);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(4)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeRestoreBackupRequest(5, backup)) == "");
+            CHECK(world.boot->Get().calibration.normalCurrent == doctest::Approx(17.5F));
+        }
+
         TEST_CASE("The last run is saved once a run is over, however it ends")
         {
             enum class End { Completed, Cleared, Loaded, Restarted, LeftForAnHour };

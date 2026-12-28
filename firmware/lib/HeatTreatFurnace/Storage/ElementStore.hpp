@@ -24,6 +24,11 @@ namespace HeatTreatFurnace::Storage
         /// For ControlLoop::RestoreElements. All zero if nothing usable was saved
         [[nodiscard]] Control::ElementBands Load();
 
+        /// For a backup. Valid until the next call
+        [[nodiscard]] etl::string_view Write();
+        /// Returns false if the text is damaged
+        [[nodiscard]] static bool Read(const etl::string_view& aText, Control::ElementBands& someBands);
+
         /// Call regularly. Writes only when something has changed
         void Update(const Control::ElementReport& aReport);
 
@@ -33,13 +38,17 @@ namespace HeatTreatFurnace::Storage
         void Dismiss();
 
     private:
+        using Drifts = etl::vector<float, RUN_COUNT>;
+
+        [[nodiscard]] static bool PrivRead(const etl::string_view& aText, Control::ElementBands& someBands, Drifts& someDrifts, std::int32_t& aDismissed);
+        void PrivWrite();
         [[nodiscard]] std::int32_t PrivGetDrift() const;
         void PrivSave();
 
         IFileStore& myStore;
         Log::LogService& myLogger;
         Control::ElementReport mySaved;
-        etl::vector<float, RUN_COUNT> myDrifts; ///< Of the latest runs, oldest first
+        Drifts myDrifts; ///< Of the latest runs, oldest first
         std::int32_t myDismissed = 0; ///< In percent, as GetNotice gave it
         etl::string<2048> myText;
         bool myIsSaveDue = false;

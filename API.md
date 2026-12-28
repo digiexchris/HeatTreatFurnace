@@ -14,11 +14,11 @@ The FlatBuffers schema is defined in `proto/furnace.fbs`. Key message types:
 
 **Client → Server (ClientEnvelope):**
 - Commands: `StartCommand`, `JumpCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, `LearnCurrentCommand`, `DismissDriftCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, `SetInternetCommand`, `SetSimulatedFaultCommand`, and `SetSimulatedConditionCommand`
-- Requests: `HistoryRequest`, `ListProfilesRequest`, `GetProfileRequest`, `SaveProfileRequest`, `DeleteProfileRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
+- Requests: `HistoryRequest`, `ListProfilesRequest`, `GetProfileRequest`, `SaveProfileRequest`, `DeleteProfileRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetBackupRequest`, `RestoreBackupRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client (ServerEnvelope):**
 - Broadcasts: `State` (periodic state updates)
-- Responses: `Ack`, `HistoryResponse`, `ProfileListResponse`, `ProfileContentResponse`, `PreferencesResponse`, `DebugInfoResponse`, `LogListResponse`, `LogContentResponse`, `Error`
+- Responses: `Ack`, `HistoryResponse`, `ProfileListResponse`, `ProfileContentResponse`, `PreferencesResponse`, `BackupResponse`, `DebugInfoResponse`, `LogListResponse`, `LogContentResponse`, `Error`
 
 Each envelope includes a `request_id` for matching requests to responses.
 
@@ -212,6 +212,8 @@ Up to 32 profiles of 10 KB each. Names can have up to 59 letters, digits, spaces
 |---------|----------|
 | `GetPreferencesRequest` | `PreferencesResponse`: all preferences as JSON |
 | `SavePreferencesRequest` (`json`) | `Ack`. Send any or all of them, as numbers or text. If one is refused, nothing changes |
+| `GetBackupRequest` | `BackupResponse`: the sensor calibration, element current curve, and last runs, each as text with a checksum. A backup also needs the preferences and profiles |
+| `RestoreBackupRequest` (`preferences`, `calibration`, `elements`, `last_runs`, `check_only`) | `Ack`. Checks everything first, and changes nothing if any of it is refused or `check_only` is set. Save the profiles before this, because a last run needs its profile. Refused while heating |
 
 [frontend/config.conf](frontend/config.conf) lists every preference with its default and what it does. `MAX_Temperature` can't be set above 1200.
 

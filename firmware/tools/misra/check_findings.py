@@ -2,6 +2,7 @@
 import argparse
 import json
 import pathlib
+import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -11,11 +12,12 @@ EXCLUDED = (LIBRARY + "Communication/Generated/",)
 
 
 def declared_type(physical_location):
-    """Returns the source text of a parameter's type, from the location of its name."""
+    """Returns the source text of a parameter's or return value's type, from the location of its name."""
     region = physical_location["region"]
     lines = (ROOT / physical_location["artifactLocation"]["uri"]).read_text(encoding="utf-8").splitlines()
     before_name = lines[region["startLine"] - 1][:region["startColumn"] - 1]
-    return before_name.replace("(", ",").rsplit(",", 1)[-1].strip()
+    without_attributes = re.sub(r"\[\[.*?\]\]", "", before_name)
+    return without_attributes.replace("(", ",").rsplit(",", 1)[-1].strip()
 
 
 def is_false_alias_mismatch(result):

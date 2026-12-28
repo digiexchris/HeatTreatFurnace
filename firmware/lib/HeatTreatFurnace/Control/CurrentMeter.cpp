@@ -93,15 +93,18 @@ namespace HeatTreatFurnace::Control
 
     void CurrentMeter::SetCalibration(const Calibration& aCalibration)
     {
-        const bool isValid = (std::fabs(aCalibration.zero) <= myConfig.maxZeroOffset) &&
-                             (aCalibration.factor >= myConfig.minCalibrationFactor) &&
-                             (aCalibration.factor <= myConfig.maxCalibrationFactor) &&
-                             (aCalibration.normalCurrent >= 0.0F);
-
-        if (isValid && aCalibration.isCalibrated)
+        if (IsValid(aCalibration, myConfig) && aCalibration.isCalibrated)
         {
             myCalibration = aCalibration;
         }
+    }
+
+    bool CurrentMeter::IsValid(const Calibration& aCalibration, const ControlConfig& aConfig)
+    {
+        return (std::fabs(aCalibration.zero) <= aConfig.maxZeroOffset) &&
+               (aCalibration.factor >= aConfig.minCalibrationFactor) &&
+               (aCalibration.factor <= aConfig.maxCalibrationFactor) &&
+               (aCalibration.normalCurrent >= 0.0F);
     }
 
     Calibration CurrentMeter::GetCalibration() const

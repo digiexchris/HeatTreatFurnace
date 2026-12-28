@@ -80,7 +80,7 @@ namespace HeatTreatFurnace::Test
         FurnaceMessageHandler handler;
 
         explicit HandlerFixture(ISimulatorControls* aSimulator = nullptr)
-            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{profiles, preferences, logs, history, elements, clock, debugInfo}, logger, aSimulator)
+            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{profiles, preferences, logs, history, elements, clock, debugInfo, lastRuns}, logger, aSimulator)
         {
             mockStateProvider.Reset();
             mockTransport.SetMessageHandler(&handler);

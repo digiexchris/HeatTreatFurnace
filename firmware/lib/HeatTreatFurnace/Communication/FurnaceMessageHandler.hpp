@@ -37,6 +37,7 @@ namespace HeatTreatFurnace::Communication
         Storage::ElementStore& elements;
         Storage::FurnaceClock& clock;
         ISystemInfo& systemInfo;
+        Storage::LastRunStore& lastRuns;
     };
 
     /**
@@ -95,6 +96,10 @@ namespace HeatTreatFurnace::Communication
         void PrivHandleDeleteProfileRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::DeleteProfileRequest* aReq);
         void PrivHandleGetPreferencesRequest(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleSavePreferencesRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SavePreferencesRequest* aReq);
+        void PrivHandleGetBackupRequest(uint32_t aRequestId, uint32_t aClientId);
+        void PrivHandleRestoreBackupRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::RestoreBackupRequest* aReq);
+        /// Fills in myNewPreferences and myRestored. On failure, the error says why
+        [[nodiscard]] bool PrivReadBackup(const ::Furnace::RestoreBackupRequest& aReq, Settings::Preferences::ErrorText& anError);
         void PrivHandleGetDebugInfoRequest(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleListLogsRequest(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleGetLogRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetLogRequest* aReq);
@@ -135,6 +140,7 @@ namespace HeatTreatFurnace::Communication
         Storage::HistoryPage myPage;
         Furnace::Profile myProfile;
         Settings::Preferences myNewPreferences;
+        std::optional<Control::Measurements> myRestored; ///< To send with the new preferences
         bool myArePreferencesWaiting = false; ///< For the control loop to accept them
     };
 } // namespace HeatTreatFurnace::Communication

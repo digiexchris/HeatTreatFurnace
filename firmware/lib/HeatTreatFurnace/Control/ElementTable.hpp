@@ -30,6 +30,9 @@ namespace HeatTreatFurnace::Control
         /// Forget the elements and learn again, starting with what this run has measured so far
         void Restart(float aFactor);
 
+        /// Forget the elements, and take what another table learned
+        void Replace(const ElementBands& someBands);
+
         /// Call when a run or manual hold is over. Averages what it measured into the table
         void EndRun(float aFactor);
         /// True if anything was measured since the last EndRun

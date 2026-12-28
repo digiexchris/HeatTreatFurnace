@@ -1097,11 +1097,12 @@
 
         <div class="card" style="margin-top: 1rem;">
           <div class="card-title">Backup</div>
-          <p class="caption">Download the saved preferences to your computer, and upload the file to put them back. Passwords aren't in the file. The sensor calibration and element current curve aren't either.</p>
+          <p class="caption">One file with the preferences, every profile, the sensor calibration, the element current curve, and each profile's last run. Logs and passwords aren't in it.</p>
+          <p class="caption">Restoring starts as soon as you choose the file. It replaces the preferences and measurements, and any profile with the same name. Other profiles are kept.</p>
           <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
-            <button class="btn-small" onclick="downloadPreferences()">Download Preferences</button>
-            <button class="btn-small" onclick="document.getElementById('prefsUpload').click()">Upload Preferences</button>
-            <input type="file" id="prefsUpload" accept=".conf,.txt,text/plain" aria-label="Preferences file" hidden>
+            <button class="btn-small" id="backupBtn" onclick="downloadBackup()">Download Backup</button>
+            <button class="btn-small" id="restoreBtn" onclick="document.getElementById('restoreFile').click()">Restore Backup</button>
+            <input type="file" id="restoreFile" accept=".json,application/json" aria-label="Backup file" hidden>
           </div>
           <p class="field-note" id="backupResult" role="status" style="white-space: pre-line; margin-top: 0.5rem;"></p>
         </div>

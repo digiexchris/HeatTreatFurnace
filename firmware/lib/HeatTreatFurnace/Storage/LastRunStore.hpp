@@ -42,6 +42,12 @@ namespace HeatTreatFurnace::Storage
         void MarkEdited(const etl::string_view& aName);
         void Remove(const etl::string_view& aName);
 
+        /// For a backup. Valid until the next call
+        [[nodiscard]] etl::string_view Write();
+        [[nodiscard]] static bool IsValid(const etl::string_view& aText);
+        /// Only for the profiles that exist. Other profiles keep theirs
+        void Restore(const etl::string_view& aText);
+
     private:
         struct Entry
         {
@@ -50,6 +56,11 @@ namespace HeatTreatFurnace::Storage
         };
 
         [[nodiscard]] std::size_t PrivFindIndex(const etl::string_view& aName) const;
+        /// Take the next entry off the front of the text. Returns false when there are none left
+        [[nodiscard]] static bool PrivTake(etl::string_view& aText, Entry& anEntry);
+        /// Returns false if the profile's file no longer exists
+        [[nodiscard]] bool PrivPut(const etl::string_view& aName, const LastRun& aRun);
+        void PrivWrite(bool anIsBackup);
         void PrivSave();
         void PrivSetDate(LastRun& aRun) const;
 

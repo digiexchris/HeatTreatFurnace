@@ -711,6 +711,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Lower the brightness while `IsDimmed`
   - Pass the furnace's name, address, and Wi-Fi state to `SetNetwork`
   - **Check which EC11 it is:** turn it slowly and count. Most give one full cycle for each click, as `PanelInput` expects. Some (30 clicks, 15 pulses a turn) give half a cycle, so only every second click would count
+  - Fit the filter from the EC11's datasheet (resistors and capacitors on A and B). `PanelInput` handles up to 5 ms of bounce in tests, but electrical noise from the contactors is another matter
   - *On the bench:* pull the screen's cable during a run, hold each button at power-up, and turn the knob fast to look for missed clicks
 - [ ] Require login for control, preferences, and firmware update; no shipped default password
 
@@ -760,8 +761,11 @@ For users who don't know PID tuning. Placed after the ESP32 app because its resu
 
 - [ ] Go to the dashboard after loading a profile
 - [ ] Add and remove points on the profile graph. Moving them is in Phase 4.5
-- [x] Back up the preferences: download them, and upload the file to put them back. An upload fills in the page as unsaved changes, and nothing changes on the furnace until Save Preferences. Settings that are missing, unknown, or outside their limits are listed. Passwords aren't in the file, and uploading keeps the ones on the furnace
-- [ ] **DECIDE:** also back up the sensor calibration, element current curve, profiles, and last runs? They'd be lost with the board
+- [x] Back up and restore everything in one file: preferences, every profile, the sensor calibration, the element current curve, and each profile's last run
+  - **DECIDED:** restoring applies the file at once, with nothing to approve or save
+  - The page and the furnace check the whole file before anything changes. It's refused while heating
+  - Profiles that aren't in the file are kept. A backup made before the sensor was calibrated leaves the calibration and curve alone
+  - Not in the file: passwords, which the furnace never sends, and run logs, which are large
 - [ ] Configurable state broadcast interval
 - [ ] Event markers on the chart (start, stop, segment). The run logs have these events; the history doesn't
 - [ ] Loading states and notifications. Mobile layout and accessibility moved to Phase 4.5

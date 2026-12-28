@@ -36,7 +36,9 @@ namespace HeatTreatFurnace::Control
         /// New elements were fitted, so their normal current isn't known. The sensor stays calibrated
         void ForgetNormalCurrent();
 
+        /// Ignored unless it's valid
         void SetCalibration(const Calibration& aCalibration);
+        [[nodiscard]] static bool IsValid(const Calibration& aCalibration, const ControlConfig& aConfig);
         [[nodiscard]] Calibration GetCalibration() const;
         /// @param aReference The normal element current at this temperature, or no value if it isn't known
         [[nodiscard]] CurrentLimits GetLimits(std::optional<float> aReference = std::nullopt) const;

@@ -8,6 +8,7 @@ import { ClearFaultCommand, ClearFaultCommandT } from '../furnace/clear-fault-co
 import { ClientMessage, unionToClientMessage, unionListToClientMessage } from '../furnace/client-message.js';
 import { DeleteProfileRequest, DeleteProfileRequestT } from '../furnace/delete-profile-request.js';
 import { DismissDriftCommand, DismissDriftCommandT } from '../furnace/dismiss-drift-command.js';
+import { GetBackupRequest, GetBackupRequestT } from '../furnace/get-backup-request.js';
 import { GetDebugInfoRequest, GetDebugInfoRequestT } from '../furnace/get-debug-info-request.js';
 import { GetLogRequest, GetLogRequestT } from '../furnace/get-log-request.js';
 import { GetPreferencesRequest, GetPreferencesRequestT } from '../furnace/get-preferences-request.js';
@@ -19,6 +20,7 @@ import { ListLogsRequest, ListLogsRequestT } from '../furnace/list-logs-request.
 import { ListProfilesRequest, ListProfilesRequestT } from '../furnace/list-profiles-request.js';
 import { LoadCommand, LoadCommandT } from '../furnace/load-command.js';
 import { PressButtonCommand, PressButtonCommandT } from '../furnace/press-button-command.js';
+import { RestoreBackupRequest, RestoreBackupRequestT } from '../furnace/restore-backup-request.js';
 import { SavePreferencesRequest, SavePreferencesRequestT } from '../furnace/save-preferences-request.js';
 import { SaveProfileRequest, SaveProfileRequestT } from '../furnace/save-profile-request.js';
 import { SetClockCommand, SetClockCommandT } from '../furnace/set-clock-command.js';
@@ -124,7 +126,7 @@ export class ClientEnvelopeT implements flatbuffers.IGeneratedObject {
 constructor(
   public requestId: number = 0,
   public messageType: ClientMessage = ClientMessage.NONE,
-  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|DismissDriftCommandT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|JumpCommandT|LearnCurrentCommandT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProfileRequestT|SetClockCommandT|SetInternetCommandT|SetLidCommandT|SetModeCommandT|SetSimulatedConditionCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
+  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|DismissDriftCommandT|GetBackupRequestT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|JumpCommandT|LearnCurrentCommandT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|RestoreBackupRequestT|SavePreferencesRequestT|SaveProfileRequestT|SetClockCommandT|SetInternetCommandT|SetLidCommandT|SetModeCommandT|SetSimulatedConditionCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
 ){}
 
 

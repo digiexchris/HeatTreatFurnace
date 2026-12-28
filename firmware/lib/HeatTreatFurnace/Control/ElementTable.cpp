@@ -81,6 +81,13 @@ namespace HeatTreatFurnace::Control
         PrivUpdateAgeing();
     }
 
+    void ElementTable::Replace(const ElementBands& someBands)
+    {
+        EndRun(0.0F);
+        Restart(0.0F);
+        Restore(someBands);
+    }
+
     void ElementTable::EndRun(float aFactor)
     {
         if (aFactor > 0.0F)

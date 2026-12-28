@@ -12,7 +12,7 @@ firmware/tools/misra/run.sh
 
 It fails on any finding. Fix it rather than adding a deviation.
 
-One CodeQL false positive is filtered out in `check_findings.py`: a type alias mismatch (rule 6.9.1) between two declarations that name the same type. It comes and goes between runs on `etl::string_view` parameters. Real mismatches are still reported.
+One CodeQL false positive is filtered out in `check_findings.py`: a type alias mismatch (rule 6.9.1) between two declarations that name the same type. It comes and goes between runs on `etl::string_view` parameters and return values. Real mismatches are still reported.
 
 ## Tools
 

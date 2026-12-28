@@ -44,6 +44,8 @@ namespace HeatTreatFurnace::Control
         /// Tell the table when a run or manual hold is over, or another has begun
         void PrivUpdateElements();
         [[nodiscard]] Result PrivConfigure();
+        /// Take the calibration and element current from a backup
+        void PrivReplace(const Measurements& someMeasurements);
         void PrivClearFault(const Readings& aReadings, Reply& aReply);
         void PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
         [[nodiscard]] PowerRequest PrivRegulate(const Readings& aReadings, Millis anElapsed);

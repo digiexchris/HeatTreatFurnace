@@ -1,6 +1,8 @@
 #include "FurnaceMessageHandler.hpp"
-#include "Communication/Messages.hpp"
 
+#include "Communication/Messages.hpp"
+#include "Control/CurrentMeter.hpp"
+#include "Storage/CalibrationText.hpp"
 #include "Storage/ProfileText.hpp"
 
 #include <etl/algorithm.h>
@@ -146,6 +148,14 @@ namespace HeatTreatFurnace::Communication
 
         case ::Furnace::ClientMessage::SavePreferencesRequest:
             PrivHandleSavePreferencesRequest(requestId, aClientId, envelope->message_as_SavePreferencesRequest());
+            break;
+
+        case ::Furnace::ClientMessage::GetBackupRequest:
+            PrivHandleGetBackupRequest(requestId, aClientId);
+            break;
+
+        case ::Furnace::ClientMessage::RestoreBackupRequest:
+            PrivHandleRestoreBackupRequest(requestId, aClientId, envelope->message_as_RestoreBackupRequest());
             break;
 
         case ::Furnace::ClientMessage::GetDebugInfoRequest:
@@ -499,6 +509,7 @@ namespace HeatTreatFurnace::Communication
         }
         else
         {
+            myRestored.reset();
             myNewPreferences = myStores.preferences.Get();
             const etl::string_view json(aReq->json()->c_str(), static_cast<std::size_t>(aReq->json()->size()));
             if (!myNewPreferences.ReadJson(json, error))
@@ -524,6 +535,83 @@ namespace HeatTreatFurnace::Communication
         const bool isSaved = myStores.preferences.Save(myNewPreferences);
         myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Preferences changed");
         PrivSendAck(aRequestId, aClientId, isSaved, "The preferences are in use, but couldn't be saved for the next restart");
+    }
+
+    void FurnaceMessageHandler::PrivHandleGetBackupRequest(uint32_t aRequestId, uint32_t aClientId)
+    {
+        Storage::WriteCalibration(myMailbox.GetSnapshot().calibration, myText);
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeBackupResponse(aRequestId, etl::string_view(myText), myStores.elements.Write(),
+                                                                                  myStores.lastRuns.Write(), myEncodeBuffer));
+    }
+
+    void FurnaceMessageHandler::PrivHandleRestoreBackupRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::RestoreBackupRequest* aReq)
+    {
+        Settings::Preferences::ErrorText error;
+        const Control::CommandSet allowed = myMailbox.GetSnapshot().allowed;
+
+        if (aReq == nullptr)
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Missing backup");
+        }
+        else if (myArePreferencesWaiting)
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Other preferences are being saved; try again");
+        }
+        else if ((allowed & Control::ToBit(Control::CommandId::Configure)) == 0U)
+        {
+            Control::Reply reply;
+            reply.result = Control::Result::NotAllowedNow;
+            PrivRefuse(aRequestId, aClientId, reply, Control::CommandId::Configure);
+        }
+        else if (!PrivReadBackup(*aReq, error))
+        {
+            PrivSendAck(aRequestId, aClientId, false, error.c_str());
+        }
+        else if (aReq->check_only())
+        {
+            PrivSendAck(aRequestId, aClientId, true);
+        }
+        else
+        {
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "Restoring a backup");
+            myStores.lastRuns.Restore(etl::string_view(aReq->last_runs()->c_str(), static_cast<std::size_t>(aReq->last_runs()->size())));
+            PrivSubmit(aRequestId, aClientId, Control::CommandId::Configure);
+        }
+    }
+
+    bool FurnaceMessageHandler::PrivReadBackup(const ::Furnace::RestoreBackupRequest& aReq, Settings::Preferences::ErrorText& anError)
+    {
+        bool isRead = false;
+        if ((aReq.preferences() == nullptr) || (aReq.calibration() == nullptr) || (aReq.elements() == nullptr) || (aReq.last_runs() == nullptr))
+        {
+            anError = "Part of the backup is missing";
+        }
+        else
+        {
+            const etl::string_view json(aReq.preferences()->c_str(), static_cast<std::size_t>(aReq.preferences()->size()));
+            const etl::string_view calibration(aReq.calibration()->c_str(), static_cast<std::size_t>(aReq.calibration()->size()));
+            const etl::string_view elements(aReq.elements()->c_str(), static_cast<std::size_t>(aReq.elements()->size()));
+            const etl::string_view lastRuns(aReq.last_runs()->c_str(), static_cast<std::size_t>(aReq.last_runs()->size()));
+
+            Control::Measurements measurements;
+            const bool isCalibrationRead = Storage::ReadCalibration(calibration, measurements.calibration);
+            const bool areElementsRead = Storage::ElementStore::Read(elements, measurements.bands);
+            const bool areRunsValid = Storage::LastRunStore::IsValid(lastRuns);
+            const bool isCalibrationValid = Control::CurrentMeter::IsValid(measurements.calibration, Control::ControlConfig{});
+
+            if ((!isCalibrationRead) || (!areElementsRead) || (!areRunsValid) || (!isCalibrationValid))
+            {
+                anError = "The measurements in the backup are damaged";
+            }
+            else
+            {
+                // Its error says why
+                myNewPreferences = myStores.preferences.Get();
+                isRead = myNewPreferences.ReadJson(json, anError);
+                myRestored = measurements;
+            }
+        }
+        return isRead;
     }
 
     void FurnaceMessageHandler::PrivHandleGetDebugInfoRequest(uint32_t aRequestId, uint32_t aClientId)
@@ -590,7 +678,7 @@ namespace HeatTreatFurnace::Communication
             const bool isPreferences = aCommand.id == Control::CommandId::Configure;
             if (isPreferences)
             {
-                isSubmitted = myMailbox.SubmitSettings(ticket, myNewPreferences.GetControlSettings());
+                isSubmitted = myMailbox.SubmitSettings(ticket, myNewPreferences.GetControlSettings(), myRestored);
                 myArePreferencesWaiting = isSubmitted;
             }
             else
