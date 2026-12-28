@@ -46,6 +46,8 @@ export interface FurnaceState {
   prog_start: string | null;
   prog_end: string | null;
   curr_time: string;
+  time_source: number; // What told the furnace the time: 0 nothing, 1 a browser, 2 the internet
+  simulated_internet: boolean;
   error_message: string | null;
   allowed_commands: number;
   waiting_for_temperature: boolean;
@@ -127,6 +129,7 @@ export interface ProfileCurve {
 /** One entry in each list per point, oldest first */
 export interface ChartData {
   timestamps: number[]; // Unix seconds
+  joins: number[]; // Times when recording began again after a restart, and how long the furnace was off is unknown
   kilnTemps: number[];
   targets: (number | null)[];
   caseTemps: number[];

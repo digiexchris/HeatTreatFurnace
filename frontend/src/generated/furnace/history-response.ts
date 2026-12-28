@@ -4,6 +4,7 @@
 import * as flatbuffers from 'flatbuffers';
 
 import { HistoryPoint, HistoryPointT } from '../furnace/history-point.js';
+import { Startup, StartupT } from '../furnace/startup.js';
 
 
 export class HistoryResponse implements flatbuffers.IUnpackableObject<HistoryResponseT> {
@@ -49,8 +50,18 @@ hasMore():boolean {
   return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
 }
 
+startups(index: number, obj?:Startup):Startup|null {
+  const offset = this.bb!.__offset(this.bb_pos, 12);
+  return offset ? (obj || new Startup()).__init(this.bb!.__indirect(this.bb!.__vector(this.bb_pos + offset) + index * 4), this.bb!) : null;
+}
+
+startupsLength():number {
+  const offset = this.bb!.__offset(this.bb_pos, 12);
+  return offset ? this.bb!.__vector_len(this.bb_pos + offset) : 0;
+}
+
 static startHistoryResponse(builder:flatbuffers.Builder) {
-  builder.startObject(4);
+  builder.startObject(5);
 }
 
 static addIntervalMs(builder:flatbuffers.Builder, intervalMs:number) {
@@ -81,17 +92,34 @@ static addHasMore(builder:flatbuffers.Builder, hasMore:boolean) {
   builder.addFieldInt8(3, +hasMore, +false);
 }
 
+static addStartups(builder:flatbuffers.Builder, startupsOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(4, startupsOffset, 0);
+}
+
+static createStartupsVector(builder:flatbuffers.Builder, data:flatbuffers.Offset[]):flatbuffers.Offset {
+  builder.startVector(4, data.length, 4);
+  for (let i = data.length - 1; i >= 0; i--) {
+    builder.addOffset(data[i]!);
+  }
+  return builder.endVector();
+}
+
+static startStartupsVector(builder:flatbuffers.Builder, numElems:number) {
+  builder.startVector(4, numElems, 4);
+}
+
 static endHistoryResponse(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createHistoryResponse(builder:flatbuffers.Builder, intervalMs:number, maxAgeMs:number, dataOffset:flatbuffers.Offset, hasMore:boolean):flatbuffers.Offset {
+static createHistoryResponse(builder:flatbuffers.Builder, intervalMs:number, maxAgeMs:number, dataOffset:flatbuffers.Offset, hasMore:boolean, startupsOffset:flatbuffers.Offset):flatbuffers.Offset {
   HistoryResponse.startHistoryResponse(builder);
   HistoryResponse.addIntervalMs(builder, intervalMs);
   HistoryResponse.addMaxAgeMs(builder, maxAgeMs);
   HistoryResponse.addData(builder, dataOffset);
   HistoryResponse.addHasMore(builder, hasMore);
+  HistoryResponse.addStartups(builder, startupsOffset);
   return HistoryResponse.endHistoryResponse(builder);
 }
 
@@ -100,7 +128,8 @@ unpack(): HistoryResponseT {
     this.intervalMs(),
     this.maxAgeMs(),
     this.bb!.createObjList<HistoryPoint, HistoryPointT>(this.data.bind(this), this.dataLength()),
-    this.hasMore()
+    this.hasMore(),
+    this.bb!.createObjList<Startup, StartupT>(this.startups.bind(this), this.startupsLength())
   );
 }
 
@@ -110,6 +139,7 @@ unpackTo(_o: HistoryResponseT): void {
   _o.maxAgeMs = this.maxAgeMs();
   _o.data = this.bb!.createObjList<HistoryPoint, HistoryPointT>(this.data.bind(this), this.dataLength());
   _o.hasMore = this.hasMore();
+  _o.startups = this.bb!.createObjList<Startup, StartupT>(this.startups.bind(this), this.startupsLength());
 }
 }
 
@@ -118,18 +148,21 @@ constructor(
   public intervalMs: number = 0,
   public maxAgeMs: number = 0,
   public data: (HistoryPointT)[] = [],
-  public hasMore: boolean = false
+  public hasMore: boolean = false,
+  public startups: (StartupT)[] = []
 ){}
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const data = HistoryResponse.createDataVector(builder, builder.createObjectOffsetList(this.data));
+  const startups = HistoryResponse.createStartupsVector(builder, builder.createObjectOffsetList(this.startups));
 
   return HistoryResponse.createHistoryResponse(builder,
     this.intervalMs,
     this.maxAgeMs,
     data,
-    this.hasMore
+    this.hasMore,
+    startups
   );
 }
 }

@@ -41,6 +41,8 @@ export { SavePreferencesRequest, SavePreferencesRequestT } from './furnace/save-
 export { SaveProfileRequest, SaveProfileRequestT } from './furnace/save-profile-request.js';
 export { ServerEnvelope, ServerEnvelopeT } from './furnace/server-envelope.js';
 export { ServerMessage } from './furnace/server-message.js';
+export { SetClockCommand, SetClockCommandT } from './furnace/set-clock-command.js';
+export { SetInternetCommand, SetInternetCommandT } from './furnace/set-internet-command.js';
 export { SetLidCommand, SetLidCommandT } from './furnace/set-lid-command.js';
 export { SetModeCommand, SetModeCommandT } from './furnace/set-mode-command.js';
 export { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from './furnace/set-simulated-fault-command.js';
@@ -48,6 +50,8 @@ export { SetTempCommand, SetTempCommandT } from './furnace/set-temp-command.js';
 export { SetTimeScaleCommand, SetTimeScaleCommandT } from './furnace/set-time-scale-command.js';
 export { SimulatedFault } from './furnace/simulated-fault.js';
 export { StartCommand, StartCommandT } from './furnace/start-command.js';
+export { Startup, StartupT } from './furnace/startup.js';
 export { State, StateT } from './furnace/state.js';
 export { StopCommand, StopCommandT } from './furnace/stop-command.js';
+export { TimeSource } from './furnace/time-source.js';
 export { UnloadCommand, UnloadCommandT } from './furnace/unload-command.js';

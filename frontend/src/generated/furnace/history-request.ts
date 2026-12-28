@@ -23,9 +23,9 @@ static getSizePrefixedRootAsHistoryRequest(bb:flatbuffers.ByteBuffer, obj?:Histo
   return (obj || new HistoryRequest()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
-sinceMs():bigint {
+afterS():number {
   const offset = this.bb!.__offset(this.bb_pos, 4);
-  return offset ? this.bb!.readInt64(this.bb_pos + offset) : BigInt('0');
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
 }
 
 limit():number {
@@ -37,8 +37,8 @@ static startHistoryRequest(builder:flatbuffers.Builder) {
   builder.startObject(2);
 }
 
-static addSinceMs(builder:flatbuffers.Builder, sinceMs:bigint) {
-  builder.addFieldInt64(0, sinceMs, BigInt('0'));
+static addAfterS(builder:flatbuffers.Builder, afterS:number) {
+  builder.addFieldInt32(0, afterS, 0);
 }
 
 static addLimit(builder:flatbuffers.Builder, limit:number) {
@@ -50,37 +50,37 @@ static endHistoryRequest(builder:flatbuffers.Builder):flatbuffers.Offset {
   return offset;
 }
 
-static createHistoryRequest(builder:flatbuffers.Builder, sinceMs:bigint, limit:number):flatbuffers.Offset {
+static createHistoryRequest(builder:flatbuffers.Builder, afterS:number, limit:number):flatbuffers.Offset {
   HistoryRequest.startHistoryRequest(builder);
-  HistoryRequest.addSinceMs(builder, sinceMs);
+  HistoryRequest.addAfterS(builder, afterS);
   HistoryRequest.addLimit(builder, limit);
   return HistoryRequest.endHistoryRequest(builder);
 }
 
 unpack(): HistoryRequestT {
   return new HistoryRequestT(
-    this.sinceMs(),
+    this.afterS(),
     this.limit()
   );
 }
 
 
 unpackTo(_o: HistoryRequestT): void {
-  _o.sinceMs = this.sinceMs();
+  _o.afterS = this.afterS();
   _o.limit = this.limit();
 }
 }
 
 export class HistoryRequestT implements flatbuffers.IGeneratedObject {
 constructor(
-  public sinceMs: bigint = BigInt('0'),
+  public afterS: number = 0,
   public limit: number = 0
 ){}
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   return HistoryRequest.createHistoryRequest(builder,
-    this.sinceMs,
+    this.afterS,
     this.limit
   );
 }

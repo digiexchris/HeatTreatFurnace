@@ -48,6 +48,7 @@ add_library(HeatTreatFurnace
         Settings/Preferences.cpp
         Settings/PreferencesStore.cpp
         Storage/ElementStore.cpp
+        Storage/FurnaceClock.cpp
         Storage/HistoryStore.cpp
         Storage/IFileStore.cpp
         Storage/LogStore.cpp

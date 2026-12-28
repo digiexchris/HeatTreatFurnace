@@ -64,3 +64,26 @@ export function drawPower(u: any, points: { timestamps: number[]; waiting: boole
   ctx.fillText(`${say('Furnace')} °${getUnit()}`, 2 * r, 12 * r);
   ctx.restore();
 }
+
+/** Shade each restart where nobody knows how long the furnace was off, and say so */
+export function drawJoins(u: any, timestamps: number[], joins: number[]) {
+  const { ctx, bbox } = u;
+  const r = pixelRatio();
+  for (const time of joins) {
+    const before = timestamps[timestamps.findIndex(recorded => recorded >= time) - 1];
+    if (before === undefined || time < u.scales.x.min || before > u.scales.x.max) continue;
+    const left = Math.max(bbox.left, u.valToPos(before, 'x', true));
+    const right = Math.min(bbox.left + bbox.width, u.valToPos(time, 'x', true));
+    ctx.save();
+    ctx.fillStyle = COLORS.grid;
+    ctx.fillRect(left, bbox.top, Math.max(3 * r, right - left), bbox.height);
+    ctx.fillStyle = COLORS.text;
+    ctx.font = `600 ${12 * r}px Inter, sans-serif`;
+    // Upright, because the gap is narrow
+    ctx.translate((left + right) / 2, bbox.top + bbox.height / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillText('Restarted, time off unknown', 0, 4 * r);
+    ctx.restore();
+  }
+}

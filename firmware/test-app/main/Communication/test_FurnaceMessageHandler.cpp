@@ -31,7 +31,10 @@ namespace HeatTreatFurnace::Test
             isLidOpen = anIsOpen;
         }
 
+        void SetInternet(bool anIsConnected) override { hasInternet = anIsConnected; }
+
         bool isLidOpen = false;
+        bool hasInternet = false;
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) override { fault = anIsActive ? std::optional(aFault) : std::nullopt; }
     };
 
@@ -62,7 +65,8 @@ namespace HeatTreatFurnace::Test
         MockTransport mockTransport;
         MockStateProvider mockStateProvider;
         MemoryFileStore files;
-        Storage::LastRunStore lastRuns{files, logger};
+        Storage::FurnaceClock clock{files, logger};
+        Storage::LastRunStore lastRuns{files, clock, logger};
         Storage::ProfileStore profiles{files, lastRuns};
         Settings::PreferencesStore preferences{files, logger};
         Storage::LogStore logs{files, logger};
@@ -73,7 +77,7 @@ namespace HeatTreatFurnace::Test
         FurnaceMessageHandler handler;
 
         explicit HandlerFixture(ISimulatorControls* aSimulator = nullptr)
-            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{profiles, preferences, logs, history, elements, debugInfo}, logger, aSimulator)
+            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{profiles, preferences, logs, history, elements, clock, debugInfo}, logger, aSimulator)
         {
             mockStateProvider.Reset();
             mockTransport.SetMessageHandler(&handler);
@@ -326,6 +330,7 @@ namespace HeatTreatFurnace::Test
             CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetSimulatedFaultCommand(3, ::Furnace::SimulatedFault::SsrStuckOn, true)).success);
 
             CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetLidCommand(4, true)).success);
+            CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetInternetCommand(4, true)).success);
 
             FakeSimulatorControls controls;
             HandlerFixture simulator(&controls);
@@ -335,6 +340,8 @@ namespace HeatTreatFurnace::Test
             CHECK(simulator.Send(TestClientEncoder::EncodePressButtonCommand(2, ::Furnace::FurnaceButton::Off)).success);
             CHECK(controls.timeScale == doctest::Approx(10.0F));
             CHECK(controls.button == false);
+            CHECK(simulator.Send(TestClientEncoder::EncodeSetInternetCommand(4, true)).success);
+            CHECK(controls.hasInternet);
             CHECK(simulator.Send(TestClientEncoder::EncodeSetLidCommand(4, true)).success);
             CHECK(controls.isLidOpen);
             CHECK(simulator.Send(TestClientEncoder::EncodeSetLidCommand(5, false)).success);

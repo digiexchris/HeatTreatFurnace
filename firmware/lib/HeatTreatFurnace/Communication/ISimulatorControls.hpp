@@ -22,6 +22,8 @@ namespace HeatTreatFurnace::Communication
         /// Press ON or OFF at the furnace
         virtual void PressButton(bool anIsOn) = 0;
         virtual void SetLid(bool anIsOpen) = 0;
+        /// Whether the furnace gets the time from the internet
+        virtual void SetInternet(bool anIsConnected) = 0;
         virtual void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) = 0;
 
     protected:

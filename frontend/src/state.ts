@@ -73,7 +73,7 @@ export function setIsSimulator(v: boolean) { isSimulator = v; }
 export let timeScale = 1.0;
 export function setTimeScale(v: number) { timeScale = v; }
 
-// The furnace's clock in ms, simulated or not, so that live readings line up with the history. Null if it doesn't know
+// Now, in ms, simulated or not, so that live readings line up with the history. See clock.ts. Null until connected
 export let furnaceNow: number | null = null;
 export function setFurnaceNow(v: number | null) { furnaceNow = v; }
 

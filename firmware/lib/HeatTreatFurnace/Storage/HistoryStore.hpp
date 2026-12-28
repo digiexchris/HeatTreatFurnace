@@ -12,7 +12,7 @@ namespace HeatTreatFurnace::Storage
     /// Kept small, as there are thousands of them. Temperatures and current are in tenths
     struct HistoryPoint
     {
-        std::uint32_t time = 0U; ///< Seconds since 1970
+        std::uint32_t time = 0U; ///< In clock seconds: see FurnaceClock
         std::int16_t kilnTemp = 0;
         std::int16_t targetTemp = 0; ///< 0 if there was none
         std::int16_t caseTemp = 0;
@@ -42,22 +42,21 @@ namespace HeatTreatFurnace::Storage
         /// Bring back what was saved before a restart
         void Load();
 
-        /// Call regularly. Nothing is recorded until the time is known, so pass 0 until then
-        void Update(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
+        /// Call regularly, with the clock seconds
+        void Update(const Control::Snapshot& aSnapshot, std::uint32_t aTime);
 
         /// Write everything that's waiting. Call before a planned restart
         void Flush();
 
         /// Get the points after a time, oldest first. Returns true if there are more than fit on the page
-        [[nodiscard]] bool Read(std::int64_t aSinceMs, std::size_t aLimit, HistoryPage& aPage) const;
+        [[nodiscard]] bool Read(std::uint32_t aSince, std::size_t aLimit, HistoryPage& aPage) const;
 
         [[nodiscard]] Control::Millis GetInterval() const;
         [[nodiscard]] Control::Millis GetMaxAge() const;
-        /// Time of the latest point, or 0
-        [[nodiscard]] std::int64_t GetLatestTimeMs() const;
+        /// Clock seconds of the latest point, or 0
+        [[nodiscard]] std::uint32_t GetLatest() const;
 
     private:
-        [[nodiscard]] std::uint32_t PrivGetLatest() const;
         /// The time of the first point in a file, or zero if there is none
         [[nodiscard]] std::uint32_t PrivGetStart(const char* aName);
         void PrivAdd(const HistoryPoint& aPoint);

@@ -2,6 +2,7 @@
 #define HEATTREATFURNACE_STORAGE_RUN_RECORDER_HPP
 
 #include "Control/Mailbox.hpp"
+#include "Storage/FurnaceClock.hpp"
 #include "Storage/LastRunStore.hpp"
 #include "Storage/LogStore.hpp"
 
@@ -29,7 +30,7 @@ namespace HeatTreatFurnace::Storage
             float voltage = 0.0F; ///< 0 if it isn't known, which leaves out the energy
         };
 
-        RunRecorder(IFileStore& aStore, LogStore& someLogs, LastRunStore& someLastRuns, const Control::Mailbox& aMailbox, Log::LogService& aLogger);
+        RunRecorder(IFileStore& aStore, LogStore& someLogs, LastRunStore& someLastRuns, const FurnaceClock& aClock, const Control::Mailbox& aMailbox, Log::LogService& aLogger);
 
         void SetOptions(const Options& someOptions);
 
@@ -37,10 +38,10 @@ namespace HeatTreatFurnace::Storage
         void Load(SavedRun& aRun);
 
         /// Call regularly, at least every second
-        void Update(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
+        void Update(const Control::Snapshot& aSnapshot);
 
         /// Write everything that's waiting. Call before a planned restart
-        void Flush(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
+        void Flush(const Control::Snapshot& aSnapshot);
 
         /// Energy used by the run or manual hold, in kWh. 0 if the line voltage isn't known
         [[nodiscard]] float GetEnergy(const Control::Snapshot& aSnapshot) const;
@@ -58,20 +59,23 @@ namespace HeatTreatFurnace::Storage
         void PrivLoadPlace(SavedRun& aRun);
         void PrivRemove(const char* aName);
         void PrivSaveProfile(const Control::Snapshot& aSnapshot);
-        void PrivSavePlace(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
-        void PrivUpdateLog(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
-        void PrivStartLog(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs, const etl::string_view& aTitle);
-        void PrivAddRow(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs, const etl::string_view& anEvent);
+        void PrivSavePlace(const Control::Snapshot& aSnapshot);
+        void PrivUpdateLog(const Control::Snapshot& aSnapshot);
+        void PrivStartLog(const Control::Snapshot& aSnapshot, const etl::string_view& aTitle);
+        void PrivAddRow(const Control::Snapshot& aSnapshot, const etl::string_view& anEvent);
         void PrivWriteRows();
         /// Save the figures of a run once it's over
-        void PrivUpdateLastRun(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
-        void PrivUpdateStartTimes(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs);
+        void PrivUpdateLastRun(const Control::Snapshot& aSnapshot);
+        void PrivUpdateStartTimes(const Control::Snapshot& aSnapshot);
+        /// Clock seconds, a while ago
+        [[nodiscard]] std::uint32_t PrivGetStart(Control::Millis aTimeSince) const;
         [[nodiscard]] static bool PrivIsManual(Control::State aState);
         [[nodiscard]] static bool PrivIsHeating(Control::State aState);
 
         IFileStore& myStore;
         LogStore& myLogs;
         LastRunStore& myLastRuns;
+        const FurnaceClock& myClock;
         const Control::Mailbox& myMailbox;
         Log::LogService& myLogger;
         Options myOptions;
@@ -87,8 +91,8 @@ namespace HeatTreatFurnace::Storage
         std::optional<float> myRestoredTemp;
         LastRun myOpenRun; ///< Only valid while myIsRunOpen is set
         etl::string<Furnace::MAX_PROFILE_NAME_LEN> myOpenRunName;
-        std::int64_t myRunStartMs = 0; ///< Since 1970, or 0 if unknown
-        std::int64_t myHoldStartMs = 0;
+        std::uint32_t myRunStart = 0U; ///< Clock seconds
+        std::uint32_t myHoldStart = 0U;
         std::uint32_t myOpenRunNumber = 0U;
         std::uint32_t myTimedHoldNumber = 0U;
         std::uint32_t myProfileChecksum = 0U;
@@ -99,7 +103,6 @@ namespace HeatTreatFurnace::Storage
         std::uint32_t mySegment = 0U;
         Control::State myState = Control::State::Off;
         bool myIsRunOpen = false;
-        bool myCanFindRunStart = false; ///< Not after a restart, when some of the time may be missing
         bool myWasEnded = false;
         bool myIsPlaceDue = false;
         bool myHasWriteFailed = false;

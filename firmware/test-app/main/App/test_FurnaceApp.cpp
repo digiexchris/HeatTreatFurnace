@@ -6,6 +6,7 @@
 #include "../Control/FakeFurnace.hpp"
 #include "../Storage/MemoryFileStore.hpp"
 #include "App/FurnaceApp.hpp"
+#include "Text/Fields.hpp"
 #include "mocks/LogBackend.hpp"
 
 #include <memory>
@@ -35,7 +36,8 @@ namespace HeatTreatFurnace::Test
             Log::LogService logger{&backend};
             MemoryFileStore& files;
             FakeFurnace& furnace;
-            std::int64_t& timeMs;
+            std::int64_t& timeMs; ///< The real time, which the furnace only knows if something tells it
+            Millis uptime{0};
             MockTransport transport;
             FakeSystemInfo systemInfo;
             etl::circular_buffer<Storage::HistoryPoint, 100> history;
@@ -53,7 +55,7 @@ namespace HeatTreatFurnace::Test
                 const ControlSettings settings = app.GetControlSettings();
                 loop = std::make_unique<ControlLoop>(furnace, app.GetMailbox(), settings.config, settings.pid);
                 app.Restore(*loop);
-                app.Update(timeMs);
+                app.Update(uptime);
                 Run(200ms);
                 furnace.PressOn();
                 Run(200ms);
@@ -65,7 +67,8 @@ namespace HeatTreatFurnace::Test
                 {
                     loop->Cycle(CYCLE);
                     timeMs += CYCLE.count();
-                    app.Update(timeMs);
+                    uptime += CYCLE;
+                    app.Update(uptime);
                     furnace.Advance(CYCLE);
                 }
             }
@@ -107,9 +110,11 @@ namespace HeatTreatFurnace::Test
             MemoryFileStore files;
             FakeFurnace furnace;
             std::int64_t timeMs = 1798381800000; // 2026-12-27 14:30
+            bool hasInternet;
             std::unique_ptr<Boot> boot;
 
-            World()
+            explicit World(bool aHasInternet = true)
+                : hasInternet(aHasInternet)
             {
                 files.files[{Folder::Profiles, "test.json"}] =
                     R"({"unit":"C","segments":[{"target":100,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}},{"target":150,"ramp_time":{"minutes":10},"dwell_time":{"minutes":5}}]})";
@@ -121,6 +126,10 @@ namespace HeatTreatFurnace::Test
             {
                 boot.reset();
                 boot = std::make_unique<Boot>(files, furnace, timeMs);
+                if (hasInternet)
+                {
+                    boot->app.SetInternetTime(timeMs);
+                }
                 return *boot;
             }
 
@@ -199,7 +208,7 @@ namespace HeatTreatFurnace::Test
 
                 // The whole run is in one log
                 REQUIRE(world.GetLogNames().size() == 1);
-                CHECK(world.GetLogNames()[0] == "2026-12-27_14-30-01_test.csv");
+                CHECK(world.GetLogNames()[0] == "00001_test.csv");
                 const std::string& log = world.files.At(Folder::Logs, world.GetLogNames()[0]);
                 CHECK(Count(log, ",start,") == 1);
                 CHECK(Count(log, ",resume,") == 1);
@@ -408,7 +417,7 @@ namespace HeatTreatFurnace::Test
             CHECK(energy > 0.1F);
             const std::string& log = world.files.At(Folder::Logs, world.GetLogNames().at(0));
             std::string last = log.substr(log.rfind('\n', log.size() - 2) + 1);
-            for (int i = 0; i < 8; ++i)
+            for (int i = 0; i < 9; ++i)
             {
                 last.erase(0, last.find(',') + 1);
             }
@@ -620,12 +629,12 @@ namespace HeatTreatFurnace::Test
             CHECK(world.boot->Preferences(R"({"LOG_Files_Limit":3})") == "");
             for (int i = 1; i <= 6; ++i)
             {
-                world.files.files[{Folder::Logs, "2025-01-0" + std::to_string(i) + "_00-00-00_old.csv"}] = std::string(1000, 'x');
+                world.files.files[{Folder::Logs, "0000" + std::to_string(i) + "_old.csv"}] = std::string(1000, 'x');
             }
             world.StartRun();
             world.boot->Run(6min);
             CHECK(world.GetLogNames().size() == 3);
-            CHECK(world.GetLogNames()[0] == "2025-01-05_00-00-00_old.csv");
+            CHECK(world.GetLogNames()[0] == "00005_old.csv");
 
             world.files.capacity = 10; // Less than a quarter is free, whatever is deleted
             world.boot->Run(6min);
@@ -673,7 +682,7 @@ namespace HeatTreatFurnace::Test
 
             const auto read = [&world](int aLimit)
             {
-                std::vector<std::int64_t> times;
+                std::vector<std::uint32_t> times;
                 bool hasMore = true;
                 while (hasMore)
                 {
@@ -682,7 +691,7 @@ namespace HeatTreatFurnace::Test
                     REQUIRE(page->data()->size() <= 30);
                     for (const auto* point : *page->data())
                     {
-                        times.push_back(point->timestamp_ms());
+                        times.push_back(point->clock_s());
                     }
                     hasMore = page->has_more();
                 }
@@ -693,7 +702,7 @@ namespace HeatTreatFurnace::Test
             REQUIRE(times.size() == 100); // The buffer is full
             for (std::size_t i = 1; i < times.size(); ++i)
             {
-                CHECK(times[i] - times[i - 1] == 10000);
+                CHECK(times[i] - times[i - 1] == 10);
             }
             const auto* page = world.boot->Ask(TestClientEncoder::EncodeHistoryRequest(1, times[97], 1))->message_as_HistoryResponse();
             CHECK(page->interval_ms() == 10000);
@@ -704,7 +713,7 @@ namespace HeatTreatFurnace::Test
             world.Restart();
             const auto restored = read(30);
             CHECK(restored.size() >= 70); // Up to 5 minutes are lost
-            CHECK(times.back() - restored.back() <= 300000);
+            CHECK(times.back() - restored.back() <= 300);
             world.boot->Run(30min);
             CHECK(read(30).size() == 100);
         }
@@ -784,14 +793,14 @@ namespace HeatTreatFurnace::Test
         TEST_CASE("Damaged history rows are skipped, and the rest stay in order")
         {
             World world;
-            const std::int64_t now = world.timeMs / 1000;
+            const std::int64_t now = 100000;
             const auto row = [now](int anOffset) { return std::to_string(now + anOffset) + ",200,0,200,0,0,0,0,0,0\n"; };
             world.files.files[{Folder::State, "history-1"}] = row(-50) + row(-40) + row(-45) + "junk\n" + std::to_string(now - 35) + ",99999,0,0,0,0,0,0,0,0\n" + std::to_string(now - 34) + ",200,0,200,0,0,0,2,0,0\n" + std::to_string(now - 33) + ",200,0,200,0,0\n" + row(-30) + "17983";
             world.Restart();
             std::vector<std::int64_t> times;
             for (const Storage::HistoryPoint& point : world.boot->history)
             {
-                times.push_back(point.time - now);
+                times.push_back(static_cast<std::int64_t>(point.time) - now);
             }
             REQUIRE(times.size() >= 3);
             CHECK(times[0] == -50);
@@ -809,33 +818,136 @@ namespace HeatTreatFurnace::Test
             }
             etl::circular_buffer<Storage::HistoryPoint, 4> buffer;
             const Storage::HistoryStore store(world.files, buffer, 10s, world.boot->logger);
-            auto message = std::make_unique<Boot::Message>();
-            CHECK(MessageCodec::EncodeHistoryResponse(1, store, page, true, *message) > 0);
-
-            Storage::FileList files;
-            while (!files.full())
+            Storage::FurnaceClock clock(world.files, world.boot->logger);
+            for (int i = 0; i < 40; ++i)
             {
-                Storage::FileInfo file;
-                file.name.resize(file.name.max_size(), 'n');
-                file.size = 123456U;
-                files.push_back(file);
+                clock.Load(0U);
+                clock.SetTime(1800000000000, Storage::TimeSource::Internet);
             }
-            CHECK(MessageCodec::EncodeLogListResponse(1, files, *message) > 0);
+            CHECK(clock.GetStartups().size() == Storage::FurnaceClock::MAX_STARTUPS);
+            auto message = std::make_unique<Boot::Message>();
+            CHECK(MessageCodec::EncodeHistoryResponse(1, store, clock.GetStartups(), page, true, *message) > 0);
+
+            for (std::size_t i = 0; i < Storage::MAX_FILES; ++i)
+            {
+                std::string name(Storage::MAX_FILE_NAME, 'n');
+                name.replace(0, 3, std::to_string(100 + i));
+                world.files.files[{Folder::Logs, name}] = "time,clock_s\n2026-12-27T14:30:05Z,5,\n";
+            }
+            Storage::LogStore logs(world.files, world.boot->logger);
+            logs.UpdateList();
+            REQUIRE(logs.GetList().full());
+            CHECK(MessageCodec::EncodeLogListResponse(1, logs, clock, *message) > 0);
         }
 
-        TEST_CASE("History isn't recorded before the time is known, and starts again if the clock was wrong")
+        TEST_CASE("Without the time, everything is recorded in order, and dated once something tells it")
         {
-            World world;
-            world.timeMs = -1000000000;
-            world.boot->Run(1min);
-            CHECK(world.boot->history.empty());
-            world.timeMs = 1900000000000;
+            World world(false);
+            world.StartRun();
+            world.boot->Run(7min);
+            const auto firstPoints = world.boot->history.size();
+            CHECK(firstPoints > 30);
+            CHECK(world.boot->app.GetCurrentState().currTimeMs == 0);
+            CHECK(world.boot->app.GetCurrentState().startTimeMs == 0);
+            CHECK(world.boot->app.GetCurrentState().timeSource == ::Furnace::TimeSource::None);
+            const auto start = [&world](unsigned anIndex)
+            {
+                const auto* list = world.boot->Ask(TestClientEncoder::EncodeListLogsRequest(1))->message_as_LogListResponse();
+                return list->logs()->Get(anIndex)->start()->str();
+            };
+            CHECK(start(0) == "");
+            const std::string& log = world.files.At(Folder::Logs, "00001_test.csv");
+            CHECK(Count(log, "\n,60") >= 1);
+
+            // Restarted in the middle of the run, twice, still without the time
+            const std::uint32_t before = world.boot->history.back().time;
+            world.Restart();
+            CHECK(world.boot->Get().place.isInProgress);
+            world.Resume();
             world.boot->Run(6min);
-            CHECK(world.boot->history.size() > 30);
-            world.timeMs = 1800000000000;
+            CHECK(world.boot->history.back().time > before + 360U);
+            for (std::size_t i = 1; i < world.boot->history.size(); ++i)
+            {
+                REQUIRE(world.boot->history[i].time > world.boot->history[i - 1].time);
+            }
+            CHECK(world.GetLogNames().size() == 1);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeUnloadCommand(6)) == "");
+            CHECK(world.boot->app.GetCurrentState().timeSource == ::Furnace::TimeSource::None);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeLoadCommand(7, "test")) == "");
+            REQUIRE(world.boot->app.GetCurrentState().lastRun.has_value());
+            CHECK(world.boot->app.GetCurrentState().lastRun->endTimeMs == 0);
+            const std::int64_t end = world.timeMs;
+
+            // A browser connects hours later, and dates what it can: everything since the restart
+            world.StartRun();
+            const std::int64_t second = world.timeMs;
+            world.boot->Run(2h);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetClockCommand(9, world.timeMs)) == "");
+            CHECK(std::abs(world.boot->app.GetCurrentState().currTimeMs - world.timeMs) <= 300);
+            CHECK(world.boot->app.GetCurrentState().timeSource == ::Furnace::TimeSource::Browser);
+            CHECK(std::abs(world.boot->app.GetCurrentState().lastRun->endTimeMs - end) <= 2000);
+            CHECK(start(1) == ""); // The newest is first
+            etl::string<24> expected;
+            HeatTreatFurnace::Text::AppendTime(expected, second);
+            CHECK(start(0).substr(0, 16) == std::string(expected.c_str()).substr(0, 16));
+
+            // Those dates are kept
+            world.Restart();
+            CHECK(world.boot->app.GetCurrentState().currTimeMs == 0);
+            CHECK(start(0).substr(0, 16) == std::string(expected.c_str()).substr(0, 16));
+        }
+
+        TEST_CASE("Internet time replaces a browser's, and a browser never replaces either")
+        {
+            World world(false);
+            const std::int64_t wrong = world.timeMs - 86400000;
+            const auto now = [&world] { return world.boot->app.GetCurrentState().currTimeMs; };
+            world.StartRun();
             world.boot->Run(1min);
-            CHECK(world.boot->history.size() <= 6);
-            CHECK(world.boot->history.back().time < 1900000000);
+
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetClockCommand(1, 5000)) == ""); // A clock that isn't set
+            CHECK(now() == 0);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetClockCommand(1, INT64_MAX)) == "");
+            CHECK(now() == 0);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetClockCommand(1, wrong)) == "");
+            const std::int64_t first = now();
+            CHECK(first != 0);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetClockCommand(1, world.timeMs)) == "");
+            CHECK(now() - first < 1000);
+
+            world.boot->app.SetInternetTime(world.timeMs);
+            CHECK(std::abs(now() - world.timeMs) <= 300);
+            CHECK(world.boot->app.GetCurrentState().timeSource == ::Furnace::TimeSource::Internet);
+            CHECK(std::abs(world.boot->app.GetCurrentState().startTimeMs - (world.timeMs - 60000)) <= 2000);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeSetClockCommand(1, wrong)) == "");
+            CHECK(std::abs(now() - world.timeMs) <= 300);
+
+            // It comes again and again. Tiny corrections aren't worth writing to flash
+            const int writes = world.files.writes["clock"];
+            world.boot->app.SetInternetTime(world.timeMs + 200);
+            CHECK(world.files.writes["clock"] == writes);
+            world.boot->app.SetInternetTime(world.timeMs + 5000);
+            CHECK(std::abs(now() - (world.timeMs + 5000)) <= 300);
+        }
+
+        TEST_CASE("The clock carries on after what was recorded, even if its file is lost")
+        {
+            World world(false);
+            world.boot->Run(7min);
+            const std::uint32_t latest = world.boot->history.back().time;
+            REQUIRE(world.files.files.count({Folder::State, "clock"}) == 1);
+            world.files.files.erase({Folder::State, "clock"});
+            world.Restart();
+            CHECK(world.boot->app.GetCurrentState().clockMs / 1000 > latest);
+
+            world.files.At(Folder::State, "clock").replace(7, 1, "x");
+            world.Restart();
+            CHECK(world.boot->app.GetCurrentState().clockMs / 1000 > latest);
+            world.files.files[{Folder::Logs, "00041_other.csv"}] = "x";
+            world.StartRun();
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");
+            CHECK(world.GetLogNames().back() == "00042_test.csv");
         }
 
         TEST_CASE("Preferences take effect at once, are kept, and can't change control while heating")

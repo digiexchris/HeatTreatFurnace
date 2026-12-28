@@ -21,6 +21,8 @@ import { LoadCommand, LoadCommandT } from '../furnace/load-command.js';
 import { PressButtonCommand, PressButtonCommandT } from '../furnace/press-button-command.js';
 import { SavePreferencesRequest, SavePreferencesRequestT } from '../furnace/save-preferences-request.js';
 import { SaveProfileRequest, SaveProfileRequestT } from '../furnace/save-profile-request.js';
+import { SetClockCommand, SetClockCommandT } from '../furnace/set-clock-command.js';
+import { SetInternetCommand, SetInternetCommandT } from '../furnace/set-internet-command.js';
 import { SetLidCommand, SetLidCommandT } from '../furnace/set-lid-command.js';
 import { SetModeCommand, SetModeCommandT } from '../furnace/set-mode-command.js';
 import { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from '../furnace/set-simulated-fault-command.js';
@@ -121,7 +123,7 @@ export class ClientEnvelopeT implements flatbuffers.IGeneratedObject {
 constructor(
   public requestId: number = 0,
   public messageType: ClientMessage = ClientMessage.NONE,
-  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|DismissDriftCommandT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|JumpCommandT|LearnCurrentCommandT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProfileRequestT|SetLidCommandT|SetModeCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
+  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|DismissDriftCommandT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|JumpCommandT|LearnCurrentCommandT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProfileRequestT|SetClockCommandT|SetInternetCommandT|SetLidCommandT|SetModeCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
 ){}
 
 

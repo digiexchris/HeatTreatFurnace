@@ -18,6 +18,8 @@ namespace HeatTreatFurnace::Communication
     void FillState(const Control::Snapshot& aSnapshot, int64_t aTimeMs, Text::Equipment anEquipment, FurnaceStateData& aState);
 
     /// Pass 0 if the line voltage isn't known, which leaves out the energy
+    [[nodiscard]] ::Furnace::TimeSource ToMessage(Storage::TimeSource aSource);
+
     [[nodiscard]] LastRunData Describe(const Storage::LastRun& aRun, float aVoltage);
 }
 

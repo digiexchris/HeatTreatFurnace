@@ -12,9 +12,10 @@ Feature: Logs Page
   Scenario: View list of log files
     Then I should see a table of log files
     And each log row should show:
-      | column | description                    |
-      | Name   | Log filename (date_profile)    |
-      | Size   | File size in bytes             |
+      | column  | description                                      |
+      | Name    | Log filename (number_profile), newest first      |
+      | Started | Date and time, or "Date unknown" if it isn't known |
+      | Size    | File size                                        |
     And each log row should have View Chart and Download buttons
 
   @logs @view
@@ -43,7 +44,8 @@ Feature: Logs Page
   Scenario: Download a log file
     When I click the "Download" button for a log file
     Then the browser should download the log file
-    And the file should be in CSV format
+    And the file should be in CSV format, with its times in UTC
+    And its name should include the date, if it's known
 
   @logs @empty
   Scenario: No logs available

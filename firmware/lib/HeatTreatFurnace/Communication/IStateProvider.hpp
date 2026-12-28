@@ -24,7 +24,10 @@ namespace HeatTreatFurnace::Communication
         // Largest first, so that nothing is lost to padding
         int64_t progStartMs = 0;
         int64_t progEndMs = 0;
-        int64_t currTimeMs = 0;
+        int64_t currTimeMs = 0; ///< Since 1970, or 0 if unknown
+        int64_t clockMs = 0; ///< See Storage::FurnaceClock
+        ::Furnace::TimeSource timeSource = ::Furnace::TimeSource::None;
+        bool hasSimulatedInternet = false;
         int64_t startTimeMs = 0; ///< Of the run or manual hold, or 0 if unknown
         std::optional<LastRunData> lastRun; ///< Of the loaded profile
         etl::string<64> profileName;

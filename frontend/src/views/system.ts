@@ -109,6 +109,11 @@ function describeSpace(): string | null {
   return total ? `${Math.round((total - Number(details.USED_KB ?? 0)) / total * 100)}% of ${total} kB` : null;
 }
 
+function describeClock(): string {
+  if (state.time_source === 2) return 'Set from the internet';
+  return state.time_source === 1 ? 'Set by a browser. No internet time' : 'Not set';
+}
+
 function describeUptime(): string | null {
   if (details.UPTIME_S === undefined) return null;
   const seconds = Number(details.UPTIME_S);
@@ -135,7 +140,7 @@ function showStatuses() {
 
   // The furnace leaves out what it can't tell
   const rows: [string, string | number | null | undefined][] = [
-    ['Wi-Fi', details.WIFI], ['IP address', details.IP_ADDRESS], ['Clock', details.CLOCK], ['Firmware', details.VERSION],
+    ['Wi-Fi', details.WIFI], ['IP address', details.IP_ADDRESS], ['Clock', describeClock()], ['Firmware', details.VERSION],
     ['Running for', describeUptime()], ['Storage free', describeSpace()],
     ['Memory free', details.FREE_HEAP ? `${Math.round(Number(details.FREE_HEAP) / 1024)} kB` : null],
   ];

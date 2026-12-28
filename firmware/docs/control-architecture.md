@@ -295,7 +295,11 @@ While the kiln is below a set temperature, power is capped, so a cold furnace an
 - After Stop, Start continues the profile from where it stopped (for example, 2 h 10 min in), even after a spell in Manual or Off
 - **Planned (Phase 4.5):** each profile has a start temperature, 20°C by default. Starting at the beginning goes there first, as fast as possible, and step 1's ramp starts from it
 - **Planned (Phase 4.5):** the user can start from any point in the profile, or jump to one while Running, forwards or back. A jump keeps K1 closed and needs no new self-test. The furnace goes to that point's target as fast as it can, and the profile clock waits until it's there
-- **Planned (Phase 4.5):** control and history use time since startup, never the time of day, so nothing depends on the internet. Dates come from NTP when the network has internet, otherwise from the first browser to connect. The firmware keeps UTC only; the page converts to local time
+- **Nothing needs the time of day.** Control uses elapsed time. History and logs use the furnace's own clock, in seconds, which always goes up, even across restarts (`FurnaceClock`)
+  - Dates come from NTP when the network has internet, otherwise from the first browser to connect after a startup. NTP replaces a browser's time, never the other way round
+  - A date applies to everything recorded since that startup, and is saved so that it still applies after the next one. The last 32 startups are kept
+  - If a startup never learned the time, how long the furnace was off after it can't be known. The page marks that gap
+  - The firmware keeps UTC only; the page converts to local time
 
 ### Lid switch
 

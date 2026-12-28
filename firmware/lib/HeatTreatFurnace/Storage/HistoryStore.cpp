@@ -18,7 +18,7 @@ namespace HeatTreatFurnace::Storage
         constexpr std::uint32_t FILE_COUNT = 3U;
         constexpr etl::array<const char*, FILE_COUNT> FILES{{"history-0", "history-1", "history-2"}};
         constexpr std::size_t MAX_ROW = 64U;
-        constexpr std::int64_t MS_PER_SECOND = 1000;
+        constexpr double MS_PER_SECOND = 1000.0;
 
         [[nodiscard]] std::int16_t ToTenths(float aValue)
         {
@@ -118,16 +118,16 @@ namespace HeatTreatFurnace::Storage
         myFile = latest;
     }
 
-    void HistoryStore::Update(const Control::Snapshot& aSnapshot, std::int64_t aTimeMs)
+    void HistoryStore::Update(const Control::Snapshot& aSnapshot, std::uint32_t aTime)
     {
         const Control::Millis elapsed = aSnapshot.totals.time - myTotals.time;
 
-        if (aSnapshot.isValid && (aTimeMs > 0) && (elapsed.count() >= myInterval.count()))
+        if (aSnapshot.isValid && (elapsed.count() >= myInterval.count()))
         {
-            const double seconds = static_cast<double>(elapsed.count()) / static_cast<double>(MS_PER_SECOND);
+            const double seconds = static_cast<double>(elapsed.count()) / MS_PER_SECOND;
             constexpr float MAX_POWER = 100.0F;
             HistoryPoint point;
-            point.time = static_cast<std::uint32_t>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::milliseconds(aTimeMs)).count());
+            point.time = aTime;
             point.kilnTemp = ToTenths(aSnapshot.readings.kilnTemp);
             point.targetTemp = ToTenths(aSnapshot.hasTarget ? aSnapshot.targetTemp : 0.0F);
             point.caseTemp = ToTenths(aSnapshot.readings.caseTemp);
@@ -181,7 +181,7 @@ namespace HeatTreatFurnace::Storage
         }
     }
 
-    bool HistoryStore::Read(std::int64_t aSinceMs, std::size_t aLimit, HistoryPage& aPage) const
+    bool HistoryStore::Read(std::uint32_t aSince, std::size_t aLimit, HistoryPage& aPage) const
     {
         const std::size_t limit = ((aLimit > 0U) && (aLimit < aPage.max_size())) ? aLimit : aPage.max_size();
         bool hasMore = false;
@@ -189,7 +189,7 @@ namespace HeatTreatFurnace::Storage
 
         for (const HistoryPoint& point : myBuffer)
         {
-            if ((static_cast<std::int64_t>(point.time) * MS_PER_SECOND) > aSinceMs)
+            if (point.time > aSince)
             {
                 if (aPage.size() < limit)
                 {
@@ -215,12 +215,7 @@ namespace HeatTreatFurnace::Storage
         return myInterval * static_cast<std::int32_t>(myBuffer.max_size());
     }
 
-    std::int64_t HistoryStore::GetLatestTimeMs() const
-    {
-        return static_cast<std::int64_t>(PrivGetLatest()) * MS_PER_SECOND;
-    }
-
-    std::uint32_t HistoryStore::PrivGetLatest() const
+    std::uint32_t HistoryStore::GetLatest() const
     {
         return myBuffer.empty() ? 0U : myBuffer.back().time;
     }
@@ -244,28 +239,7 @@ namespace HeatTreatFurnace::Storage
 
     void HistoryStore::PrivAdd(const HistoryPoint& aPoint)
     {
-        constexpr std::uint32_t MAX_STEP_BACK = 3600U;
-        const std::uint32_t latest = PrivGetLatest();
-
-        if ((aPoint.time < latest) && ((latest - aPoint.time) > MAX_STEP_BACK))
-        {
-            // The clock was wrong before, so those times mean nothing
-            myLogger.Log(Log::LogLevel::Warn, "Storage", "The clock went back, so the history starts again");
-            myBuffer.clear();
-            myText.clear();
-            myWaitingCount = 0U;
-            myFileCount = 0U;
-            for (const char* const file : FILES)
-            {
-                // Emptied rather than removed, which fails if there's no such file
-                if (!myStore.Write(Folder::State, file, etl::string_view()))
-                {
-                    myLogger.Log(Log::LogLevel::Error, "Storage", "Can't clear {}", file);
-                }
-            }
-        }
-
-        if (aPoint.time > PrivGetLatest())
+        if (aPoint.time > GetLatest())
         {
             myBuffer.push(aPoint);
             AppendNumber(myText, static_cast<std::int64_t>(aPoint.time), ",");
@@ -304,7 +278,7 @@ namespace HeatTreatFurnace::Storage
                     const std::size_t length = etl::min(lines.find('\n'), lines.size());
                     HistoryPoint point;
                     const bool isPoint = ParsePoint(lines.substr(0U, length), point);
-                    const bool isNewer = point.time > PrivGetLatest();
+                    const bool isNewer = point.time > GetLatest();
                     if (isPoint && isNewer)
                     {
                         myBuffer.push(point);

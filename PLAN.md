@@ -506,18 +506,18 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
 
 **F. Keep history and logs in order without a clock or the internet**
 
-The ESP32 has no battery-backed clock, so after a restart it doesn't know the time. **It must work fully without internet.** Today the firmware records no history at all until it knows the time, so with no internet the chart would be empty after a page reload. The simulator hides this, because it always knows the time.
+The ESP32 has no battery-backed clock, so after a restart it doesn't know the time. **It must work fully without internet.** The furnace has its own clock that always goes up, even across restarts. The time of day is only used to show dates.
 
-- [ ] **Control never uses the time of day.** Profiles, waits, and fault checks already use elapsed time
-- [ ] **Record history by time since startup, always.** When the page asks for history, the furnace also sends its own time since startup now. The page works out each point's age from that and counts back from the computer's or phone's clock, so the newest point lines up with now
-- [ ] **Each browser that connects tells the furnace the time.** The furnace uses the first one after a restart to put dates on run logs, and fills in what it recorded before then
-- [ ] **DECIDED: prefer internet time (NTP) over a browser's.** Use it whenever the Wi-Fi network has internet. If a browser set the time first and NTP answers later, NTP replaces it and corrects this run's dates. A browser never replaces NTP. The furnace never waits for either
-- [ ] **Across a restart, the furnace can't know how long it was off** until it gets the time. Points from before the restart keep their dates if the time was known then. Otherwise the chart joins them on with a marked gap, "Restarted, time off unknown"
-- [ ] Number the run logs, so their order never depends on dates. Until a log's date is known, show "Date unknown"
-- [ ] **DECIDED: the furnace works in UTC, and the page shows local time.** Browsers know both, so the page sends UTC and converts everything it shows, including run logs, to the viewer's own time zone and daylight saving. The furnace never needs to know the time zone
+- [x] **Control never uses the time of day.** Profiles, waits, and fault checks already use elapsed time
+- [x] **Record history by time since startup, always.** When the page asks for history, the furnace also sends its own time since startup now. The page works out each point's age from that and counts back from the computer's or phone's clock, so the newest point lines up with now
+- [x] **Each browser that connects tells the furnace the time.** The furnace uses the first one after a restart to put dates on run logs, and fills in what it recorded before then
+- [x] **DECIDED: prefer internet time (NTP) over a browser's.** Use it whenever the Wi-Fi network has internet. If a browser set the time first and NTP answers later, NTP replaces it and corrects this run's dates. A browser never replaces NTP. The furnace never waits for either
+- [x] **Across a restart, the furnace can't know how long it was off** until it gets the time. Points from before the restart keep their dates if the time was known then. Otherwise the chart joins them on with a marked gap, "Restarted, time off unknown"
+- [x] Number the run logs, so their order never depends on dates. Until a log's date is known, show "Date unknown"
+- [x] **DECIDED: the furnace works in UTC, and the page shows local time.** Browsers know both, so the page sends UTC and converts everything it shows, including run logs, to the viewer's own time zone and daylight saving. The furnace never needs to know the time zone
   - Downloaded log files stay in UTC, marked with a "Z"
   - *Done:* removed the GMT offset, daylight saving, and initial date and time preferences
-- [ ] A wrong clock on someone's phone can only put wrong dates on logs. Test with no internet, a restart in the middle of a run, a browser that connects hours later, and two browsers whose clocks disagree
+- [x] A wrong clock on someone's phone can only put wrong dates on logs. Test with no internet, a restart in the middle of a run, a browser that connects hours later, and two browsers whose clocks disagree
 
 **G. Teach the simulator the new behaviour, and test it**
 
@@ -527,7 +527,7 @@ Each item needs a control in the simulator's strip on the page, a unit test, and
 - [ ] **Lid time limit:** test 15 minutes at high speed, for profiles and manual holds, and closing the lid just before and just after the limit
 - [ ] **Element current that changes with temperature,** and with line voltage, so the energy table has something to learn. Add worn elements, to test the 10% reminder and the 30% limits
 - [ ] **Board temperature** separate from the room and the case. Today it's a fixed value
-- [ ] **Clock:** start with no known time, then set it from a browser or from simulated internet time, in either order
+- [x] **Clock:** start with no known time, then set it from a browser or from simulated internet time, in either order
 - [ ] **Jumping, start temperature, and a hot start,** including a furnace that can't cool below the room temperature
 - [ ] **SSR pulses** reported for each PID window, at window lengths of 0.05, 0.1, 2, 60, and 600 seconds, with a stuck SSR and a failed element at each. Include the delay to the next zero crossing, the current sensor's settling time, and pulses too short to check
 - [ ] **Switching times:** the simulated SSR, K1, and K2 take a set time to switch, separate from the preferences. Test just inside and just outside the limit for each
@@ -648,6 +648,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Update the default, the recommended range, and the [guide](docs/user/pid-window.md) from the results
 - [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: profiles, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
 - [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
+- [ ] Get the time over NTP, from the servers in the preferences, and pass it to `FurnaceApp::SetInternetTime` whenever it arrives. Nothing waits for it
 - [ ] Outputs are set to off first thing at boot
 - [ ] Report the System page's details from the ESP32, with the names listed under Debug Info in `API.md`, and build the firmware version into its app with `GetFirmwareVersion`
 - [ ] Control task alone on core 1 at high priority; Wi-Fi, web server, files, and logs on core 0. Network loss never affects control

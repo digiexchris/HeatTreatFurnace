@@ -234,7 +234,19 @@ namespace HeatTreatFurnace::Test
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::GetLogRequest, ::Furnace::CreateGetLogRequest(builder, name, anOffset).Union());
         }
 
-        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeHistoryRequest(uint32_t aRequestId, int64_t aSince, int aLimit)
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetInternetCommand(uint32_t aRequestId, bool anIsConnected)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetInternetCommand, ::Furnace::CreateSetInternetCommand(builder, anIsConnected).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetClockCommand(uint32_t aRequestId, int64_t aTimeMs)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetClockCommand, ::Furnace::CreateSetClockCommand(builder, aTimeMs).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeHistoryRequest(uint32_t aRequestId, uint32_t aSince, int aLimit)
         {
             flatbuffers::FlatBufferBuilder builder(128);
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::HistoryRequest, ::Furnace::CreateHistoryRequest(builder, aSince, aLimit).Union());

@@ -69,8 +69,11 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `current_calibrated` | bool | False until the current sensor has been calibrated |
 | `temp_change` | float | Temperature change rate (°C/hour) |
 | `step` | string | Current profile step (e.g., "2 of 7") |
-| `prog_start_ms`, `prog_end_ms` | long | Start and expected end, as Unix timestamps in ms. 0 if no run is in progress. Both move later while a run is stopped or waiting for temperature |
-| `curr_time_ms` | long | Current time as a Unix timestamp in ms |
+| `prog_start_ms`, `prog_end_ms` | long | Start and expected end, as Unix timestamps in ms. 0 if no run is in progress, or if the furnace doesn't know the time. Both move later while a run is stopped or waiting for temperature |
+| `curr_time_ms` | long | Current time as a Unix timestamp in ms, or 0 if the furnace doesn't know it. See [Time](#time) |
+| `clock_ms` | long | The furnace's own clock, which always runs. See [Time](#time) |
+| `time_source` | TimeSource | What told the furnace the time: None, Browser, or Internet |
+| `simulated_internet` | bool | Simulator only: whether it gives the furnace the time from the internet |
 | `waiting_for_temperature` | bool | The profile clock is paused until the kiln is near its target |
 | `heater_contactor_closed` | bool | K1, controlled by the firmware |
 | `main_contactor_closed` | bool | K2, closed with the ON button at the furnace. Start and Set Temperature are refused while it's open |
@@ -173,6 +176,10 @@ Sets the simulation speed multiplier. Only available when connected to the simul
 - Affects all timestamps in state updates and history
 - The frontend uses simulated time for the "Now" marker when connected to simulator
 
+#### Set Internet (Simulator Only)
+
+`SetInternetCommand` (`connected`) starts or stops giving the furnace the time from the internet, as NTP will on the ESP32.
+
 #### Press Button (Simulator Only)
 Presses ON or OFF at the simulated furnace, which closes or opens the main contactor (K2). ON does nothing during a fault.
 
@@ -210,20 +217,33 @@ Up to 32 profiles of 10 KB each. Names can have up to 59 letters, digits, spaces
 - **Passwords are never sent.** They read as empty, and saving an empty one leaves it unchanged
 - Preferences that affect control are refused while heating or checking, and otherwise take effect at once
 
+#### Time
+
+The furnace has no battery, so it forgets the time of day when it restarts. It works fully without it:
+
+- **Clock seconds** always go up, even across restarts. History and logs are recorded in them, so they're always in order. Each startup begins at least 10 minutes after the last thing recorded before it
+- **`SetClockCommand` (`time_ms`)** gives it the time, as a Unix timestamp in ms. The page sends it each time it connects. The furnace uses the first one after a startup, and ignores times outside 2026 to 2100
+- **Internet time** replaces a browser's, and a browser never replaces it
+- **`startups`**, in history and log responses, lists up to 32 startups, oldest first. The last is the current one. For each, `start_s` is the clock when it began, and `zero_ms` the time of day when the clock was at 0, or 0 if it never knew. So the date of anything recorded in it is `zero_ms + 1000 × clock seconds`
+
+If a startup never knew the time, nobody can tell how long the furnace was off after it. The page joins it on with a gap marked "Restarted, time off unknown".
+
+All times are in UTC. The page shows them in the viewer's time zone.
+
 #### Temperature History
 
 `HistoryRequest` returns a `HistoryResponse` with points oldest first.
 
 | Request field | Type | Description |
 |-------|------|-------------|
-| `since_ms` | long | Only points after this time. 0 for all |
+| `after_s` | uint | Only points after this, in clock seconds. 0 for all |
 | `limit` | int | Most points to return. 0 for as many as fit, up to 200 |
 
-If `has_more` is true, ask again with `since_ms` set to the last `timestamp_ms`. `interval_ms` is the time between points, and `max_age_ms` how far back they go: 24 hours.
+If `has_more` is true, ask again with `after_s` set to the last `clock_s`. `interval_ms` is the time between points, and `max_age_ms` how far back they go: 24 hours.
 
 | Point field | Type | Description |
 |-------|------|-------------|
-| `timestamp_ms` | long | Unix timestamp in ms |
+| `clock_s` | uint | When it was recorded, in clock seconds. See [Time](#time) |
 | `kiln_temp`, `set_temp`, `case_temp` | float | °C. `set_temp` is 0 if there was no target |
 | `heat_percent` | int | Average power since the point before |
 | `element_current` | float | Average amps since the point before |
@@ -237,17 +257,18 @@ The marker fields aren't recorded.
 
 | Request | Response |
 |---------|----------|
-| `ListLogsRequest` | `LogListResponse`: name and size of each, newest first |
-| `GetLogRequest` (`name`, `offset`) | `LogContentResponse`: up to 10 KB from `offset`, and the `size` of the whole log. Ask again from the end of each part until you have it all |
+| `ListLogsRequest` | `LogListResponse`: name, size, and start time of each, newest first. The start is empty if it isn't known |
+| `GetLogRequest` (`name`, `offset`) | `LogContentResponse`: up to 10 KB from `offset`, and the `size` of the whole log. Ask again from the end of each part until you have it all. It includes `startups`, to work out the times of rows that have none |
 
-Each run and each manual hold has its own CSV file, named with its start time in UTC, such as `2026-12-27_14-30-05_hardening.csv`. A row is added every `LOG_Window` seconds:
+Each run and each manual hold has its own CSV file, numbered in order, such as `00012_hardening.csv`. A log downloaded from the page has its date in the name too, if it's known. A row is added every `LOG_Window` seconds:
 
 ```
-time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waiting,firmware
-2026-12-27T14:30:05Z,start,1,20.0,20.0,20.0,0,0.0,0.000,0,0
-2026-12-27T14:30:15Z,,1,21.5,20.9,20.0,50,14.8,0.010,10,0
+time,clock_s,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waiting,firmware
+2026-12-27T14:30:05Z,605,start,1,20.0,20.0,20.0,0,0.0,0.000,0,0,1.2.0
+2026-12-27T14:30:15Z,615,,1,21.5,20.9,20.0,50,14.8,0.010,10,0,
 ```
 
+- `time` is in UTC, and empty if the furnace didn't know it yet. `clock_s` is always there. The page fills in what it can when you view or download a log
 - `event` is empty, or one of `start`, `resume`, `segment`, `jump`, `lid open`, `stop`, `completed`, or `fault` with its code
 - `power_pct` and `average_a` are averages since the row before; `kwh` is the total so far
 - `place_s` is how far into the profile it is, empty for a manual hold. `waiting` is 1 while the profile waits for the furnace to catch up
@@ -262,7 +283,6 @@ time,event,segment,target_c,kiln_c,case_c,power_pct,average_a,kwh,place_s,waitin
 |---|---|
 | `VERSION`, `UPTIME_S` | Firmware version, and seconds since startup |
 | `WIFI`, `IP_ADDRESS`, `MAC_ADDRESS` | Network, as text |
-| `CLOCK` | Where the time came from, as text |
 | `WATCHDOG` | State of the external watchdog, as text |
 | `TOTAL_KB`, `USED_KB` | Storage |
 | `FREE_HEAP`, `SMALLEST_HEAP`, `LARGEST_HEAP` | Memory in bytes: free now, least free since startup, and largest free block |

@@ -53,6 +53,10 @@ namespace HeatTreatFurnace::Communication
             PrivHandleSetLidCommand(requestId, aClientId, envelope->message_as_SetLidCommand());
             break;
 
+        case ::Furnace::ClientMessage::SetInternetCommand:
+            PrivHandleSetInternetCommand(requestId, aClientId, envelope->message_as_SetInternetCommand());
+            break;
+
         case ::Furnace::ClientMessage::StopCommand:
             PrivHandleStopCommand(requestId, aClientId);
             break;
@@ -89,6 +93,14 @@ namespace HeatTreatFurnace::Communication
         case ::Furnace::ClientMessage::LearnCurrentCommand:
             myLogger.Log(Log::LogLevel::Info, "MsgHandler", "LearnCurrentCommand received");
             PrivSubmit(requestId, aClientId, Control::CommandId::LearnCurrent);
+            break;
+
+        case ::Furnace::ClientMessage::SetClockCommand:
+            if (envelope->message_as_SetClockCommand() != nullptr)
+            {
+                myStores.clock.SetTime(envelope->message_as_SetClockCommand()->time_ms(), Storage::TimeSource::Browser);
+            }
+            PrivSendAck(requestId, aClientId, true);
             break;
 
         case ::Furnace::ClientMessage::DismissDriftCommand:
@@ -358,6 +370,19 @@ namespace HeatTreatFurnace::Communication
         }
     }
 
+    void FurnaceMessageHandler::PrivHandleSetInternetCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetInternetCommand* aCmd)
+    {
+        if ((mySimulator == nullptr) || (aCmd == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Only available in the simulator");
+        }
+        else
+        {
+            mySimulator->SetInternet(aCmd->connected());
+            PrivSendAck(aRequestId, aClientId, true);
+        }
+    }
+
     void FurnaceMessageHandler::PrivHandlePressButtonCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::PressButtonCommand* aCmd)
     {
         if ((mySimulator == nullptr) || (aCmd == nullptr))
@@ -373,10 +398,10 @@ namespace HeatTreatFurnace::Communication
 
     void FurnaceMessageHandler::PrivHandleHistoryRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::HistoryRequest* aReq)
     {
-        const int64_t since = (aReq != nullptr) ? aReq->since_ms() : 0;
+        const uint32_t since = (aReq != nullptr) ? aReq->after_s() : 0U;
         const int32_t limit = (aReq != nullptr) ? aReq->limit() : 0;
         const bool hasMore = myStores.history.Read(since, (limit > 0) ? static_cast<size_t>(limit) : 0U, myPage);
-        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeHistoryResponse(aRequestId, myStores.history, myPage, hasMore, myEncodeBuffer));
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeHistoryResponse(aRequestId, myStores.history, myStores.clock.GetStartups(), myPage, hasMore, myEncodeBuffer));
     }
 
     void FurnaceMessageHandler::PrivHandleListProfilesRequest(uint32_t aRequestId, uint32_t aClientId)
@@ -490,7 +515,7 @@ namespace HeatTreatFurnace::Communication
     void FurnaceMessageHandler::PrivHandleListLogsRequest(uint32_t aRequestId, uint32_t aClientId)
     {
         myStores.logs.UpdateList();
-        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeLogListResponse(aRequestId, myStores.logs.GetList(), myEncodeBuffer));
+        PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeLogListResponse(aRequestId, myStores.logs, myStores.clock, myEncodeBuffer));
     }
 
     void FurnaceMessageHandler::PrivHandleGetLogRequest(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::GetLogRequest* aReq)
@@ -511,7 +536,7 @@ namespace HeatTreatFurnace::Communication
             }
             if (isRead)
             {
-                PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeLogContentResponse(aRequestId, name, myText, offset, size.value_or(0U), myEncodeBuffer));
+                PrivSendEncoded(aRequestId, aClientId, MessageCodec::EncodeLogContentResponse(aRequestId, name, myStores.clock.GetStartups(), myText, offset, size.value_or(0U), myEncodeBuffer));
             }
             else
             {

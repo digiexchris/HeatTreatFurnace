@@ -305,7 +305,7 @@ The firmware keeps 24 hours of history in RAM, every 10 seconds in the simulator
 
 ```typescript
 interface HistoryPoint {
-  t: number;   // Timestamp (ms)
+  t: number;   // Furnace clock (s). See Time in API.md
   k: number;   // Kiln temperature (°C)
   s: number;   // Set/target temperature (°C)
   p: number;   // Heat power (%)
@@ -348,7 +348,7 @@ Preferences are stored in `config.conf`, on the ESP32's LittleFS filesystem. [fr
 **Categories:**
 - WiFi: SSID, password, mode, retry count
 - HTTP: Authentication credentials
-- Time: NTP servers, timezone offsets
+- Time: NTP servers
 - PID: Control parameters (Kp, Ki, Kd, window, threshold), low-temperature power limit
 - Logging: Interval, file limits
 - Safety: Temperature limits, thermal runaway settings

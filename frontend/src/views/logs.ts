@@ -1,12 +1,14 @@
 // Logs view
 
 import { furnaceNow, state, ws } from '../state.js';
-import { escapeHtml, formatDay, formatDuration, getErrorMessage, NOT_CONNECTED, saveFile } from '../utils.js';
+import { escapeHtml, formatDay, formatDuration, formatElapsed, getErrorMessage, NOT_CONNECTED, saveFile } from '../utils.js';
 import { showError } from '../ui/ask.js';
 import { formatTemp, onUnitChange } from '../units.js';
 import { isActive } from '../types/state.js';
-import { parseLog, summarize } from '../log.js';
-import type { LogRow } from '../log.js';
+import { toLocal, waitForClock } from '../clock.js';
+import type { Startup } from '../clock.js';
+import { fillTimes, parseLog, summarize } from '../log.js';
+import type { Log, LogRow } from '../log.js';
 import { drawLogChart, removeLogChart } from '../chart/log.js';
 import { say } from '../equipment.js';
 import {
@@ -17,22 +19,34 @@ import {
   DecodedLogContentResponse,
 } from '../flatbuffers.js';
 
+function formatClock(ms: number): string {
+  return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function describeStart(start: string): string {
+  const ms = toLocal(Date.parse(start) || 0);
+  if (!ms) return 'Date unknown';
+  const text = `${formatDay(ms, furnaceNow ?? Date.now())}, ${formatClock(ms)}`;
+  return text[0].toUpperCase() + text.slice(1);
+}
+
 export async function loadLogsList() {
   const tbody = document.getElementById('logsTableBody');
   if (!tbody) return;
   try {
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-      tbody.innerHTML = `<tr><td colspan="3" style="color:var(--text-muted)">${say(NOT_CONNECTED)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" style="color:var(--text-muted)">${say(NOT_CONNECTED)}</td></tr>`;
       return;
     }
     const resp = await sendRequest(ws, encodeListLogsRequest()) as DecodedLogListResponse;
     if (!resp.logs.length) {
-      tbody.innerHTML = '<tr><td colspan="3" style="color:var(--text-muted)">No logs yet</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="4" style="color:var(--text-muted)">No logs yet</td></tr>';
       return;
     }
     tbody.innerHTML = resp.logs.map((f) => `
           <tr>
             <td>${escapeHtml(f.name)}</td>
+            <td data-label="Started">${describeStart(f.start)}</td>
             <td>${Math.max(1, Math.round(f.size / 1024))} kB</td>
             <td class="actions">
               <button class="btn-small" data-view-log="${escapeHtml(f.name)}">View Chart</button>
@@ -41,39 +55,42 @@ export async function loadLogsList() {
           </tr>
         `).join('');
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="3" style="color:var(--error)">${getErrorMessage(err)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" style="color:var(--error)">${getErrorMessage(err)}</td></tr>`;
   }
 }
 
-async function readLog(name: string): Promise<string> {
+async function readLog(name: string): Promise<{ text: string; startups: Startup[] }> {
   if (!ws || ws.readyState !== WebSocket.OPEN) throw new Error(say(NOT_CONNECTED));
   let text = '';
+  let startups: Startup[] = [];
   let isDone = false;
   while (!isDone) {
     // It comes in parts. Logs are plain ASCII, so characters are bytes
     const part = await sendRequest(ws, encodeGetLogRequest(name, text.length)) as DecodedLogContentResponse;
     text += part.content;
+    startups = part.startups;
     isDone = text.length >= part.size || part.content.length === 0;
   }
-  return text;
+  await waitForClock();
+  return { text, startups };
 }
 
-/** Such as "hardening" from 2026-12-27_14-30-05_hardening.csv */
+/** Such as "hardening" from 00012_hardening.csv */
 function getTitle(name: string): string {
-  return name.replace(/^[\d-]+_[\d-]+_/, '').replace(/\.csv$/, '');
+  return name.replace(/^\d+_/, '').replace(/\.csv$/, '');
 }
 
-function getResult(end: string, last: LogRow): string {
+function getResult(end: string, last: LogRow, isDated: boolean): string {
   if (end === 'completed') return 'Completed';
   if (end === 'lid open') return 'Paused';
   if (end.startsWith('fault')) return `Fault ${end.slice(6)}`;
   if (end !== '') return 'Stopped';
   // Rows are written every 5 minutes
-  const isRecent = (furnaceNow ?? Date.now()) / 1000 - last.time < 600;
+  const isRecent = isDated && (furnaceNow ?? Date.now()) / 1000 - last.time < 600;
   return isActive(state) && isRecent ? 'Running' : 'Cut off';
 }
 
-let shown: { name: string; rows: LogRow[] } | null = null;
+let shown: { name: string; log: Log } | null = null;
 
 const get = (id: string) => document.getElementById(id)!;
 
@@ -88,10 +105,11 @@ export async function loadLog() {
   get('logDetails').hidden = true;
   get('logCards').innerHTML = '';
   try {
-    const rows = parseLog(await readLog(name));
+    const { text, startups } = await readLog(name);
+    const log = parseLog(text, startups);
     // Another log may have been opened meanwhile
     if (get('view-log').classList.contains('active') && window.location.hash.endsWith(encodeURIComponent(name))) {
-      shown = { name, rows };
+      shown = { name, log };
       showLog();
     }
   } catch (err) {
@@ -102,16 +120,17 @@ export async function loadLog() {
 
 function showLog() {
   if (!shown) return;
-  const { rows } = shown;
+  const { rows, isDated, joins } = shown.log;
   const last = rows[rows.length - 1];
-  const summary = summarize(rows);
-  const result = getResult(summary.end, last);
+  const summary = summarize(shown.log);
+  const result = getResult(summary.end, last, isDated);
   const now = furnaceNow ?? Date.now();
-  const clock = (time: number) => new Date(time * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // Without a date, times are counted from the start
+  const clock = (time: number) => isDated ? formatClock(time * 1000) : formatElapsed(time);
   const day = (time: number) => formatDay(time * 1000, now);
   const [from, to] = [rows[0].time, last.time];
   const end = result === 'Running' ? 'now' : `${day(to) === day(from) ? '' : `${day(to)}, `}${clock(to)}`;
-  const start = `${day(from)}, ${clock(from)} to ${end}`;
+  const start = isDated ? `${day(from)}, ${clock(from)} to ${end}` : 'Date unknown. Times are counted from the start';
 
   if (summary.isManual) get('logTitle').textContent = 'Manual hold';
   get('logWhen').textContent = start[0].toUpperCase() + start.slice(1);
@@ -127,7 +146,7 @@ function showLog() {
   get('logPlanName').textContent = summary.isManual ? 'Target' : 'Profile';
   get('logWaitKey').hidden = !rows.some(row => row.isWaiting);
   get('logDetails').hidden = false;
-  drawLogChart(get('logChart'), rows, summary.events);
+  drawLogChart(get('logChart'), rows, summary.events, joins, clock);
 }
 
 onUnitChange(showLog);
@@ -143,10 +162,22 @@ export function initLogs() {
   });
 }
 
+/** With the times filled in, in UTC, and the date in the name. A damaged log stays as it is */
+function getDownload(name: string, text: string, startups: Startup[]): [name: string, text: string] {
+  try {
+    const { rows, isDated } = parseLog(text, startups);
+    const date = isDated ? `${new Date(rows[0].time * 1000).toISOString().slice(0, 10)}_` : '';
+    return [name.replace(/^(\d+_)?/, number => number + date), fillTimes(text, startups)];
+  } catch {
+    return [name, text];
+  }
+}
+
 async function saveLog(name: string, errorId: string) {
   showError(errorId, '');
   try {
-    saveFile(name, await readLog(name), 'text/csv');
+    const { text, startups } = await readLog(name);
+    saveFile(...getDownload(name, text, startups), 'text/csv');
   } catch (err) {
     showError(errorId, `${name} wasn't downloaded`, getErrorMessage(err));
   }

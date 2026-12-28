@@ -2,6 +2,7 @@
 
 import { say, setEquipment } from './equipment.js';
 import { convertMessage } from './units.js';
+import { forgetClock, setClock, toLocal } from './clock.js';
 import { nameSimulatedFaults } from './commands.js';
 import { relabelChart } from './chart/dashboard.js';
 import {
@@ -9,11 +10,11 @@ import {
   reconnectTimeout, setReconnectTimeout,
   RECONNECT_INTERVAL_MS, SILENCE_TIMEOUT_MS, resetChartData,
   state,
-  setIsSimulator, setTimeScale, setFurnaceNow, isSimulator, timeScale,
+  setIsSimulator, setTimeScale, furnaceNow, isSimulator, timeScale,
   setIsOnline, stopPressedAt, setStopPressedAt,
 } from './state.js';
 import type { FurnaceState, FurnaceModeCode, ProfileSubStateCode, ManualSubStateCode, IncomingMessage } from './types/state.js';
-import { encodeSetTimeScaleCommand, encodeStopCommand, sendRequest, RequestTimeout } from './flatbuffers.js';
+import { encodeSetClockCommand, encodeSetTimeScaleCommand, encodeStopCommand, sendRequest, RequestTimeout } from './flatbuffers.js';
 import { getAddress, getSavedAddress, parseAddress, saveAddress } from './address.js';
 import { getErrorMessage } from './utils.js';
 import { log, refreshSystem } from './views/system.js';
@@ -75,6 +76,9 @@ export function connect() {
     setConnected(true);
     log('ack', 'Connected (FlatBuffers mode)');
     if (stopPressedAt) void deliverStop(true);
+    // It may have restarted, and it can't know the time by itself without the internet
+    forgetClock();
+    socket.send(encodeSetClockCommand(Date.now()));
     void loadProfileSelect();
     resetChartData();
     void loadChartHistory();
@@ -253,6 +257,8 @@ function updateSimulatorUI() {
   }
   const lid = document.getElementById('simulatedLid') as HTMLInputElement | null;
   if (lid) lid.checked = state.lid_open;
+  const internet = document.getElementById('simulatedInternet') as HTMLInputElement | null;
+  if (internet) internet.checked = state.simulated_internet;
   document.querySelectorAll<HTMLInputElement>('#simulatedFaults input').forEach((box, i) => {
     box.checked = ((state.simulated_faults >> i) & 1) !== 0;
   });
@@ -277,6 +283,9 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
   switch (msg.type) {
     case 'state': {
       const s = msg as DecodedState;
+      // Before everything that uses the time
+      setClock(s.clockMs, s.currTimeMs);
+      const toIso = (ms: number) => ms ? new Date(toLocal(ms)).toISOString() : null;
       const newState: FurnaceState = {
         mode: s.mode as FurnaceModeCode,
         profile_state: s.profileState as ProfileSubStateCode,
@@ -289,9 +298,11 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         heat_percent: s.heatPercent,
         temp_change: s.tempChange,
         step: s.step || '',
-        prog_start: s.progStartMs ? new Date(Number(s.progStartMs)).toISOString() : null,
-        prog_end: s.progEndMs ? new Date(Number(s.progEndMs)).toISOString() : null,
-        curr_time: new Date(Number(s.currTimeMs)).toISOString(),
+        prog_start: toIso(Number(s.progStartMs)),
+        prog_end: toIso(Number(s.progEndMs)),
+        curr_time: new Date(furnaceNow ?? Date.now()).toISOString(),
+        time_source: s.timeSource,
+        simulated_internet: s.simulatedInternet,
         error_message: s.errorMessage,
         allowed_commands: s.allowedCommands,
         waiting_for_temperature: s.waitingForTemperature,
@@ -309,14 +320,14 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         restored_kiln_temp: s.restoredKilnTemp,
         place_s: s.placeS,
         stopped_place_s: s.stoppedPlaceS,
-        start_ms: s.startMs,
+        start_ms: toLocal(s.startMs),
         run_time_s: s.runTimeS,
         run_waiting_s: s.runWaitingS,
         hold_time_s: s.holdTimeS,
         run_ended: s.runEnded,
         voltage_known: s.voltageKnown,
         power_kw: s.powerKw,
-        last_run: s.lastRun,
+        last_run: s.lastRun && { ...s.lastRun, endMs: toLocal(s.lastRun.endMs) },
         profile_length_s: s.profileLengthS,
         place_segment: s.placeSegment,
         lid_open: s.lidOpen,
@@ -331,10 +342,8 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         ssr_on_ms: s.ssrOnMs,
         ssr_on_current: s.ssrOnCurrent,
       };
-      // Before the rest of the page, which uses the furnace's time
       setIsSimulator(s.isSimulator);
       setTimeScale(s.timeScale);
-      setFurnaceNow(s.currTimeMs ? Number(s.currTimeMs) : null);
       if (setEquipment(s.equipment)) {
         nameSimulatedFaults();
         relabelChart();

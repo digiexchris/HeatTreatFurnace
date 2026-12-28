@@ -93,7 +93,7 @@ test('live readings never push out the last 24 hours, and changes are kept', () 
   for (let time = 0; time < DAY + 3600; time += 0.5) addPoint(data, point(time, null));
   expect(data.timestamps.length).toBeLessThanOrEqual(MAX_POINTS);
   expect(data.timestamps[data.timestamps.length - 1] - data.timestamps[0]).toBeGreaterThan(DAY - 60);
-  expect(new Set(Object.values(data).map(list => list.length)).size).toBe(1);
+  expect(new Set(Object.values({ ...data, joins: data.timestamps }).map(list => list.length)).size).toBe(1);
 
   const run = createChartData();
   [point(0, 0), point(0.5, 0), point(1, 1, { isWaiting: true }), point(1.5, 1), point(2, 2), point(2.5, 2)].forEach(p => addPoint(run, p));

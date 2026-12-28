@@ -67,6 +67,15 @@ enum MarkerType : byte {
 // Server → Client Messages
 // ============================================
 
+// What told the furnace the time of day. It has no battery, so it forgets when it restarts
+enum TimeSource: ubyte { None = 0, Browser = 1, Internet = 2 }
+
+// One power-up. The furnace counts clock seconds, which always go up, even across restarts
+table Startup {
+  start_s: uint;  // Clock seconds when it began
+  zero_ms: long;  // The time of day when the clock was at 0, in milliseconds since 1970, or 0 if unknown
+}
+
 // The last run of a profile that is over
 table LastRun {
   time_s: uint;  // Real time
@@ -90,7 +99,7 @@ table State {
   step: string;
   prog_start_ms: long;
   prog_end_ms: long;
-  curr_time_ms: long;
+  curr_time_ms: long;  // 0 if unknown, like the two above
   error_message: string;  // Set when mode is Fault
   // Simulator-specific fields (ignored by real ESP32)
   is_simulator: bool = false;
@@ -138,6 +147,9 @@ table State {
   equipment: Equipment;  // What to call it on the page
   learning_current: bool;  // Heating at a temperature whose element current isn't known yet, so the energy may still change a little
   ageing_percent: float;  // How the element current has changed since calibration, averaged over the latest runs
+  clock_ms: long;  // Like clock seconds, in milliseconds
+  time_source: TimeSource;
+  simulated_internet: bool;  // Simulator only
   drift_percent: short;  // Tell the user that it has changed by this much: 10, 20, -10... 0 if there's nothing to tell
 }
 
@@ -148,7 +160,7 @@ table Ack {
 }
 
 table HistoryPoint {
-  timestamp_ms: long;
+  clock_s: uint;
   kiln_temp: float;
   set_temp: float;
   heat_percent: ubyte;
@@ -166,7 +178,8 @@ table HistoryResponse {
   interval_ms: uint;
   max_age_ms: uint;
   data: [HistoryPoint];  // Oldest first
-  has_more: bool;  // Ask again with since_ms set to the last timestamp
+  has_more: bool;  // Ask again with after_s set to the last clock_s
+  startups: [Startup];  // Oldest first. The last is this one
 }
 
 table ProfileInfo {
@@ -198,6 +211,7 @@ table DebugInfoResponse {
 table LogInfo {
   name: string;
   size: uint;
+  start: string;  // When it began, such as 2026-12-27T14:30:05Z. Empty if unknown
 }
 
 table LogListResponse {
@@ -209,6 +223,7 @@ table LogContentResponse {
   content: string;  // Part of the CSV, up to 10 KB
   offset: uint;
   size: uint;  // Of the whole log
+  startups: [Startup];  // To work out the dates of rows that have none
 }
 
 table Error {
@@ -237,8 +252,13 @@ table CalibrateCurrentCommand { current: float; }
 
 // New elements were fitted: keep the sensor's scale, but learn their current again
 table LearnCurrentCommand {}
+// The time in the browser. Every page sends it on connecting; it's ignored if the furnace already knows
+table SetClockCommand { time_ms: long; }
 // Hide drift_percent until the next step of 10%
 table DismissDriftCommand {}
+
+// Simulator-only: whether the furnace can get the time from the internet
+table SetInternetCommand { connected: bool; }
 
 // Simulator-only: Set time acceleration (1.0 to 25.0)
 table SetTimeScaleCommand { time_scale: float; }
@@ -252,7 +272,7 @@ table SetSimulatedFaultCommand { fault: SimulatedFault; active: bool; }
 // Note: Firmware upload uses HTTP POST /update-firmware
 
 table HistoryRequest {
-  since_ms: long = 0;  // Only points after this
+  after_s: uint = 0;  // Only points after this, in clock seconds
   limit: int = 0;  // 0 for as many as fit in a message
 }
 
@@ -307,7 +327,9 @@ union ClientMessage {
   JumpCommand,
   SetLidCommand,  // Simulator only
   LearnCurrentCommand,
-  DismissDriftCommand
+  DismissDriftCommand,
+  SetClockCommand,
+  SetInternetCommand  // Simulator only
 }
 
 union ServerMessage {

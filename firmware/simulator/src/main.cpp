@@ -47,7 +47,11 @@ namespace
         auto* ctx = static_cast<TickContext*>(aUserData);
 
         ctx->runner->Tick();
-        ctx->app->Update(ctx->runner->GetTimeMs());
+        ctx->app->Update(ctx->runner->GetUptime());
+        if (const std::optional<int64_t> time = ctx->runner->GetInternetTimeMs())
+        {
+            ctx->app->SetInternetTime(*time);
+        }
 
         const auto now = Clock::now();
         if (gIsStopRequested != 0 || (ctx->rebootTime && now >= *ctx->rebootTime))
@@ -133,9 +137,8 @@ namespace
             aHardware.files, *history, Simulator::Config::HISTORY_INTERVAL, transport, aHardware.systemInfo, aHardware.logger, &runner});
         app->Load();
 
-        // Run the firmware's control loop against a simulated furnace. Simulated time may have run ahead before a restart
-        const auto now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
-        runner.Start(app->GetMailbox(), app->GetControlSettings(), std::max<int64_t>(now.count(), app->GetLatestTimeMs()));
+        // Run the firmware's control loop against a simulated furnace
+        runner.Start(app->GetMailbox(), app->GetControlSettings());
         app->Restore(runner.GetLoop());
 
         TickContext context{&runner, app.get(), &transport, Clock::now(), std::nullopt};

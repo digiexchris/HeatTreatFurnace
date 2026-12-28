@@ -1,6 +1,7 @@
 #include "Storage/LogStore.hpp"
 
 #include "Text/Counting.hpp"
+#include "Text/Fields.hpp"
 
 #include <cstddef>
 
@@ -37,6 +38,54 @@ namespace HeatTreatFurnace::Storage
     const FileList& LogStore::GetList() const&
     {
         return myFiles;
+    }
+
+    std::uint32_t LogStore::GetNextNumber()
+    {
+        constexpr std::size_t DIGITS = 5U;
+        std::uint32_t highest = 0U;
+        myStore.List(Folder::Logs, myFiles);
+        for (const FileInfo& file : myFiles)
+        {
+            const etl::string_view name(file.name);
+            std::int64_t number = 0;
+            const bool isNumber = Text::ToNumber(name.substr(0U, DIGITS), number);
+            const std::size_t end = name.find('_');
+            const bool isNumbered = isNumber && (end == DIGITS) && (number > 0);
+            highest = isNumbered ? etl::max(highest, static_cast<std::uint32_t>(number)) : highest;
+        }
+        return Text::Next(highest);
+    }
+
+    void LogStore::GetStart(const etl::string_view& aName, const FurnaceClock& aClock, LogTime& aTime)
+    {
+        // Its first row, after the names of the columns, starts with the time if it was known, then the clock seconds
+        etl::string<256> text;
+        aTime.clear();
+        if (Read(aName, 0U, text))
+        {
+            etl::string_view row(text);
+            row.remove_prefix(etl::min(Text::Next(row.find('\n')), row.size()));
+            const etl::string_view time = row.substr(0U, etl::min(row.find(','), row.size()));
+            row.remove_prefix(etl::min(Text::Next(time.size()), row.size()));
+            std::int64_t seconds = 0;
+            const bool isNumber = Text::ToNumber(row.substr(0U, etl::min(row.find(','), row.size())), seconds);
+            const bool isClock = isNumber && (seconds >= 0) && (seconds <= static_cast<std::int64_t>(UINT32_MAX));
+            const std::int64_t start = isClock ? aClock.ToTimeMs(static_cast<std::uint32_t>(seconds)) : 0;
+
+            if (start != 0)
+            {
+                Text::AppendTime(aTime, start);
+            }
+            else if (time.size() <= aTime.max_size())
+            {
+                aTime.assign(time.begin(), time.end());
+            }
+            else
+            {
+                // Not a log
+            }
+        }
     }
 
     std::optional<std::uint32_t> LogStore::GetSize(const etl::string_view& aName)
@@ -97,7 +146,7 @@ namespace HeatTreatFurnace::Storage
 
     bool LogStore::PrivRemoveOldest(const etl::string_view& aName, const etl::string_view& aKeptName)
     {
-        // Names start with the date, so the first is the oldest
+        // Names start with a number that goes up, so the first is the oldest
         std::uint32_t oldest = 0U;
         bool isFound = false;
         while ((!isFound) && (oldest < myFiles.size()))

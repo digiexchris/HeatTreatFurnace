@@ -3,6 +3,7 @@
 
 import * as flatbuffers from 'flatbuffers';
 
+import { Startup, StartupT } from '../furnace/startup.js';
 
 
 export class LogContentResponse implements flatbuffers.IUnpackableObject<LogContentResponseT> {
@@ -47,8 +48,18 @@ size():number {
   return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
 }
 
+startups(index: number, obj?:Startup):Startup|null {
+  const offset = this.bb!.__offset(this.bb_pos, 12);
+  return offset ? (obj || new Startup()).__init(this.bb!.__indirect(this.bb!.__vector(this.bb_pos + offset) + index * 4), this.bb!) : null;
+}
+
+startupsLength():number {
+  const offset = this.bb!.__offset(this.bb_pos, 12);
+  return offset ? this.bb!.__vector_len(this.bb_pos + offset) : 0;
+}
+
 static startLogContentResponse(builder:flatbuffers.Builder) {
-  builder.startObject(4);
+  builder.startObject(5);
 }
 
 static addName(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset) {
@@ -67,17 +78,34 @@ static addSize(builder:flatbuffers.Builder, size:number) {
   builder.addFieldInt32(3, size, 0);
 }
 
+static addStartups(builder:flatbuffers.Builder, startupsOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(4, startupsOffset, 0);
+}
+
+static createStartupsVector(builder:flatbuffers.Builder, data:flatbuffers.Offset[]):flatbuffers.Offset {
+  builder.startVector(4, data.length, 4);
+  for (let i = data.length - 1; i >= 0; i--) {
+    builder.addOffset(data[i]!);
+  }
+  return builder.endVector();
+}
+
+static startStartupsVector(builder:flatbuffers.Builder, numElems:number) {
+  builder.startVector(4, numElems, 4);
+}
+
 static endLogContentResponse(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createLogContentResponse(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset, offset:number, size:number):flatbuffers.Offset {
+static createLogContentResponse(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, contentOffset:flatbuffers.Offset, offset:number, size:number, startupsOffset:flatbuffers.Offset):flatbuffers.Offset {
   LogContentResponse.startLogContentResponse(builder);
   LogContentResponse.addName(builder, nameOffset);
   LogContentResponse.addContent(builder, contentOffset);
   LogContentResponse.addOffset(builder, offset);
   LogContentResponse.addSize(builder, size);
+  LogContentResponse.addStartups(builder, startupsOffset);
   return LogContentResponse.endLogContentResponse(builder);
 }
 
@@ -86,7 +114,8 @@ unpack(): LogContentResponseT {
     this.name(),
     this.content(),
     this.offset(),
-    this.size()
+    this.size(),
+    this.bb!.createObjList<Startup, StartupT>(this.startups.bind(this), this.startupsLength())
   );
 }
 
@@ -96,6 +125,7 @@ unpackTo(_o: LogContentResponseT): void {
   _o.content = this.content();
   _o.offset = this.offset();
   _o.size = this.size();
+  _o.startups = this.bb!.createObjList<Startup, StartupT>(this.startups.bind(this), this.startupsLength());
 }
 }
 
@@ -104,19 +134,22 @@ constructor(
   public name: string|Uint8Array|null = null,
   public content: string|Uint8Array|null = null,
   public offset: number = 0,
-  public size: number = 0
+  public size: number = 0,
+  public startups: (StartupT)[] = []
 ){}
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const name = (this.name !== null ? builder.createString(this.name!) : 0);
   const content = (this.content !== null ? builder.createString(this.content!) : 0);
+  const startups = LogContentResponse.createStartupsVector(builder, builder.createObjectOffsetList(this.startups));
 
   return LogContentResponse.createLogContentResponse(builder,
     name,
     content,
     this.offset,
-    this.size
+    this.size,
+    startups
   );
 }
 }

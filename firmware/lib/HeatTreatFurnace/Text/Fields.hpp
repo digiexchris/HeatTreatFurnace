@@ -71,8 +71,8 @@ namespace HeatTreatFurnace::Text
     /// Returns false if the text was changed or cut short since it was sealed
     [[nodiscard]] bool IsSealed(const etl::string_view& aText);
 
-    /// Add a UTC time, such as 2026-12-27T14:30:05Z, or 2026-12-27_14-30-05 in a file name
-    void AppendTime(etl::istring& aText, std::int64_t aTimeMs, bool anIsForFileName);
+    /// Add a UTC time, such as 2026-12-27T14:30:05Z
+    void AppendTime(etl::istring& aText, std::int64_t aTimeMs);
 }
 
 #endif // HEATTREATFURNACE_TEXT_FIELDS_HPP

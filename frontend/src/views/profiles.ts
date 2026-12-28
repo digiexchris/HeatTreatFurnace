@@ -1,5 +1,6 @@
 // Profiles view
 
+import { toLocal } from '../clock.js';
 import { ws, isLoadAllowed, previewCache, furnaceNow } from '../state.js';
 import { escapeHtml, escapeJs, escapeAttr, getErrorMessage, describeLastRun, formatDuration, formatLastRun, NOT_CONNECTED, toTitle } from '../utils.js';
 import { say } from '../equipment.js';
@@ -47,7 +48,7 @@ export async function loadProfileList() {
     tbody.innerHTML = resp.profiles.map((f) => {
       const attrName = escapeAttr(f.name);
       const jsName = escapeJs(f.name);
-      const when = f.lastRun ? describeLastRun(f.lastRun, furnaceNow ?? Date.now()) : '';
+      const when = f.lastRun ? describeLastRun({ ...f.lastRun, endMs: toLocal(f.lastRun.endMs) }, furnaceNow ?? Date.now()) : '';
       const lastRun = f.lastRun ? `${formatLastRun(f.lastRun)}${when ? `<br><span class="caption">${escapeHtml(when)}</span>` : ''}` : 'Not run yet';
       const description = escapeHtml(f.description || 'No description provided.');
       return `

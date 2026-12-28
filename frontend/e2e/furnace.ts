@@ -136,6 +136,10 @@ export class Operator {
     await this.check(this.text('simulatedLid'), isOpen);
   }
 
+  async setInternet(isConnected: boolean) {
+    await this.check(this.text('simulatedInternet'), isConnected);
+  }
+
   async pressOn() {
     await this.page.getByTitle(/^Press ON at the /).click();
     await expect(this.hint).not.toContainText('Press ON');

@@ -124,11 +124,11 @@ namespace HeatTreatFurnace::Test
         TEST_CASE("Times are written in UTC")
         {
             etl::string<64> text;
-            AppendTime(text, 1798381805123, false);
+            AppendTime(text, 1798381805123);
             CHECK(text == "2026-12-27T14:30:05Z");
             text.clear();
-            AppendTime(text, 1709164800000, true);
-            CHECK(text == "2024-02-29_00-00-00");
+            AppendTime(text, 1709164800000);
+            CHECK(text == "2024-02-29T00:00:00Z");
         }
     }
 }

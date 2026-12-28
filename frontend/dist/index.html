@@ -844,6 +844,7 @@
       <button class="btn-small" title="Press ON at the furnace" onclick="sendCommand('press_button', { on: true })">ON</button>
       <button class="btn-small" title="Press OFF at the furnace" onclick="sendCommand('press_button', { on: false })">OFF</button>
       <label title="Open the furnace's lid"><input type="checkbox" id="simulatedLid" onchange="sendCommand('set_lid', { open: this.checked })"> Lid open</label>
+      <label title="Give the furnace the time from the internet"><input type="checkbox" id="simulatedInternet" onchange="sendCommand('set_internet', { connected: this.checked })"> Internet</label>
       <details class="fault-menu">
         <summary class="btn-small">Faults</summary>
         <div id="simulatedFaults"></div>
@@ -1028,12 +1029,13 @@
           <thead>
             <tr>
               <th>Name</th>
+              <th>Started</th>
               <th>Size</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody id="logsTableBody">
-            <tr><td colspan="3" class="caption">Loading...</td></tr>
+            <tr><td colspan="4" class="caption">Loading...</td></tr>
           </tbody>
         </table>
       </div>

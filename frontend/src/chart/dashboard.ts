@@ -11,8 +11,10 @@ import type { FurnaceState } from '../types/state.js';
 import { formatTimeLabel, getErrorMessage } from '../utils.js';
 import { say } from '../equipment.js';
 import { formatTick, getTempTicks, getUnit, onUnitChange } from '../units.js';
+import { dateCurrent, findDates, getClockSeconds, waitForClock } from '../clock.js';
+import type { Startup } from '../clock.js';
 import { COLORS, onColorChange } from './colors.js';
-import { STRIP, addStrip, drawPower, pixelRatio } from './strip.js';
+import { STRIP, addStrip, drawJoins, drawPower, pixelRatio } from './strip.js';
 import { addPoint, createChartData, fromHistory, fromState, hasRun } from './data.js';
 import { Timeline } from './plan.js';
 import { refreshJump, setupChartPicking } from './jump.js';
@@ -51,6 +53,7 @@ function updateTimeline() {
 
 function drawBackground(u: any) {
   drawPower(u, chartData, getLowest(), MAX_GAP);
+  drawJoins(u, chartData.timestamps, chartData.joins);
   const { ctx } = u;
   const r = pixelRatio();
   ctx.save();
@@ -127,7 +130,9 @@ function getSeriesData(): (number | null | undefined)[][] {
   const lineStart = line.length ? line[0].time : Infinity;
   const planned = new Map(line.map(point => [point.time, point.temp]));
   const recorded = new Map(timestamps.map((time, i) => [time, i]));
-  const times = [...new Set([...timestamps, ...planned.keys()])].sort((a, b) => a - b);
+  // Breaks the lines at a restart, if how long the furnace was off isn't known
+  const breaks = new Set(chartData.joins.map(time => time - 1));
+  const times = [...new Set([...timestamps, ...planned.keys(), ...breaks])].sort((a, b) => a - b);
 
   // Undefined carries the line on across a time that only the other line has; null breaks it
   const furnace: (number | null | undefined)[] = [];
@@ -136,6 +141,11 @@ function getSeriesData(): (number | null | undefined)[][] {
   const cases: (number | null | undefined)[] = [];
   for (const time of times) {
     const i = recorded.get(time);
+    if (i === undefined && breaks.has(time)) {
+      [furnace, catchingUp, cases].forEach(list => list.push(null));
+      plan.push(planned.get(time) ?? (time < lineStart ? null : undefined));
+      continue;
+    }
     if (i === undefined) {
       [furnace, catchingUp, cases].forEach(list => list.push(undefined));
     } else {
@@ -341,16 +351,22 @@ export async function loadChartHistory() {
 
     // It comes in pages, oldest first
     const points: DecodedHistoryPoint[] = [];
+    let startups: Startup[] = [];
     let hasMore = true;
     while (hasMore) {
       const since = points.length ? points[points.length - 1].t : 0;
       const resp = await sendRequest(ws, encodeHistoryRequest(since)) as DecodedHistoryResponse;
       points.push(...resp.data);
+      startups = resp.startups;
       hasMore = resp.hasMore && resp.data.length > 0;
     }
+    await waitForClock();
+    // With now as the last one, in case nothing has been recorded since a restart
+    const { times, joins } = findDates([...points.map(point => point.t), Math.floor(getClockSeconds())], dateCurrent(startups));
 
     Object.assign(chartData, createChartData());
-    points.forEach(point => addPoint(chartData, fromHistory(point)));
+    chartData.joins = joins.map(i => times[i]);
+    points.forEach((point, i) => addPoint(chartData, fromHistory(point, times[i])));
     updateChartData();
   } catch (err) {
     console.warn('Failed to load chart history:', getErrorMessage(err));

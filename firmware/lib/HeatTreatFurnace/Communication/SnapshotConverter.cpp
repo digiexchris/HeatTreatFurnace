@@ -161,8 +161,8 @@ namespace HeatTreatFurnace::Communication
         {
             const Control::Millis start = Control::Millis(aTimeMs) - aSnapshot.profileElapsed;
             const Control::Millis end = start + aSnapshot.profileLength;
-            aState.progStartMs = start.count();
-            aState.progEndMs = end.count();
+            aState.progStartMs = (aTimeMs > 0) ? start.count() : 0;
+            aState.progEndMs = (aTimeMs > 0) ? end.count() : 0;
             (void)etl::to_string(aSnapshot.segment, aState.step);
             (void)aState.step.append(" of ");
             (void)etl::to_string(aSnapshot.segmentCount, aState.step, true);
@@ -175,6 +175,24 @@ namespace HeatTreatFurnace::Communication
         {
             FillError(aSnapshot, anEquipment, aState.errorMessage);
         }
+    }
+
+    ::Furnace::TimeSource ToMessage(Storage::TimeSource aSource)
+    {
+        ::Furnace::TimeSource source = ::Furnace::TimeSource::None;
+        switch (aSource)
+        {
+        case Storage::TimeSource::Browser:
+            source = ::Furnace::TimeSource::Browser;
+            break;
+        case Storage::TimeSource::Internet:
+            source = ::Furnace::TimeSource::Internet;
+            break;
+        case Storage::TimeSource::None:
+        default:
+            break;
+        }
+        return source;
     }
 
     LastRunData Describe(const Storage::LastRun& aRun, float aVoltage)

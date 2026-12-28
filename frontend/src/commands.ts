@@ -24,6 +24,7 @@ import {
   encodeDismissDriftCommand,
   encodeSetSimulatedFaultCommand,
   encodeSetLidCommand,
+  encodeSetInternetCommand,
 } from './flatbuffers.js';
 
 export function sendCommand(action: string, params: Record<string, unknown> = {}) {
@@ -66,6 +67,9 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
       break;
     case 'set_lid':
       encoded = encodeSetLidCommand(params.open === true);
+      break;
+    case 'set_internet':
+      encoded = encodeSetInternetCommand(params.connected === true);
       break;
     case 'calibrate_current':
       encoded = encodeCalibrateCurrentCommand(params.current as number);

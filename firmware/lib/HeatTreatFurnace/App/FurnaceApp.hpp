@@ -38,8 +38,11 @@ namespace HeatTreatFurnace::App
         void Load();
         void Restore(Control::ControlLoop& aLoop);
 
-        /// Pass the time in milliseconds since 1970, or 0 while it isn't known
-        void Update(std::int64_t aTimeMs);
+        /// Pass the time since startup
+        void Update(Control::Millis anUptime);
+
+        /// Call whenever the time arrives from the internet, in milliseconds since 1970. Everything works without it
+        void SetInternetTime(std::int64_t aTimeMs);
 
         /// Write everything that's waiting. Call before a planned restart
         void Flush();
@@ -53,8 +56,6 @@ namespace HeatTreatFurnace::App
         [[nodiscard]] Control::Mailbox& GetMailbox() &;
         [[nodiscard]] Control::ControlSettings GetControlSettings() const;
         [[nodiscard]] Communication::FurnaceMessageHandler& GetMessageHandler() &;
-        /// Time of the latest saved history, or 0
-        [[nodiscard]] std::int64_t GetLatestTimeMs() const;
 
         [[nodiscard]] Communication::FurnaceStateData GetCurrentState() const override;
 
@@ -66,6 +67,7 @@ namespace HeatTreatFurnace::App
         Communication::ISimulatorControls* mySimulator;
         Log::LogService& myLogger;
         Communication::ISystemInfo& mySystemInfo;
+        Storage::FurnaceClock myClock;
         Storage::LastRunStore myLastRuns;
         Storage::ProfileStore myProfiles;
         Settings::PreferencesStore myPreferences;
@@ -77,7 +79,7 @@ namespace HeatTreatFurnace::App
         Storage::ElementStore myElements;
         Communication::FurnaceMessageHandler myMessageHandler;
         Storage::SavedRun mySavedRun;
-        std::int64_t myTimeMs = 0;
+        std::uint32_t myClockChange = 0U;
         Control::Millis myRateTime{0};
         float myRateTemp = 0.0F;
         float myTempChange = 0.0F; ///< °C per hour

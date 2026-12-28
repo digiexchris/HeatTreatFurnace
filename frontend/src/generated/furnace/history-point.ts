@@ -24,9 +24,9 @@ static getSizePrefixedRootAsHistoryPoint(bb:flatbuffers.ByteBuffer, obj?:History
   return (obj || new HistoryPoint()).__init(bb.readInt32(bb.position()) + bb.position(), bb);
 }
 
-timestampMs():bigint {
+clockS():number {
   const offset = this.bb!.__offset(this.bb_pos, 4);
-  return offset ? this.bb!.readInt64(this.bb_pos + offset) : BigInt('0');
+  return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
 }
 
 kilnTemp():number {
@@ -90,8 +90,8 @@ static startHistoryPoint(builder:flatbuffers.Builder) {
   builder.startObject(12);
 }
 
-static addTimestampMs(builder:flatbuffers.Builder, timestampMs:bigint) {
-  builder.addFieldInt64(0, timestampMs, BigInt('0'));
+static addClockS(builder:flatbuffers.Builder, clockS:number) {
+  builder.addFieldInt32(0, clockS, 0);
 }
 
 static addKilnTemp(builder:flatbuffers.Builder, kilnTemp:number) {
@@ -143,9 +143,9 @@ static endHistoryPoint(builder:flatbuffers.Builder):flatbuffers.Offset {
   return offset;
 }
 
-static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnTemp:number, setTemp:number, heatPercent:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset, elementCurrent:number, placeS:number, hasPlace:boolean, waiting:boolean, lidOpen:boolean):flatbuffers.Offset {
+static createHistoryPoint(builder:flatbuffers.Builder, clockS:number, kilnTemp:number, setTemp:number, heatPercent:number, caseTemp:number, markerType:MarkerType|null, markerValueOffset:flatbuffers.Offset, elementCurrent:number, placeS:number, hasPlace:boolean, waiting:boolean, lidOpen:boolean):flatbuffers.Offset {
   HistoryPoint.startHistoryPoint(builder);
-  HistoryPoint.addTimestampMs(builder, timestampMs);
+  HistoryPoint.addClockS(builder, clockS);
   HistoryPoint.addKilnTemp(builder, kilnTemp);
   HistoryPoint.addSetTemp(builder, setTemp);
   HistoryPoint.addHeatPercent(builder, heatPercent);
@@ -163,7 +163,7 @@ static createHistoryPoint(builder:flatbuffers.Builder, timestampMs:bigint, kilnT
 
 unpack(): HistoryPointT {
   return new HistoryPointT(
-    this.timestampMs(),
+    this.clockS(),
     this.kilnTemp(),
     this.setTemp(),
     this.heatPercent(),
@@ -180,7 +180,7 @@ unpack(): HistoryPointT {
 
 
 unpackTo(_o: HistoryPointT): void {
-  _o.timestampMs = this.timestampMs();
+  _o.clockS = this.clockS();
   _o.kilnTemp = this.kilnTemp();
   _o.setTemp = this.setTemp();
   _o.heatPercent = this.heatPercent();
@@ -197,7 +197,7 @@ unpackTo(_o: HistoryPointT): void {
 
 export class HistoryPointT implements flatbuffers.IGeneratedObject {
 constructor(
-  public timestampMs: bigint = BigInt('0'),
+  public clockS: number = 0,
   public kilnTemp: number = 0.0,
   public setTemp: number = 0.0,
   public heatPercent: number = 0,
@@ -216,7 +216,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const markerValue = (this.markerValue !== null ? builder.createString(this.markerValue!) : 0);
 
   return HistoryPoint.createHistoryPoint(builder,
-    this.timestampMs,
+    this.clockS,
     this.kilnTemp,
     this.setTemp,
     this.heatPercent,

@@ -240,25 +240,24 @@ namespace HeatTreatFurnace::Text
         return isSealed;
     }
 
-    void AppendTime(etl::istring& aText, std::int64_t aTimeMs, bool anIsForFileName)
+    void AppendTime(etl::istring& aText, std::int64_t aTimeMs)
     {
         const std::chrono::sys_time<std::chrono::milliseconds> time{std::chrono::milliseconds(aTimeMs)};
         const auto day = std::chrono::floor<std::chrono::days>(time);
         const std::chrono::year_month_day date(day);
         const std::chrono::hh_mm_ss clock(std::chrono::floor<std::chrono::seconds>(time - day));
-        const char* const colon = anIsForFileName ? "-" : ":";
 
         AppendPadded(aText, static_cast<std::int64_t>(static_cast<std::int32_t>(date.year())), 4U);
         (void)aText.append("-");
         AppendPadded(aText, static_cast<std::int64_t>(static_cast<std::uint32_t>(date.month())), 2U);
         (void)aText.append("-");
         AppendPadded(aText, static_cast<std::int64_t>(static_cast<std::uint32_t>(date.day())), 2U);
-        (void)aText.append(anIsForFileName ? "_" : "T");
+        (void)aText.append("T");
         AppendPadded(aText, clock.hours().count(), 2U);
-        (void)aText.append(colon);
+        (void)aText.append(":");
         AppendPadded(aText, clock.minutes().count(), 2U);
-        (void)aText.append(colon);
+        (void)aText.append(":");
         AppendPadded(aText, clock.seconds().count(), 2U);
-        (void)aText.append(anIsForFileName ? "" : "Z");
+        (void)aText.append("Z");
     }
 }

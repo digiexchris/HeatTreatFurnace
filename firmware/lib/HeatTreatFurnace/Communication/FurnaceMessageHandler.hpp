@@ -11,6 +11,7 @@
 #include "Log/LogService.hpp"
 #include "Settings/PreferencesStore.hpp"
 #include "Storage/ElementStore.hpp"
+#include "Storage/FurnaceClock.hpp"
 #include "Storage/HistoryStore.hpp"
 #include "Storage/LogStore.hpp"
 #include "Storage/ProfileStore.hpp"
@@ -34,6 +35,7 @@ namespace HeatTreatFurnace::Communication
         Storage::LogStore& logs;
         Storage::HistoryStore& history;
         Storage::ElementStore& elements;
+        Storage::FurnaceClock& clock;
         ISystemInfo& systemInfo;
     };
 
@@ -72,6 +74,7 @@ namespace HeatTreatFurnace::Communication
         void PrivHandleStartCommand(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleJumpCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::JumpCommand* aCmd);
         void PrivHandleSetLidCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetLidCommand* aCmd);
+        void PrivHandleSetInternetCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetInternetCommand* aCmd);
         void PrivHandleStopCommand(uint32_t aRequestId, uint32_t aClientId);
         void PrivHandleLoadCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::LoadCommand* aCmd);
         void PrivHandleUnloadCommand(uint32_t aRequestId, uint32_t aClientId);

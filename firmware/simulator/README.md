@@ -58,6 +58,10 @@ The simulator will start on port 5173 by default, serving:
 
 Open `http://localhost:5173` in your browser (or your configured port). The frontend will automatically connect to the WebSocket endpoint at the same host.
 
+## Time
+
+Like the real furnace, the simulator starts without knowing the time of day. The page gives it the time on connecting. Tick **Internet** in the page's simulator strip to give it internet time instead, as NTP will on the ESP32.
+
 ## Profile Files
 
 Profiles are stored as JSON files in the `profiles/` directory. Format:

@@ -8,6 +8,7 @@ import { FurnaceMode } from '../furnace/furnace-mode.js';
 import { LastRun, LastRunT } from '../furnace/last-run.js';
 import { ManualSubState } from '../furnace/manual-sub-state.js';
 import { ProfileSubState } from '../furnace/profile-sub-state.js';
+import { TimeSource } from '../furnace/time-source.js';
 
 
 export class State implements flatbuffers.IUnpackableObject<StateT> {
@@ -304,13 +305,28 @@ ageingPercent():number {
   return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
 }
 
-driftPercent():number {
+clockMs():bigint {
   const offset = this.bb!.__offset(this.bb_pos, 112);
+  return offset ? this.bb!.readInt64(this.bb_pos + offset) : BigInt('0');
+}
+
+timeSource():TimeSource {
+  const offset = this.bb!.__offset(this.bb_pos, 114);
+  return offset ? this.bb!.readUint8(this.bb_pos + offset) : TimeSource.None;
+}
+
+simulatedInternet():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 116);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+driftPercent():number {
+  const offset = this.bb!.__offset(this.bb_pos, 118);
   return offset ? this.bb!.readInt16(this.bb_pos + offset) : 0;
 }
 
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(55);
+  builder.startObject(58);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -529,8 +545,20 @@ static addAgeingPercent(builder:flatbuffers.Builder, ageingPercent:number) {
   builder.addFieldFloat32(53, ageingPercent, 0.0);
 }
 
+static addClockMs(builder:flatbuffers.Builder, clockMs:bigint) {
+  builder.addFieldInt64(54, clockMs, BigInt('0'));
+}
+
+static addTimeSource(builder:flatbuffers.Builder, timeSource:TimeSource) {
+  builder.addFieldInt8(55, timeSource, TimeSource.None);
+}
+
+static addSimulatedInternet(builder:flatbuffers.Builder, simulatedInternet:boolean) {
+  builder.addFieldInt8(56, +simulatedInternet, +false);
+}
+
 static addDriftPercent(builder:flatbuffers.Builder, driftPercent:number) {
-  builder.addFieldInt16(54, driftPercent, 0);
+  builder.addFieldInt16(57, driftPercent, 0);
 }
 
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
@@ -595,6 +623,9 @@ unpack(): StateT {
     this.equipment(),
     this.learningCurrent(),
     this.ageingPercent(),
+    this.clockMs(),
+    this.timeSource(),
+    this.simulatedInternet(),
     this.driftPercent()
   );
 }
@@ -655,6 +686,9 @@ unpackTo(_o: StateT): void {
   _o.equipment = this.equipment();
   _o.learningCurrent = this.learningCurrent();
   _o.ageingPercent = this.ageingPercent();
+  _o.clockMs = this.clockMs();
+  _o.timeSource = this.timeSource();
+  _o.simulatedInternet = this.simulatedInternet();
   _o.driftPercent = this.driftPercent();
 }
 }
@@ -715,6 +749,9 @@ constructor(
   public equipment: Equipment = Equipment.Furnace,
   public learningCurrent: boolean = false,
   public ageingPercent: number = 0.0,
+  public clockMs: bigint = BigInt('0'),
+  public timeSource: TimeSource = TimeSource.None,
+  public simulatedInternet: boolean = false,
   public driftPercent: number = 0
 ){}
 
@@ -780,6 +817,9 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   State.addEquipment(builder, this.equipment);
   State.addLearningCurrent(builder, this.learningCurrent);
   State.addAgeingPercent(builder, this.ageingPercent);
+  State.addClockMs(builder, this.clockMs);
+  State.addTimeSource(builder, this.timeSource);
+  State.addSimulatedInternet(builder, this.simulatedInternet);
   State.addDriftPercent(builder, this.driftPercent);
 
   return State.endState(builder);

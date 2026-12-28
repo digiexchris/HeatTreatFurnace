@@ -20,7 +20,7 @@ export interface ChartPoint {
 }
 
 export function createChartData(): ChartData {
-  return { timestamps: [], kilnTemps: [], targets: [], caseTemps: [], powers: [], currents: [], places: [], waiting: [], lidOpen: [] };
+  return { timestamps: [], joins: [], kilnTemps: [], targets: [], caseTemps: [], powers: [], currents: [], places: [], waiting: [], lidOpen: [] };
 }
 
 function write(data: ChartData, i: number, point: ChartPoint) {
@@ -37,7 +37,7 @@ function write(data: ChartData, i: number, point: ChartPoint) {
 
 /** Whether something happened here that must stay on the chart */
 function isChange(data: ChartData, i: number): boolean {
-  return i < 1 || data.waiting[i] !== data.waiting[i - 1] || data.lidOpen[i] !== data.lidOpen[i - 1]
+  return i < 1 || data.joins.some(time => data.timestamps[i - 1] < time && time <= data.timestamps[i]) || data.waiting[i] !== data.waiting[i - 1] || data.lidOpen[i] !== data.lidOpen[i - 1]
     || (data.places[i] === null) !== (data.places[i - 1] === null) || (data.targets[i] === null) !== (data.targets[i - 1] === null)
     || (data.places[i] ?? 0) < (data.places[i - 1] ?? 0);
 }
@@ -48,12 +48,17 @@ export function addPoint(data: ChartData, point: ChartPoint) {
   if (last >= 0 && point.time <= data.timestamps[last]) return;
   const isReplaced = last >= 1 && point.time - data.timestamps[last - 1] < SPACING && !isChange(data, last);
   write(data, isReplaced ? last : last + 1, point);
-  if (data.timestamps.length > MAX_POINTS) Object.values(data).forEach((list: unknown[]) => list.shift());
+  if (data.timestamps.length > MAX_POINTS) {
+    const { joins, ...lists } = data;
+    Object.values(lists).forEach((list: unknown[]) => list.shift());
+    if (joins.length && joins[0] < data.timestamps[0]) joins.shift();
+  }
 }
 
-export function fromHistory(point: DecodedHistoryPoint): ChartPoint {
+/** @param time When it was recorded, in Unix seconds */
+export function fromHistory(point: DecodedHistoryPoint, time: number): ChartPoint {
   return {
-    time: point.t / 1000, kiln: point.k, target: point.s > 0 ? point.s : null, case: point.c, power: point.p, current: point.amps,
+    time, kiln: point.k, target: point.s > 0 ? point.s : null, case: point.c, power: point.p, current: point.amps,
     place: point.place, isWaiting: point.isWaiting, isLidOpen: point.isLidOpen,
   };
 }

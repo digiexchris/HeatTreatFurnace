@@ -4,6 +4,7 @@
 #include "Control/ControlTypes.hpp"
 #include "Furnace/Profile/Profile.hpp"
 #include "Log/LogService.hpp"
+#include "Storage/FurnaceClock.hpp"
 #include "Storage/IFileStore.hpp"
 
 #include <optional>
@@ -13,7 +14,8 @@ namespace HeatTreatFurnace::Storage
     struct LastRun
     {
         double charge = 0.0; ///< Amp-seconds, so the energy is right even if the line voltage is entered later
-        std::int64_t endTimeMs = 0; ///< Since 1970, or 0 if unknown
+        std::int64_t endTimeMs = 0; ///< Since 1970, or 0 if unknown. Set and Find work it out from the end
+        std::uint32_t end = 0U; ///< Clock seconds
         Control::Millis time{0}; ///< Real time, from the first start until it completed or stopped
         bool isCurrentCalibrated = false; ///< Without it, the charge isn't worth showing
         bool isEdited = false; ///< The profile was saved again since
@@ -28,13 +30,15 @@ namespace HeatTreatFurnace::Storage
     public:
         static constexpr std::size_t MAX_ENTRIES = 32U; ///< As many as there can be profiles
 
-        LastRunStore(IFileStore& aStore, Log::LogService& aLogger);
+        LastRunStore(IFileStore& aStore, const FurnaceClock& aClock, Log::LogService& aLogger);
 
         void Load();
 
         /// Names are file names. Does nothing if the profile's file no longer exists
         void Set(const etl::string_view& aName, const LastRun& aRun);
         [[nodiscard]] std::optional<LastRun> Find(const etl::string_view& aName) const;
+        /// Call when the clock learns the date, so that it's kept once the clock forgets this startup
+        void UpdateDates();
         void MarkEdited(const etl::string_view& aName);
         void Remove(const etl::string_view& aName);
 
@@ -47,8 +51,10 @@ namespace HeatTreatFurnace::Storage
 
         [[nodiscard]] std::size_t PrivFindIndex(const etl::string_view& aName) const;
         void PrivSave();
+        void PrivSetDate(LastRun& aRun) const;
 
         IFileStore& myStore;
+        const FurnaceClock& myClock;
         Log::LogService& myLogger;
         etl::vector<Entry, MAX_ENTRIES> myEntries;
         etl::string<6144> myText;

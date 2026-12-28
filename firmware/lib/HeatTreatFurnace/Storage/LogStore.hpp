@@ -2,10 +2,13 @@
 #define HEATTREATFURNACE_STORAGE_LOG_STORE_HPP
 
 #include "Log/LogService.hpp"
+#include "Storage/FurnaceClock.hpp"
 #include "Storage/IFileStore.hpp"
 
 namespace HeatTreatFurnace::Storage
 {
+    using LogTime = etl::string<24>;
+
     /// The CSV logs of runs and manual holds. Deletes the oldest to stay within the limits
     class LogStore
     {
@@ -19,6 +22,10 @@ namespace HeatTreatFurnace::Storage
         void UpdateList();
         [[nodiscard]] const FileList& GetList() const&;
         void GetList() const&& = delete;
+        /// For the name of a new log, so that they sort in order without a date
+        [[nodiscard]] std::uint32_t GetNextNumber();
+        /// When a log began, such as 2026-12-27T14:30:05Z, or empty if unknown
+        void GetStart(const etl::string_view& aName, const FurnaceClock& aClock, LogTime& aTime);
         [[nodiscard]] std::optional<std::uint32_t> GetSize(const etl::string_view& aName);
         /// Read as much as fits, from an offset
         [[nodiscard]] bool Read(const etl::string_view& aName, std::uint32_t anOffset, etl::istring& aText);

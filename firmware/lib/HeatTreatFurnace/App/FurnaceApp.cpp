@@ -11,17 +11,18 @@ namespace HeatTreatFurnace::App
           mySimulator(aPlatform.simulator),
           myLogger(aPlatform.logger),
           mySystemInfo(aPlatform.systemInfo),
-          myLastRuns(aPlatform.files, aPlatform.logger),
+          myClock(aPlatform.files, aPlatform.logger),
+          myLastRuns(aPlatform.files, myClock, aPlatform.logger),
           myProfiles(aPlatform.files, myLastRuns),
           myPreferences(aPlatform.files, aPlatform.logger),
           myLogs(aPlatform.files, aPlatform.logger),
           myHistory(aPlatform.files, aPlatform.history, aPlatform.historyInterval, aPlatform.logger),
           mySafetyStorage(aPlatform.files),
           mySafetyRecorder(mySafetyStorage, aPlatform.logger),
-          myRunRecorder(aPlatform.files, myLogs, myLastRuns, myMailbox, aPlatform.logger),
+          myRunRecorder(aPlatform.files, myLogs, myLastRuns, myClock, myMailbox, aPlatform.logger),
           myElements(aPlatform.files, aPlatform.logger),
           myMessageHandler(myMailbox, aPlatform.transport, *this,
-                           Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, myElements, aPlatform.systemInfo},
+                           Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, myElements, myClock, aPlatform.systemInfo},
                            aPlatform.logger, aPlatform.simulator)
     {
     }
@@ -31,6 +32,7 @@ namespace HeatTreatFurnace::App
         myPreferences.Load();
         PrivApplyPreferences();
         myHistory.Load();
+        myClock.Load(myHistory.GetLatest());
         myLastRuns.Load();
     }
 
@@ -48,17 +50,27 @@ namespace HeatTreatFurnace::App
         }
     }
 
-    void FurnaceApp::Update(std::int64_t aTimeMs)
+    void FurnaceApp::SetInternetTime(std::int64_t aTimeMs)
+    {
+        myClock.SetTime(aTimeMs, Storage::TimeSource::Internet);
+    }
+
+    void FurnaceApp::Update(Control::Millis anUptime)
     {
         const Control::Snapshot snapshot = myMailbox.GetSnapshot();
-        myTimeMs = aTimeMs;
+        myClock.Update(anUptime);
 
         // Before anything slower, so a fault is saved as soon as possible
-        mySafetyRecorder.Update(snapshot, aTimeMs);
+        mySafetyRecorder.Update(snapshot, myClock.GetTimeMs());
         myMessageHandler.SendReplies();
         PrivApplyPreferences();
-        myRunRecorder.Update(snapshot, aTimeMs);
-        myHistory.Update(snapshot, aTimeMs);
+        myRunRecorder.Update(snapshot);
+        myHistory.Update(snapshot, myClock.GetSeconds());
+        if (myClock.GetChangeNumber() != myClockChange)
+        {
+            myClockChange = myClock.GetChangeNumber();
+            myLastRuns.UpdateDates();
+        }
         if (snapshot.isValid)
         {
             myElements.Update(snapshot.elements);
@@ -68,7 +80,7 @@ namespace HeatTreatFurnace::App
 
     void FurnaceApp::Flush()
     {
-        myRunRecorder.Flush(myMailbox.GetSnapshot(), myTimeMs);
+        myRunRecorder.Flush(myMailbox.GetSnapshot());
         myHistory.Flush();
     }
 
@@ -100,18 +112,15 @@ namespace HeatTreatFurnace::App
         return myMessageHandler;
     }
 
-    std::int64_t FurnaceApp::GetLatestTimeMs() const
-    {
-        return myHistory.GetLatestTimeMs();
-    }
-
     Communication::FurnaceStateData FurnaceApp::GetCurrentState() const
     {
         const Control::Snapshot snapshot = myMailbox.GetSnapshot();
         const std::optional<float> restoredTemp = myRunRecorder.GetRestoredTemp();
         Communication::FurnaceStateData state;
 
-        Communication::FillState(snapshot, myTimeMs, myPreferences.Get().GetEquipment(), state);
+        Communication::FillState(snapshot, myClock.GetTimeMs(), myPreferences.Get().GetEquipment(), state);
+        state.clockMs = myClock.GetMs();
+        state.timeSource = Communication::ToMessage(myClock.GetSource());
         state.tempChange = myTempChange;
         state.energy = myRunRecorder.GetEnergy(snapshot);
         state.startTimeMs = myRunRecorder.GetStartTimeMs(snapshot);

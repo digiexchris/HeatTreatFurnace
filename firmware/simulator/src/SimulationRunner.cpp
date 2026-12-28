@@ -5,13 +5,17 @@
 
 namespace Simulator
 {
+    SimulationRunner::SimulationRunner()
+        : myTimeMs(std::chrono::duration_cast<Millis>(std::chrono::system_clock::now().time_since_epoch()).count())
+    {
+    }
+
     void SimulationRunner::Start(
         HeatTreatFurnace::Control::Mailbox& aMailbox,
-        const HeatTreatFurnace::Control::ControlSettings& someSettings,
-        int64_t aStartTimeMs)
+        const HeatTreatFurnace::Control::ControlSettings& someSettings)
     {
         myLoop.emplace(myFurnace, aMailbox, someSettings.config, someSettings.pid);
-        myTimeMs = std::max(myTimeMs, aStartTimeMs);
+        myUptime = Millis{0};
     }
 
     void SimulationRunner::RunWithoutFirmware(Millis aTime)
@@ -39,6 +43,7 @@ namespace Simulator
             myDueCycles -= 1.0f;
             myFurnace.Advance(CYCLE);
             myLoop->Cycle(CYCLE);
+            myUptime += CYCLE;
             myTimeMs += CYCLE.count();
         }
     }
@@ -61,6 +66,16 @@ namespace Simulator
         myFurnace.SetLid(anIsOpen);
     }
 
+    void SimulationRunner::SetInternet(bool anIsConnected)
+    {
+        myHasInternet = anIsConnected;
+    }
+
+    std::optional<int64_t> SimulationRunner::GetInternetTimeMs() const
+    {
+        return myHasInternet ? std::optional(myTimeMs) : std::nullopt;
+    }
+
     void SimulationRunner::SetFault(::Furnace::SimulatedFault aFault, bool anIsActive)
     {
         myFurnace.SetFault(aFault, anIsActive);
@@ -69,6 +84,7 @@ namespace Simulator
     void SimulationRunner::AddState(HeatTreatFurnace::Communication::FurnaceStateData& aState) const
     {
         aState.isSimulator = true;
+        aState.hasSimulatedInternet = myHasInternet;
         aState.simulatedFaults = myFurnace.GetFaults();
         aState.timeScale = myTimeScale;
     }

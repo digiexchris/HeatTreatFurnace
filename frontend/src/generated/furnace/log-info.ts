@@ -35,8 +35,15 @@ size():number {
   return offset ? this.bb!.readUint32(this.bb_pos + offset) : 0;
 }
 
+start():string|null
+start(optionalEncoding:flatbuffers.Encoding):string|Uint8Array|null
+start(optionalEncoding?:any):string|Uint8Array|null {
+  const offset = this.bb!.__offset(this.bb_pos, 8);
+  return offset ? this.bb!.__string(this.bb_pos + offset, optionalEncoding) : null;
+}
+
 static startLogInfo(builder:flatbuffers.Builder) {
-  builder.startObject(2);
+  builder.startObject(3);
 }
 
 static addName(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset) {
@@ -47,22 +54,28 @@ static addSize(builder:flatbuffers.Builder, size:number) {
   builder.addFieldInt32(1, size, 0);
 }
 
+static addStart(builder:flatbuffers.Builder, startOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(2, startOffset, 0);
+}
+
 static endLogInfo(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
 }
 
-static createLogInfo(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, size:number):flatbuffers.Offset {
+static createLogInfo(builder:flatbuffers.Builder, nameOffset:flatbuffers.Offset, size:number, startOffset:flatbuffers.Offset):flatbuffers.Offset {
   LogInfo.startLogInfo(builder);
   LogInfo.addName(builder, nameOffset);
   LogInfo.addSize(builder, size);
+  LogInfo.addStart(builder, startOffset);
   return LogInfo.endLogInfo(builder);
 }
 
 unpack(): LogInfoT {
   return new LogInfoT(
     this.name(),
-    this.size()
+    this.size(),
+    this.start()
   );
 }
 
@@ -70,22 +83,26 @@ unpack(): LogInfoT {
 unpackTo(_o: LogInfoT): void {
   _o.name = this.name();
   _o.size = this.size();
+  _o.start = this.start();
 }
 }
 
 export class LogInfoT implements flatbuffers.IGeneratedObject {
 constructor(
   public name: string|Uint8Array|null = null,
-  public size: number = 0
+  public size: number = 0,
+  public start: string|Uint8Array|null = null
 ){}
 
 
 pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const name = (this.name !== null ? builder.createString(this.name!) : 0);
+  const start = (this.start !== null ? builder.createString(this.start!) : 0);
 
   return LogInfo.createLogInfo(builder,
     name,
-    this.size
+    this.size,
+    start
   );
 }
 }

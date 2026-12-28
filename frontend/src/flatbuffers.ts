@@ -27,6 +27,10 @@ import { CalibrateCurrentCommand } from './generated/furnace/calibrate-current-c
 import { LearnCurrentCommand } from './generated/furnace/learn-current-command.js';
 import { DismissDriftCommand } from './generated/furnace/dismiss-drift-command.js';
 import { SetLidCommand } from './generated/furnace/set-lid-command.js';
+import { SetClockCommand } from './generated/furnace/set-clock-command.js';
+import { SetInternetCommand } from './generated/furnace/set-internet-command.js';
+import type { Startup as FbStartup } from './generated/furnace/startup.js';
+import type { Startup } from './clock.js';
 import { SetSimulatedFaultCommand } from './generated/furnace/set-simulated-fault-command.js';
 
 // Requests
@@ -110,7 +114,10 @@ export interface DecodedState {
   step: string | null;
   progStartMs: bigint;
   progEndMs: bigint;
-  currTimeMs: bigint;
+  currTimeMs: number;
+  clockMs: number;
+  timeSource: number;
+  simulatedInternet: boolean;
   errorMessage: string | null;
   allowedCommands: number;
   waitingForTemperature: boolean;
@@ -180,6 +187,7 @@ export interface DecodedHistoryResponse {
   intervalMs: number;
   maxAgeMs: number;
   data: DecodedHistoryPoint[];
+  startups: Startup[];
   hasMore: boolean;
 }
 
@@ -220,6 +228,7 @@ export interface DecodedDebugInfoResponse {
 export interface DecodedLogInfo {
   name: string;
   size: number;
+  start: string; // In UTC, or empty if unknown
 }
 
 export interface DecodedLogListResponse {
@@ -235,6 +244,7 @@ export interface DecodedLogContentResponse {
   content: string;
   offset: number;
   size: number;
+  startups: Startup[];
 }
 
 export interface DecodedError {
@@ -418,13 +428,33 @@ export function encodeSetLidCommand(isOpen: boolean): Uint8Array {
   return createEnvelope(builder, getNextRequestId(), ClientMessage.SetLidCommand, cmd);
 }
 
+export function encodeSetInternetCommand(isConnected: boolean): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  SetInternetCommand.startSetInternetCommand(builder);
+  SetInternetCommand.addConnected(builder, isConnected);
+  const cmd = SetInternetCommand.endSetInternetCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.SetInternetCommand, cmd);
+}
+
+export function encodeSetClockCommand(timeMs: number): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+
+  SetClockCommand.startSetClockCommand(builder);
+  SetClockCommand.addTimeMs(builder, BigInt(timeMs));
+  const cmd = SetClockCommand.endSetClockCommand(builder);
+
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.SetClockCommand, cmd);
+}
+
 // Requests
 
-export function encodeHistoryRequest(sinceMs?: number, limit?: number): Uint8Array {
+export function encodeHistoryRequest(after?: number, limit?: number): Uint8Array {
   const builder = new flatbuffers.Builder(64);
   
   HistoryRequest.startHistoryRequest(builder);
-  if (sinceMs !== undefined) HistoryRequest.addSinceMs(builder, BigInt(sinceMs));
+  if (after !== undefined) HistoryRequest.addAfterS(builder, after);
   if (limit !== undefined) HistoryRequest.addLimit(builder, limit);
   const req = HistoryRequest.endHistoryRequest(builder);
   
@@ -550,7 +580,10 @@ function decodeState(state: State): DecodedState {
     step: state.step(),
     progStartMs: state.progStartMs(),
     progEndMs: state.progEndMs(),
-    currTimeMs: state.currTimeMs(),
+    currTimeMs: Number(state.currTimeMs()),
+    clockMs: Number(state.clockMs()),
+    timeSource: state.timeSource(),
+    simulatedInternet: state.simulatedInternet(),
     errorMessage: state.errorMessage(),
     allowedCommands: state.allowedCommands(),
     waitingForTemperature: state.waitingForTemperature(),
@@ -603,6 +636,12 @@ function decodeAck(ack: Ack, requestId: number): DecodedAck {
   };
 }
 
+function decodeStartups(resp: { startupsLength(): number; startups(i: number): FbStartup | null }): Startup[] {
+  return Array.from({ length: resp.startupsLength() }, (_, i) => resp.startups(i))
+    .filter(startup => startup !== null)
+    .map(startup => ({ start: startup.startS(), zeroMs: Number(startup.zeroMs()) }));
+}
+
 function decodeHistoryResponse(resp: HistoryResponse, requestId: number): DecodedHistoryResponse {
   const data: DecodedHistoryPoint[] = [];
   const len = resp.dataLength();
@@ -611,7 +650,7 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
     const point = resp.data(i);
     if (point) {
       const decoded: DecodedHistoryPoint = {
-        t: Number(point.timestampMs()),
+        t: point.clockS(),
         k: point.kilnTemp(),
         s: point.setTemp(),
         p: point.heatPercent(),
@@ -640,6 +679,7 @@ function decodeHistoryResponse(resp: HistoryResponse, requestId: number): Decode
     intervalMs: resp.intervalMs(),
     maxAgeMs: resp.maxAgeMs(),
     data,
+    startups: decodeStartups(resp),
     hasMore: resp.hasMore(),
   };
 }
@@ -713,6 +753,7 @@ function decodeLogListResponse(resp: LogListResponse, requestId: number): Decode
       logs.push({
         name: log.name() || '',
         size: log.size(),
+        start: log.start() || '',
       });
     }
   }
@@ -732,6 +773,7 @@ function decodeLogContentResponse(resp: LogContentResponse, requestId: number): 
     content: resp.content() || '',
     offset: resp.offset(),
     size: resp.size(),
+    startups: decodeStartups(resp),
   };
 }
 

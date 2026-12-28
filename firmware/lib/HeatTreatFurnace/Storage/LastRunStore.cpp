@@ -28,8 +28,9 @@ namespace HeatTreatFurnace::Storage
         return static_cast<float>((aCharge * static_cast<double>(aVoltage)) / JOULES_PER_KWH);
     }
 
-    LastRunStore::LastRunStore(IFileStore& aStore, Log::LogService& aLogger)
+    LastRunStore::LastRunStore(IFileStore& aStore, const FurnaceClock& aClock, Log::LogService& aLogger)
         : myStore(aStore),
+          myClock(aClock),
           myLogger(aLogger)
     {
     }
@@ -46,7 +47,7 @@ namespace HeatTreatFurnace::Storage
                 etl::string_view value;
                 while (Text::TakeField(rest, name, value) && (!myEntries.full()))
                 {
-                    // Milliseconds, amp-seconds, end time, calibrated, edited
+                    // Milliseconds, amp-seconds, end time, calibrated, edited, end in clock seconds
                     Entry entry;
                     std::int64_t time = 0;
                     float charge = 0.0F;
@@ -57,14 +58,17 @@ namespace HeatTreatFurnace::Storage
                     const bool hasEnd = Text::ToNumber(TakeWord(value), entry.run.endTimeMs);
                     const bool hasCalibrated = Text::ToNumber(TakeWord(value), isCalibrated);
                     const bool hasEdited = Text::ToNumber(TakeWord(value), isEdited);
+                    std::int64_t end = 0;
+                    const bool hasClock = Text::ToNumber(TakeWord(value), end) && (end >= 0) && (end <= static_cast<std::int64_t>(UINT32_MAX));
                     // The checksum is a single number, so it's left out here
-                    if (hasTime && hasCharge && hasEnd && hasCalibrated && hasEdited && (name.size() <= entry.name.max_size()))
+                    if (hasTime && hasCharge && hasEnd && hasCalibrated && hasEdited && hasClock && (name.size() <= entry.name.max_size()))
                     {
                         entry.name.assign(name.begin(), name.end());
                         entry.run.time = Control::Millis(time);
                         entry.run.charge = static_cast<double>(charge);
                         entry.run.isCurrentCalibrated = isCalibrated != 0;
                         entry.run.isEdited = isEdited != 0;
+                        entry.run.end = static_cast<std::uint32_t>(end);
                         myEntries.push_back(entry);
                     }
                 }
@@ -80,10 +84,12 @@ namespace HeatTreatFurnace::Storage
     {
         if (myStore.GetSize(Folder::Profiles, aName).has_value())
         {
+            LastRun run = aRun;
+            PrivSetDate(run);
             const std::size_t index = PrivFindIndex(aName);
             if (index < myEntries.size())
             {
-                myEntries.at(index).run = aRun;
+                myEntries.at(index).run = run;
             }
             else
             {
@@ -94,7 +100,7 @@ namespace HeatTreatFurnace::Storage
                 }
                 Entry entry;
                 entry.name.assign(aName.begin(), aName.end());
-                entry.run = aRun;
+                entry.run = run;
                 myEntries.push_back(entry);
             }
             PrivSave();
@@ -107,9 +113,32 @@ namespace HeatTreatFurnace::Storage
         const std::size_t index = PrivFindIndex(aName);
         if (index < myEntries.size())
         {
-            run = myEntries.at(index).run;
+            LastRun found = myEntries.at(index).run;
+            PrivSetDate(found);
+            run = found;
         }
         return run;
+    }
+
+    void LastRunStore::UpdateDates()
+    {
+        bool hasChanged = false;
+        for (Entry& entry : myEntries)
+        {
+            const std::int64_t before = entry.run.endTimeMs;
+            PrivSetDate(entry.run);
+            hasChanged = hasChanged || (entry.run.endTimeMs != before);
+        }
+        if (hasChanged)
+        {
+            PrivSave();
+        }
+    }
+
+    void LastRunStore::PrivSetDate(LastRun& aRun) const
+    {
+        const std::int64_t end = myClock.ToTimeMs(aRun.end);
+        aRun.endTimeMs = (end != 0) ? end : aRun.endTimeMs;
     }
 
     void LastRunStore::MarkEdited(const etl::string_view& aName)
@@ -162,7 +191,8 @@ namespace HeatTreatFurnace::Storage
             (void)value.append(" ");
             (void)etl::to_string(entry.run.endTimeMs, value, true);
             (void)value.append(entry.run.isCurrentCalibrated ? " 1" : " 0");
-            (void)value.append(entry.run.isEdited ? " 1" : " 0");
+            (void)value.append(entry.run.isEdited ? " 1 " : " 0 ");
+            (void)etl::to_string(entry.run.end, value, true);
             Text::AddField(myText, entry.name.c_str(), etl::string_view(value));
         }
         Text::Seal(myText);

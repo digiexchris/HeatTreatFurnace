@@ -3,7 +3,9 @@
 
 #include "Communication/Generated/furnace_generated.h"
 #include "Communication/IStateProvider.hpp"
+#include "Storage/FurnaceClock.hpp"
 #include "Storage/HistoryStore.hpp"
+#include "Storage/LogStore.hpp"
 #include "Storage/ProfileStore.hpp"
 #include <etl/vector.h>
 #include <cstdint>
@@ -133,6 +135,7 @@ namespace HeatTreatFurnace::Communication
         static size_t EncodeHistoryResponse(
             uint32_t aRequestId,
             const Storage::HistoryStore& aHistory,
+            const Storage::FurnaceClock::Startups& someStartups,
             const Storage::HistoryPage& aPage,
             bool aHasMore,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
@@ -140,13 +143,15 @@ namespace HeatTreatFurnace::Communication
         /// Encode the list of logs. Returns 0 on failure
         static size_t EncodeLogListResponse(
             uint32_t aRequestId,
-            const Storage::FileList& aLogs,
+            Storage::LogStore& aLogs,
+            const Storage::FurnaceClock& aClock,
             etl::vector<uint8_t, MAX_MESSAGE_SIZE>& aOutBuffer);
 
         /// Encode part of a log, starting at an offset. Returns 0 on failure
         static size_t EncodeLogContentResponse(
             uint32_t aRequestId,
             const char* aName,
+            const Storage::FurnaceClock::Startups& someStartups,
             const LogPart& aContent,
             uint32_t aOffset,
             uint32_t aSize,

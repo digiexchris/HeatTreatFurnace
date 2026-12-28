@@ -14,6 +14,12 @@ export function formatDuration(seconds: number): string {
   return [hours ? `${hours} h` : '', minutes % 60 || !hours ? `${minutes % 60} min` : ''].filter(Boolean).join(' ');
 }
 
+/** For example "1:05" for an hour and five minutes */
+export function formatElapsed(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
 /** For example "3 h 40 min, 14.8 kWh". The energy is left out if it isn't known */
 export function formatLastRun(run: LastRunInfo): string {
   return formatDuration(run.seconds) + (run.energyKwh === null ? '' : `, ${run.energyKwh.toFixed(1)} kWh`);
