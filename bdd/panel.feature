@@ -28,7 +28,7 @@ Feature: Front Panel
     And then it should carry on from the point I chose
 
   Scenario: The front panel goes back to its main screen by itself
-    Given "Return to the main screen after" is 5 seconds in Preferences
+    Given "Seconds before the panel goes back to its main screen" is 5 in Preferences
     When I open the menu on the front panel and leave it alone
     Then the main screen should be back after 5 seconds
 
