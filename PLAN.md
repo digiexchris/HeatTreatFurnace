@@ -658,6 +658,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [x] Partition table with two app slots for updates (1.6 MB each) plus storage (768 KB); add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
+- [ ] Ignore contact bounce on the K1, K2, watchdog latch, and lid inputs, by reading them every millisecond and accepting a change after 20 ms. The panel's buttons and knob already are. It matters most for K2: one reading of "open" while heating is a fault that has to be cleared at the furnace
+  - If the inputs are isolated from AC, they may pulse at the line frequency even while closed. Check with a scope, and wait longer than one cycle
 - [ ] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the MAX31855's fault bits. Messages already show it
 - [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
 - [ ] **SSR driver:** run `SsrTimer` from a GPTimer callback, which runs in the interrupt, and set the alarm to the time it returns
@@ -708,6 +710,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Draw the screen from a low-priority task on core 0, only when the picture changes. A missing or failing screen must not delay anything else, and it should come back when reconnected
   - Lower the brightness while `IsDimmed`
   - Pass the furnace's name, address, and Wi-Fi state to `SetNetwork`
+  - **Check which EC11 it is:** turn it slowly and count. Most give one full cycle for each click, as `PanelInput` expects. Some (30 clicks, 15 pulses a turn) give half a cycle, so only every second click would count
   - *On the bench:* pull the screen's cable during a run, hold each button at power-up, and turn the knob fast to look for missed clicks
 - [ ] Require login for control, preferences, and firmware update; no shipped default password
 
@@ -757,6 +760,8 @@ For users who don't know PID tuning. Placed after the ESP32 app because its resu
 
 - [ ] Go to the dashboard after loading a profile
 - [ ] Add and remove points on the profile graph. Moving them is in Phase 4.5
+- [x] Back up the preferences: download them, and upload the file to put them back. An upload fills in the page as unsaved changes, and nothing changes on the furnace until Save Preferences. Settings that are missing, unknown, or outside their limits are listed. Passwords aren't in the file, and uploading keeps the ones on the furnace
+- [ ] **DECIDE:** also back up the sensor calibration, element current curve, profiles, and last runs? They'd be lost with the board
 - [ ] Configurable state broadcast interval
 - [ ] Event markers on the chart (start, stop, segment). The run logs have these events; the history doesn't
 - [ ] Loading states and notifications. Mobile layout and accessibility moved to Phase 4.5

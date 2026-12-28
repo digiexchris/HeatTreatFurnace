@@ -147,8 +147,7 @@ test(scenario('preferences', 'Preferences in °F'), async ({ operator }) => {
   await highest.fill('2000');
   await save(operator);
   await expect(status(operator)).toHaveText('Preferences saved.');
-  const [download] = await Promise.all([operator.page.waitForEvent('download'), operator.button('Download Config').click()]);
-  const config = readFileSync(await download.path(), 'utf8');
+  const config = (await download(operator)).text;
   expect(config).toContain('MAX_Temperature = 1093.333\n');
   expect(config).toContain('Profile_Wait = 25\n');
   for (const unit of ['unitC', 'unitF', 'unitC', 'unitF']) await operator.text(unit).click();
@@ -196,14 +195,76 @@ test(scenario('preferences', 'Toggle password visibility'), async ({ operator })
   await expect(password).toHaveValue('');
 });
 
-test(scenario('preferences', 'Download configuration file'), async ({ operator }) => {
+async function download(operator: Operator) {
+  const [file] = await Promise.all([operator.page.waitForEvent('download'), operator.button('Download Preferences').click()]);
+  return { name: file.suggestedFilename(), text: readFileSync(await file.path(), 'utf8') };
+}
+
+const upload = (operator: Operator, text: string) =>
+  operator.text('prefsUpload').setInputFiles({ name: 'backup.conf', mimeType: 'text/plain', buffer: Buffer.from(text) });
+const result = (operator: Operator) => operator.text('backupResult');
+
+test(scenario('preferences', 'Back up the preferences'), async ({ operator }) => {
   await operator.open('#/preferences');
   await expect(operator.text('pref_PID_Kp')).toBeVisible();
-  const [download] = await Promise.all([operator.page.waitForEvent('download'), operator.button('Download Config').click()]);
-  expect(download.suggestedFilename()).toBe('config.conf');
-  const text = readFileSync(await download.path(), 'utf8');
+  const { name, text } = await download(operator);
+  expect(name).toMatch(/^preferences-\d{4}-\d\d-\d\d\.conf$/);
   expect(text).toContain('MAX_Temperature = 1200');
   expect(text).not.toContain('Password');
+});
+
+test(scenario('preferences', 'Put the preferences back from a backup'), async ({ operator }) => {
+  await operator.open('#/preferences');
+  await expect(operator.text('pref_PID_Kp')).toBeVisible();
+  const { text } = await download(operator);
+
+  // Different values for as many as possible, to check the longest message too
+  const other: Record<string, string> = { MAX_Temperature: '1093.333', PID_Kp: '33', WiFi_SSID: 'a = b', Equipment_Type: '1', Lid_Switch_Fitted: '0', Supply_Voltage: '240' };
+  await upload(operator, `\uFEFF# Edited by hand\r\n${Object.entries(other).map(([key, value]) => `${key} = ${value}\r\n`).join('')}WiFi_Password = secret\r\n`);
+  await expect(result(operator)).toContainText('7 settings marked "Changed"');
+  await save(operator);
+  await expect(status(operator)).toHaveText('Preferences saved.');
+  const changed = (await download(operator)).text;
+  for (const [key, value] of Object.entries(other)) expect(changed).toContain(`${key} = ${value}\n`);
+
+  // In the other unit, which must not round anything
+  await operator.text('unitF').click();
+  await upload(operator, text);
+  await operator.text('unitC').click();
+  await expect(result(operator)).toContainText('not saved yet. Check the 6 settings');
+  await expect(operator.text('prefsCount')).toHaveText('6 unsaved changes');
+  expect((await download(operator)).text).toBe(changed);
+  await save(operator);
+  await expect(status(operator)).toHaveText('Preferences saved.');
+  await operator.page.reload();
+  await expect(operator.text('pref_PID_Kp')).toBeVisible();
+  expect((await download(operator)).text).toBe(text);
+  await upload(operator, text);
+  await expect(result(operator)).toContainText("There's nothing to save.");
+  await upload(operator, text.replace(/PID_Kp = .*\n/, ''));
+  await expect(result(operator)).toContainText('Not in the file, so left as they are: Proportional gain (Kp).');
+});
+
+test(scenario('preferences', "Upload a file that doesn't fit"), async ({ operator }) => {
+  await operator.open('#/preferences');
+  await expect(operator.text('pref_PID_Kp')).toBeVisible();
+  for (const text of ['', '{"unit":"C"}', 'x'.repeat(70000)]) {
+    await upload(operator, text);
+    await expect(result(operator)).toHaveText("backup.conf wasn't uploaded. It has no preferences in it.");
+  }
+  await expect(operator.text('prefsCount')).toHaveText('');
+
+  await upload(operator, 'MAX_Temperature = 5000\nPID_Ki = lots\nEquipment_Type = 9\nOld_Setting = 1\n');
+  await expect(result(operator)).toContainText('2 need correcting first.');
+  await expect(result(operator)).toContainText(/\d\d settings aren't in the file/);
+  await expect(result(operator)).toContainText('Old_Setting, Equipment_Type.');
+  await expect(problem(operator, 'MAX_Temperature')).toContainText('to 1200°C.');
+  await expect(problem(operator, 'PID_Ki')).toContainText('Enter a number');
+  await save(operator);
+  await expect(status(operator)).toHaveText('Not saved. 2 settings need correcting.');
+  await operator.button('Discard Changes').click();
+  await expect(operator.text('prefsCount')).toHaveText('');
+  await expect(result(operator)).toHaveText('');
 });
 
 test(scenario('preferences', 'Handle save error'), async ({ operator, sim }) => {

@@ -74,10 +74,27 @@ Feature: Preferences Page
     Then the password should be masked again
 
   @preferences @download-config
-  Scenario: Download configuration file
-    When I click the "Download Config" button
-    Then the browser should download "config.conf"
+  Scenario: Back up the preferences
+    When I click the "Download Preferences" button
+    Then the browser should download a file with today's date in its name
     And the file should contain the saved preferences, without passwords
+
+  @preferences @upload-config
+  Scenario: Put the preferences back from a backup
+    Given I have changed the preferences since I downloaded them
+    When I upload the file
+    Then the page should show what differs as unsaved changes
+    And nothing should change on the furnace until I save them
+    When I click the "Save Preferences" button
+    Then the preferences should be the same as when I downloaded them
+    And the passwords should be unchanged
+
+  @preferences @upload-config @refused
+  Scenario: Upload a file that doesn't fit
+    When I upload a file with no preferences in it
+    Then the page should say so, and change nothing
+    When I upload a file with a value outside its limits, an unknown setting, and others missing
+    Then the page should explain each of them
 
   @preferences @save-error
   Scenario: Handle save error

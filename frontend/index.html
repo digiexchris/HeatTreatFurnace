@@ -1095,7 +1095,16 @@
           <button class="btn-small" id="learnBtn" onclick="learnCurrent()" disabled>Clear Saved Element Current Curve</button>
         </div>
 
-        <button class="btn-small" style="margin-top: 1rem;" onclick="downloadConfig()">Download Config</button>
+        <div class="card" style="margin-top: 1rem;">
+          <div class="card-title">Backup</div>
+          <p class="caption">Download the saved preferences to your computer, and upload the file to put them back. Passwords aren't in the file. The sensor calibration and element current curve aren't either.</p>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
+            <button class="btn-small" onclick="downloadPreferences()">Download Preferences</button>
+            <button class="btn-small" onclick="document.getElementById('prefsUpload').click()">Upload Preferences</button>
+            <input type="file" id="prefsUpload" accept=".conf,.txt,text/plain" aria-label="Preferences file" hidden>
+          </div>
+          <p class="field-note" id="backupResult" role="status" style="white-space: pre-line; margin-top: 0.5rem;"></p>
+        </div>
 
         <div class="prefs-bar" id="prefsBar" hidden>
           <button class="big go" onclick="savePreferences()">Save Preferences</button>

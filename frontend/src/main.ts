@@ -22,7 +22,7 @@ import { togglePreview } from './chart/preview.js';
 import { loadProfileList, deleteProfile } from './views/profiles.js';
 import { createProfile, editProfile, downloadProfile, saveProfile, cancelEdit, setEditorUnit, initEditor } from './views/editor.js';
 import { initLogs, loadLogsList } from './views/logs.js';
-import { discardPreferences, downloadConfig, initPreferences, savePreferences } from './views/preferences.js';
+import { discardPreferences, downloadPreferences, initPreferences, savePreferences } from './views/preferences.js';
 import { loadSystem, toggleWsLog, clearLog, initWsLogState, uploadFirmware } from './views/system.js';
 import { loadAboutInfo } from './views/about.js';
 
@@ -84,7 +84,7 @@ declare global {
     loadLogsList: typeof loadLogsList;
     discardPreferences: typeof discardPreferences;
     savePreferences: typeof savePreferences;
-    downloadConfig: typeof downloadConfig;
+    downloadPreferences: typeof downloadPreferences;
     loadSystem: typeof loadSystem;
     loadAboutInfo: typeof loadAboutInfo;
     resetZoom: typeof resetZoom;
@@ -123,7 +123,7 @@ Object.assign(window, {
   loadLogsList,
   discardPreferences,
   savePreferences,
-  downloadConfig,
+  downloadPreferences,
   loadSystem,
   loadAboutInfo,
   resetZoom,
