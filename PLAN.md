@@ -607,7 +607,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - I2C is slower, about 25 ms for a full screen at 400 kHz, which is plenty for text and menus
   - Keep the cable short and away from the contactors' wiring. If the screen stops answering, the furnace carries on without it
   - Still to check: that the screen can be read from where you stand, and its temperature limit near the case. Link the datasheets
-- [ ] **DECIDE:** what the panel can do. *Proposed:* load a stored profile, start, stop, choose the start point, hold a temperature, change mode, and clear a fault. Writing profiles and changing preferences stay on the web page
+- [x] **DECIDED:** what the panel can do: load a stored profile, start, stop, choose the start point, hold a temperature, change mode, and clear a fault. Writing profiles and changing preferences stay on the web page
 - [x] **DECIDED:** the main controller is an ESP32-S3, which has enough pins for the panel. The pins are in Phase 5's table. The original ESP32 is the hardware simulator, because it needs a DAC
 - [ ] Draw the screens for you to review before building, as with the web page: idle, choosing a profile, running, holding, paused, lid open, main power off, and fault
 
