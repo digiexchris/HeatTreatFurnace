@@ -9,7 +9,7 @@ The state machine, PID, message codec, simulator shell, and frontend exist, but 
 Decisions made so far:
 
 - ESP-IDF v5.5.7, pinned in the dev container Dockerfiles
-- Hardware: classic ESP32; MAX31855 thermocouples on the kiln and the case; two 3-phase contactors and a 3-phase SSR with their poles chained; feedback from both contactors; element current sensor; TPS3431 watchdog chip
+- Hardware: ESP32-S3 for the main controller, and an original ESP32 as the hardware simulator; MAX31855 thermocouples on the kiln and the case; two 3-phase contactors and a 3-phase SSR with their poles chained; feedback from both contactors; element current sensor; TPS3431 watchdog chip
 - 240 V supply with two live conductors
 - Maximum temperature 1200°C
 - Manual mode holds a set temperature until the user turns it off, with no profile
@@ -592,7 +592,7 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 - [x] Pretend to be two MAX31855 chips on one bus. Real ones release the shared data line while they aren't selected. It isn't confirmed that an ESP32 does, so the guide has a check, and a 74HC125 buffer to add if it doesn't
 - [x] A 50 or 60 Hz signal for the current sensor input, switched at the zero crossings, including one past the ADC's range. Its size is a placeholder until the current transformer, burden resistor, and bias voltage are chosen (Phase 9): `set ct` and `set ct-middle` change it
 - [x] Warn when K1 moves while the SSR is on
-- [x] Wiring guide, keeping GPIO 12 to 15 free on the main ESP32 for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
+- [x] Wiring guide, using the main ESP32-S3's own USB port for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
 - [x] Unit tests on the PC, and a build in CI. CI runs only when started by hand
 - [ ] Try it on a real ESP32: the guide's "First checks", with a scope or a meter. So far it has only run in an emulator
 
@@ -608,9 +608,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Keep the cable short and away from the contactors' wiring. If the screen stops answering, the furnace carries on without it
   - Still to check: that the screen can be read from where you stand, and its temperature limit near the case. Link the datasheets
 - [ ] **DECIDE:** what the panel can do. *Proposed:* load a stored profile, start, stop, choose the start point, hold a temperature, change mode, and clear a fault. Writing profiles and changing preferences stay on the web page
-- [ ] **DECIDE:** the pins. They need 7: 2 for the screen, 3 for the encoder and its push switch, and 2 for Start and Stop. The original ESP32 has 5 free: 4, 16, 21, 22, and 23. GPIO 12 to 15 are kept for JTAG
-  - *Either* use an ESP32-S3 as the main controller. It has enough pins, and JTAG over its own USB port. Every pin in the table would change
-  - *Or* keep the original ESP32, and put Start and the encoder's push switch on a small I2C expander, on the screen's wires. Stop and the encoder's turning keep their own pins
+- [x] **DECIDED:** the main controller is an ESP32-S3, which has enough pins for the panel. The pins are in Phase 5's table. The original ESP32 is the hardware simulator, because it needs a DAC
 - [ ] Draw the screens for you to review before building, as with the web page: idle, choosing a profile, running, holding, paused, lid open, main power off, and fault
 
 **Build**
@@ -633,6 +631,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [ ] Update `LogBackend` to the current logging interface; drop spdlog
   - *Why:* `firmware/esp32/main/LogBackend.*` passes logs to the ESP32's logger, but was written for an older version of the library's class and no longer compiles. spdlog is a second logging library used only by the demo; `LogService` already does the job
 - [x] Fix the library's `LogBackend::ShouldLog`, which was inverted: it rejected the messages its comment says to keep
+- [ ] Set the target to `esp32s3`. Choose the module first: two app slots, the web page, and storage need to fit in its flash
 - [ ] Partition table with two app slots for updates plus storage; add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
@@ -644,7 +643,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Off switches the pin off directly, before anything else
   - When it asks for a measurement, note the time, and take the RMS of the 2 mains cycles that ended then. Also report the highest 2 cycle RMS since the last read, for fault 303
   - Test each case: stop the loop with the SSR on and with it off, block interrupts, and write to flash during a pulse
-- [ ] **Sample the element current fast enough to measure it.** Use the ADC's continuous mode, which runs from 20,000 samples a second, about 333 per mains cycle at 60 Hz. The minimum to see 60 Hz at all is 120 a second, but an accurate RMS needs 20 or more per cycle
+- [ ] **Sample the element current fast enough to measure it.** Use the ADC's continuous mode at 20,000 samples a second, about 333 per mains cycle at 60 Hz. The ESP32-S3 allows 611 to 83,333. The minimum to see 60 Hz at all is 120 a second, but an accurate RMS needs 20 or more per cycle
   - Work out the RMS over 2 whole mains cycles, with the zero offset removed: 33 ms at 60 Hz, 40 ms at 50 Hz. Measure the line frequency from the same samples during the power self-test. Start timing from when the SSR's pin changes, not from the control loop
   - Keep sampling during flash writes (`CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE`), with a buffer longer than the longest write
   - *On the bench:* run the self-test and SSR checks 100 times on good hardware with the datasheet times. There should be no failed checks. If there are, look at the current sensor's settling time first
@@ -679,18 +678,21 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 
 **ACCEPTED:** pins, set in Kconfig. These are placeholders to confirm before wiring:
 
-| Signal | GPIO |
+| Signal | ESP32-S3 GPIO |
 |---|---|
-| MAX31855 SCK / MISO | 18 / 19 |
-| Kiln CS / case CS | 5 / 17 |
-| SSR | 25 |
-| Heater contactor K1 | 26 |
-| Fault trip for K2 | 32 |
-| Watchdog pulse | 27 |
-| K1 / K2 feedback (isolated, high = closed, external pull-downs) | 34 / 39 |
-| Element current (ADC1) | 35 |
-| Watchdog latch tripped | 36 |
-| Lid switch (high = closed, external pull-down) | 33 |
+| SSR | 4 |
+| Heater contactor K1 | 5 |
+| Fault trip for K2 | 6 |
+| Watchdog pulse | 7 |
+| MAX31855 SCK / MISO | 12 / 13 |
+| Kiln CS / case CS | 10 / 11 |
+| Element current (ADC1, usable alongside Wi-Fi) | 1 |
+| K1 / K2 feedback (isolated, high = closed, external pull-downs) | 15 / 16 |
+| Watchdog latch tripped | 17 |
+| Lid switch (high = closed, external pull-down) | 21 |
+| Screen SDA / SCL (I2C) | 8 / 9 |
+| Encoder A / B / push | 40 / 41 / 42 |
+| Panel Start / Stop | 2 / 14 |
 
 **ACCEPTED:** 4 MB flash and no PSRAM assumed.
 **LITTLEFS:** use LittleFS instead of the documented SPIFFS. It handles power loss better but adds a dependency.
@@ -801,7 +803,7 @@ Turn section 3 of [control-architecture.md](firmware/docs/control-architecture.m
 - [ ] Find out whether the schematic can be drawn in KiCad through a KiCad MCP server, or by generating the files directly. Otherwise, provide a complete connection list to draw it from
 - [ ] **Schematic,** covering:
   - Power: fused supply from ahead of K2, regulators, and the RESET button
-  - ESP32 module, with USB for flashing, and GPIO 12 to 15 kept free for JTAG broken out to header pins
+  - ESP32-S3 module, with its USB port for flashing and JTAG
   - Both MAX31855s and their thermocouple connectors
   - SSR driver, K1 coil driver, and K2 trip relay, each held off by a pull-down during reset
   - External watchdog with its latch, relay, LED, and trigger filter

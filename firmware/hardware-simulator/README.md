@@ -10,7 +10,7 @@ You control it from a text console: set a temperature, break a part, open the li
 
 ## What you need
 
-- An original ESP32 board, such as one with an ESP32-WROOM-32. The current signal comes from its DAC. An S3 has no DAC, but could make the signal with fast PWM and a small filter, which would need changes here. The C3 and C6 have only one usable SPI port, and two thermocouple chips need two
+- An original ESP32 board, such as one with an ESP32-WROOM-32. The current signal comes from its DAC. Newer chips, such as the S3 used for the main controller, don't have one
 - Series resistors: 1 kΩ for each signal wire. They protect both boards if a pin is set up wrongly, or if only one board has power
 
 ## Build and flash
@@ -28,22 +28,22 @@ It must be ESP-IDF v5.5.7. The console runs at 115200 baud over the board's USB 
 
 Connect the two boards' grounds first. The `wiring` command shows this table with each wire's level now.
 
-| Signal | Direction | Simulator GPIO | Main ESP32 GPIO | High means |
+| Signal | Direction | Simulator GPIO | Main ESP32-S3 GPIO | High means |
 |---|---|---|---|---|
-| SSR | from main | 32 | 25 | on |
-| K1 coil | from main | 33 | 26 | on |
-| K2 trip relay | from main | 27 | 32 | enabled |
-| Watchdog pulse | from main | 26 | 27 | counts falling edges |
-| MAX31855 clock | from main | 18 | 18 | |
-| Kiln chip select | from main | 19 | 5 | not selected |
-| Case chip select | from main | 21 | 17 | not selected |
-| Kiln chip data | to main | 22 | 19 | |
-| Case chip data | to main | 23 | 19 | |
-| Element current | to main | 25 | 35 | |
-| K1 feedback | to main | 4 | 34 | closed |
-| K2 feedback | to main | 13 | 39 | closed |
-| Watchdog latch | to main | 14 | 36 | tripped |
-| Lid switch | to main | 16 | 33 | closed |
+| SSR | from main | 32 | 4 | on |
+| K1 coil | from main | 33 | 5 | on |
+| K2 trip relay | from main | 27 | 6 | enabled |
+| Watchdog pulse | from main | 26 | 7 | counts falling edges |
+| MAX31855 clock | from main | 18 | 12 | |
+| Kiln chip select | from main | 19 | 10 | not selected |
+| Case chip select | from main | 21 | 11 | not selected |
+| Kiln chip data | to main | 22 | 13 | |
+| Case chip data | to main | 23 | 13 | |
+| Element current | to main | 25 | 1 | |
+| K1 feedback | to main | 4 | 15 | closed |
+| K2 feedback | to main | 13 | 16 | closed |
+| Watchdog latch | to main | 14 | 17 | tripped |
+| Lid switch | to main | 16 | 21 | closed |
 | Reset | to main | 17 | EN | running |
 
 Fit the external pull-downs on the main ESP32's feedback and lid inputs, as on the real furnace. Then a loose wire reads as open here too.
@@ -54,7 +54,7 @@ The main ESP32's pins are the placeholders in [control-architecture.md](../docs/
 
 The real furnace needs nothing special here: a MAX31855 lets go of the data wire while its chip select is off, so two can share it.
 
-The simulator is an ESP32 pretending to be both chips, on two pins. Whether those pins let go in the same way isn't confirmed. Join both to the main ESP32's GPIO 19, each through its own 1 kΩ resistor, which keeps it harmless if they don't. Then check:
+The simulator is an ESP32 pretending to be both chips, on two pins. Whether those pins let go in the same way isn't confirmed. Join both to the main ESP32's GPIO 13, each through its own 1 kΩ resistor, which keeps it harmless if they don't. Then check:
 
 1. Run `kiln hold 500` and `case 40`
 2. If the main ESP32 reads 500°C and 40°C steadily, nothing more is needed
@@ -64,17 +64,17 @@ The simulator is an ESP32 pretending to be both chips, on two pins. Whether thos
 |---|---|
 | 1OE | Kiln chip select |
 | 1A | Simulator GPIO 22 |
-| 1Y | Main GPIO 19 |
+| 1Y | Main GPIO 13 |
 | 2OE | Case chip select |
 | 2A | Simulator GPIO 23 |
-| 2Y | Main GPIO 19 |
+| 2Y | Main GPIO 13 |
 | VCC / GND | 3.3 V / ground. Tie the unused gates' inputs and OE to 3.3 V |
 
 Start with a clock of 1 MHz or less. An ESP32 answers more slowly than a real MAX31855.
 
 ### Debugging the main ESP32 with JTAG
 
-GPIO 12 to 15 on the main ESP32 are free for a JTAG adapter: TDI 12, TCK 13, TMS 14, TDO 15.
+The main ESP32-S3 has JTAG built into its own USB port (GPIO 19 and 20), so it needs no adapter.
 
 Stopping in the debugger also stops the watchdog pulses, and the simulated watchdog then trips K2. Use `watchdog off` first.
 

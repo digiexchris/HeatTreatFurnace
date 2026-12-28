@@ -101,8 +101,8 @@ Any state goes to Fault when a fault trips. Only Clear Fault leaves it, to Off (
 - Every start runs the power self-test first
 - To stop: SSR to 0% first, then open K1 on the next cycle, so its contacts don't break the load current. A fault opens everything at once
 - Pressing ON never starts heating by itself
-- **How the firmware knows ON was pressed:** K2's feedback contact, on GPIO 39. It shows that K2 is really closed, not just that the button was pressed, so it also covers OFF, E-stop, and a trip. While it reads open, Start and starting a manual hold are left out of the allowed commands, so the UI disables their buttons and says to press ON
-- **Feedback level:** high means closed, for both K1 (GPIO 34) and K2. Each input needs an external pull-down, so a broken wire reads as open and blocks heating
+- **How the firmware knows ON was pressed:** K2's feedback contact, on GPIO 16. It shows that K2 is really closed, not just that the button was pressed, so it also covers OFF, E-stop, and a trip. While it reads open, Start and starting a manual hold are left out of the allowed commands, so the UI disables their buttons and says to press ON
+- **Feedback level:** high means closed, for both K1 (GPIO 15) and K2. Each input needs an external pull-down, so a broken wire reads as open and blocks heating
 
 ### Recovery after a restart
 
@@ -324,7 +324,7 @@ Opening the lid stops the heat. Closing it carries on from the same place, with 
 
 **Wiring (proposed):** use a switch with two separate normally open contacts that the closed lid holds closed.
 1. **One contact in series with K1's coil**, so an open lid cuts the heat even if the firmware has hung. Not K2's circuit: K2 would then need ON after every opening
-2. **The other to GPIO 33**, high when closed, with an external pull-down. A broken wire reads as open and stops the heat
+2. **The other to GPIO 21**, high when closed, with an external pull-down. A broken wire reads as open and stops the heat
 
 - With the lid open, K1 reading open is expected, not fault 401. If the two contacts disagree and K1 won't close, the self-test reports 401
 - Mount the switch where a hot lid can't damage it, and so that it can't easily be pressed by hand
@@ -418,17 +418,24 @@ Points to know:
 
 **Placeholder pins (confirm before wiring):**
 
-| Signal | GPIO |
+| Signal | ESP32-S3 GPIO |
 |---|---|
-| MAX31855 SCK / MISO | 18 / 19 |
-| Kiln CS / case CS | 5 / 17 |
-| SSR | 25 |
-| Heater contactor K1 | 26 |
-| Fault trip for K2 | 32 |
-| Watchdog pulse | 27 |
-| K1 / K2 feedback (isolated, high = closed, external pull-downs) | 34 / 39 |
-| Element current (ADC1, usable alongside Wi-Fi) | 35 |
-| Watchdog latch tripped | 36 |
-| Lid switch (high = closed, external pull-down) | 33 |
+| SSR | 4 |
+| Heater contactor K1 | 5 |
+| Fault trip for K2 | 6 |
+| Watchdog pulse | 7 |
+| MAX31855 SCK / MISO | 12 / 13 |
+| Kiln CS / case CS | 10 / 11 |
+| Element current (ADC1, usable alongside Wi-Fi) | 1 |
+| K1 / K2 feedback (isolated, high = closed, external pull-downs) | 15 / 16 |
+| Watchdog latch tripped | 17 |
+| Lid switch (high = closed, external pull-down) | 21 |
+| Screen SDA / SCL (I2C) | 8 / 9 |
+| Encoder A / B / push | 40 / 41 / 42 |
+| Panel Start / Stop | 2 / 14 |
+
+**Why these pins:** the main controller is an ESP32-S3 ([datasheet](https://www.espressif.com/sites/default/files/documentation/esp32-s3_datasheet_en.pdf), tables 2-1 and 2-2).
+- GPIO 4 to 7 float at reset and only pull low for about 60 µs at power-up, so with their pull-downs, nothing switches on by itself. GPIO 18, 19, and 20 go high for a moment, so they must never drive the SSR or a contactor
+- GPIO 0, 3, 45, and 46 affect how the chip starts, and 19 and 20 are USB, which also carries JTAG. 26 to 37 are used by the flash or PSRAM on some modules, 47 and 48 run at 1.8 V on some, and 38 or 48 drives the LED on some boards. All of these are left alone, so any S3 module fits
 
 **Check on your parts:** that the SSR really switches all three channels (some switch two and pass the third straight through), that the chained SSR's extra heat suits its heatsink, and that K2 has two auxiliary contacts (latch and feedback) and K1 has one. Mains wiring should be reviewed by a qualified electrician.

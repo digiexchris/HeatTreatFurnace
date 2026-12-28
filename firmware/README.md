@@ -42,7 +42,7 @@ cmake --preset simulator && cmake --build --preset simulator
 3. For esp32 app (ESP32 hardware):
 ```bash
 cd firmware/esp32
-idf.py set-target esp32
+idf.py set-target esp32s3
 idf.py build
 idf.py flash
 idf.py monitor

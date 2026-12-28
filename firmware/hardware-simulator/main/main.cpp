@@ -49,14 +49,14 @@ namespace
     };
 
     constexpr std::array<Wire, 9> WIRES{{
-        {"SSR", SSR, "25", "on", "off"},
-        {"K1 coil", K1_COIL, "26", "on", "off"},
-        {"K2 trip relay", K2_HOLD, "32", "enabled", "tripped"},
-        {"Watchdog pulse", WATCHDOG, "27", "high", "low"},
-        {"K1 feedback", K1_FEEDBACK, "34", "closed", "open"},
-        {"K2 feedback", K2_FEEDBACK, "39", "closed", "open"},
-        {"Watchdog latch", WATCHDOG_TRIPPED, "36", "tripped", "ok"},
-        {"Lid switch", LID, "33", "closed", "open"},
+        {"SSR", SSR, "4", "on", "off"},
+        {"K1 coil", K1_COIL, "5", "on", "off"},
+        {"K2 trip relay", K2_HOLD, "6", "enabled", "tripped"},
+        {"Watchdog pulse", WATCHDOG, "7", "high", "low"},
+        {"K1 feedback", K1_FEEDBACK, "15", "closed", "open"},
+        {"K2 feedback", K2_FEEDBACK, "16", "closed", "open"},
+        {"Watchdog latch", WATCHDOG_TRIPPED, "17", "tripped", "ok"},
+        {"Lid switch", LID, "21", "closed", "open"},
         {"Controller reset", CONTROLLER_RESET, "EN", "running", "held in reset"},
     }};
 
@@ -280,9 +280,9 @@ namespace
             std::printf("%-18s %-10d %-10s %s\n", wire.name, static_cast<int>(wire.pin), wire.controllerPin,
                         gpio_get_level(wire.pin) != 0 ? wire.high : wire.low);
         }
-        std::printf("%-18s %-10d %-10s %lu whole reads\n", "Kiln chip select", static_cast<int>(KILN_SELECT), "5",
+        std::printf("%-18s %-10d %-10s %lu whole reads\n", "Kiln chip select", static_cast<int>(KILN_SELECT), "10",
                     static_cast<unsigned long>(ourKilnChip.reads.load()));
-        std::printf("%-18s %-10d %-10s %lu whole reads\n", "Case chip select", static_cast<int>(CASE_SELECT), "17",
+        std::printf("%-18s %-10d %-10s %lu whole reads\n", "Case chip select", static_cast<int>(CASE_SELECT), "11",
                     static_cast<unsigned long>(ourCaseChip.reads.load()));
         return 0;
     }
