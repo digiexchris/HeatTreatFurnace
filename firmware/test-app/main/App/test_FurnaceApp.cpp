@@ -400,6 +400,8 @@ namespace HeatTreatFurnace::Test
             World world;
             CHECK(world.boot->Preferences(R"({"Supply_Voltage":240})") == "");
             world.StartRun();
+            world.boot->Run(4min);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeCalibrateCurrentCommand(9, 20.0F)) == "");
             REQUIRE(world.boot->RunUntil(State::ProfileCompleted, 2h));
             const float energy = world.boot->app.GetCurrentState().energy;
             CHECK(energy == doctest::Approx(world.boot->Get().totals.charge * 240.0 / 3.6e6).epsilon(0.01));
@@ -411,6 +413,50 @@ namespace HeatTreatFurnace::Test
                 last.erase(0, last.find(',') + 1);
             }
             CHECK(std::stof(last) == doctest::Approx(energy).epsilon(0.01));
+        }
+
+        TEST_CASE("Drift is told once 5 runs agree, unless dismissed or turned off")
+        {
+            World world;
+            Boot* boot = world.boot.get();
+            CHECK(boot->Send(TestClientEncoder::EncodeLearnCurrentCommand(1)) == "Calibrate the current sensor first.");
+            world.furnace.heatRate = 5.0F;
+            const auto hold = [&world, &boot](Millis aTime)
+            {
+                world.furnace.readings.kilnTemp = 260.0F;
+                CHECK(boot->Send(TestClientEncoder::EncodeSetModeCommand(1, ::Furnace::FurnaceMode::Manual)) == "");
+                CHECK(boot->Send(TestClientEncoder::EncodeSetTempCommand(2, 900.0F)) == "");
+                boot->Run(aTime);
+            };
+            hold(20s);
+            CHECK(boot->Send(TestClientEncoder::EncodeCalibrateCurrentCommand(3, 20.0F)) == "");
+            boot->Run(40s);
+            CHECK(boot->Send(TestClientEncoder::EncodeStopCommand(4)) == "");
+
+            world.furnace.elementCurrent = 17.0F;
+            for (int run = 0; run < 5; ++run)
+            {
+                CHECK(boot->app.GetCurrentState().driftPercent == 0);
+                if (run == 2)
+                {
+                    boot = &world.Restart();
+                }
+                hold(60s);
+                CHECK(boot->Send(TestClientEncoder::EncodeStopCommand(4)) == "");
+            }
+            CHECK(boot->app.GetCurrentState().driftPercent == -10);
+            CHECK(boot->app.GetCurrentState().ageingPercent < -5.0F);
+            CHECK(boot->Preferences(R"({"Drift_Reminder":0})") == "");
+            CHECK(boot->app.GetCurrentState().driftPercent == 0);
+            CHECK(boot->Preferences(R"({"Drift_Reminder":1})") == "");
+            CHECK(boot->app.GetCurrentState().driftPercent == -10);
+            CHECK(boot->Send(TestClientEncoder::EncodeDismissDriftCommand(5)) == "");
+            CHECK(boot->app.GetCurrentState().driftPercent == 0);
+
+            CHECK(boot->Send(TestClientEncoder::EncodeLearnCurrentCommand(6)) == "");
+            boot = &world.Restart();
+            CHECK(boot->app.GetCurrentState().ageingPercent == 0.0F);
+            CHECK(boot->Get().calibration.isCalibrated);
         }
 
         TEST_CASE("The last run is saved once a run is over, however it ends")

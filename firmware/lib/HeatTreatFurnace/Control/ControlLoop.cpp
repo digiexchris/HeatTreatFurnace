@@ -36,6 +36,14 @@ namespace HeatTreatFurnace::Control
         }
     }
 
+    void ControlLoop::RestoreElements(const ElementBands& someBands)
+    {
+        if (myMeter.GetCalibration().isCalibrated)
+        {
+            myElements.Restore(someBands);
+        }
+    }
+
     bool ControlLoop::RestoreRun(const Furnace::Profile& aProfile, const RunPlace& aPlace)
     {
         return myMode.Restore(aProfile, aPlace);
@@ -77,6 +85,7 @@ namespace HeatTreatFurnace::Control
 
         myOutputs.Apply(request, mySafety.IsPowerAllowed());
         PrivAddTotals(readings, anElapsed);
+        PrivUpdateElements();
         PrivUpdateReport(readings);
         PrivPublish(readings);
         myIo.PulseWatchdog();
@@ -85,7 +94,7 @@ namespace HeatTreatFurnace::Control
     void ControlLoop::PrivCheckSafety(const Readings& aReadings, float aRawOnCurrent, Millis anElapsed)
     {
         const PowerRequest outputs = myOutputs.GetOutputs();
-        const CurrentLimits limits = myMeter.GetLimits();
+        const CurrentLimits limits = PrivGetLimits(aReadings);
 
         mySafety.Update(aReadings, outputs, limits, anElapsed);
 
@@ -96,6 +105,11 @@ namespace HeatTreatFurnace::Control
             {
                 myOnCurrent = aReadings.ssr.onCurrent;
                 myMeter.Track(aRawOnCurrent);
+                // Only what a working SSR and elements would give
+                if ((myOnCurrent >= limits.minOn) && (myOnCurrent <= limits.maxOn))
+                {
+                    myElements.Track(aReadings.kilnTemp, myMeter.TakeZero(aRawOnCurrent), myMeter.GetFactor());
+                }
             }
         }
         else
@@ -156,6 +170,10 @@ namespace HeatTreatFurnace::Control
             {
                 reply.result = PrivCalibrate(command);
             }
+            else if (command.id == CommandId::LearnCurrent)
+            {
+                reply.result = PrivLearnCurrent();
+            }
             else if (command.id == CommandId::Configure)
             {
                 reply.result = PrivConfigure();
@@ -171,7 +189,64 @@ namespace HeatTreatFurnace::Control
     Result ControlLoop::PrivCalibrate(const Command& aCommand)
     {
         const bool isAllowed = (ModeController::GetAllowed(myMode.GetState()) & ToBit(CommandId::CalibrateCurrent)) != 0U;
-        return isAllowed ? myMeter.Calibrate(aCommand.current) : Result::NotAllowedNow;
+        const float before = myMeter.GetCalibration().factor;
+        const Result result = isAllowed ? myMeter.Calibrate(aCommand.current) : Result::NotAllowedNow;
+
+        const float factor = myMeter.GetFactor();
+        const float change = factor / before;
+
+        if ((result == Result::Accepted) && std::isfinite(change))
+        {
+            myElements.Restart(factor);
+            // So that the energy used before calibrating is right too
+            myMode.ScaleUsage(static_cast<double>(change));
+            myOnCurrent *= change;
+        }
+
+        return result;
+    }
+
+    Result ControlLoop::PrivLearnCurrent()
+    {
+        const bool isCalibrated = myMeter.GetCalibration().isCalibrated;
+        if (isCalibrated)
+        {
+            // What this run measured before now may have been the old elements
+            myElements.EndRun(0.0F);
+            myElements.Restart(0.0F);
+            myMeter.ForgetNormalCurrent();
+        }
+        return isCalibrated ? Result::Accepted : Result::NotAllowedNow;
+    }
+
+    CurrentLimits ControlLoop::PrivGetLimits(const Readings& aReadings) const
+    {
+        return myMeter.GetLimits(myElements.GetReference(aReadings.kilnTemp));
+    }
+
+    void ControlLoop::PrivUpdateElements()
+    {
+        const State state = myMode.GetState();
+        const RunPlace place = myMode.GetRunner().GetPlace();
+        const bool isHolding = state == State::ManualHolding;
+        const std::uint32_t number = isHolding ? myMode.GetHoldNumber() : myMode.GetRunner().GetRunNumber();
+        const bool isAnother = (isHolding != myIsMeasuringHold) || (number != myMeasuredRun);
+        const bool isHoldOver = (state != State::ManualPaused) && (state != State::ManualChecking);
+        const bool isRunOver = (!place.isInProgress) || place.isEnded;
+        const bool isStoppedOver = myIsMeasuringHold ? isHoldOver : isRunOver;
+        const bool isHeating = myMode.IsHeating();
+        const bool isOver = isHeating ? isAnother : isStoppedOver;
+
+        if (isHeating)
+        {
+            myIsMeasuringHold = isHolding;
+            myMeasuredRun = number;
+        }
+
+        if (isOver && myElements.HasRun())
+        {
+            myElements.EndRun(myMeter.GetFactor());
+        }
     }
 
     Result ControlLoop::PrivConfigure()
@@ -222,7 +297,7 @@ namespace HeatTreatFurnace::Control
         {
             const PowerSelfTest::Step before = mySelfTest.GetStep();
             myLastTestStep = before;
-            mySelfTest.Update(aReadings, myOutputs.GetOutputs(), myMeter.GetLimits(), anElapsed);
+            mySelfTest.Update(aReadings, myOutputs.GetOutputs(), PrivGetLimits(aReadings), anElapsed);
 
             if ((before == PowerSelfTest::Step::AllOff) && (mySelfTest.GetStep() == PowerSelfTest::Step::K1Blocks) &&
                 (!myMeter.TrySetZero(aRawCurrent)))
@@ -287,8 +362,10 @@ namespace HeatTreatFurnace::Control
         const double onSeconds = std::chrono::duration<double>(aReadings.ssr.onTime - myCountedOnTime).count();
         myCountedOnTime = aReadings.ssr.onTime;
         // The sensor's noise around zero isn't energy
-        const bool hasCurrent = aReadings.isK1Closed && aReadings.isK2Closed && (myOnCurrent > myMeter.GetLimits().maxOff);
-        const double charge = hasCurrent ? (static_cast<double>(myOnCurrent) * onSeconds) : 0.0;
+        const bool hasCurrent = aReadings.isK1Closed && aReadings.isK2Closed && (myOnCurrent > myConfig.maxOffCurrent);
+        // Until this temperature's current is in the table, the last measurement
+        const float current = myElements.GetCurrent(aReadings.kilnTemp).value_or(myOnCurrent);
+        const double charge = hasCurrent ? (static_cast<double>(current) * onSeconds) : 0.0;
 
         myTotals.time += anElapsed;
         myTotals.charge += charge;
@@ -369,6 +446,10 @@ namespace HeatTreatFurnace::Control
         snapshot.holdCharge = myMode.GetHoldCharge();
         snapshot.holdTime = myMode.GetHoldTime();
         snapshot.calibration = myMeter.GetCalibration();
+        const std::optional<float> learned = myElements.GetCurrent(aReadings.kilnTemp);
+        snapshot.elements = myElements.GetReport();
+        snapshot.expectedCurrent = learned.value_or((myOnCurrent > 0.0F) ? myOnCurrent : snapshot.calibration.normalCurrent);
+        snapshot.isLearningCurrent = snapshot.calibration.isCalibrated && myMode.IsHeating() && (!learned.has_value());
         snapshot.failedSsrChecks = mySsrMonitor.GetFailureCount();
         snapshot.state = state;
         snapshot.selfTestStep = mySelfTest.GetStep();

@@ -1,6 +1,8 @@
 #ifndef HEATTREATFURNACE_CONTROL_CONTROL_TYPES_HPP
 #define HEATTREATFURNACE_CONTROL_CONTROL_TYPES_HPP
 
+#include <etl/array.h>
+
 #include <chrono>
 #include <cstdint>
 #include <limits>
@@ -42,7 +44,8 @@ namespace HeatTreatFurnace::Control
         ClearFault = 0x100U,
         CalibrateCurrent = 0x200U,
         Configure = 0x400U,
-        Jump = 0x800U
+        Jump = 0x800U,
+        LearnCurrent = 0x1000U ///< New elements were fitted, so forget the old ones' current
     };
 
     using CommandSet = std::uint32_t;
@@ -215,8 +218,28 @@ namespace HeatTreatFurnace::Control
     {
         float zero = 0.0F; ///< Sensor reading with no current
         float factor = 1.0F;
-        float normalCurrent = 0.0F; ///< Element current when it was calibrated
+        float normalCurrent = 0.0F; ///< Element current when it was calibrated, or 0 after new elements were fitted
         bool isCalibrated = false;
+    };
+
+    /// The element current while the kiln is within one 50 °C band, in amps, or 0 if it isn't known yet
+    struct ElementBand
+    {
+        float current = 0.0F; ///< Follows the elements as they age
+        float reference = 0.0F; ///< When the elements were first measured, after calibrating
+    };
+
+    inline constexpr std::uint32_t ELEMENT_BAND_COUNT = 28U; ///< Up to 1400 °C
+    using ElementBands = etl::array<ElementBand, ELEMENT_BAND_COUNT>;
+
+    struct ElementReport
+    {
+        ElementBands bands{};
+        std::uint32_t changeNumber = 0U; ///< Changes when the bands do, apart from small differences during a run
+        std::uint32_t restartNumber = 0U; ///< Changes when the elements are learned again from the beginning
+        std::uint32_t runNumber = 0U; ///< Changes with each new runDrift
+        float runDrift = 0.0F; ///< Of the last run that covered enough bands: -0.1 is 10% less current than the reference
+        float ageing = 0.0F; ///< The same, averaged over the latest runs
     };
 
     /// What was happening when a fault tripped

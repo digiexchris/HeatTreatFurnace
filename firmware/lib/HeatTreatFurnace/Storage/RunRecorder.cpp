@@ -502,7 +502,7 @@ namespace HeatTreatFurnace::Storage
             AppendValue(myRows, aSnapshot.readings.caseTemp, 1U);
             AppendValue(myRows, static_cast<float>(power), 0U);
             AppendValue(myRows, static_cast<float>(current), 1U);
-            AppendValue(myRows, (myOptions.voltage > 0.0F) ? ToEnergy(isManual ? aSnapshot.holdCharge : aSnapshot.place.charge, myOptions.voltage) : std::numeric_limits<float>::quiet_NaN(), 3U);
+            AppendValue(myRows, ((myOptions.voltage > 0.0F) && aSnapshot.calibration.isCalibrated) ? ToEnergy(isManual ? aSnapshot.holdCharge : aSnapshot.place.charge, myOptions.voltage) : std::numeric_limits<float>::quiet_NaN(), 3U);
             (void)myRows.append(",");
             if (!isManual)
             {

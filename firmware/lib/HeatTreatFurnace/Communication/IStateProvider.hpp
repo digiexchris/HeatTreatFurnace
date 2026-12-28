@@ -54,6 +54,8 @@ namespace HeatTreatFurnace::Communication
         uint32_t stoppedPlaceSeconds = 0U; ///< Only valid if hasStoppedPlace is set
         uint32_t profileLengthSeconds = 0U;
         uint32_t pauseLeftSeconds = 0U;
+        float ageingPercent = 0.0f;
+        int16_t driftPercent = 0; ///< 0 if there is nothing to tell the user
         uint16_t faultCode = 0U;
         ::Furnace::Equipment equipment = ::Furnace::Equipment::Furnace;
         ::Furnace::FurnaceMode mode = ::Furnace::FurnaceMode::Off;
@@ -71,6 +73,7 @@ namespace HeatTreatFurnace::Communication
         bool hasStoppedPlace = false;
         bool isRunEnded = false;
         bool isVoltageKnown = false;
+        bool isLearningCurrent = false;
         bool isLidSwitchFitted = false;
         bool isLidOpen = false;
         bool hasLidTimedOut = false;

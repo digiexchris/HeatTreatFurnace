@@ -10,6 +10,7 @@
 #include "Control/Mailbox.hpp"
 #include "Log/LogService.hpp"
 #include "Settings/PreferencesStore.hpp"
+#include "Storage/ElementStore.hpp"
 #include "Storage/HistoryStore.hpp"
 #include "Storage/LogStore.hpp"
 #include "Storage/ProfileStore.hpp"
@@ -32,6 +33,7 @@ namespace HeatTreatFurnace::Communication
         Settings::PreferencesStore& preferences;
         Storage::LogStore& logs;
         Storage::HistoryStore& history;
+        Storage::ElementStore& elements;
         ISystemInfo& systemInfo;
     };
 

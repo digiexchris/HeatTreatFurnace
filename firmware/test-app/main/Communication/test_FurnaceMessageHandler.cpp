@@ -68,11 +68,12 @@ namespace HeatTreatFurnace::Test
         Storage::LogStore logs{files, logger};
         etl::circular_buffer<Storage::HistoryPoint, 10> historyBuffer;
         Storage::HistoryStore history{files, historyBuffer, std::chrono::seconds(10), logger};
+        Storage::ElementStore elements{files, logger};
         FakeDebugInfo debugInfo;
         FurnaceMessageHandler handler;
 
         explicit HandlerFixture(ISimulatorControls* aSimulator = nullptr)
-            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{profiles, preferences, logs, history, debugInfo}, logger, aSimulator)
+            : handler(control.mailbox, mockTransport, mockStateProvider, Stores{profiles, preferences, logs, history, elements, debugInfo}, logger, aSimulator)
         {
             mockStateProvider.Reset();
             mockTransport.SetMessageHandler(&handler);

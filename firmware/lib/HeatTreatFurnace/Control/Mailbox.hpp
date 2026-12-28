@@ -31,6 +31,9 @@ namespace HeatTreatFurnace::Control
         FaultCode followingFault = FaultCode::None;
         FaultRecord faultRecord; ///< The latest since startup. Its code is None if there hasn't been one
         Calibration calibration;
+        ElementReport elements;
+        float expectedCurrent = 0.0F; ///< Amps while the SSR is on, at this temperature. The best estimate there is
+        bool isLearningCurrent = false; ///< Heating at a temperature whose current isn't in the table yet
         Totals totals;
         SsrReport ssrReport;
         RunPlace place; ///< Of the loaded profile

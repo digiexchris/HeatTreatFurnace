@@ -864,6 +864,11 @@
     <span class="banner-text" id="stopSentMessage"></span>
     <button class="btn-small" onclick="dismissStopSent()">Dismiss</button>
   </div>
+  <div class="banner info" id="driftBanner" role="status" hidden>
+    <span class="banner-text"><span>Element current has changed by <span id="driftPercent"></span> since calibration. <a href="#/preferences">Recalibrate the current sensor.</a></span>
+      <a href="https://github.com/digiexchris/HeatTreatFurnace/wiki/Element-current" target="_blank" rel="noopener">What this means</a></span>
+    <button class="btn-small" onclick="sendCommand('dismiss_drift')">Dismiss</button>
+  </div>
   <div class="banner" id="faultBanner" role="alert" hidden>
     <span class="banner-title"><svg class="icon" aria-hidden="true"><use href="#icon-warn"/></svg> Fault</span>
     <span class="banner-text">
@@ -968,6 +973,7 @@
             <div>
               <dt id="dashEnergyTitle">Energy</dt><dd id="dashEnergy">--</dd><dd class="caption" id="dashEnergyNote"></dd>
               <dd class="caption" id="dashEnergyHelp" hidden><span id="dashEnergyMissing"></span> <a href="#/preferences">Open Preferences</a></dd>
+              <dd class="caption" id="dashEnergyLearning" hidden>Learning the element current at this temperature. Nothing is lost from the total. <a href="https://github.com/digiexchris/HeatTreatFurnace/wiki/Energy" target="_blank" rel="noopener">How it works</a></dd>
             </div>
             <div id="cardLastRun"><dt>Last Run</dt><dd id="dashLastRun">--</dd><dd class="caption" id="dashLastRunNote"></dd></div>
           </dl>
@@ -1074,6 +1080,8 @@
             <input type="number" id="clampCurrent" aria-label="Clamp meter reading in amps" placeholder="Amps" min="0" step="0.1" style="width: 7rem;" disabled>
             <button class="btn-small" id="calibrateBtn" onclick="calibrateCurrent()" disabled>Calibrate</button>
           </div>
+          <p class="field-note" id="ageingStatus"></p>
+          <button class="btn-small" id="learnBtn" onclick="learnCurrent()" disabled>Elements Changed</button>
         </div>
 
         <button class="btn-small" style="margin-top: 1rem;" onclick="downloadConfig()">Download Config</button>

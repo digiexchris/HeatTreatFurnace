@@ -97,7 +97,7 @@ table State {
   time_scale: float = 1.0;
   // Bits for the commands accepted now: 1 load, 2 unload, 4 start, 8 set temp, 16 stop,
   // 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current,
-  // 1024 change control preferences, 2048 jump
+  // 1024 change control preferences, 2048 jump, 4096 learn current
   allowed_commands: uint;
   fault_code: ushort;  // 0 if there is no fault
   waiting_for_temperature: bool;  // The profile clock is waiting for the kiln
@@ -136,6 +136,9 @@ table State {
   ssr_on_current: float;  // Amps while on
   last_fault_code: ushort;  // The latest fault since startup, even if it has been cleared. 0 if none
   equipment: Equipment;  // What to call it on the page
+  learning_current: bool;  // Heating at a temperature whose element current isn't known yet, so the energy may still change a little
+  ageing_percent: float;  // How the element current has changed since calibration, averaged over the latest runs
+  drift_percent: short;  // Tell the user that it has changed by this much: 10, 20, -10... 0 if there's nothing to tell
 }
 
 table Ack {
@@ -232,6 +235,11 @@ table ClearFaultCommand {}
 // Set the current sensor's scale from a clamp meter, while heating
 table CalibrateCurrentCommand { current: float; }
 
+// New elements were fitted: keep the sensor's scale, but learn their current again
+table LearnCurrentCommand {}
+// Hide drift_percent until the next step of 10%
+table DismissDriftCommand {}
+
 // Simulator-only: Set time acceleration (1.0 to 25.0)
 table SetTimeScaleCommand { time_scale: float; }
 // Simulator-only: Press a button on the furnace
@@ -297,7 +305,9 @@ union ClientMessage {
   CalibrateCurrentCommand,
   SetSimulatedFaultCommand,  // Simulator only
   JumpCommand,
-  SetLidCommand  // Simulator only
+  SetLidCommand,  // Simulator only
+  LearnCurrentCommand,
+  DismissDriftCommand
 }
 
 union ServerMessage {

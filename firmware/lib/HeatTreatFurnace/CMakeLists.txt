@@ -35,6 +35,7 @@ add_library(HeatTreatFurnace
         Control/Mailbox.cpp
         Control/FaultCounter.cpp
         Control/CurrentMeter.cpp
+        Control/ElementTable.cpp
         Control/SsrMonitor.cpp
         Control/RiseMonitor.cpp
         Control/ControlLoop.cpp
@@ -46,6 +47,7 @@ add_library(HeatTreatFurnace
         Pid/PidController.cpp
         Settings/Preferences.cpp
         Settings/PreferencesStore.cpp
+        Storage/ElementStore.cpp
         Storage/HistoryStore.cpp
         Storage/IFileStore.cpp
         Storage/LogStore.cpp

@@ -30,7 +30,7 @@ namespace HeatTreatFurnace::Control
         /// The same, without those that would start heating while the furnace is switched off at its ON button, or its lid is open
         [[nodiscard]] static CommandSet GetAvailable(State aState, bool anIsK2Closed, bool anIsLidClosed);
 
-        /// Handles every command except ClearFault, CalibrateCurrent, and Configure. Load needs a profile
+        /// Handles every command except ClearFault, CalibrateCurrent, LearnCurrent, and Configure. Load needs a profile
         Result Apply(const Command& aCommand, const Furnace::Profile* aProfile, bool anIsK2Closed);
 
         /// Call every cycle, before Apply. An open lid pauses heating at once; closing it checks the power again and carries on
@@ -70,6 +70,8 @@ namespace HeatTreatFurnace::Control
 
         /// Count real time, and element current in amp-seconds, towards the run or manual hold. Call every cycle
         void AddUsage(Millis anElapsed, double aCharge);
+        /// Correct what was counted so far, after calibrating the current sensor
+        void ScaleUsage(double aFactor);
         /// Amp-seconds used by the latest manual hold
         [[nodiscard]] double GetHoldCharge() const;
         /// Real time since it began, or how long it lasted

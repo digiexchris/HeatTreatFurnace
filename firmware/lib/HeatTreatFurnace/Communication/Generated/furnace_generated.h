@@ -84,6 +84,12 @@ struct ClearFaultCommandBuilder;
 struct CalibrateCurrentCommand;
 struct CalibrateCurrentCommandBuilder;
 
+struct LearnCurrentCommand;
+struct LearnCurrentCommandBuilder;
+
+struct DismissDriftCommand;
+struct DismissDriftCommandBuilder;
+
 struct SetTimeScaleCommand;
 struct SetTimeScaleCommandBuilder;
 
@@ -424,11 +430,13 @@ enum class ClientMessage : uint8_t {
   SetSimulatedFaultCommand = 21,
   JumpCommand = 22,
   SetLidCommand = 23,
+  LearnCurrentCommand = 24,
+  DismissDriftCommand = 25,
   MIN = NONE,
-  MAX = SetLidCommand
+  MAX = DismissDriftCommand
 };
 
-inline const ClientMessage (&EnumValuesClientMessage())[24] {
+inline const ClientMessage (&EnumValuesClientMessage())[26] {
   static const ClientMessage values[] = {
     ClientMessage::NONE,
     ClientMessage::StartCommand,
@@ -453,13 +461,15 @@ inline const ClientMessage (&EnumValuesClientMessage())[24] {
     ClientMessage::CalibrateCurrentCommand,
     ClientMessage::SetSimulatedFaultCommand,
     ClientMessage::JumpCommand,
-    ClientMessage::SetLidCommand
+    ClientMessage::SetLidCommand,
+    ClientMessage::LearnCurrentCommand,
+    ClientMessage::DismissDriftCommand
   };
   return values;
 }
 
 inline const char * const *EnumNamesClientMessage() {
-  static const char * const names[25] = {
+  static const char * const names[27] = {
     "NONE",
     "StartCommand",
     "StopCommand",
@@ -484,13 +494,15 @@ inline const char * const *EnumNamesClientMessage() {
     "SetSimulatedFaultCommand",
     "JumpCommand",
     "SetLidCommand",
+    "LearnCurrentCommand",
+    "DismissDriftCommand",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameClientMessage(ClientMessage e) {
-  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::SetLidCommand)) return "";
+  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::DismissDriftCommand)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesClientMessage()[index];
 }
@@ -589,6 +601,14 @@ template<> struct ClientMessageTraits<Furnace::JumpCommand> {
 
 template<> struct ClientMessageTraits<Furnace::SetLidCommand> {
   static const ClientMessage enum_value = ClientMessage::SetLidCommand;
+};
+
+template<> struct ClientMessageTraits<Furnace::LearnCurrentCommand> {
+  static const ClientMessage enum_value = ClientMessage::LearnCurrentCommand;
+};
+
+template<> struct ClientMessageTraits<Furnace::DismissDriftCommand> {
+  static const ClientMessage enum_value = ClientMessage::DismissDriftCommand;
 };
 
 bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *obj, ClientMessage type);
@@ -833,7 +853,10 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_SSR_ON_MS = 100,
     VT_SSR_ON_CURRENT = 102,
     VT_LAST_FAULT_CODE = 104,
-    VT_EQUIPMENT = 106
+    VT_EQUIPMENT = 106,
+    VT_LEARNING_CURRENT = 108,
+    VT_AGEING_PERCENT = 110,
+    VT_DRIFT_PERCENT = 112
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -991,6 +1014,15 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   Furnace::Equipment equipment() const {
     return static_cast<Furnace::Equipment>(GetField<int8_t>(VT_EQUIPMENT, 0));
   }
+  bool learning_current() const {
+    return GetField<uint8_t>(VT_LEARNING_CURRENT, 0) != 0;
+  }
+  float ageing_percent() const {
+    return GetField<float>(VT_AGEING_PERCENT, 0.0f);
+  }
+  int16_t drift_percent() const {
+    return GetField<int16_t>(VT_DRIFT_PERCENT, 0);
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<int8_t>(verifier, VT_MODE, 1) &&
@@ -1049,6 +1081,9 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<float>(verifier, VT_SSR_ON_CURRENT, 4) &&
            VerifyField<uint16_t>(verifier, VT_LAST_FAULT_CODE, 2) &&
            VerifyField<int8_t>(verifier, VT_EQUIPMENT, 1) &&
+           VerifyField<uint8_t>(verifier, VT_LEARNING_CURRENT, 1) &&
+           VerifyField<float>(verifier, VT_AGEING_PERCENT, 4) &&
+           VerifyField<int16_t>(verifier, VT_DRIFT_PERCENT, 2) &&
            verifier.EndTable();
   }
 };
@@ -1213,6 +1248,15 @@ struct StateBuilder {
   void add_equipment(Furnace::Equipment equipment) {
     fbb_.AddElement<int8_t>(State::VT_EQUIPMENT, static_cast<int8_t>(equipment), 0);
   }
+  void add_learning_current(bool learning_current) {
+    fbb_.AddElement<uint8_t>(State::VT_LEARNING_CURRENT, static_cast<uint8_t>(learning_current), 0);
+  }
+  void add_ageing_percent(float ageing_percent) {
+    fbb_.AddElement<float>(State::VT_AGEING_PERCENT, ageing_percent, 0.0f);
+  }
+  void add_drift_percent(int16_t drift_percent) {
+    fbb_.AddElement<int16_t>(State::VT_DRIFT_PERCENT, drift_percent, 0);
+  }
   explicit StateBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
         : fbb_(_fbb) {
     start_ = fbb_.StartTable();
@@ -1277,12 +1321,16 @@ inline ::flatbuffers::Offset<State> CreateState(
     uint32_t ssr_on_ms = 0,
     float ssr_on_current = 0.0f,
     uint16_t last_fault_code = 0,
-    Furnace::Equipment equipment = Furnace::Equipment::Furnace) {
+    Furnace::Equipment equipment = Furnace::Equipment::Furnace,
+    bool learning_current = false,
+    float ageing_percent = 0.0f,
+    int16_t drift_percent = 0) {
   StateBuilder builder_(_fbb);
   builder_.add_start_ms(start_ms);
   builder_.add_curr_time_ms(curr_time_ms);
   builder_.add_prog_end_ms(prog_end_ms);
   builder_.add_prog_start_ms(prog_start_ms);
+  builder_.add_ageing_percent(ageing_percent);
   builder_.add_ssr_on_current(ssr_on_current);
   builder_.add_ssr_on_ms(ssr_on_ms);
   builder_.add_ssr_report_ms(ssr_report_ms);
@@ -1310,8 +1358,10 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_set_temp(set_temp);
   builder_.add_kiln_temp(kiln_temp);
   builder_.add_profile_name(profile_name);
+  builder_.add_drift_percent(drift_percent);
   builder_.add_last_fault_code(last_fault_code);
   builder_.add_fault_code(fault_code);
+  builder_.add_learning_current(learning_current);
   builder_.add_equipment(equipment);
   builder_.add_voltage_known(voltage_known);
   builder_.add_run_ended(run_ended);
@@ -1387,7 +1437,10 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     uint32_t ssr_on_ms = 0,
     float ssr_on_current = 0.0f,
     uint16_t last_fault_code = 0,
-    Furnace::Equipment equipment = Furnace::Equipment::Furnace) {
+    Furnace::Equipment equipment = Furnace::Equipment::Furnace,
+    bool learning_current = false,
+    float ageing_percent = 0.0f,
+    int16_t drift_percent = 0) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
@@ -1444,7 +1497,10 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       ssr_on_ms,
       ssr_on_current,
       last_fault_code,
-      equipment);
+      equipment,
+      learning_current,
+      ageing_percent,
+      drift_percent);
 }
 
 struct Ack FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
@@ -2725,6 +2781,64 @@ inline ::flatbuffers::Offset<CalibrateCurrentCommand> CreateCalibrateCurrentComm
   return builder_.Finish();
 }
 
+struct LearnCurrentCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef LearnCurrentCommandBuilder Builder;
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           verifier.EndTable();
+  }
+};
+
+struct LearnCurrentCommandBuilder {
+  typedef LearnCurrentCommand Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  explicit LearnCurrentCommandBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<LearnCurrentCommand> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<LearnCurrentCommand>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<LearnCurrentCommand> CreateLearnCurrentCommand(
+    ::flatbuffers::FlatBufferBuilder &_fbb) {
+  LearnCurrentCommandBuilder builder_(_fbb);
+  return builder_.Finish();
+}
+
+struct DismissDriftCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef DismissDriftCommandBuilder Builder;
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           verifier.EndTable();
+  }
+};
+
+struct DismissDriftCommandBuilder {
+  typedef DismissDriftCommand Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  explicit DismissDriftCommandBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<DismissDriftCommand> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<DismissDriftCommand>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<DismissDriftCommand> CreateDismissDriftCommand(
+    ::flatbuffers::FlatBufferBuilder &_fbb) {
+  DismissDriftCommandBuilder builder_(_fbb);
+  return builder_.Finish();
+}
+
 struct SetTimeScaleCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef SetTimeScaleCommandBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
@@ -3439,6 +3553,12 @@ struct ClientEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::SetLidCommand *message_as_SetLidCommand() const {
     return message_type() == Furnace::ClientMessage::SetLidCommand ? static_cast<const Furnace::SetLidCommand *>(message()) : nullptr;
   }
+  const Furnace::LearnCurrentCommand *message_as_LearnCurrentCommand() const {
+    return message_type() == Furnace::ClientMessage::LearnCurrentCommand ? static_cast<const Furnace::LearnCurrentCommand *>(message()) : nullptr;
+  }
+  const Furnace::DismissDriftCommand *message_as_DismissDriftCommand() const {
+    return message_type() == Furnace::ClientMessage::DismissDriftCommand ? static_cast<const Furnace::DismissDriftCommand *>(message()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_REQUEST_ID, 4) &&
@@ -3539,6 +3659,14 @@ template<> inline const Furnace::JumpCommand *ClientEnvelope::message_as<Furnace
 
 template<> inline const Furnace::SetLidCommand *ClientEnvelope::message_as<Furnace::SetLidCommand>() const {
   return message_as_SetLidCommand();
+}
+
+template<> inline const Furnace::LearnCurrentCommand *ClientEnvelope::message_as<Furnace::LearnCurrentCommand>() const {
+  return message_as_LearnCurrentCommand();
+}
+
+template<> inline const Furnace::DismissDriftCommand *ClientEnvelope::message_as<Furnace::DismissDriftCommand>() const {
+  return message_as_DismissDriftCommand();
 }
 
 struct ClientEnvelopeBuilder {
@@ -3805,6 +3933,14 @@ inline bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *o
     }
     case ClientMessage::SetLidCommand: {
       auto ptr = reinterpret_cast<const Furnace::SetLidCommand *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case ClientMessage::LearnCurrentCommand: {
+      auto ptr = reinterpret_cast<const Furnace::LearnCurrentCommand *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case ClientMessage::DismissDriftCommand: {
+      auto ptr = reinterpret_cast<const Furnace::DismissDriftCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
     default: return true;

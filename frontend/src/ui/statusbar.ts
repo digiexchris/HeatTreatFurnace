@@ -24,6 +24,8 @@ export function updateUI() {
   document.body.classList.remove('offline');
   setHidden('connectionBanner', true);
   updateFaultBanner(s);
+  setHidden('driftBanner', !s.drift_percent);
+  setText('driftPercent', `${Math.abs(s.drift_percent)}%`);
   updateControls(s);
 }
 
@@ -71,14 +73,22 @@ function updateCards(s: FurnaceState) {
 
   const hasStarted = isManual ? s.hold_time_s > 0 : hasRun;
   setText('dashEnergyTitle', !hasStarted ? 'Energy' : isManual ? 'Energy, This Hold' : 'Energy, This Profile');
-  setText('dashEnergy', canMeasure ? `${s.energy_kwh.toFixed(s.energy_kwh < 1 ? 2 : 1)} kWh` : '--');
+  const isLearning = canMeasure && s.learning_current;
+  setText('dashEnergy', isLearning ? 'Calibrating...' : canMeasure ? `${s.energy_kwh.toFixed(s.energy_kwh < 1 ? 2 : 1)} kWh` : '--');
   setHidden('dashEnergyHelp', canMeasure);
+  setHidden('dashEnergyLearning', !isLearning);
   setText('dashEnergyMissing', s.voltage_known ? 'Calibrate the current sensor to track energy.' : 'Enter your line voltage to track energy.');
   const since = s.start_ms ? formatTime(new Date(s.start_ms).toISOString()) : '';
   let note = `Counts from when you press ${isManual ? 'Hold Temperature' : 'Start'}`;
   if (hasStarted && isManual) note = since && `Since ${since}, when Hold Temperature was pressed`;
   else if (hasStarted) note = [toTitle(s.profile_name || ''), since && `since ${since}`].filter(Boolean).join(', ');
-  setText('dashEnergyNote', canMeasure ? note : '');
+  setText('dashEnergyNote', canMeasure && !isLearning ? note : '');
+}
+
+function describeAgeing(s: FurnaceState): string {
+  const percent = Math.round(s.ageing_percent);
+  if (!s.current_calibrated || !percent) return '';
+  return `The element current is ${Math.abs(percent)}% ${percent < 0 ? 'lower' : 'higher'} than when calibrated.`;
 }
 
 function showStatus(iconName: string, text: string) {
@@ -207,7 +217,9 @@ function updateControls(s: FurnaceState) {
   setEnabled('stopBtn', !isOnline || can(Allowed.Stop));
   setEnabled('clampCurrent', can(Allowed.CalibrateCurrent));
   setEnabled('calibrateBtn', can(Allowed.CalibrateCurrent));
+  setEnabled('learnBtn', can(Allowed.LearnCurrent) && s.current_calibrated);
   setText('calibrationStatus', s.current_calibrated ? 'Calibrated' : 'Not calibrated yet');
+  setText('ageingStatus', describeAgeing(s));
   setEnabled('tempInput', can(Allowed.SetTemp));
   setEnabled('tempSetBtn', can(Allowed.SetTemp));
   for (const [id, mode, command] of [['modeOff', 0, Allowed.ModeOff], ['modeProfile', 2, Allowed.ModeProfile], ['modeManual', 3, Allowed.ModeManual]] as const) {

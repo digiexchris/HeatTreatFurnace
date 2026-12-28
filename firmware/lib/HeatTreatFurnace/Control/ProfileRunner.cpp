@@ -231,6 +231,11 @@ namespace HeatTreatFurnace::Control
         myCharge += anAmount;
     }
 
+    void ProfileRunner::ScaleCharge(double aFactor)
+    {
+        myCharge *= aFactor;
+    }
+
     void ProfileRunner::AddRunTime(Millis anElapsed, bool anIsWaiting)
     {
         if (myIsInProgress)

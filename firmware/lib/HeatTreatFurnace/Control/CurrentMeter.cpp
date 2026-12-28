@@ -17,7 +17,17 @@ namespace HeatTreatFurnace::Control
 
     float CurrentMeter::ToAmps(float aReading) const
     {
-        return (aReading - myCalibration.zero) * myCalibration.factor;
+        return TakeZero(aReading) * myCalibration.factor;
+    }
+
+    float CurrentMeter::TakeZero(float aReading) const
+    {
+        return aReading - myCalibration.zero;
+    }
+
+    float CurrentMeter::GetFactor() const
+    {
+        return myCalibration.isCalibrated ? myCalibration.factor : 0.0F;
     }
 
     bool CurrentMeter::TrySetZero(float aReading)
@@ -39,7 +49,7 @@ namespace HeatTreatFurnace::Control
         const auto count = static_cast<float>(myAverageCount);
         if (count >= 1.0F)
         {
-            myAverage += ((aReading - myCalibration.zero) - myAverage) / count;
+            myAverage += (TakeZero(aReading) - myAverage) / count;
         }
     }
 
@@ -75,12 +85,17 @@ namespace HeatTreatFurnace::Control
         return result;
     }
 
+    void CurrentMeter::ForgetNormalCurrent()
+    {
+        myCalibration.normalCurrent = 0.0F;
+    }
+
     void CurrentMeter::SetCalibration(const Calibration& aCalibration)
     {
         const bool isValid = (std::fabs(aCalibration.zero) <= myConfig.maxZeroOffset) &&
                              (aCalibration.factor >= myConfig.minCalibrationFactor) &&
                              (aCalibration.factor <= myConfig.maxCalibrationFactor) &&
-                             (aCalibration.normalCurrent > 0.0F);
+                             (aCalibration.normalCurrent >= 0.0F);
 
         if (isValid && aCalibration.isCalibrated)
         {
@@ -93,17 +108,18 @@ namespace HeatTreatFurnace::Control
         return myCalibration;
     }
 
-    CurrentLimits CurrentMeter::GetLimits() const
+    CurrentLimits CurrentMeter::GetLimits(std::optional<float> aReference) const
     {
+        const float normal = aReference.value_or(myCalibration.normalCurrent);
         CurrentLimits limits;
         limits.maxOff = myConfig.maxOffCurrent;
         limits.minOn = myConfig.minOnCurrent;
         limits.maxOn = myConfig.maxOnCurrent;
 
-        if (myCalibration.isCalibrated)
+        if (myCalibration.isCalibrated && (normal > 0.0F))
         {
-            limits.minOn = myCalibration.normalCurrent * (1.0F - myConfig.currentTolerance);
-            limits.maxOn = myCalibration.normalCurrent * (1.0F + myConfig.currentTolerance);
+            limits.minOn = normal * (1.0F - myConfig.currentTolerance);
+            limits.maxOn = normal * (1.0F + myConfig.currentTolerance);
         }
 
         return limits;

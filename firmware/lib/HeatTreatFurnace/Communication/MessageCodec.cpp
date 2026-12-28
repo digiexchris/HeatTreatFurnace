@@ -182,6 +182,9 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_run_ended(aState.isRunEnded);
         stateBuilder.add_voltage_known(aState.isVoltageKnown);
         stateBuilder.add_power_kw(aState.powerKw);
+        stateBuilder.add_learning_current(aState.isLearningCurrent);
+        stateBuilder.add_ageing_percent(aState.ageingPercent);
+        stateBuilder.add_drift_percent(aState.driftPercent);
         stateBuilder.add_last_fault_code(aState.lastFaultCode);
         stateBuilder.add_equipment(aState.equipment);
         stateBuilder.add_ssr_report_number(aState.ssrReportNumber);

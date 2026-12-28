@@ -11,7 +11,7 @@ import { initEquipment } from './equipment.js';
 import { setUnit } from './units.js';
 
 // Commands
-import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, initSimulatedFaults } from './commands.js';
+import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, learnCurrent, initSimulatedFaults } from './commands.js';
 
 // Chart functions
 import { loadChartHistory, resetZoom, slideChart, toggleAutoScroll } from './chart/dashboard.js';
@@ -94,6 +94,7 @@ declare global {
     clearLog: typeof clearLog;
     setMode: typeof setMode;
     calibrateCurrent: typeof calibrateCurrent;
+    learnCurrent: typeof learnCurrent;
     setUnit: typeof setUnit;
   }
 }
@@ -132,6 +133,7 @@ Object.assign(window, {
   clearLog,
   setMode,
   calibrateCurrent,
+  learnCurrent,
   setUnit,
 });
 

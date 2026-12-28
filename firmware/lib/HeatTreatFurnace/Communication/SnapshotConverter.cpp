@@ -128,6 +128,9 @@ namespace HeatTreatFurnace::Communication
         aState.ssrOnMs = static_cast<uint32_t>(std::chrono::duration_cast<Control::Millis>(aSnapshot.ssrReport.onTime).count());
         aState.ssrOnCurrent = aSnapshot.ssrReport.current;
         aState.isCurrentCalibrated = aSnapshot.calibration.isCalibrated;
+        aState.isLearningCurrent = aSnapshot.isLearningCurrent;
+        constexpr float PERCENT = 100.0F;
+        aState.ageingPercent = aSnapshot.elements.ageing * PERCENT;
         aState.isK1Closed = aSnapshot.readings.isK1Closed;
         aState.isK2Closed = aSnapshot.readings.isK2Closed;
         aState.selfTestStep = Control::PowerSelfTest::GetNumber(aSnapshot.selfTestStep);

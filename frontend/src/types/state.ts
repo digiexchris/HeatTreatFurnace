@@ -53,6 +53,9 @@ export interface FurnaceState {
   main_contactor_closed: boolean;
   element_current: number;
   current_calibrated: boolean;
+  learning_current: boolean;
+  ageing_percent: number;
+  drift_percent: number;
   simulated_faults: number;
   self_test_step: number;
   energy_kwh: number;
@@ -98,6 +101,7 @@ export const Allowed = {
   CalibrateCurrent: 512,
   Configure: 1024,
   Jump: 2048,
+  LearnCurrent: 4096,
 } as const;
 
 // In the order of the SimulatedFault enum. Give them to say()

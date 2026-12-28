@@ -3,6 +3,7 @@
 
 #include "Control/ControlConfig.hpp"
 #include "Control/CurrentMeter.hpp"
+#include "Control/ElementTable.hpp"
 #include "Control/HeatRegulator.hpp"
 #include "Control/IFurnaceIo.hpp"
 #include "Control/Mailbox.hpp"
@@ -23,6 +24,8 @@ namespace HeatTreatFurnace::Control
 
         /// Bring back a saved fault and calibration. Call before the first cycle
         void Restore(const SavedSafety& aSaved);
+        /// Bring back the learned element current, after the calibration. Ignored without one
+        void RestoreElements(const ElementBands& someBands);
 
         /// Bring back an interrupted run, so that Start resumes it. Call before the first cycle. Returns false if it isn't valid
         bool RestoreRun(const Furnace::Profile& aProfile, const RunPlace& aPlace);
@@ -36,6 +39,10 @@ namespace HeatTreatFurnace::Control
         /// If a fault has just tripped, record what was happening and stop
         void PrivHandleFault(const Readings& aReadings);
         [[nodiscard]] Result PrivCalibrate(const Command& aCommand);
+        [[nodiscard]] Result PrivLearnCurrent();
+        [[nodiscard]] CurrentLimits PrivGetLimits(const Readings& aReadings) const;
+        /// Tell the table when a run or manual hold is over, or another has begun
+        void PrivUpdateElements();
         [[nodiscard]] Result PrivConfigure();
         void PrivClearFault(const Readings& aReadings, Reply& aReply);
         void PrivUpdateSelfTest(const Readings& aReadings, float aRawCurrent, Millis anElapsed);
@@ -48,6 +55,7 @@ namespace HeatTreatFurnace::Control
         Mailbox& myMailbox;
         ControlConfig myConfig;
         CurrentMeter myMeter;
+        ElementTable myElements;
         SafetyMonitor mySafety;
         SsrMonitor mySsrMonitor;
         RiseMonitor myRiseMonitor;
@@ -63,6 +71,8 @@ namespace HeatTreatFurnace::Control
         SsrReport myReport;
         SsrStatus myReportedSsr; ///< When the last report was made
         Micros myCountedOnTime{0}; ///< Already in the totals
+        std::uint32_t myMeasuredRun = 0U; ///< Number of the run or hold that myElements is measuring
+        bool myIsMeasuringHold = false;
         std::uint32_t myOnChecks = 0U; ///< Measurements already used
         Micros myMainsCycle{SsrCommand{}.mainsCycle};
         float myPower = 0.0F;

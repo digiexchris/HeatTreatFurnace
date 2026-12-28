@@ -40,6 +40,8 @@ add_executable(test_app
         main/Control/test_ControlLoop.cpp
         main/Control/test_SsrTimer.cpp
         main/Control/test_Safety.cpp
+        main/Control/test_ElementTable.cpp
+        main/Storage/test_ElementStore.cpp
         main/Storage/test_SafetyRecorder.cpp
         main/Storage/test_Profiles.cpp
         main/Settings/test_Preferences.cpp

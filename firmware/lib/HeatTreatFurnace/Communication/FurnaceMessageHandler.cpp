@@ -86,6 +86,16 @@ namespace HeatTreatFurnace::Communication
             PrivHandleCalibrateCurrentCommand(requestId, aClientId, envelope->message_as_CalibrateCurrentCommand());
             break;
 
+        case ::Furnace::ClientMessage::LearnCurrentCommand:
+            myLogger.Log(Log::LogLevel::Info, "MsgHandler", "LearnCurrentCommand received");
+            PrivSubmit(requestId, aClientId, Control::CommandId::LearnCurrent);
+            break;
+
+        case ::Furnace::ClientMessage::DismissDriftCommand:
+            myStores.elements.Dismiss();
+            PrivSendAck(requestId, aClientId, true);
+            break;
+
         case ::Furnace::ClientMessage::SetSimulatedFaultCommand:
             PrivHandleSetSimulatedFaultCommand(requestId, aClientId, envelope->message_as_SetSimulatedFaultCommand());
             break;

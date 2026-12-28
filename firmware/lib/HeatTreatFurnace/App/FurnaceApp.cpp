@@ -19,8 +19,9 @@ namespace HeatTreatFurnace::App
           mySafetyStorage(aPlatform.files),
           mySafetyRecorder(mySafetyStorage, aPlatform.logger),
           myRunRecorder(aPlatform.files, myLogs, myLastRuns, myMailbox, aPlatform.logger),
+          myElements(aPlatform.files, aPlatform.logger),
           myMessageHandler(myMailbox, aPlatform.transport, *this,
-                           Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, aPlatform.systemInfo},
+                           Communication::Stores{myProfiles, myPreferences, myLogs, myHistory, myElements, aPlatform.systemInfo},
                            aPlatform.logger, aPlatform.simulator)
     {
     }
@@ -36,6 +37,7 @@ namespace HeatTreatFurnace::App
     void FurnaceApp::Restore(Control::ControlLoop& aLoop)
     {
         aLoop.Restore(mySafetyRecorder.Load());
+        aLoop.RestoreElements(myElements.Load());
         myRunRecorder.Load(mySavedRun);
         if (!mySavedRun.profile.segments.empty())
         {
@@ -57,6 +59,10 @@ namespace HeatTreatFurnace::App
         PrivApplyPreferences();
         myRunRecorder.Update(snapshot, aTimeMs);
         myHistory.Update(snapshot, aTimeMs);
+        if (snapshot.isValid)
+        {
+            myElements.Update(snapshot.elements);
+        }
         PrivUpdateTempChange(snapshot);
     }
 
@@ -116,7 +122,12 @@ namespace HeatTreatFurnace::App
         state.isVoltageKnown = voltage > 0.0F;
         if (snapshot.calibration.isCalibrated)
         {
-            state.powerKw = ((snapshot.power / PERCENT) * snapshot.calibration.normalCurrent * voltage) / WATTS_PER_KW;
+            state.powerKw = ((snapshot.power / PERCENT) * snapshot.expectedCurrent * voltage) / WATTS_PER_KW;
+        }
+
+        if (myPreferences.Get().GetNumber("Drift_Reminder") > 0.0F)
+        {
+            state.driftPercent = static_cast<int16_t>(myElements.GetNotice());
         }
 
         const std::optional<Storage::LastRun> lastRun = myLastRuns.Find(etl::string_view(snapshot.profileName));

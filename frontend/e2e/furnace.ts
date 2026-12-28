@@ -1,5 +1,5 @@
 import { test as base, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync } from 'node:fs';
@@ -126,8 +126,14 @@ export class Operator {
     await this.text('addressSaveBtn').click();
   }
 
+  /** Each reading from the furnace sets the box too, so one just after the click can briefly undo it */
+  private async check(box: Locator, isChecked: boolean) {
+    if (await box.isChecked() !== isChecked) await box.click();
+    await expect(box).toBeChecked({ checked: isChecked });
+  }
+
   async setLid(isOpen: boolean) {
-    await this.text('simulatedLid').setChecked(isOpen);
+    await this.check(this.text('simulatedLid'), isOpen);
   }
 
   async pressOn() {
@@ -192,7 +198,7 @@ export class Operator {
   async setFault(name: string, isActive: boolean) {
     const menu = this.page.locator('details', { hasText: 'Faults' });
     if (await menu.getAttribute('open') === null) await menu.locator('summary').click();
-    await this.page.getByLabel(name).setChecked(isActive);
+    await this.check(this.page.getByLabel(name), isActive);
     await menu.locator('summary').click();
   }
 

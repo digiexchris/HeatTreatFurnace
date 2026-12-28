@@ -1,5 +1,6 @@
 // Command sending functions
 
+import { ask } from './ui/ask.js';
 import { ws } from './state.js';
 import { log } from './views/system.js';
 import { showCommandError } from './ui/statusbar.js';
@@ -19,6 +20,8 @@ import {
   encodeClearFaultCommand,
   encodePressButtonCommand,
   encodeCalibrateCurrentCommand,
+  encodeLearnCurrentCommand,
+  encodeDismissDriftCommand,
   encodeSetSimulatedFaultCommand,
   encodeSetLidCommand,
 } from './flatbuffers.js';
@@ -66,6 +69,12 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
       break;
     case 'calibrate_current':
       encoded = encodeCalibrateCurrentCommand(params.current as number);
+      break;
+    case 'learn_current':
+      encoded = encodeLearnCurrentCommand();
+      break;
+    case 'dismiss_drift':
+      encoded = encodeDismissDriftCommand();
       break;
     case 'set_simulated_fault':
       encoded = encodeSetSimulatedFaultCommand(params.fault as number, params.active === true);
@@ -125,6 +134,11 @@ export function calibrateCurrent() {
     return;
   }
   sendCommand('calibrate_current', { current });
+}
+
+export async function learnCurrent() {
+  const message = say('This forgets the current of the old elements. The furnace learns the new ones as it heats. If you also changed the current sensor or its wiring, calibrate it with a clamp meter instead.');
+  if (await ask('Have you fitted new elements?', message, 'Learn New Elements')) sendCommand('learn_current');
 }
 
 export function initSimulatedFaults() {

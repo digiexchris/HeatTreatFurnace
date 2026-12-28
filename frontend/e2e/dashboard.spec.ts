@@ -409,6 +409,30 @@ test(scenario('dashboard', 'Calibrate the current sensor'), async ({ operator })
   await expect.poll(() => operator.number('dashCurrent'), { intervals: [100] }).toBeCloseTo(33, 0);
 });
 
+test(scenario('dashboard', 'New elements are learned again'), async ({ operator }) => {
+  await operator.open();
+  await operator.setPreference('Supply_Voltage', '240');
+  await operator.pressOn();
+  await operator.hold(600);
+  await operator.setSpeed(10);
+  await operator.go('#/preferences');
+  await expect(operator.text('learnBtn')).toBeDisabled();
+  await operator.page.waitForTimeout(3000);
+  await operator.text('clampCurrent').fill('30');
+  await operator.text('calibrateBtn').click();
+  await expect(operator.text('calibrationStatus')).toHaveText('Calibrated');
+  await operator.setSpeed(1);
+  await operator.text('learnBtn').click();
+  await operator.answer('Have you fitted new elements?', 'Learn New Elements');
+  await expect(operator.text('calibrationStatus')).toHaveText('Calibrated');
+  await operator.go('#/');
+  await expect(operator.text('dashEnergy')).toHaveText('Calibrating...');
+  await expect(operator.text('dashEnergyLearning')).toContainText('Nothing is lost from the total');
+  await operator.setSpeed(10);
+  await expect(operator.text('dashEnergy')).toHaveText(/kWh$/);
+  await expect(operator.text('dashEnergyLearning')).toBeHidden();
+});
+
 test(scenario('dashboard', 'Only the controls for the current mode are shown'), async ({ operator }) => {
   await operator.open();
   const shown = async (ids: string[]) => {

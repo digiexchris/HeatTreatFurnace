@@ -72,6 +72,7 @@ namespace HeatTreatFurnace::Control
         void GetProfile() const&& = delete;
 
         void AddCharge(double anAmount);
+        void ScaleCharge(double aFactor);
         /// Count real time towards the run
         void AddRunTime(Millis anElapsed, bool anIsWaiting);
         /// Count real time while it's stopped, which ends the run after an hour

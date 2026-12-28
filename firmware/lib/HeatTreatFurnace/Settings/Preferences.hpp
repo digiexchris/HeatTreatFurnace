@@ -41,7 +41,7 @@ namespace HeatTreatFurnace::Settings
     {
     public:
         static constexpr std::size_t MAX_VALUE = 64U;
-        static constexpr std::size_t COUNT = 46U;
+        static constexpr std::size_t COUNT = 47U;
         using ErrorText = etl::string<120>;
 
         /// Starts with the defaults

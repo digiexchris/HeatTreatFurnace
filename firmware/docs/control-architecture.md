@@ -249,7 +249,7 @@ Amps = (reading − zero offset) × calibration factor. The zero is measured aga
 
 - A min/max test alone can find the zero and the normal reading, but not true amps. That needs a reference meter
 - Calibration is accepted only while heating, after at least 5 seconds of SSR on time, and only if the factor is between 0.5 and 2.0
-- It also records the normal element current, which sets `Current_Min` and `Current_Max` to 30% either side, so losing part of the elements is noticed
+- It also records the normal element current, and starts the table of element current described under Energy in section 2. The limits become 30% either side of the table's reference, so losing part of the elements is noticed
 - Until it's calibrated, the UI marks amps and kWh as uncalibrated. The on/off checks still work, using the default factor
 - kWh also depends on the supply voltage setting, so measure that with a meter too. An error in either carries straight into the kWh figure
 
@@ -325,11 +325,17 @@ Opening the lid stops the heat. Closing it carries on from the same place, with 
 - With the lid open, K1 reading open is expected, not fault 401. If the two contacts disagree and K1 won't close, the self-test reports 401
 - Mount the switch where a hot lid can't damage it, and so that it can't easily be pressed by hand
 
-**Protocol additions:** a Clear Fault command, a Calibrate Current command, the allowed commands, fault code, self-test state and result, waiting-for-temperature flag, position of both contactors, and element current.
+**Protocol additions:** a Clear Fault command, Calibrate Current and Learn Current commands, a Dismiss Drift command, the allowed commands, fault code, self-test state and result, waiting-for-temperature flag, position of both contactors, and element current.
 
-**Current in the web UI:** element current on the System page, average power on the dashboard chart, and current in the history. Each run's log records the average current per row and a running kWh total. The firmware multiplies the exact time the SSR was on by the last current measured while on, so pulses too short to measure are counted, and the final kWh is shown when the run ends. It's an estimate, using a configurable supply voltage. The SSR switches on and off, so report both the current while on and the average.
+**Current in the web UI:** element current on the System page, average power on the dashboard chart, and current in the history. Each run's log records the average current per row and a running kWh total. It's an estimate, using the line voltage from the preferences. The SSR switches on and off, so report both the current while on and the average.
 
-**Changing in Phase 4.5:** energy will be line voltage × current from a table × time the SSR is on, with K1 and K2 closed, instead of a sum of measured current. The table holds the current for each 50°C band. It's filled the first time the furnace heats through each band, then follows the elements slowly as they age. A reference copy from calibration never changes by itself: the current limits and the drift reminder compare against that. The current sensor keeps doing the SSR and self-test checks. A 10% drift from the reference, in 5 runs in a row, shows a reminder to recalibrate, not a fault.
+**Energy** is line voltage × element current from a table × the exact time the SSR was on, so pulses too short to measure are counted.
+- The table (`ElementTable`) has two currents for each 50°C band. The first is for energy: it's learned from the first 5 good readings in the band, then moves a quarter of the way to each run's average, so it follows the elements as they age
+- The second is the reference. It's set when the band is first learned after calibrating, and doesn't move. The 30% current limits and the drift reminder compare against it, using the nearest band that has one. A band first reached after the elements have aged gets the reference it would have had
+- Until a band is learned, energy is counted with the last measured current, and the UI says it's calibrating. Calibrating also corrects what this run has counted so far
+- A run or manual hold is one measurement. Its drift is the middle value over its bands, and it needs at least 3. A profile run is over when it can no longer resume, not at each stop
+- `ElementStore` saves the table and the last 5 results. When all 5 are past a 10% step in the same direction, the UI suggests calibrating again. It can be dismissed until the next step, or turned off with `Drift_Reminder`. It's never a fault
+- **New elements:** Learn Current clears the table but keeps the sensor's calibration. The fixed `Current_Min` and `Current_Max` apply until the first band is learned. It's refused while the sensor isn't calibrated
 
 ## 3. Hardware safety
 

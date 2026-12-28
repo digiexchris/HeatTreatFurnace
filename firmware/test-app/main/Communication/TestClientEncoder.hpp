@@ -184,6 +184,18 @@ namespace HeatTreatFurnace::Test
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::CalibrateCurrentCommand, ::Furnace::CreateCalibrateCurrentCommand(builder, aCurrent).Union());
         }
 
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeLearnCurrentCommand(uint32_t aRequestId)
+        {
+            flatbuffers::FlatBufferBuilder builder(64);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::LearnCurrentCommand, ::Furnace::CreateLearnCurrentCommand(builder).Union());
+        }
+
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeDismissDriftCommand(uint32_t aRequestId)
+        {
+            flatbuffers::FlatBufferBuilder builder(64);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::DismissDriftCommand, ::Furnace::CreateDismissDriftCommand(builder).Union());
+        }
+
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetSimulatedFaultCommand(uint32_t aRequestId, ::Furnace::SimulatedFault aFault, bool anIsActive)
         {
             flatbuffers::FlatBufferBuilder builder(32);

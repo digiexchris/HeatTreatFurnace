@@ -7,12 +7,14 @@ import { CalibrateCurrentCommand, CalibrateCurrentCommandT } from '../furnace/ca
 import { ClearFaultCommand, ClearFaultCommandT } from '../furnace/clear-fault-command.js';
 import { ClientMessage, unionToClientMessage, unionListToClientMessage } from '../furnace/client-message.js';
 import { DeleteProfileRequest, DeleteProfileRequestT } from '../furnace/delete-profile-request.js';
+import { DismissDriftCommand, DismissDriftCommandT } from '../furnace/dismiss-drift-command.js';
 import { GetDebugInfoRequest, GetDebugInfoRequestT } from '../furnace/get-debug-info-request.js';
 import { GetLogRequest, GetLogRequestT } from '../furnace/get-log-request.js';
 import { GetPreferencesRequest, GetPreferencesRequestT } from '../furnace/get-preferences-request.js';
 import { GetProfileRequest, GetProfileRequestT } from '../furnace/get-profile-request.js';
 import { HistoryRequest, HistoryRequestT } from '../furnace/history-request.js';
 import { JumpCommand, JumpCommandT } from '../furnace/jump-command.js';
+import { LearnCurrentCommand, LearnCurrentCommandT } from '../furnace/learn-current-command.js';
 import { ListLogsRequest, ListLogsRequestT } from '../furnace/list-logs-request.js';
 import { ListProfilesRequest, ListProfilesRequestT } from '../furnace/list-profiles-request.js';
 import { LoadCommand, LoadCommandT } from '../furnace/load-command.js';
@@ -119,7 +121,7 @@ export class ClientEnvelopeT implements flatbuffers.IGeneratedObject {
 constructor(
   public requestId: number = 0,
   public messageType: ClientMessage = ClientMessage.NONE,
-  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|JumpCommandT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProfileRequestT|SetLidCommandT|SetModeCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
+  public message: CalibrateCurrentCommandT|ClearFaultCommandT|DeleteProfileRequestT|DismissDriftCommandT|GetDebugInfoRequestT|GetLogRequestT|GetPreferencesRequestT|GetProfileRequestT|HistoryRequestT|JumpCommandT|LearnCurrentCommandT|ListLogsRequestT|ListProfilesRequestT|LoadCommandT|PressButtonCommandT|SavePreferencesRequestT|SaveProfileRequestT|SetLidCommandT|SetModeCommandT|SetSimulatedFaultCommandT|SetTempCommandT|SetTimeScaleCommandT|StartCommandT|StopCommandT|UnloadCommandT|null = null
 ){}
 
 

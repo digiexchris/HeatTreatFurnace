@@ -36,7 +36,7 @@ namespace HeatTreatFurnace::Control
         constexpr CommandSet SET_TEMP = ToBit(CommandId::SetTemp);
         constexpr CommandSet JUMP = ToBit(CommandId::Jump);
         constexpr CommandSet CONFIGURE = ToBit(CommandId::Configure);
-        constexpr CommandSet STOP_OFF = ToBit(CommandId::Stop) | ToBit(CommandId::Off);
+        constexpr CommandSet STOP_OFF = ToBit(CommandId::Stop) | ToBit(CommandId::Off) | ToBit(CommandId::LearnCurrent);
         constexpr CommandSet ALWAYS = STOP_OFF | ToBit(CommandId::SelectProfile) | ToBit(CommandId::SelectManual);
 
         CommandSet allowed = 0U;
@@ -146,6 +146,7 @@ namespace HeatTreatFurnace::Control
             case CommandId::None:
             case CommandId::ClearFault:
             case CommandId::CalibrateCurrent:
+            case CommandId::LearnCurrent:
             case CommandId::Configure:
             default:
                 result = Result::NotAllowedNow;
@@ -400,6 +401,12 @@ namespace HeatTreatFurnace::Control
             myHoldTime += anElapsed;
             myHoldCharge += (myState == State::ManualHolding) ? aCharge : 0.0;
         }
+    }
+
+    void ModeController::ScaleUsage(double aFactor)
+    {
+        myRunner.ScaleCharge(aFactor);
+        myHoldCharge *= aFactor;
     }
 
     Millis ModeController::GetHoldTime() const

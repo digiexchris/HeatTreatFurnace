@@ -3,6 +3,7 @@
 
 #include "Communication/FurnaceMessageHandler.hpp"
 #include "Control/ControlLoop.hpp"
+#include "Storage/ElementStore.hpp"
 #include "Storage/RunRecorder.hpp"
 #include "Storage/SafetyRecorder.hpp"
 #include "Storage/SafetyStorage.hpp"
@@ -73,6 +74,7 @@ namespace HeatTreatFurnace::App
         Storage::SafetyStorage mySafetyStorage;
         Storage::SafetyRecorder mySafetyRecorder;
         Storage::RunRecorder myRunRecorder;
+        Storage::ElementStore myElements;
         Communication::FurnaceMessageHandler myMessageHandler;
         Storage::SavedRun mySavedRun;
         std::int64_t myTimeMs = 0;

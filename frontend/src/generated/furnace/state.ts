@@ -294,8 +294,23 @@ equipment():Equipment {
   return offset ? this.bb!.readInt8(this.bb_pos + offset) : Equipment.Furnace;
 }
 
+learningCurrent():boolean {
+  const offset = this.bb!.__offset(this.bb_pos, 108);
+  return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
+}
+
+ageingPercent():number {
+  const offset = this.bb!.__offset(this.bb_pos, 110);
+  return offset ? this.bb!.readFloat32(this.bb_pos + offset) : 0.0;
+}
+
+driftPercent():number {
+  const offset = this.bb!.__offset(this.bb_pos, 112);
+  return offset ? this.bb!.readInt16(this.bb_pos + offset) : 0;
+}
+
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(52);
+  builder.startObject(55);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -506,6 +521,18 @@ static addEquipment(builder:flatbuffers.Builder, equipment:Equipment) {
   builder.addFieldInt8(51, equipment, Equipment.Furnace);
 }
 
+static addLearningCurrent(builder:flatbuffers.Builder, learningCurrent:boolean) {
+  builder.addFieldInt8(52, +learningCurrent, +false);
+}
+
+static addAgeingPercent(builder:flatbuffers.Builder, ageingPercent:number) {
+  builder.addFieldFloat32(53, ageingPercent, 0.0);
+}
+
+static addDriftPercent(builder:flatbuffers.Builder, driftPercent:number) {
+  builder.addFieldInt16(54, driftPercent, 0);
+}
+
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
   const offset = builder.endObject();
   return offset;
@@ -565,7 +592,10 @@ unpack(): StateT {
     this.ssrOnMs(),
     this.ssrOnCurrent(),
     this.lastFaultCode(),
-    this.equipment()
+    this.equipment(),
+    this.learningCurrent(),
+    this.ageingPercent(),
+    this.driftPercent()
   );
 }
 
@@ -623,6 +653,9 @@ unpackTo(_o: StateT): void {
   _o.ssrOnCurrent = this.ssrOnCurrent();
   _o.lastFaultCode = this.lastFaultCode();
   _o.equipment = this.equipment();
+  _o.learningCurrent = this.learningCurrent();
+  _o.ageingPercent = this.ageingPercent();
+  _o.driftPercent = this.driftPercent();
 }
 }
 
@@ -679,7 +712,10 @@ constructor(
   public ssrOnMs: number = 0,
   public ssrOnCurrent: number = 0.0,
   public lastFaultCode: number = 0,
-  public equipment: Equipment = Equipment.Furnace
+  public equipment: Equipment = Equipment.Furnace,
+  public learningCurrent: boolean = false,
+  public ageingPercent: number = 0.0,
+  public driftPercent: number = 0
 ){}
 
 
@@ -742,6 +778,9 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   State.addSsrOnCurrent(builder, this.ssrOnCurrent);
   State.addLastFaultCode(builder, this.lastFaultCode);
   State.addEquipment(builder, this.equipment);
+  State.addLearningCurrent(builder, this.learningCurrent);
+  State.addAgeingPercent(builder, this.ageingPercent);
+  State.addDriftPercent(builder, this.driftPercent);
 
   return State.endState(builder);
 }

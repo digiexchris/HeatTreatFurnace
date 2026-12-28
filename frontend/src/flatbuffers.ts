@@ -24,6 +24,8 @@ import { ClearFaultCommand } from './generated/furnace/clear-fault-command.js';
 import { PressButtonCommand } from './generated/furnace/press-button-command.js';
 import { FurnaceButton } from './generated/furnace/furnace-button.js';
 import { CalibrateCurrentCommand } from './generated/furnace/calibrate-current-command.js';
+import { LearnCurrentCommand } from './generated/furnace/learn-current-command.js';
+import { DismissDriftCommand } from './generated/furnace/dismiss-drift-command.js';
 import { SetLidCommand } from './generated/furnace/set-lid-command.js';
 import { SetSimulatedFaultCommand } from './generated/furnace/set-simulated-fault-command.js';
 
@@ -116,6 +118,9 @@ export interface DecodedState {
   mainContactorClosed: boolean;
   elementCurrent: number;
   currentCalibrated: boolean;
+  learningCurrent: boolean;
+  ageingPercent: number;
+  driftPercent: number;
   simulatedFaults: number;
   selfTestStep: number;
   energyKwh: number;
@@ -372,6 +377,16 @@ export function encodeCalibrateCurrentCommand(current: number): Uint8Array {
   return createEnvelope(builder, getNextRequestId(), ClientMessage.CalibrateCurrentCommand, cmd);
 }
 
+export function encodeLearnCurrentCommand(): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.LearnCurrentCommand, LearnCurrentCommand.createLearnCurrentCommand(builder));
+}
+
+export function encodeDismissDriftCommand(): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.DismissDriftCommand, DismissDriftCommand.createDismissDriftCommand(builder));
+}
+
 export function encodeSetSimulatedFaultCommand(fault: number, active: boolean): Uint8Array {
   const builder = new flatbuffers.Builder(32);
 
@@ -543,6 +558,9 @@ function decodeState(state: State): DecodedState {
     mainContactorClosed: state.mainContactorClosed(),
     elementCurrent: state.elementCurrent(),
     currentCalibrated: state.currentCalibrated(),
+    learningCurrent: state.learningCurrent(),
+    ageingPercent: state.ageingPercent(),
+    driftPercent: state.driftPercent(),
     simulatedFaults: state.simulatedFaults(),
     selfTestStep: state.selfTestStep(),
     energyKwh: state.energyKwh(),

@@ -22,6 +22,10 @@ namespace HeatTreatFurnace::Communication
             {
                 text = "Start heating first, so there is current to measure.";
             }
+            else if (aCommand == Control::CommandId::LearnCurrent)
+            {
+                text = "Calibrate the current sensor first.";
+            }
             else if ((aCommand == Control::CommandId::SetTemp) && (!isManual))
             {
                 text = "Choose Manual first.";

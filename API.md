@@ -13,7 +13,7 @@ The Furnace API uses **FlatBuffers over WebSocket** as the primary protocol for 
 The FlatBuffers schema is defined in `proto/furnace.fbs`. Key message types:
 
 **Client → Server (ClientEnvelope):**
-- Commands: `StartCommand`, `JumpCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, and `SetSimulatedFaultCommand`
+- Commands: `StartCommand`, `JumpCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, `LearnCurrentCommand`, `DismissDriftCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, and `SetSimulatedFaultCommand`
 - Requests: `HistoryRequest`, `ListProfilesRequest`, `GetProfileRequest`, `SaveProfileRequest`, `DeleteProfileRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client (ServerEnvelope):**
@@ -79,6 +79,9 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `self_test_step` | ubyte | 1 to 4 during the power self-test, otherwise 0 |
 | `energy_kwh` | float | Energy used by the current or last run, or manual hold. An estimate from the element current and `Supply_Voltage` |
 | `voltage_known` | bool | `Supply_Voltage` has been entered. Without it, every kW and kWh is 0 |
+| `learning_current` | bool | Heating at a temperature whose element current isn't known yet, so `energy_kwh` may still change a little |
+| `ageing_percent` | float | Change in element current since calibration, averaged over the latest runs. Negative is less current |
+| `drift_percent` | int16 | Tell the user that the element current has changed by this much: 10, 20, -10... 0 if there's nothing to tell |
 | `power_kw` | float | Average power now. 0 until the current sensor is calibrated |
 | `start_ms` | long | When the run or manual hold began, or 0 if unknown |
 | `run_time_s`, `run_waiting_s` | uint | Real time since the run's first start, and the part of it spent waiting for the furnace |
@@ -99,7 +102,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `time_scale` | float | Current time scale (simulator only, 1.0-100.0) |
 | `simulated_faults` | uint | Simulated faults switched on (simulator only), one bit for each `SimulatedFault` |
 
-**Bits of `allowed_commands`:** 1 load, 2 unload, 4 start, 8 set temperature, 16 stop, 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current, 1024 change preferences that affect control. See the state table in [control-architecture.md](firmware/docs/control-architecture.md).
+**Bits of `allowed_commands`:** 1 load, 2 unload, 4 start, 8 set temperature, 16 stop, 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current, 1024 change preferences that affect control, 2048 jump, 4096 learn the element current again. See the state table in [control-architecture.md](firmware/docs/control-architecture.md).
 
 #### Command Acknowledgment
 An `Ack` follows each command once the control loop has accepted or refused it, with the command's `request_id`. If `success` is false, `error` says why and what to do first, and nothing has changed. Temperatures in it are in °C.
@@ -116,6 +119,8 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 | `SetTempCommand` | Hold a temperature, in Manual mode |
 | `SetModeCommand` | Switch to Off, Profile, or Manual |
 | `ClearFaultCommand` | Clear a fault and go to Off |
+| `LearnCurrentCommand` | New elements were fitted: keep the sensor's calibration, but learn their current again. Refused until it has been calibrated |
+| `DismissDriftCommand` | Hide `drift_percent` until the next step of 10% |
 | `CalibrateCurrentCommand` | Correct the element current from a clamp meter reading in amps (`current`), taken while the SSR is on. Accepted only while heating |
 | `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, `SetSimulatedFaultCommand` | Simulator only |
 
