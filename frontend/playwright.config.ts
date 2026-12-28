@@ -10,4 +10,9 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['github']] : 'list',
   use: { viewport: { width: 1300, height: 950 }, trace: 'retain-on-failure', actionTimeout: 5000 },
   expect: { timeout: 8000 },
+  projects: [
+    { name: 'chromium' },
+    // The engine behind every browser on iPhones and iPads
+    { name: 'webkit', use: { browserName: 'webkit' }, testMatch: 'layout.spec.ts', grep: /\((phone|small phone|tablet)|light, phone|sideways|under More/ },
+  ],
 });

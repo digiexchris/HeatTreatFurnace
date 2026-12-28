@@ -128,7 +128,7 @@ test(scenario('wording', 'Switch between °C and °F'), async ({ operator }) => 
     const { data, width, height } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
     const rows: number[] = [];
     // The profile's line is the only thing this color
-    for (let i = 0; i < width * height; i++) if (data[i * 4] === 111 && data[i * 4 + 1] === 208 && data[i * 4 + 2] === 238) rows.push(Math.floor(i / width));
+    for (let i = 0; i < width * height; i++) if (data[i * 4] === 11 && data[i * 4 + 1] === 100 && data[i * 4 + 2] === 128) rows.push(Math.floor(i / width));
     return [rows[0], rows[rows.length - 1]];
   });
   const before = await getHeight();

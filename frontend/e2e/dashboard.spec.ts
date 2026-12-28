@@ -305,7 +305,7 @@ test(scenario('dashboard', 'Disabled buttons look disabled'), async ({ operator 
   await operator.open();
   for (const id of ['startBtn', 'calibrateBtn', 'tempSetBtn', 'connectBtn', 'clearFaultBtn']) {
     await expect(operator.text(id)).toBeDisabled();
-    await expect(operator.text(id)).toHaveCSS('background-color', 'rgb(42, 42, 49)');
+    await expect(operator.text(id)).toHaveCSS('background-color', 'rgb(228, 223, 218)');
   }
 });
 
@@ -473,25 +473,6 @@ test(scenario('dashboard', 'Progress through a run'), async ({ operator }) => {
   await expect(operator.text('dashEndTitle')).toHaveText('Time left');
   await expect(operator.text('dashPlace')).toHaveText(/\d+ min/);
 });
-
-for (const [name, width, height] of [['phone', 360, 640], ['phone sideways', 844, 390], ['tablet', 768, 1024], ['tablet sideways', 1024, 768], ['desktop', 1366, 768]] as const) {
-  test(`${scenario('dashboard', 'The page fits common screen sizes')} (${name})`, async ({ operator }) => {
-    await operator.page.setViewportSize({ width, height });
-    await operator.open();
-    await operator.run();
-    await operator.setLid(true);
-    await expect(operator.badge).toHaveText('Paused');
-    for (const page of ['', 'profiles', 'logs', 'preferences', 'system', 'about', 'editor']) {
-      await operator.go(`#/${page}`);
-      await expect(operator.text(`view-${page || 'dashboard'}`)).toBeVisible();
-      for (const id of ['stopBtn', 'statusKiln', 'statusBadge', 'lidPanel']) await expect(operator.text(id)).toBeInViewport({ ratio: 1 });
-      const tooWide = await operator.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('body, .content, .top, .nav, .card, .act *')]
-        .filter(el => el.offsetParent && el.scrollWidth > el.clientWidth + 1 && !el.matches('span, .note, .sr-only, input, select, svg *'))
-        .map(el => `${el.tagName}#${el.id}.${el.className} ${el.scrollWidth} > ${el.clientWidth}`));
-      expect(tooWide).toEqual([]);
-    }
-  });
-}
 
 test.describe('touch', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 640 } });

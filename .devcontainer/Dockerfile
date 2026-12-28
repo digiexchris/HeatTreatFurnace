@@ -45,7 +45,7 @@ ENV PATH="/opt/codeql:${PATH}"
 
 # Must match @playwright/test in frontend/package.json
 ARG PLAYWRIGHT_VERSION=1.66.1
-RUN npx -y playwright@${PLAYWRIGHT_VERSION} install --with-deps --only-shell chromium \
+RUN npx -y playwright@${PLAYWRIGHT_VERSION} install --with-deps --only-shell chromium webkit \
     && rm -rf /var/lib/apt/lists/* ~/.npm
 
 RUN echo "source /opt/esp/idf/export.sh > /dev/null 2>&1" >> ~/.bashrc

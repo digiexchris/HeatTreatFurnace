@@ -6,6 +6,7 @@ import { navigate, initRouter } from './router.js';
 // WebSocket connection
 import { cancelStop, changeAddress, connect, disconnect, manualConnect, sendTimeScale, showAddress } from './websocket.js';
 import { dismissStopSent, showUnit } from './ui/statusbar.js';
+import { initColors } from './chart/colors.js';
 import { initEquipment } from './equipment.js';
 import { setUnit } from './units.js';
 
@@ -29,6 +30,7 @@ import { loadAboutInfo } from './views/about.js';
 window.addEventListener('load', () => {
   // First, before anything is added to the page
   initEquipment();
+  initColors();
   initPreferences();
   showUnit();
   initWsLogState();

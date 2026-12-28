@@ -41,7 +41,7 @@ declare namespace uPlot {
   interface Series {
     show?: boolean;
     label?: string;
-    stroke?: string;
+    stroke?: string | (() => string);
     fill?: string;
     width?: number;
     dash?: number[];
@@ -49,24 +49,24 @@ declare namespace uPlot {
       show?: boolean;
       size?: number;
       fill?: string;
-      stroke?: string;
+      stroke?: string | (() => string);
     };
   }
   
   interface Axis {
     show?: boolean;
-    stroke?: string;
+    stroke?: string | (() => string);
     font?: string;
     size?: number;
     label?: string;
     grid?: {
       show?: boolean;
-      stroke?: string;
+      stroke?: string | (() => string);
       width?: number;
     };
     ticks?: {
       show?: boolean;
-      stroke?: string;
+      stroke?: string | (() => string);
       width?: number;
       size?: number;
     };

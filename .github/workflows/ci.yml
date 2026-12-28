@@ -38,7 +38,7 @@ jobs:
         working-directory: frontend
         run: |
           npm ci
-          npx playwright install --with-deps --only-shell chromium
+          npx playwright install --with-deps --only-shell chromium webkit
           npm run e2e
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -30,6 +30,10 @@ export function navigate() {
       (hash === '' && href === '#/') ||
       (viewId === 'editor' && href === '#/profiles'),
     );
+    n.toggleAttribute('aria-current', false);
+    if (n.classList.contains('active')) n.setAttribute('aria-current', 'page');
+    // On a phone, these pages are found under More
+    n.classList.toggle('within', n.dataset.view === 'more' && ['more', 'preferences', 'system', 'about'].includes(viewId));
   });
 
   loadView(viewId);

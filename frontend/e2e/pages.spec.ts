@@ -25,7 +25,7 @@ test(scenario('profiles-page', 'View list of profiles'), async ({ operator }) =>
   await expect(row).toContainText('200.0°C');
   await expect(row).toContainText(/\d+ min/);
   await expect(row).toContainText('Not run yet');
-  await expect(row.locator('button')).toHaveText(['Load', 'Edit', 'Download', 'Delete', 'Preview']);
+  await expect(row.locator('button')).toHaveText(['Load', 'Edit', 'Download', 'Preview', 'Delete']);
 });
 
 test(scenario('profiles-page', 'Toggle preview off'), async ({ operator }) => {

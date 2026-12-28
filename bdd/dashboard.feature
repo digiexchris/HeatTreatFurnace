@@ -288,9 +288,3 @@ Feature: Dashboard View
     And I should see when it finishes
     When I stop it
     Then I should see the time left instead
-
-  @dashboard @layout
-  Scenario: The page fits common screen sizes
-    Given a phone, tablet, or desktop screen, upright or sideways
-    Then every page should fit its width
-    And the temperature, state, lid, and Stop should always be in view

@@ -459,7 +459,7 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
 
 **D. Make it work on phones and tablets, and for everyone**
 
-- [ ] **Reactive layout: the page rearranges itself for the screen's size and shape. Agree the mockups before building**
+- [x] **Reactive layout: the page rearranges itself for the screen's size and shape. Agree the mockups before building**
   - **Mockups to review:** [frontend/docs/mockups](frontend/docs/mockups/README.md)
   - Done with CSS alone, with no new library. The page already partly does this, with one breakpoint at 768 pixels
   - **DECIDED, phone:** made for loading a profile, starting, stopping, watching progress, and setting a manual temperature. Everything else works there, but is designed for larger screens
@@ -468,14 +468,15 @@ Rules: say what happened, then what to do. Name the button exactly as it's label
   - Test every page and state automatically at these sizes: phone 390×844 and 844×390, small phone 360×640, tablet 768×1024 and 1024×768, laptop 1366×768, and desktop 1920×1080
   - At each size, check that nothing runs off the side, no controls overlap, no text is cut off, Stop is on screen without scrolling, and touch targets are big enough. Save a screenshot of each for looking over
   - Run the phone and tablet sizes in WebKit too, the engine behind Safari on iPhones and iPads
-- [ ] Phone layout: kiln temperature, target, state, and Stop fixed at the top; the menu along the bottom with names; cards in one column
-- [ ] Touch targets at least 44 pixels high. The small buttons are about 22, and Delete sits right beside Edit
-- [ ] White on the red and orange buttons has a contrast of about 2.8 to 1. The usual minimum is 4.5 to 1. Use darker red and orange, or dark text
-- [ ] Don't rely on colour alone: "Case" and "Env" (now Board Temp) are two similar greys on the chart
+- [x] Phone layout: kiln temperature, target, state, and Stop fixed at the top; the menu along the bottom with names; cards in one column
+- [x] Touch targets at least 44 pixels high. The small buttons are about 22, and Delete sits right beside Edit
+- [x] White on the red and orange buttons has a contrast of about 2.8 to 1. The usual minimum is 4.5 to 1. Use darker red and orange, or dark text
+- [x] Don't rely on colour alone: "Case" and "Env" (now Board Temp) are two similar greys on the chart
   - **DECIDED:** design for colour blindness. Chart lines differ by dash pattern and thickness and carry their name; states and faults have an icon and words, never just red or green
   - Take the test screenshots with simulated red, green, and blue colour blindness as well
-- [ ] **DECIDED: light and dark both, following the device's setting.** Check contrast automatically in both. The chart has its own fixed colours, so it needs a set for each
-- [ ] Label every input for screen readers, and show clearly which control has the keyboard focus
+- [x] **DECIDED: light and dark both, following the device's setting.** Check contrast automatically in both. The chart has its own fixed colours, so it needs a set for each
+- [x] Label every input for screen readers, and show clearly which control has the keyboard focus
+  - *Not checked:* real phones and tablets, a screen reader, and pinching the chart. The tests save a picture of every page and state in `build/screenshots`
 
 **E. Smaller improvements: run log charts, energy, and current drift**
 

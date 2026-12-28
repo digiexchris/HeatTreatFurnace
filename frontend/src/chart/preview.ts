@@ -4,6 +4,7 @@ import { previewCharts, previewCache, ws } from '../state.js';
 import { getErrorMessage, formatPreviewTimeLabel, cssEscape, NOT_CONNECTED } from '../utils.js';
 import { say } from '../equipment.js';
 import { formatTick, getTempTicks, getUnit, onUnitChange } from '../units.js';
+import { COLORS, onColorChange } from './colors.js';
 import { buildCurve, parseProfile } from '../profile.js';
 import {
   encodeGetProfileRequest,
@@ -12,6 +13,7 @@ import {
 } from '../flatbuffers.js';
 
 
+onColorChange(() => previewCharts.forEach(preview => preview.redraw(false, false)));
 onUnitChange(() => previewCharts.forEach(preview => preview.redraw(false, true)));
 
 declare const uPlot: typeof import('../types/uplot');
@@ -59,16 +61,16 @@ export async function showProfilePreview(name: string, container?: HTMLElement) 
       },
       axes: [
         {
-          stroke: '#888',
-          grid: { stroke: '#2d2d3a', width: 1 },
-          ticks: { stroke: '#2d2d3a' },
+          stroke: () => COLORS.text,
+          grid: { stroke: () => COLORS.grid, width: 1 },
+          ticks: { stroke: () => COLORS.grid },
           values: (_: unknown, vals: number[]) => vals.map(v => formatPreviewTimeLabel(baseMs, v)),
           label: 'Time (hh:mm)',
         },
         {
-          stroke: '#888',
-          grid: { stroke: '#2d2d3a', width: 1 },
-          ticks: { stroke: '#2d2d3a' },
+          stroke: () => COLORS.text,
+          grid: { stroke: () => COLORS.grid, width: 1 },
+          ticks: { stroke: () => COLORS.grid },
           splits: (_u: unknown, _axis: number, min: number, max: number, step: number) => getTempTicks(min, max, step),
           values: (_: unknown, vals: number[]) => vals.map(v => `${formatTick(v)}°${getUnit()}`),
           size: 70,
@@ -78,8 +80,9 @@ export async function showProfilePreview(name: string, container?: HTMLElement) 
         {},
         {
           label: 'Target',
-          stroke: '#4ade80',
-          width: 2,
+          stroke: () => COLORS.plan,
+          width: 2.5,
+          dash: [8, 6],
           points: { show: false },
         },
       ],
@@ -105,21 +108,15 @@ export async function togglePreview(button: HTMLButtonElement | null) {
   const row = document.querySelector<HTMLTableRowElement>(selector);
   if (!row) return;
   const descRow = document.querySelector<HTMLTableRowElement>(`tr[data-description="${cssEscape(name)}"]`);
-  const isOpen = row.dataset.open === 'true';
+  const isOpen = !row.hidden;
   if (isOpen) {
-    row.dataset.open = 'false';
-    row.style.display = 'none';
-    if (descRow) {
-      descRow.style.display = 'none';
-    }
+    row.hidden = true;
+    if (descRow) descRow.hidden = true;
     updatePreviewButtonLabels(name, false);
     return;
   }
-  row.dataset.open = 'true';
-  row.style.display = 'table-row';
-  if (descRow) {
-    descRow.style.display = 'table-row';
-  }
+  row.hidden = false;
+  if (descRow) descRow.hidden = false;
   updatePreviewButtonLabels(name, true);
   const container = row.querySelector<HTMLElement>('.profile-preview-chart');
   await showProfilePreview(name, container || undefined);

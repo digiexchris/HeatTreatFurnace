@@ -7,22 +7,68 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
   <link rel="stylesheet" href="/uPlot.min.css">
   <style>
+    /* Dark, unless the device is set to light */
     :root {
+      color-scheme: light dark;
       --bg: #0f0f14;
       --surface: #1a1a24;
       --surface-2: #252532;
       --primary: #2d2d3a;
       --accent: #ff6b4a;
-      --accent-dim: #cc5540;
+      --on-accent: #1c1b22;
       --text: #eaeaea;
-      --text-muted: #9a9aa3;
+      --text-muted: #a5a5ae;
       --text-soft: #b1abb0;
       --border: #3a3743;
-      --line: #55515f;
+      --line: #77727f;
       --success: #4ade80;
       --warning: #fbbf24;
       --error: #f87171;
       --info: #60a5fa;
+      --go: #1b7a3d;
+      --stop: #c1272d;
+      --stop-hover: #a51f25;
+      --disabled: #2a2a31;
+      --on-disabled: #8d8d96;
+      --bad: #451a1a;
+      --notice: #17304d;
+      --heat: #ff8a68;
+      --plan: #6fd0ee;
+      --wait: #cfa0ff;
+      --case: #b9b4b0;
+      --now: #fbbf24;
+      --heat-fill: rgba(255, 138, 104, 0.45);
+      --wait-fill: rgba(207, 160, 255, 0.16);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f1ee;
+        --surface: #ffffff;
+        --surface-2: #f4f1ee;
+        --primary: #ddd6cf;
+        --accent: #b8391a;
+        --on-accent: #ffffff;
+        --text: #1d1a19;
+        --text-muted: #5f5853;
+        --text-soft: #5f5853;
+        --border: #d3ccc5;
+        --line: #857c74;
+        --success: #1b7a3d;
+        --warning: #855600;
+        --error: #b3261e;
+        --info: #1d5fbf;
+        --disabled: #e4dfda;
+        --on-disabled: #6f6862;
+        --bad: #ffdcd8;
+        --notice: #dbe9fb;
+        --heat: #b8391a;
+        --plan: #0b6480;
+        --wait: #7a35b8;
+        --case: #5f5853;
+        --now: #855600;
+        --heat-fill: rgba(184, 57, 26, 0.35);
+        --wait-fill: rgba(122, 53, 184, 0.13);
+      }
     }
     
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -51,25 +97,26 @@
       color: var(--text-soft); text-decoration: none; font-size: 0.68rem;
     }
     .nav-item:hover { background: var(--primary); }
-    .nav-item.active { color: var(--accent); box-shadow: inset 0 3px var(--accent); }
+    .nav-item.active, .nav-item.within { color: var(--accent); box-shadow: inset 0 3px var(--accent); }
+    .nav-item.wide { display: none; }
 
     .top { grid-area: top; display: flex; align-items: center; gap: 0.5rem 1rem; padding: 0.6rem 1rem; background: var(--surface); border-bottom: 1px solid var(--primary); }
     .info { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 1.75rem; }
     .temps { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; font-variant-numeric: tabular-nums; }
     .temps b { font-size: 2.1rem; line-height: 1.1; }
     .temps span { color: var(--text-soft); }
-    .temps i { font-style: normal; font-size: 1.25rem; font-weight: 650; color: #6fd0ee; }
+    .temps i { font-style: normal; font-size: 1.25rem; font-weight: 650; color: var(--plan); }
     .state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; font-weight: 700; }
     .state-now, .state-now span, .power-off, .lid { display: flex; align-items: center; gap: 0.4rem; }
     .power-off { padding: 2px 10px; border: 2px solid var(--accent); border-radius: 8px; color: var(--accent); font-size: 0.9rem; }
     .actions { display: flex; flex-direction: column; gap: 6px; }
     .stop {
       display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 104px; min-height: 52px;
-      border: 0; border-radius: 8px; background: #c1272d; color: #fff; font-size: 1.1rem; font-weight: 700; cursor: pointer;
+      border: 0; border-radius: 8px; background: var(--stop); color: #fff; font-size: 1.1rem; font-weight: 700; cursor: pointer;
     }
-    .stop:hover { background: #a51f25; }
+    .stop:hover { background: var(--stop-hover); }
     .stop .icon { fill: currentColor; }
-    .lid { justify-content: center; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 0.9rem; white-space: nowrap; background: #1b7a3d; color: #fff; }
+    .lid { justify-content: center; padding: 4px 10px; border-radius: 8px; font-weight: 700; font-size: 0.9rem; white-space: nowrap; background: var(--go); color: #fff; }
     .lid[data-status=open] { background: #ff9f1a; color: #1d1a19; }
     .lid[data-status=unknown] { background: var(--primary); color: var(--text-soft); }
 
@@ -78,7 +125,7 @@
     .menu-panel {
       position: absolute;
       left: 0;
-      top: 2rem;
+      top: 100%;
       z-index: 200;
       display: flex;
       flex-direction: column;
@@ -91,18 +138,19 @@
       border-radius: 4px;
       box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.6);
     }
-    .menu-panel input { padding: 0.4rem; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
+    .menu-panel input { min-height: 44px; padding: 0 0.6rem; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; }
     .menu-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .menu-note { color: var(--text-muted); }
     .menu-error { color: var(--warning); }
     .menu-error:empty { display: none; }
 
-    .connection { display: flex; align-items: center; gap: 0.4rem; min-height: 28px; font-size: 0.8rem; color: var(--text-soft); }
+    .connection { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; font-size: 0.8rem; color: var(--text-soft); }
     .connection .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--error); }
     .connection.connected .dot { background: var(--success); }
 
     /* Dashboard */
     .dashboard-grid { display: grid; gap: 0.9rem; grid-template: "act" "progress" "chart" "cards" / minmax(0, 1fr); }
+    .dashboard-grid:has(.progress[hidden]) { grid-template: "act" "chart" "cards" / minmax(0, 1fr); }
     .dashboard-side, .dashboard-main { display: contents; }
     .act { grid-area: act; display: grid; gap: 0.75rem; align-content: start; }
     .act p:empty { display: none; }
@@ -114,19 +162,20 @@
     .modes button + button { border-left: 1px solid var(--line); }
     .modes button[aria-pressed=true] { background: var(--text); color: var(--bg); }
     .modes.unit { grid-template-columns: repeat(2, 44px); align-self: center; }
-    .modes.unit button { min-height: 36px; }
+
     .fault-steps { margin: 0.25rem 0 0 1.25rem; }
-    .modes button:disabled { color: #8d8d96; background: #2a2a31; cursor: not-allowed; }
+    .modes button:disabled { color: var(--on-disabled); background: var(--disabled); cursor: not-allowed; }
     .control { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
     .control > * { flex: 1 1 130px; min-width: 0; }
     .control label { display: grid; gap: 4px; font-weight: 600; }
     .big { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); }
     button.big { font-weight: 600; cursor: pointer; }
-    .big.go { background: #1b7a3d; border-color: #1b7a3d; color: #fff; }
-    .big.accent { background: var(--accent); border-color: var(--accent); color: #1c1b22; }
-    button.big:disabled { background: #2a2a31; border-color: #2a2a31; color: #8d8d96; cursor: not-allowed; }
+    .big.go { background: var(--go); border-color: var(--go); color: #fff; }
+    .big.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    button.big:disabled { background: var(--disabled); border-color: var(--disabled); color: var(--on-disabled); cursor: not-allowed; }
     .noted { position: relative; display: block; border-radius: 8px; }
     .note { position: absolute; z-index: 5; left: 0; top: calc(100% + 6px); width: max(100%, 220px); padding: 8px 12px; border-radius: 8px; background: var(--text); color: var(--bg); font-size: 0.875rem; visibility: hidden; }
+    #tempSetNote { left: auto; right: 0; }
     .noted.blocked:hover .note, .noted.blocked:focus .note { visibility: visible; }
 
     .progress h2 { font-size: 1rem; overflow-wrap: anywhere; }
@@ -149,6 +198,8 @@
       .nav { flex-direction: column; border-top: 0; border-right: 1px solid var(--primary); padding-top: 8px; }
       .nav-item { flex: none; min-height: 62px; font-size: 0.8rem; }
       .nav-item.active { box-shadow: inset 4px 0 var(--accent); }
+      .nav-item.wide { display: flex; }
+      .nav-item.more { display: none; }
       .top { padding: 0.8rem 1.25rem; }
       .temps b { font-size: 3rem; }
       .actions { flex-direction: row-reverse; gap: 12px; }
@@ -181,24 +232,40 @@
       .app { grid-template: "nav main top" minmax(0, 1fr) / 84px minmax(0, 1fr) 176px; }
       .nav { flex-direction: column; border-top: 0; border-right: 1px solid var(--primary); padding: 0; }
       .nav-item { flex: 1 1 0; min-height: 0; flex-direction: column; justify-content: center; gap: 0; padding: 0; font-size: 0.68rem; }
-      .nav .logo { display: none; }
+      .nav-item.wide, .nav .logo { display: none; }
+      .nav-item.more { display: flex; }
+      .nav-item.within { box-shadow: inset 4px 0 var(--accent); }
       .top { flex-direction: column; align-items: stretch; border-bottom: 0; border-left: 1px solid var(--primary); padding: 10px; }
       .info { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; }
       .temps b { font-size: 2.2rem; }
       .actions { flex-direction: column-reverse; }
       .stop { min-height: 52px; min-width: 0; }
       .menu-panel { left: auto; right: 0; }
-      .dashboard-grid, .dashboard-grid:has(.progress[hidden]) { grid-template: "chart" "act" "progress" "cards" / minmax(0, 1fr); }
+      .dashboard-grid { grid-template: "chart" "act" "progress" "cards" / minmax(0, 1fr); }
+      .dashboard-grid:has(.progress[hidden]) { grid-template: "chart" "act" "cards" / minmax(0, 1fr); }
       .dashboard-side, .dashboard-main { display: contents; }
       .act { grid-area: act; }
       .progress { grid-area: progress; }
       .chart-card { grid-area: chart; }
       .cards { grid-area: cards; }
+      /* The chart fills the screen */
+      .content { padding: 0.6rem; }
+      .chart-card { display: flex; flex-direction: column; height: calc(100dvh - 1.2rem); padding: 0.5rem 0.75rem; }
+      #chartWrapper { flex: 1 1 0; min-height: 0; }
+      .chart-card #chartContainer { position: absolute; inset: 0; height: auto; }
+      #chartOverview { display: none; }
+      .chart-head { margin-bottom: 0; }
     }
 
-    /* Phone: only the columns that matter most */
+    /* Phone: a card for each row */
     @media (max-width: 699px) {
-      .profiles-table .size { display: none; }
+      .profiles-table, .profiles-table tbody, .profiles-table tr, .profiles-table td { display: block; }
+      .profiles-table thead { display: none; }
+      .profiles-table tr { padding: 0.75rem 0; border-bottom: 1px solid var(--primary); }
+      .profiles-table td { padding: 0.15rem 0; border: 0; }
+      .profiles-table td:first-child { font-size: 1.1rem; font-weight: 650; overflow-wrap: anywhere; }
+      .profiles-table td[data-label]::before { content: attr(data-label) ": "; color: var(--text-soft); }
+      .profiles-table td.actions { display: flex; margin-top: 0.4rem; }
     }
 
     /* Simulator Controls */
@@ -251,6 +318,12 @@
       border: none;
     }
     
+    .simulator-controls label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+
+    .fault-menu[open] { flex: 1 1 100%; order: 1; }
+    .fault-menu summary { width: max-content; }
+    #simulatedFaults { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 1rem; margin-top: 0.5rem; }
+
     .time-scale-label {
       font-size: 0.75rem;
       font-weight: 600;
@@ -382,19 +455,13 @@
     
     .profiles-table .actions {
       display: flex;
+      flex-direction: row;
       flex-wrap: wrap;
       gap: 0.5rem;
     }
 
-    .profiles-table .actions button {
-      padding: 0.25rem 0.5rem;
-      font-size: 0.75rem;
-    }
-
-    .profile-description-row,
-    .profile-preview-row {
-      display: none;
-    }
+    /* Away from Edit, so it isn't pressed by mistake */
+    .profiles-table .actions .danger { margin-left: 1.5rem; }
 
     .profile-description {
       font-size: 0.85rem;
@@ -432,28 +499,32 @@
     }
     
     .btn-small {
-      padding: 0.25rem 0.5rem;
-      border: none;
-      border-radius: 4px;
-      font-family: inherit;
-      font-size: 0.75rem;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
       cursor: pointer;
-      background: var(--primary);
+      background: var(--surface-2);
       color: var(--text);
     }
-    
-    .btn-small:hover { background: var(--surface-2); }
-    .btn-small.primary { background: var(--accent); }
-    .btn-small.danger { background: var(--error); }
+    summary.btn-small { display: grid; place-items: center; list-style: none; }
+
+    .btn-small:hover { background: var(--primary); }
+    .btn-small.primary, .btn-small.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    .btn-small.danger, .btn-small.danger:hover { background: none; border-color: var(--error); color: var(--error); }
 
     /* After every button colour, so that no disabled button looks usable */
     button.btn-small:disabled, button.btn-small:disabled:hover {
-      background: #2a2a31;
-      color: #8d8d96;
+      background: var(--disabled);
+      border-color: var(--disabled);
+      color: var(--on-disabled);
       opacity: 1;
       cursor: not-allowed;
     }
-    input:disabled, select:disabled { color: #8d8d96; cursor: not-allowed; }
+    input:disabled, select:disabled { color: var(--on-disabled); cursor: not-allowed; }
 
     .banner {
       display: flex;
@@ -461,20 +532,20 @@
       align-items: center;
       gap: 0.25rem 1rem;
       padding: 0.6rem 1rem;
-      background: #451a1a;
+      background: var(--bad);
       margin-bottom: 0.75rem;
       border: 1px solid var(--error);
       border-radius: 8px;
       font-size: 0.95rem;
     }
     .banner:empty { display: none; }
-    .banner.info { background: #17304d; border-color: var(--info); }
+    .banner.info { background: var(--notice); border-color: var(--info); }
     .banner[hidden], .banner-text[hidden] { display: none; }
-    .banner-title { font-size: 1rem; font-weight: 700; }
+    .banner-title { display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 700; }
     .banner-text { flex: 1 1 20rem; display: flex; flex-direction: column; gap: 0.15rem; }
 
     /* Old readings must not look live */
-    .offline .temps, .offline .cards, .offline .chart-card, .offline .progress { filter: grayscale(1); opacity: 0.65; }
+    .offline .temps, .offline .cards, .offline .chart-card, .offline .progress { filter: grayscale(1); opacity: 0.85; }
     
     /* Preferences View */
     .prefs { display: grid; gap: 0.9rem; grid-template-columns: minmax(0, 1fr); max-width: 720px; }
@@ -515,17 +586,21 @@
     .plot { display: block; width: 100%; height: 170px; margin-top: 8px; }
     .plot text { font-size: 13px; fill: var(--text-soft); }
     .plot .grid { stroke: var(--line); }
-    .plot .bars { fill: #ff8a68; }
+    .plot .bars { fill: var(--heat); }
     .plot .bars.faint { opacity: 0.35; }
-    .plot .line { fill: none; stroke: #ff8a68; stroke-width: 3; stroke-linejoin: round; }
+    .plot .line { fill: none; stroke: var(--heat); stroke-width: 3; stroke-linejoin: round; }
     .plot .line.quiet { stroke: var(--text-soft); }
     .tools { display: grid; gap: 0.6rem; align-content: start; grid-template-columns: minmax(0, 1fr); }
     .tool-row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
-    .tool-row input[type=file] { min-width: 0; width: 100%; }
+    .tool-row input[type=file] { min-width: 0; width: 100%; min-height: 44px; padding: 8px 0; }
+    label.tool-row { min-height: 44px; }
     .tools summary { cursor: pointer; padding: 8px 0; }
-    body.offline .system-grid .plot, body.offline .status-list { opacity: 0.65; filter: grayscale(1); }
+    body.offline .system-grid .plot, body.offline .status-list { opacity: 0.85; filter: grayscale(1); }
     @media (min-width: 900px) { .system-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (min-width: 1500px) { .system-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+    .more-links { display: grid; gap: 0.75rem; }
+    .more-links a { display: flex; align-items: center; font-weight: 600; text-decoration: none; }
 
     /* About View */
     .about-content {
@@ -583,13 +658,13 @@
     .step fieldset { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; border: 0; min-width: 0; }
     .step legend { font-weight: 600; }
     .step fieldset label { font-size: 0.875rem; font-weight: 400; color: var(--text-soft); }
-    .editor-form button:disabled { opacity: 1; color: #8d8d96; background: #2a2a31; border-color: #2a2a31; cursor: not-allowed; }
+    .editor-form button:disabled { opacity: 1; color: var(--on-disabled); background: var(--disabled); border-color: var(--disabled); cursor: not-allowed; }
     #editorGraph { display: block; width: 100%; height: 220px; }
     #editorGraph text { font-size: 13px; fill: var(--text-soft); }
     #editorGraph .value { fill: var(--text); font-weight: 700; }
     #editorGraph .grid { stroke: var(--primary); }
-    #editorGraph .line { fill: none; stroke: #6fd0ee; stroke-width: 3; stroke-linejoin: round; }
-    #editorGraph .handle { fill: var(--surface); stroke: #6fd0ee; stroke-width: 3; pointer-events: none; }
+    #editorGraph .line { fill: none; stroke: var(--plan); stroke-width: 3; stroke-linejoin: round; }
+    #editorGraph .handle { fill: var(--surface); stroke: var(--plan); stroke-width: 3; pointer-events: none; }
     #editorGraph .hit { fill: transparent; cursor: grab; touch-action: none; outline: none; }
     #editorGraph .hit:focus-visible + .handle { stroke: var(--text); stroke-width: 5; }
     .editor-error { color: var(--error); font-weight: 650; }
@@ -602,11 +677,11 @@
     }
 
     .notice { display: grid; gap: 4px; margin-bottom: 1rem; padding: 14px 16px; border-radius: 8px; }
-    .notice.bad { background: #5a1a1e; color: #fff; }
+    .notice.bad { background: var(--bad); }
     .notice a { color: inherit; }
 
     /* Chart */
-    .chart-head button { min-height: 32px; }
+    .chart-head { min-height: 44px; }
     .chart-slide { display: grid; place-items: center; min-width: 44px; }
     #chartWrapper { position: relative; }
     #chartContainer { height: 340px; cursor: crosshair; touch-action: pan-y; }
@@ -627,7 +702,7 @@
     .jump-list { font-size: 0.95rem; }
 
     #chartLegend { display: flex; flex-wrap: wrap; gap: 0 1rem; font-size: 0.85rem; }
-    .chart-legend-item { display: flex; align-items: center; gap: 0.4rem; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+    .chart-legend-item { display: flex; align-items: center; gap: 0.4rem; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
     .chart-legend-item[aria-pressed=false] { opacity: 0.45; text-decoration: line-through; }
     .chart-legend-item[hidden] { display: none; }
 
@@ -643,7 +718,7 @@
       position: absolute;
       top: 2px;
       bottom: 2px;
-      background: rgba(255, 107, 74, 0.3);
+      background: var(--heat-fill);
       border: 1px solid var(--accent);
       border-radius: 2px;
       cursor: grab;
@@ -668,6 +743,7 @@
     <symbol id="icon-preferences" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></symbol>
     <symbol id="icon-system" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 10l3 2-3 2M13 15h4"/></symbol>
     <symbol id="icon-about" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.5"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
     <symbol id="icon-heat" viewBox="0 0 24 24"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 1 1 1 2 1 3 2-2 2-5 2-8z"/></symbol>
     <symbol id="icon-off" viewBox="0 0 24 24"><path d="M12 3v9M7 6a8 8 0 1 0 10 0"/></symbol>
     <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
@@ -686,9 +762,10 @@
     <a class="nav-item active" href="#/" data-view="dashboard"><svg class="icon" aria-hidden="true"><use href="#icon-dashboard"/></svg><span>Dashboard</span></a>
     <a class="nav-item" href="#/profiles" data-view="profiles"><svg class="icon" aria-hidden="true"><use href="#icon-profiles"/></svg><span>Profiles</span></a>
     <a class="nav-item" href="#/logs" data-view="logs"><svg class="icon" aria-hidden="true"><use href="#icon-logs"/></svg><span>Logs</span></a>
-    <a class="nav-item" href="#/preferences" data-view="preferences"><svg class="icon" aria-hidden="true"><use href="#icon-preferences"/></svg><span>Preferences</span></a>
-    <a class="nav-item" href="#/system" data-view="system"><svg class="icon" aria-hidden="true"><use href="#icon-system"/></svg><span>System</span></a>
-    <a class="nav-item" href="#/about" data-view="about"><svg class="icon" aria-hidden="true"><use href="#icon-about"/></svg><span>About</span></a>
+    <a class="nav-item wide" href="#/preferences" data-view="preferences"><svg class="icon" aria-hidden="true"><use href="#icon-preferences"/></svg><span>Preferences</span></a>
+    <a class="nav-item wide" href="#/system" data-view="system"><svg class="icon" aria-hidden="true"><use href="#icon-system"/></svg><span>System</span></a>
+    <a class="nav-item wide" href="#/about" data-view="about"><svg class="icon" aria-hidden="true"><use href="#icon-about"/></svg><span>About</span></a>
+    <a class="nav-item more" href="#/more" data-view="more"><svg class="icon" aria-hidden="true"><use href="#icon-more"/></svg><span>More</span></a>
   </nav>
 
   <header class="top">
@@ -735,14 +812,14 @@
   <main class="content">
     <div id="simulatorControls" class="simulator-controls" style="display: none;">
       <span id="simulatorBadge" class="simulator-badge">SIMULATED</span>
-      <input type="range" id="timeScaleSlider" min="1" max="100" step="1" value="1">
+      <input type="range" id="timeScaleSlider" aria-label="Simulation speed" min="1" max="100" step="1" value="1">
       <span id="timeScaleLabel" class="time-scale-label">1.0x</span>
       <button class="btn-small" title="Press ON at the furnace" onclick="sendCommand('press_button', { on: true })">ON</button>
       <button class="btn-small" title="Press OFF at the furnace" onclick="sendCommand('press_button', { on: false })">OFF</button>
       <label title="Open the furnace's lid"><input type="checkbox" id="simulatedLid" onchange="sendCommand('set_lid', { open: this.checked })"> Lid open</label>
-      <details style="position: relative;">
+      <details class="fault-menu">
         <summary class="btn-small">Faults</summary>
-        <div id="simulatedFaults" style="position: absolute; right: 0; top: 2rem; z-index: 200; display: flex; flex-direction: column; gap: 0.35rem; padding: 0.75rem; white-space: nowrap; background: var(--surface); border: 1px solid var(--border); border-radius: 4px;"></div>
+        <div id="simulatedFaults"></div>
       </details>
     </div>
   <div class="banner" id="connectionBanner" role="alert" hidden>
@@ -890,14 +967,14 @@
           <thead>
             <tr>
               <th>Name</th>
-              <th class="size">Total Time</th>
-              <th class="size">Highest</th>
+              <th>Total Time</th>
+              <th>Highest</th>
               <th>Last Run</th>
               <th>Actions</th>
             </tr>
           </thead>
           <tbody id="profilesTableBody">
-            <tr><td colspan="5" style="color: var(--text-muted)">Loading...</td></tr>
+            <tr><td colspan="5" class="caption">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -922,7 +999,7 @@
             </tr>
           </thead>
           <tbody id="logsTableBody">
-            <tr><td colspan="3" style="color: var(--text-muted)">Loading...</td></tr>
+            <tr><td colspan="3" class="caption">Loading...</td></tr>
           </tbody>
         </table>
       </div>
@@ -987,6 +1064,16 @@
             <details id="technicalDetails"><summary>Technical details</summary><ul class="status-list" id="technicalStatus"></ul></details>
           </section>
         </div>
+      </div>
+
+      <!-- More View, for phones -->
+      <div class="view" id="view-more">
+        <div class="view-header"><h1>More</h1></div>
+        <nav class="more-links" aria-label="More pages">
+          <a class="big" href="#/preferences">Preferences</a>
+          <a class="big" href="#/system">System</a>
+          <a class="big" href="#/about">About</a>
+        </nav>
       </div>
 
       <!-- About View -->

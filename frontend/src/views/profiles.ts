@@ -52,23 +52,23 @@ export async function loadProfileList() {
       return `
             <tr>
               <td>${escapeHtml(toTitle(f.name))}</td>
-              <td class="size">${f.lengthS ? formatDuration(f.lengthS) : '--'}</td>
-              <td class="size" data-temp="${f.lengthS ? f.highestTemp : ''}">${f.lengthS ? formatTemp(f.highestTemp) : '--'}</td>
-              <td>${lastRun}</td>
+              <td data-label="Total time">${f.lengthS ? formatDuration(f.lengthS) : '--'}</td>
+              <td data-label="Highest" data-temp="${f.lengthS ? f.highestTemp : ''}">${f.lengthS ? formatTemp(f.highestTemp) : '--'}</td>
+              <td data-label="Last run">${lastRun}</td>
               <td class="actions">
                 <button class="btn-small primary profile-load-btn"${disableAttr} onclick="sendCommand('load', {profile:'${jsName}'})">Load</button>
                 <button class="btn-small" onclick="editProfile('${jsName}')">Edit</button>
                 <button class="btn-small" onclick="downloadProfile('${jsName}')">Download</button>
-                <button class="btn-small danger" onclick="deleteProfile('${jsName}')">Delete</button>
                 <button class="btn-small" data-profile="${attrName}" data-preview-action="toggle" onclick="togglePreview(this)">Preview</button>
+                <button class="btn-small danger" onclick="deleteProfile('${jsName}')">Delete</button>
               </td>
             </tr>
-            <tr class="profile-description-row" data-description="${attrName}">
+            <tr class="profile-description-row" data-description="${attrName}" hidden>
               <td colspan="5">
                 <div class="profile-description">${description}</div>
               </td>
             </tr>
-            <tr class="profile-preview-row" data-preview="${attrName}">
+            <tr class="profile-preview-row" data-preview="${attrName}" hidden>
               <td colspan="5">
                 <div class="profile-preview">
                   <div class="profile-preview-header">

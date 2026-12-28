@@ -11,6 +11,7 @@ import type { FurnaceState } from '../types/state.js';
 import { formatTimeLabel, getErrorMessage } from '../utils.js';
 import { say } from '../equipment.js';
 import { formatTick, getTempTicks, getUnit, onUnitChange } from '../units.js';
+import { COLORS, onColorChange } from './colors.js';
 import { addPoint, createChartData, fromHistory, fromState, hasRun } from './data.js';
 import { Timeline } from './plan.js';
 import { refreshJump, setupChartPicking } from './jump.js';
@@ -23,7 +24,6 @@ import {
 
 declare const uPlot: typeof import('../types/uplot');
 
-const COLORS = { furnace: '#ff8a68', catchingUp: '#cfa0ff', plan: '#6fd0ee', case: '#b9b4b0', now: '#fbbf24', text: '#b9b4b0', grid: '#2d2d3a' };
 /** Height of the power strip, compared with the temperatures above it */
 const STRIP = 0.22;
 /** A longer time between points means that nothing was recorded */
@@ -73,10 +73,10 @@ function drawBackground(u: any) {
     const left = x(timestamps[i - 1]);
     const width = Math.max(1, x(timestamps[i]) - left);
     if (waiting[i]) {
-      ctx.fillStyle = 'rgba(207, 160, 255, 0.16)';
+      ctx.fillStyle = COLORS.waiting;
       ctx.fillRect(left, bbox.top, width, zero - bbox.top);
     }
-    ctx.fillStyle = 'rgba(255, 138, 104, 0.45)';
+    ctx.fillStyle = COLORS.power;
     ctx.fillRect(left, bottom - height * powers[i] / 100, width, height * powers[i] / 100);
   }
   ctx.strokeStyle = COLORS.grid;
@@ -191,6 +191,7 @@ function getSeriesData(): (number | null | undefined)[][] {
 }
 
 onUnitChange(relabelChart);
+onColorChange(() => chart?.redraw(false, false));
 
 export function initChart() {
   if (chart || chartInitializing) return;
@@ -207,8 +208,8 @@ export function initChart() {
   setChartInitializing(true);
 
   const font = '12px Inter, sans-serif';
-  const grid = { stroke: COLORS.grid, width: 1 };
-  const ticks = { stroke: COLORS.grid };
+  const grid = { stroke: () => COLORS.grid, width: 1 };
+  const ticks = { stroke: () => COLORS.grid };
   const points = { show: false };
   const opts = {
     width: container.clientWidth,
@@ -222,15 +223,15 @@ export function initChart() {
     },
     series: [
       {},
-      { label: say('Furnace'), stroke: COLORS.furnace, width: 3, points },
-      { label: 'Profile', stroke: COLORS.plan, width: 2.5, dash: [8, 6], points },
-      { label: 'Case', stroke: COLORS.case, width: 2, dash: [2, 4], scale: 'case', points },
-      { label: 'Catching Up To Profile', stroke: COLORS.catchingUp, width: 4, points },
+      { label: say('Furnace'), stroke: () => COLORS.furnace, width: 3, points },
+      { label: 'Profile', stroke: () => COLORS.plan, width: 2.5, dash: [8, 6], points },
+      { label: 'Case', stroke: () => COLORS.case, width: 2, dash: [2, 4], scale: 'case', points },
+      { label: 'Catching Up To Profile', stroke: () => COLORS.catchingUp, width: 4, points },
     ],
     axes: [
-      { stroke: COLORS.text, grid, ticks, font, size: 34, values: (_: unknown, vals: number[]) => vals.map(v => formatTimeLabel(v)) },
-      { stroke: COLORS.text, grid, ticks, font, size: 50, splits: getTicks(getLowest), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
-      { stroke: COLORS.text, grid: { show: false }, ticks, font, size: 44, scale: 'case', side: 1, splits: getTicks(() => 0), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
+      { stroke: () => COLORS.text, grid, ticks, font, size: 34, values: (_: unknown, vals: number[]) => vals.map(v => formatTimeLabel(v)) },
+      { stroke: () => COLORS.text, grid, ticks, font, size: 50, splits: getTicks(getLowest), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
+      { stroke: () => COLORS.text, grid: { show: false }, ticks, font, size: 44, scale: 'case', side: 1, splits: getTicks(() => 0), values: (_: unknown, vals: number[]) => vals.map(formatTick) },
     ],
     legend: { show: false },
     cursor: { show: true, x: false, y: false, points: { show: false }, drag: { x: true, y: false } },
@@ -487,17 +488,17 @@ export function canJump(): boolean {
 }
 
 const LEGEND = [
-  { series: 1, color: COLORS.furnace, width: 4, dash: '' },
-  { series: 2, color: COLORS.plan, width: 2.5, dash: '8 6' },
-  { series: 3, color: COLORS.case, width: 2, dash: '2 4' },
-  { series: 4, color: COLORS.catchingUp, width: 5, dash: '' },
+  { series: 1, color: '--heat', width: 4, dash: '' },
+  { series: 2, color: '--plan', width: 2.5, dash: '8 6' },
+  { series: 3, color: '--case', width: 2, dash: '2 4' },
+  { series: 4, color: '--wait', width: 5, dash: '' },
 ];
 
 function createChartLegend() {
   const legend = document.getElementById('chartLegend');
   if (!legend || !chart) return;
   legend.innerHTML = LEGEND.map(({ series, color, width, dash }) => `<button class="chart-legend-item" data-series="${series}" aria-pressed="true" title="Show or hide this line">`
-    + `<svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" stroke="${color}" stroke-width="${width}" stroke-dasharray="${dash}"/></svg>`
+    + `<svg width="28" height="8" aria-hidden="true"><path d="M0 4h28" style="stroke: var(${color})" stroke-width="${width}" stroke-dasharray="${dash}"/></svg>`
     + `<span>${chart!.series[series].label}</span></button>`).join('');
 
   legend.querySelectorAll<HTMLElement>('button').forEach(item => {
