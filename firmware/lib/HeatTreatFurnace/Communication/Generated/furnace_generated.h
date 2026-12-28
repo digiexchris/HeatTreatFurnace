@@ -111,6 +111,9 @@ struct SetLidCommandBuilder;
 struct SetSimulatedFaultCommand;
 struct SetSimulatedFaultCommandBuilder;
 
+struct SetSimulatedConditionCommand;
+struct SetSimulatedConditionCommandBuilder;
+
 struct HistoryRequest;
 struct HistoryRequestBuilder;
 
@@ -336,11 +339,14 @@ enum class SimulatedFault : int8_t {
   K2StuckClosed = 5,
   ElementFailed = 6,
   KilnThermocoupleDisplaced = 7,
+  LidSwitchChattering = 8,
+  LidSwitchDisconnected = 9,
+  LidContactsDisagree = 10,
   MIN = KilnThermocouple,
-  MAX = KilnThermocoupleDisplaced
+  MAX = LidContactsDisagree
 };
 
-inline const SimulatedFault (&EnumValuesSimulatedFault())[8] {
+inline const SimulatedFault (&EnumValuesSimulatedFault())[11] {
   static const SimulatedFault values[] = {
     SimulatedFault::KilnThermocouple,
     SimulatedFault::CaseThermocouple,
@@ -349,13 +355,16 @@ inline const SimulatedFault (&EnumValuesSimulatedFault())[8] {
     SimulatedFault::K1StuckClosed,
     SimulatedFault::K2StuckClosed,
     SimulatedFault::ElementFailed,
-    SimulatedFault::KilnThermocoupleDisplaced
+    SimulatedFault::KilnThermocoupleDisplaced,
+    SimulatedFault::LidSwitchChattering,
+    SimulatedFault::LidSwitchDisconnected,
+    SimulatedFault::LidContactsDisagree
   };
   return values;
 }
 
 inline const char * const *EnumNamesSimulatedFault() {
-  static const char * const names[9] = {
+  static const char * const names[12] = {
     "KilnThermocouple",
     "CaseThermocouple",
     "CaseOverheated",
@@ -364,15 +373,66 @@ inline const char * const *EnumNamesSimulatedFault() {
     "K2StuckClosed",
     "ElementFailed",
     "KilnThermocoupleDisplaced",
+    "LidSwitchChattering",
+    "LidSwitchDisconnected",
+    "LidContactsDisagree",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameSimulatedFault(SimulatedFault e) {
-  if (::flatbuffers::IsOutRange(e, SimulatedFault::KilnThermocouple, SimulatedFault::KilnThermocoupleDisplaced)) return "";
+  if (::flatbuffers::IsOutRange(e, SimulatedFault::KilnThermocouple, SimulatedFault::LidContactsDisagree)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesSimulatedFault()[index];
+}
+
+enum class SimulatedCondition : int8_t {
+  RoomTemp = 0,
+  LineVoltage = 1,
+  ElementWear = 2,
+  HeaterPower = 3,
+  HeatCapacity = 4,
+  SsrDelay = 5,
+  K1Delay = 6,
+  K2Delay = 7,
+  MIN = RoomTemp,
+  MAX = K2Delay
+};
+
+inline const SimulatedCondition (&EnumValuesSimulatedCondition())[8] {
+  static const SimulatedCondition values[] = {
+    SimulatedCondition::RoomTemp,
+    SimulatedCondition::LineVoltage,
+    SimulatedCondition::ElementWear,
+    SimulatedCondition::HeaterPower,
+    SimulatedCondition::HeatCapacity,
+    SimulatedCondition::SsrDelay,
+    SimulatedCondition::K1Delay,
+    SimulatedCondition::K2Delay
+  };
+  return values;
+}
+
+inline const char * const *EnumNamesSimulatedCondition() {
+  static const char * const names[9] = {
+    "RoomTemp",
+    "LineVoltage",
+    "ElementWear",
+    "HeaterPower",
+    "HeatCapacity",
+    "SsrDelay",
+    "K1Delay",
+    "K2Delay",
+    nullptr
+  };
+  return names;
+}
+
+inline const char *EnumNameSimulatedCondition(SimulatedCondition e) {
+  if (::flatbuffers::IsOutRange(e, SimulatedCondition::RoomTemp, SimulatedCondition::K2Delay)) return "";
+  const size_t index = static_cast<size_t>(e);
+  return EnumNamesSimulatedCondition()[index];
 }
 
 enum class MarkerType : int8_t {
@@ -476,11 +536,12 @@ enum class ClientMessage : uint8_t {
   DismissDriftCommand = 25,
   SetClockCommand = 26,
   SetInternetCommand = 27,
+  SetSimulatedConditionCommand = 28,
   MIN = NONE,
-  MAX = SetInternetCommand
+  MAX = SetSimulatedConditionCommand
 };
 
-inline const ClientMessage (&EnumValuesClientMessage())[28] {
+inline const ClientMessage (&EnumValuesClientMessage())[29] {
   static const ClientMessage values[] = {
     ClientMessage::NONE,
     ClientMessage::StartCommand,
@@ -509,13 +570,14 @@ inline const ClientMessage (&EnumValuesClientMessage())[28] {
     ClientMessage::LearnCurrentCommand,
     ClientMessage::DismissDriftCommand,
     ClientMessage::SetClockCommand,
-    ClientMessage::SetInternetCommand
+    ClientMessage::SetInternetCommand,
+    ClientMessage::SetSimulatedConditionCommand
   };
   return values;
 }
 
 inline const char * const *EnumNamesClientMessage() {
-  static const char * const names[29] = {
+  static const char * const names[30] = {
     "NONE",
     "StartCommand",
     "StopCommand",
@@ -544,13 +606,14 @@ inline const char * const *EnumNamesClientMessage() {
     "DismissDriftCommand",
     "SetClockCommand",
     "SetInternetCommand",
+    "SetSimulatedConditionCommand",
     nullptr
   };
   return names;
 }
 
 inline const char *EnumNameClientMessage(ClientMessage e) {
-  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::SetInternetCommand)) return "";
+  if (::flatbuffers::IsOutRange(e, ClientMessage::NONE, ClientMessage::SetSimulatedConditionCommand)) return "";
   const size_t index = static_cast<size_t>(e);
   return EnumNamesClientMessage()[index];
 }
@@ -665,6 +728,10 @@ template<> struct ClientMessageTraits<Furnace::SetClockCommand> {
 
 template<> struct ClientMessageTraits<Furnace::SetInternetCommand> {
   static const ClientMessage enum_value = ClientMessage::SetInternetCommand;
+};
+
+template<> struct ClientMessageTraits<Furnace::SetSimulatedConditionCommand> {
+  static const ClientMessage enum_value = ClientMessage::SetSimulatedConditionCommand;
 };
 
 bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *obj, ClientMessage type);
@@ -966,7 +1033,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
     VT_CLOCK_MS = 112,
     VT_TIME_SOURCE = 114,
     VT_SIMULATED_INTERNET = 116,
-    VT_DRIFT_PERCENT = 118
+    VT_SIMULATED_CONDITIONS = 118,
+    VT_DRIFT_PERCENT = 120
   };
   Furnace::FurnaceMode mode() const {
     return static_cast<Furnace::FurnaceMode>(GetField<int8_t>(VT_MODE, 0));
@@ -1139,6 +1207,9 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   bool simulated_internet() const {
     return GetField<uint8_t>(VT_SIMULATED_INTERNET, 0) != 0;
   }
+  const ::flatbuffers::Vector<float> *simulated_conditions() const {
+    return GetPointer<const ::flatbuffers::Vector<float> *>(VT_SIMULATED_CONDITIONS);
+  }
   int16_t drift_percent() const {
     return GetField<int16_t>(VT_DRIFT_PERCENT, 0);
   }
@@ -1205,6 +1276,8 @@ struct State FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
            VerifyField<int64_t>(verifier, VT_CLOCK_MS, 8) &&
            VerifyField<uint8_t>(verifier, VT_TIME_SOURCE, 1) &&
            VerifyField<uint8_t>(verifier, VT_SIMULATED_INTERNET, 1) &&
+           VerifyOffset(verifier, VT_SIMULATED_CONDITIONS) &&
+           verifier.VerifyVector(simulated_conditions()) &&
            VerifyField<int16_t>(verifier, VT_DRIFT_PERCENT, 2) &&
            verifier.EndTable();
   }
@@ -1385,6 +1458,9 @@ struct StateBuilder {
   void add_simulated_internet(bool simulated_internet) {
     fbb_.AddElement<uint8_t>(State::VT_SIMULATED_INTERNET, static_cast<uint8_t>(simulated_internet), 0);
   }
+  void add_simulated_conditions(::flatbuffers::Offset<::flatbuffers::Vector<float>> simulated_conditions) {
+    fbb_.AddOffset(State::VT_SIMULATED_CONDITIONS, simulated_conditions);
+  }
   void add_drift_percent(int16_t drift_percent) {
     fbb_.AddElement<int16_t>(State::VT_DRIFT_PERCENT, drift_percent, 0);
   }
@@ -1458,6 +1534,7 @@ inline ::flatbuffers::Offset<State> CreateState(
     int64_t clock_ms = 0,
     Furnace::TimeSource time_source = Furnace::TimeSource::None,
     bool simulated_internet = false,
+    ::flatbuffers::Offset<::flatbuffers::Vector<float>> simulated_conditions = 0,
     int16_t drift_percent = 0) {
   StateBuilder builder_(_fbb);
   builder_.add_clock_ms(clock_ms);
@@ -1465,6 +1542,7 @@ inline ::flatbuffers::Offset<State> CreateState(
   builder_.add_curr_time_ms(curr_time_ms);
   builder_.add_prog_end_ms(prog_end_ms);
   builder_.add_prog_start_ms(prog_start_ms);
+  builder_.add_simulated_conditions(simulated_conditions);
   builder_.add_ageing_percent(ageing_percent);
   builder_.add_ssr_on_current(ssr_on_current);
   builder_.add_ssr_on_ms(ssr_on_ms);
@@ -1580,10 +1658,12 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
     int64_t clock_ms = 0,
     Furnace::TimeSource time_source = Furnace::TimeSource::None,
     bool simulated_internet = false,
+    const std::vector<float> *simulated_conditions = nullptr,
     int16_t drift_percent = 0) {
   auto profile_name__ = profile_name ? _fbb.CreateString(profile_name) : 0;
   auto step__ = step ? _fbb.CreateString(step) : 0;
   auto error_message__ = error_message ? _fbb.CreateString(error_message) : 0;
+  auto simulated_conditions__ = simulated_conditions ? _fbb.CreateVector<float>(*simulated_conditions) : 0;
   return Furnace::CreateState(
       _fbb,
       mode,
@@ -1643,6 +1723,7 @@ inline ::flatbuffers::Offset<State> CreateStateDirect(
       clock_ms,
       time_source,
       simulated_internet,
+      simulated_conditions__,
       drift_percent);
 }
 
@@ -3282,6 +3363,57 @@ inline ::flatbuffers::Offset<SetSimulatedFaultCommand> CreateSetSimulatedFaultCo
   return builder_.Finish();
 }
 
+struct SetSimulatedConditionCommand FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
+  typedef SetSimulatedConditionCommandBuilder Builder;
+  enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
+    VT_CONDITION = 4,
+    VT_VALUE = 6
+  };
+  Furnace::SimulatedCondition condition() const {
+    return static_cast<Furnace::SimulatedCondition>(GetField<int8_t>(VT_CONDITION, 0));
+  }
+  float value() const {
+    return GetField<float>(VT_VALUE, 0.0f);
+  }
+  bool Verify(::flatbuffers::Verifier &verifier) const {
+    return VerifyTableStart(verifier) &&
+           VerifyField<int8_t>(verifier, VT_CONDITION, 1) &&
+           VerifyField<float>(verifier, VT_VALUE, 4) &&
+           verifier.EndTable();
+  }
+};
+
+struct SetSimulatedConditionCommandBuilder {
+  typedef SetSimulatedConditionCommand Table;
+  ::flatbuffers::FlatBufferBuilder &fbb_;
+  ::flatbuffers::uoffset_t start_;
+  void add_condition(Furnace::SimulatedCondition condition) {
+    fbb_.AddElement<int8_t>(SetSimulatedConditionCommand::VT_CONDITION, static_cast<int8_t>(condition), 0);
+  }
+  void add_value(float value) {
+    fbb_.AddElement<float>(SetSimulatedConditionCommand::VT_VALUE, value, 0.0f);
+  }
+  explicit SetSimulatedConditionCommandBuilder(::flatbuffers::FlatBufferBuilder &_fbb)
+        : fbb_(_fbb) {
+    start_ = fbb_.StartTable();
+  }
+  ::flatbuffers::Offset<SetSimulatedConditionCommand> Finish() {
+    const auto end = fbb_.EndTable(start_);
+    auto o = ::flatbuffers::Offset<SetSimulatedConditionCommand>(end);
+    return o;
+  }
+};
+
+inline ::flatbuffers::Offset<SetSimulatedConditionCommand> CreateSetSimulatedConditionCommand(
+    ::flatbuffers::FlatBufferBuilder &_fbb,
+    Furnace::SimulatedCondition condition = Furnace::SimulatedCondition::RoomTemp,
+    float value = 0.0f) {
+  SetSimulatedConditionCommandBuilder builder_(_fbb);
+  builder_.add_value(value);
+  builder_.add_condition(condition);
+  return builder_.Finish();
+}
+
 struct HistoryRequest FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   typedef HistoryRequestBuilder Builder;
   enum FlatBuffersVTableOffset FLATBUFFERS_VTABLE_UNDERLYING_TYPE {
@@ -3834,6 +3966,9 @@ struct ClientEnvelope FLATBUFFERS_FINAL_CLASS : private ::flatbuffers::Table {
   const Furnace::SetInternetCommand *message_as_SetInternetCommand() const {
     return message_type() == Furnace::ClientMessage::SetInternetCommand ? static_cast<const Furnace::SetInternetCommand *>(message()) : nullptr;
   }
+  const Furnace::SetSimulatedConditionCommand *message_as_SetSimulatedConditionCommand() const {
+    return message_type() == Furnace::ClientMessage::SetSimulatedConditionCommand ? static_cast<const Furnace::SetSimulatedConditionCommand *>(message()) : nullptr;
+  }
   bool Verify(::flatbuffers::Verifier &verifier) const {
     return VerifyTableStart(verifier) &&
            VerifyField<uint32_t>(verifier, VT_REQUEST_ID, 4) &&
@@ -3950,6 +4085,10 @@ template<> inline const Furnace::SetClockCommand *ClientEnvelope::message_as<Fur
 
 template<> inline const Furnace::SetInternetCommand *ClientEnvelope::message_as<Furnace::SetInternetCommand>() const {
   return message_as_SetInternetCommand();
+}
+
+template<> inline const Furnace::SetSimulatedConditionCommand *ClientEnvelope::message_as<Furnace::SetSimulatedConditionCommand>() const {
+  return message_as_SetSimulatedConditionCommand();
 }
 
 struct ClientEnvelopeBuilder {
@@ -4232,6 +4371,10 @@ inline bool VerifyClientMessage(::flatbuffers::Verifier &verifier, const void *o
     }
     case ClientMessage::SetInternetCommand: {
       auto ptr = reinterpret_cast<const Furnace::SetInternetCommand *>(obj);
+      return verifier.VerifyTable(ptr);
+    }
+    case ClientMessage::SetSimulatedConditionCommand: {
+      auto ptr = reinterpret_cast<const Furnace::SetSimulatedConditionCommand *>(obj);
       return verifier.VerifyTable(ptr);
     }
     default: return true;

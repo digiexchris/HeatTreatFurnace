@@ -59,6 +59,7 @@ export interface FurnaceState {
   ageing_percent: number;
   drift_percent: number;
   simulated_faults: number;
+  simulated_conditions: number[];
   self_test_step: number;
   energy_kwh: number;
   is_restored: boolean;
@@ -116,7 +117,22 @@ export const SIMULATED_FAULTS = [
   'Main contactor (K2) stuck closed',
   'Element failed',
   'Furnace thermocouple out of place',
+  'Lid switch chattering',
+  'Lid switch disconnected',
+  'Lid switch contacts disagree',
 ];
+
+// In the order of the SimulatedCondition enum
+export const SIMULATED_CONDITIONS = [
+  { name: 'Room temperature', unit: 'temperature' },
+  { name: 'Line voltage', unit: '% of normal' },
+  { name: 'Element wear', unit: '% less current' },
+  { name: 'Heater power', unit: '% of normal' },
+  { name: 'Heat needed to warm up', unit: '% of normal' },
+  { name: 'SSR switching time', unit: 'ms' },
+  { name: 'K1 switching time', unit: 'ms' },
+  { name: 'K2 switching time', unit: 'ms' },
+] as const;
 
 export interface ProfileCurve {
   name: string;

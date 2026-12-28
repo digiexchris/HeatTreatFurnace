@@ -322,7 +322,10 @@
 
     .fault-menu[open] { flex: 1 1 100%; order: 1; }
     .fault-menu summary { width: max-content; }
-    #simulatedFaults { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 1rem; margin-top: 0.5rem; }
+    #simulatedConditions input { width: 5.5rem; margin-left: auto; }
+    .condition-unit { flex: 0 0 7rem; color: var(--text-muted); }
+    #simulatedFaults, #simulatedConditions { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0 1rem; margin-top: 0.5rem; }
+    #simulatedConditions { grid-template-columns: repeat(auto-fill, minmax(min(23rem, 100%), 1fr)); gap: 0 2rem; }
 
     .time-scale-label {
       font-size: 0.75rem;
@@ -848,6 +851,10 @@
       <details class="fault-menu">
         <summary class="btn-small">Faults</summary>
         <div id="simulatedFaults"></div>
+      </details>
+      <details class="fault-menu">
+        <summary class="btn-small">Conditions</summary>
+        <div id="simulatedConditions"></div>
       </details>
     </div>
   <div class="banner" id="connectionBanner" role="alert" hidden>

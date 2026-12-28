@@ -82,6 +82,7 @@ namespace HeatTreatFurnace::Communication
         void PrivHandleSetModeCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetModeCommand* aCmd);
         void PrivHandleCalibrateCurrentCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::CalibrateCurrentCommand* aCmd);
         void PrivHandleSetSimulatedFaultCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetSimulatedFaultCommand* aCmd);
+        void PrivHandleSetSimulatedConditionCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetSimulatedConditionCommand* aCmd);
         void PrivHandlePressButtonCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::PressButtonCommand* aCmd);
         void PrivHandleSetTimeScaleCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetTimeScaleCommand* aCmd);
 

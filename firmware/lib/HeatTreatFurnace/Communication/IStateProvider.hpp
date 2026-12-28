@@ -3,6 +3,7 @@
 
 #include "Communication/Generated/furnace_generated.h"
 #include <etl/string.h>
+#include <etl/vector.h>
 #include <optional>
 
 namespace HeatTreatFurnace::Communication
@@ -18,6 +19,8 @@ namespace HeatTreatFurnace::Communication
         bool hasEnergy = false;
         bool isEdited = false;
     };
+
+    inline constexpr size_t MAX_CONDITIONS = 8U;
 
     struct FurnaceStateData
     {
@@ -47,6 +50,7 @@ namespace HeatTreatFurnace::Communication
         uint32_t ssrOnMs = 0;
         float ssrOnCurrent = 0.0f;
         uint32_t simulatedFaults = 0U;
+        etl::vector<float, MAX_CONDITIONS> simulatedConditions; ///< One for each SimulatedCondition
         float energy = 0.0f; ///< kWh
         float powerKw = 0.0f; ///< Only valid if the voltage is known and the current is calibrated
         uint32_t runSeconds = 0U;

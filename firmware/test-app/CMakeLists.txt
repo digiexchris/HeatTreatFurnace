@@ -40,6 +40,8 @@ add_executable(test_app
         main/Control/test_ControlLoop.cpp
         main/Control/test_SsrTimer.cpp
         main/Control/test_Safety.cpp
+        main/Simulator/test_SimulatedFurnace.cpp
+        ../simulator/src/SimulatedFurnace.cpp
         main/Control/test_ElementTable.cpp
         main/Storage/test_ElementStore.cpp
         main/Storage/test_SafetyRecorder.cpp
@@ -63,6 +65,7 @@ target_link_libraries(test_app
 target_include_directories(test_app PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/main/Communication
+        ${CMAKE_CURRENT_SOURCE_DIR}/../simulator/src
 )
 
 target_compile_definitions(test_app PRIVATE

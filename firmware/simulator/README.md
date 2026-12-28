@@ -102,7 +102,7 @@ The simulator serves the frontend directly:
 
 The firmware's own control loop runs against a simulated kiln, so the PID, power self-test, and safety checks are the real ones. The simulation has:
 - Element heating and heat loss, levelling off at about 1450 °C
-- Case temperature, contactors K1 and K2, the SSR, and element current
+- Case temperature, board temperature, contactors K1 and K2, the SSR, and element current
 
 K2 starts open, as on the real furnace. Press ON in the page header before starting anything.
 
@@ -113,6 +113,25 @@ Tick **Lid open** in the page header to open the lid. A run or manual hold pause
 ### Simulated Faults
 
 Open **Faults** in the page header to switch faults on and off: failed or displaced thermocouples, an overheated case, a stuck SSR or contactor, and a failed element. Switch the fault off before clearing it in the UI. The no-rise fault for a displaced thermocouple takes 15 simulated minutes at full power, or 30 below 250 °C, so speed up time first.
+
+The lid switch can chatter or be disconnected, which both read as an open lid. "Contacts disagree" means the lid reads closed while its other contact keeps K1's coil off, which the self-test finds as fault 401.
+
+### Conditions
+
+Open **Conditions** in the page header to change what the furnace is like. Values return to normal when the simulator starts.
+
+| Condition | Normal | What it's for |
+|---|---|---|
+| Room temperature | 20 °C | A hot start, and a furnace that can't cool to the start temperature |
+| Line voltage | 100% | Current follows it, and power follows its square |
+| Element wear | 0% | Less current, for the reminder at 10% and the limits at 30% |
+| Heater power | 100% | Half makes the furnace fall behind its ramps |
+| Heat needed to warm up | 100% | Lighter or heavier furnaces, for tuning the PID and choosing a window |
+| SSR switching time | 0 ms | Besides the wait for the mains to cross zero, up to 8.3 ms. Preferences allow 20 ms in all |
+| K1 switching time | 100 ms | Preferences allow 250 ms |
+| K2 switching time | 50 ms | How long it takes to drop out |
+
+Element current also falls by 4% between 400 and 1000 °C, as the elements' resistance rises.
 
 ### Time Scaling
 

@@ -7,9 +7,9 @@ import { showCommandError } from './ui/statusbar.js';
 import { sendStop } from './websocket.js';
 import { say } from './equipment.js';
 import { convertText, getUnit, onUnitChange } from './units.js';
-import { toCelsius } from './profile.js';
+import { fromCelsius, toCelsius } from './profile.js';
 import { NOT_CONNECTED } from './utils.js';
-import { SIMULATED_FAULTS } from './types/state.js';
+import { SIMULATED_CONDITIONS, SIMULATED_FAULTS } from './types/state.js';
 import {
   encodeStartCommand,
   encodeJumpCommand,
@@ -22,6 +22,7 @@ import {
   encodeCalibrateCurrentCommand,
   encodeLearnCurrentCommand,
   encodeDismissDriftCommand,
+  encodeSetSimulatedConditionCommand,
   encodeSetSimulatedFaultCommand,
   encodeSetLidCommand,
   encodeSetInternetCommand,
@@ -82,6 +83,9 @@ export function sendCommand(action: string, params: Record<string, unknown> = {}
       break;
     case 'set_simulated_fault':
       encoded = encodeSetSimulatedFaultCommand(params.fault as number, params.active === true);
+      break;
+    case 'set_simulated_condition':
+      encoded = encodeSetSimulatedConditionCommand(params.condition as number, params.value as number);
       break;
     default:
       log('error', `Unknown command: ${action}`);
@@ -158,6 +162,40 @@ export function initSimulatedFaults() {
     text.textContent = ` ${say(name)}`;
     label.append(box, text);
     container.appendChild(label);
+  });
+}
+
+export function initSimulatedConditions() {
+  const container = document.getElementById('simulatedConditions');
+  if (!container) return;
+  SIMULATED_CONDITIONS.forEach(({ name, unit }, condition) => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = 'any';
+    input.addEventListener('change', () => {
+      const value = input.valueAsNumber;
+      if (Number.isFinite(value)) sendCommand('set_simulated_condition', { condition, value: unit === 'temperature' ? toCelsius(value, getUnit()) : value });
+    });
+    const text = document.createElement('span');
+    text.textContent = name;
+    const shownUnit = document.createElement('span');
+    shownUnit.className = 'condition-unit';
+    shownUnit.textContent = unit;
+    label.append(text, input, shownUnit);
+    container.appendChild(label);
+  });
+}
+
+export function showSimulatedConditions(values: number[]) {
+  document.querySelectorAll<HTMLElement>('#simulatedConditions label').forEach((label, i) => {
+    const input = label.querySelector('input');
+    if (!input || values[i] === undefined) return;
+    const isTemp = SIMULATED_CONDITIONS[i].unit === 'temperature';
+    const value = isTemp ? fromCelsius(values[i], getUnit()) : values[i];
+    if (input !== document.activeElement) input.value = String(Math.round(value * 10) / 10);
+    const unit = label.querySelector('.condition-unit');
+    if (unit && isTemp) unit.textContent = `°${getUnit()}`;
   });
 }
 

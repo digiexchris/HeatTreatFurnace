@@ -32,6 +32,7 @@ import { SetInternetCommand } from './generated/furnace/set-internet-command.js'
 import type { Startup as FbStartup } from './generated/furnace/startup.js';
 import type { Startup } from './clock.js';
 import { SetSimulatedFaultCommand } from './generated/furnace/set-simulated-fault-command.js';
+import { SetSimulatedConditionCommand } from './generated/furnace/set-simulated-condition-command.js';
 
 // Requests
 import { HistoryRequest } from './generated/furnace/history-request.js';
@@ -129,6 +130,7 @@ export interface DecodedState {
   ageingPercent: number;
   driftPercent: number;
   simulatedFaults: number;
+  simulatedConditions: number[];
   selfTestStep: number;
   energyKwh: number;
   isRestored: boolean;
@@ -397,6 +399,12 @@ export function encodeDismissDriftCommand(): Uint8Array {
   return createEnvelope(builder, getNextRequestId(), ClientMessage.DismissDriftCommand, DismissDriftCommand.createDismissDriftCommand(builder));
 }
 
+export function encodeSetSimulatedConditionCommand(condition: number, value: number): Uint8Array {
+  const builder = new flatbuffers.Builder(32);
+  const cmd = SetSimulatedConditionCommand.createSetSimulatedConditionCommand(builder, condition, value);
+  return createEnvelope(builder, getNextRequestId(), ClientMessage.SetSimulatedConditionCommand, cmd);
+}
+
 export function encodeSetSimulatedFaultCommand(fault: number, active: boolean): Uint8Array {
   const builder = new flatbuffers.Builder(32);
 
@@ -595,6 +603,7 @@ function decodeState(state: State): DecodedState {
     ageingPercent: state.ageingPercent(),
     driftPercent: state.driftPercent(),
     simulatedFaults: state.simulatedFaults(),
+    simulatedConditions: Array.from(state.simulatedConditionsArray() ?? []),
     selfTestStep: state.selfTestStep(),
     energyKwh: state.energyKwh(),
     isRestored: state.isRestored(),

@@ -81,11 +81,20 @@ namespace Simulator
         myFurnace.SetFault(aFault, anIsActive);
     }
 
+    void SimulationRunner::SetCondition(::Furnace::SimulatedCondition aCondition, float aValue)
+    {
+        myFurnace.SetCondition(aCondition, aValue);
+    }
+
     void SimulationRunner::AddState(HeatTreatFurnace::Communication::FurnaceStateData& aState) const
     {
         aState.isSimulator = true;
         aState.hasSimulatedInternet = myHasInternet;
         aState.simulatedFaults = myFurnace.GetFaults();
+        for (size_t i = 0; i < Config::CONDITIONS.size(); ++i)
+        {
+            aState.simulatedConditions.push_back(myFurnace.GetCondition(static_cast<::Furnace::SimulatedCondition>(i)));
+        }
         aState.timeScale = myTimeScale;
     }
 }

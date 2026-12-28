@@ -53,6 +53,10 @@ namespace HeatTreatFurnace::Communication
             PrivHandleSetLidCommand(requestId, aClientId, envelope->message_as_SetLidCommand());
             break;
 
+        case ::Furnace::ClientMessage::SetSimulatedConditionCommand:
+            PrivHandleSetSimulatedConditionCommand(requestId, aClientId, envelope->message_as_SetSimulatedConditionCommand());
+            break;
+
         case ::Furnace::ClientMessage::SetInternetCommand:
             PrivHandleSetInternetCommand(requestId, aClientId, envelope->message_as_SetInternetCommand());
             break;
@@ -366,6 +370,19 @@ namespace HeatTreatFurnace::Communication
         else
         {
             mySimulator->SetLid(aCmd->open());
+            PrivSendAck(aRequestId, aClientId, true);
+        }
+    }
+
+    void FurnaceMessageHandler::PrivHandleSetSimulatedConditionCommand(uint32_t aRequestId, uint32_t aClientId, const ::Furnace::SetSimulatedConditionCommand* aCmd)
+    {
+        if ((mySimulator == nullptr) || (aCmd == nullptr))
+        {
+            PrivSendAck(aRequestId, aClientId, false, "Only available in the simulator");
+        }
+        else
+        {
+            mySimulator->SetCondition(aCmd->condition(), aCmd->value());
             PrivSendAck(aRequestId, aClientId, true);
         }
     }

@@ -11,7 +11,7 @@ import { initEquipment } from './equipment.js';
 import { setUnit } from './units.js';
 
 // Commands
-import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, learnCurrent, initSimulatedFaults } from './commands.js';
+import { sendCommand, loadProfile, clearProfile, setTemperature, setMode, calibrateCurrent, learnCurrent, initSimulatedConditions, initSimulatedFaults } from './commands.js';
 
 // Chart functions
 import { loadChartHistory, resetZoom, slideChart, toggleAutoScroll } from './chart/dashboard.js';
@@ -36,6 +36,7 @@ window.addEventListener('load', () => {
   initWsLogState();
   initEditor();
   initSimulatedFaults();
+  initSimulatedConditions();
   initJump();
   initLogs();
   initRouter();

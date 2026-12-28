@@ -320,13 +320,28 @@ simulatedInternet():boolean {
   return offset ? !!this.bb!.readInt8(this.bb_pos + offset) : false;
 }
 
-driftPercent():number {
+simulatedConditions(index: number):number|null {
   const offset = this.bb!.__offset(this.bb_pos, 118);
+  return offset ? this.bb!.readFloat32(this.bb!.__vector(this.bb_pos + offset) + index * 4) : 0;
+}
+
+simulatedConditionsLength():number {
+  const offset = this.bb!.__offset(this.bb_pos, 118);
+  return offset ? this.bb!.__vector_len(this.bb_pos + offset) : 0;
+}
+
+simulatedConditionsArray():Float32Array|null {
+  const offset = this.bb!.__offset(this.bb_pos, 118);
+  return offset ? new Float32Array(this.bb!.bytes().buffer, this.bb!.bytes().byteOffset + this.bb!.__vector(this.bb_pos + offset), this.bb!.__vector_len(this.bb_pos + offset)) : null;
+}
+
+driftPercent():number {
+  const offset = this.bb!.__offset(this.bb_pos, 120);
   return offset ? this.bb!.readInt16(this.bb_pos + offset) : 0;
 }
 
 static startState(builder:flatbuffers.Builder) {
-  builder.startObject(58);
+  builder.startObject(59);
 }
 
 static addMode(builder:flatbuffers.Builder, mode:FurnaceMode) {
@@ -557,8 +572,29 @@ static addSimulatedInternet(builder:flatbuffers.Builder, simulatedInternet:boole
   builder.addFieldInt8(56, +simulatedInternet, +false);
 }
 
+static addSimulatedConditions(builder:flatbuffers.Builder, simulatedConditionsOffset:flatbuffers.Offset) {
+  builder.addFieldOffset(57, simulatedConditionsOffset, 0);
+}
+
+static createSimulatedConditionsVector(builder:flatbuffers.Builder, data:number[]|Float32Array):flatbuffers.Offset;
+/**
+ * @deprecated This Uint8Array overload will be removed in the future.
+ */
+static createSimulatedConditionsVector(builder:flatbuffers.Builder, data:number[]|Uint8Array):flatbuffers.Offset;
+static createSimulatedConditionsVector(builder:flatbuffers.Builder, data:number[]|Float32Array|Uint8Array):flatbuffers.Offset {
+  builder.startVector(4, data.length, 4);
+  for (let i = data.length - 1; i >= 0; i--) {
+    builder.addFloat32(data[i]!);
+  }
+  return builder.endVector();
+}
+
+static startSimulatedConditionsVector(builder:flatbuffers.Builder, numElems:number) {
+  builder.startVector(4, numElems, 4);
+}
+
 static addDriftPercent(builder:flatbuffers.Builder, driftPercent:number) {
-  builder.addFieldInt16(57, driftPercent, 0);
+  builder.addFieldInt16(58, driftPercent, 0);
 }
 
 static endState(builder:flatbuffers.Builder):flatbuffers.Offset {
@@ -626,6 +662,7 @@ unpack(): StateT {
     this.clockMs(),
     this.timeSource(),
     this.simulatedInternet(),
+    this.bb!.createScalarList<number>(this.simulatedConditions.bind(this), this.simulatedConditionsLength()),
     this.driftPercent()
   );
 }
@@ -689,6 +726,7 @@ unpackTo(_o: StateT): void {
   _o.clockMs = this.clockMs();
   _o.timeSource = this.timeSource();
   _o.simulatedInternet = this.simulatedInternet();
+  _o.simulatedConditions = this.bb!.createScalarList<number>(this.simulatedConditions.bind(this), this.simulatedConditionsLength());
   _o.driftPercent = this.driftPercent();
 }
 }
@@ -752,6 +790,7 @@ constructor(
   public clockMs: bigint = BigInt('0'),
   public timeSource: TimeSource = TimeSource.None,
   public simulatedInternet: boolean = false,
+  public simulatedConditions: (number)[] = [],
   public driftPercent: number = 0
 ){}
 
@@ -761,6 +800,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   const step = (this.step !== null ? builder.createString(this.step!) : 0);
   const errorMessage = (this.errorMessage !== null ? builder.createString(this.errorMessage!) : 0);
   const lastRun = (this.lastRun !== null ? this.lastRun!.pack(builder) : 0);
+  const simulatedConditions = State.createSimulatedConditionsVector(builder, this.simulatedConditions);
 
   State.startState(builder);
   State.addMode(builder, this.mode);
@@ -820,6 +860,7 @@ pack(builder:flatbuffers.Builder): flatbuffers.Offset {
   State.addClockMs(builder, this.clockMs);
   State.addTimeSource(builder, this.timeSource);
   State.addSimulatedInternet(builder, this.simulatedInternet);
+  State.addSimulatedConditions(builder, simulatedConditions);
   State.addDriftPercent(builder, this.driftPercent);
 
   return State.endState(builder);

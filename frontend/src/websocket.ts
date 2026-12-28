@@ -3,7 +3,7 @@
 import { say, setEquipment } from './equipment.js';
 import { convertMessage } from './units.js';
 import { forgetClock, setClock, toLocal } from './clock.js';
-import { nameSimulatedFaults } from './commands.js';
+import { nameSimulatedFaults, showSimulatedConditions } from './commands.js';
 import { relabelChart } from './chart/dashboard.js';
 import {
   ws, setWs, setState, manualDisconnect, setManualDisconnect,
@@ -262,6 +262,7 @@ function updateSimulatorUI() {
   document.querySelectorAll<HTMLInputElement>('#simulatedFaults input').forEach((box, i) => {
     box.checked = ((state.simulated_faults >> i) & 1) !== 0;
   });
+  showSimulatedConditions(state.simulated_conditions);
   if (badge) {
     badge.style.display = isSimulator ? 'inline' : 'none';
   }
@@ -314,6 +315,7 @@ function handleFlatBuffersMessage(msg: DecodedServerMessage) {
         ageing_percent: s.ageingPercent,
         drift_percent: s.driftPercent,
         simulated_faults: s.simulatedFaults,
+        simulated_conditions: s.simulatedConditions,
         self_test_step: s.selfTestStep,
         energy_kwh: s.energyKwh,
         is_restored: s.isRestored,

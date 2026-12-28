@@ -13,7 +13,7 @@ The Furnace API uses **FlatBuffers over WebSocket** as the primary protocol for 
 The FlatBuffers schema is defined in `proto/furnace.fbs`. Key message types:
 
 **Client → Server (ClientEnvelope):**
-- Commands: `StartCommand`, `JumpCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, `LearnCurrentCommand`, `DismissDriftCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, and `SetSimulatedFaultCommand`
+- Commands: `StartCommand`, `JumpCommand`, `StopCommand`, `LoadCommand`, `UnloadCommand`, `SetTempCommand`, `SetModeCommand`, `ClearFaultCommand`, `CalibrateCurrentCommand`, `LearnCurrentCommand`, `DismissDriftCommand`, and in the simulator only, `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, `SetInternetCommand`, `SetSimulatedFaultCommand`, and `SetSimulatedConditionCommand`
 - Requests: `HistoryRequest`, `ListProfilesRequest`, `GetProfileRequest`, `SaveProfileRequest`, `DeleteProfileRequest`, `GetPreferencesRequest`, `SavePreferencesRequest`, `GetDebugInfoRequest`, `ListLogsRequest`, `GetLogRequest`
 
 **Server → Client (ServerEnvelope):**
@@ -104,6 +104,7 @@ Sent on connect and periodically during operation. In FlatBuffers mode, this is 
 | `is_simulator` | bool | True if connected to the simulator |
 | `time_scale` | float | Current time scale (simulator only, 1.0-100.0) |
 | `simulated_faults` | uint | Simulated faults switched on (simulator only), one bit for each `SimulatedFault` |
+| `simulated_conditions` | [float] | What the simulated furnace is like (simulator only), one for each `SimulatedCondition` |
 
 **Bits of `allowed_commands`:** 1 load, 2 unload, 4 start, 8 set temperature, 16 stop, 32 mode Off, 64 mode Profile, 128 mode Manual, 256 clear fault, 512 calibrate current, 1024 change preferences that affect control, 2048 jump, 4096 learn the element current again. See the state table in [control-architecture.md](firmware/docs/control-architecture.md).
 
@@ -125,7 +126,7 @@ An `Ack` follows each command once the control loop has accepted or refused it, 
 | `LearnCurrentCommand` | New elements were fitted: keep the sensor's calibration, but learn their current again. Refused until it has been calibrated |
 | `DismissDriftCommand` | Hide `drift_percent` until the next step of 10% |
 | `CalibrateCurrentCommand` | Correct the element current from a clamp meter reading in amps (`current`), taken while the SSR is on. Accepted only while heating |
-| `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, `SetSimulatedFaultCommand` | Simulator only |
+| `SetTimeScaleCommand`, `PressButtonCommand`, `SetLidCommand`, `SetSimulatedFaultCommand`, `SetSimulatedConditionCommand` | Simulator only |
 
 #### Start
 

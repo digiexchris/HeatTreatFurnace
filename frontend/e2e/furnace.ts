@@ -206,6 +206,19 @@ export class Operator {
     await menu.locator('summary').click();
   }
 
+  async setCondition(name: string, value: number) {
+    const menu = this.page.locator('details', { hasText: 'Conditions' });
+    if (await menu.getAttribute('open') === null) await menu.locator('summary').click();
+    const input = this.page.getByLabel(name);
+    await input.fill(String(value));
+    await input.press('Enter');
+    await input.blur();
+    // Long enough for the furnace to send back what it uses
+    await this.page.waitForTimeout(600);
+    await expect(input).toHaveValue(String(value));
+    await menu.locator('summary').click();
+  }
+
   async setPreference(name: string, value: string) {
     await this.go('#/preferences');
     const input = this.text(`pref_${name}`);

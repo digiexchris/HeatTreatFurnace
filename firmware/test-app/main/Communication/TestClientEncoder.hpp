@@ -240,6 +240,12 @@ namespace HeatTreatFurnace::Test
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetInternetCommand, ::Furnace::CreateSetInternetCommand(builder, anIsConnected).Union());
         }
 
+        static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetSimulatedConditionCommand(uint32_t aRequestId, ::Furnace::SimulatedCondition aCondition, float aValue)
+        {
+            flatbuffers::FlatBufferBuilder builder(128);
+            return Finish(builder, aRequestId, ::Furnace::ClientMessage::SetSimulatedConditionCommand, ::Furnace::CreateSetSimulatedConditionCommand(builder, aCondition, aValue).Union());
+        }
+
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> EncodeSetClockCommand(uint32_t aRequestId, int64_t aTimeMs)
         {
             flatbuffers::FlatBufferBuilder builder(128);

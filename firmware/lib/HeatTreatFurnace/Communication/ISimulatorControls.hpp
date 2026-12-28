@@ -25,6 +25,7 @@ namespace HeatTreatFurnace::Communication
         /// Whether the furnace gets the time from the internet
         virtual void SetInternet(bool anIsConnected) = 0;
         virtual void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) = 0;
+        virtual void SetCondition(::Furnace::SimulatedCondition aCondition, float aValue) = 0;
 
     protected:
         ISimulatorControls() = default;

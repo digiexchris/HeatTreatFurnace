@@ -125,7 +125,7 @@ Build the new core beside the old one, move the simulator to it, then delete the
 - [x] Pass real elapsed time to the PID instead of a fixed 1000 ms
 - [x] Outside the temperature band the PID is inactive with its integral at zero: 0% above the band, full power below it
 - [x] Low-temperature power limit: cap the output at 50% while the kiln is below 250°C, both configurable. Use it as the PID's output limit, with no integral build-up against it
-- [ ] Add both settings to preferences, the UI, and `API.md`
+- [x] Add both settings to preferences and the UI
 - [x] Fix the integral limit: with default gains it contributes at most 10% output, too little to hold high temperatures
 - [x] Add time-proportional SSR output (`PID_Window`) behind a switch interface
 
@@ -259,7 +259,7 @@ Recommendations from looking at every page and state in a browser, at desktop an
 - [x] **A fault is only explained on the Dashboard.** On other pages there's just a small red badge. Use the same banner for faults, with the message and Clear Fault
 - [x] **A profile preview leaves out the first ramp.** It draws the line starting at the first target, so hardening.json appears to start at 800°C. **DECIDED:** start it from the profile's own start temperature, 20°C if it has none
 - [x] **Disabled buttons look usable.** Start stays green when disabled, and small buttons such as Calibrate and Clear Fault don't change at all. Make every disabled button plain grey
-- [ ] **On a phone it can't be operated.** The page is wider than the screen, temperatures are hidden from the header, menu items lose their icons as well as their names, and the controls overlap the content. See D
+- [x] **On a phone it can't be operated.** The page is wider than the screen, temperatures are hidden from the header, menu items lose their icons as well as their names, and the controls overlap the content. See D
 
 **B. Rearrange the Dashboard, and add the profile editor, start points, lid, and System page**
 
@@ -312,8 +312,8 @@ Recommendations from looking at every page and state in a browser, at desktop an
   - *Built:* the lid in the firmware library, message format, simulator controls, and run log, and the Paused state and hints on the page. The lid panel and the lid in the history are built too; the chart's tooltip shows it. Tested: open and close in every state, during the self-test, and in the middle of a dwell; Stop while paused; a restart while paused; a switch that chatters
   - **DECIDED:** a "Lid switch fitted" preference, on by default, for equipment without one. Like every preference that affects control, it can't be changed while heating, testing, or paused. *Built* (`Lid_Switch_Fitted`); its plain name comes with section C
   - **DECIDED: after 15 minutes open, the run ends as if Stop had been pressed:** Stopped for a profile, Ready for a manual hold. K1 and the SSR are already off from the moment the lid opened; this only cancels the automatic restart. "Minutes the lid can stay open during a run" in Preferences, from 1 to 120 (`Lid_Open_Limit`). It can't be disabled, or closing the lid days later could start heating. The hint then says why it stopped and how to carry on
-- [ ] **DECIDED: change the dashboard chart and cards**
-  - *Built:* all the cards
+- [x] **DECIDED: change the dashboard chart and cards**
+  - *Built:* all the cards, and both charts
   - Case temperature gets its own scale on the right, up to double its highest reading, rounded up to an even number. It has a dotted line, so it doesn't rely on colour
   - **DECIDED:** no names beside the lines. A legend under the chart shows each line's colour and style, and each scale has a title: "Furnace °C" on the left, "Case °C" on the right. The run log chart does the same. The case entry just says "Case"; the title on the right shows which scale it uses
   - *Chart, built:* everything below for the dashboard. The run log chart is in section E
@@ -523,18 +523,18 @@ The ESP32 has no battery-backed clock, so after a restart it doesn't know the ti
 
 Each item needs a control in the simulator's strip on the page, a unit test, and a browser test.
 
-- [ ] **Lid:** open and close it. While it's open, cut K1's coil as the real wiring does, and cool the furnace faster. Include a chattering switch, a broken wire, and the two contacts disagreeing
-- [ ] **Lid time limit:** test 15 minutes at high speed, for profiles and manual holds, and closing the lid just before and just after the limit
-- [ ] **Element current that changes with temperature,** and with line voltage, so the energy table has something to learn. Add worn elements, to test the 10% reminder and the 30% limits
-- [ ] **Board temperature** separate from the room and the case. Today it's a fixed value
+- [x] **Lid:** open and close it. While it's open, cut K1's coil as the real wiring does, and cool the furnace faster. Include a chattering switch, a broken wire, and the two contacts disagreeing
+- [x] **Lid time limit:** test 15 minutes at high speed, for profiles and manual holds, and closing the lid just before and just after the limit
+- [x] **Element current that changes with temperature,** and with line voltage, so the energy table has something to learn. Add worn elements, to test the 10% reminder and the 30% limits
+- [x] **Board temperature** separate from the room and the case. Today it's a fixed value
 - [x] **Clock:** start with no known time, then set it from a browser or from simulated internet time, in either order
-- [ ] **Jumping, start temperature, and a hot start,** including a furnace that can't cool below the room temperature
-- [ ] **SSR pulses** reported for each PID window, at window lengths of 0.05, 0.1, 2, 60, and 600 seconds, with a stuck SSR and a failed element at each. Include the delay to the next zero crossing, the current sensor's settling time, and pulses too short to check
-- [ ] **Switching times:** the simulated SSR, K1, and K2 take a set time to switch, separate from the preferences. Test just inside and just outside the limit for each
-- [ ] **Falling behind:** a furnace too weak for its ramp, so the profile waits. Check the solid purple line, Run Time, the log, and the last run, including a run started part way and stopped early
+- [x] **Jumping, start temperature, and a hot start,** including a furnace that can't cool below the room temperature
+- [x] **SSR pulses** reported for each PID window, at window lengths of 0.05, 0.1, 2, 60, and 600 seconds, with a stuck SSR and a failed element at each. Include the delay to the next zero crossing, the current sensor's settling time, and pulses too short to check
+- [x] **Switching times:** the simulated SSR, K1, and K2 take a set time to switch, separate from the preferences. Test just inside and just outside the limit for each
+- [x] **Falling behind:** a furnace too weak for its ramp, so the profile waits. Check the solid purple line, Run Time, the log, and the last run, including a run started part way and stopped early
 - [x] **Firmware version:** report a real one, and a different one after a simulated update
-- [ ] **Lighter and heavier furnaces,** so the PID window, the PID gains, and later the auto-tuner can be tried on both
-- [ ] Update `bdd/simulator.feature`, the simulator README, and the hardware simulator in Phase 4.6 to match
+- [x] **Lighter and heavier furnaces,** so the PID window, the PID gains, and later the auto-tuner can be tried on both
+- [x] Update `bdd/simulator.feature`, the simulator README, and the hardware simulator in Phase 4.6 to match
 
 **H. Switch the SSR from a hardware timer, and check its current on short pulses**
 
@@ -588,6 +588,7 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 
 - [ ] Furnace model shared with the PC simulator, so both behave the same
 - [ ] Console: set temperatures, break any part, press buttons, open the lid, cut the power; show SSR duty, contactors, watchdog pulses, and sensor reads
+- [ ] Offer the same faults and conditions as the PC simulator: the lid switch chattering, disconnected, or with its two contacts disagreeing; room temperature, line voltage, element wear, heater power, heat capacity, and how long the SSR, K1, and K2 take to switch
 - [ ] Pretend to be two MAX31855 chips on one bus. Check first that an ESP32 releases the shared data line while it isn't selected; if not, each needs a buffer chip
 - [ ] A 60 Hz signal for the current sensor input. Needs the current transformer's rating, burden resistor, and bias voltage, which are still to be chosen (Phase 9). Include a signal past the ADC's range
 - [ ] Warn when K1 moves while the SSR is on

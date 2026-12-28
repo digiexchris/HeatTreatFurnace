@@ -139,6 +139,7 @@ namespace HeatTreatFurnace::Communication
 
         const auto lastRunOffset = CreateLastRun(builder, aState.lastRun);
 
+        const auto conditions = builder.CreateVector(aState.simulatedConditions.data(), aState.simulatedConditions.size());
         ::Furnace::StateBuilder stateBuilder(builder);
         stateBuilder.add_mode(aState.mode);
         stateBuilder.add_profile_state(aState.profileState);
@@ -177,6 +178,7 @@ namespace HeatTreatFurnace::Communication
         stateBuilder.add_element_current(aState.elementCurrent);
         stateBuilder.add_current_calibrated(aState.isCurrentCalibrated);
         stateBuilder.add_simulated_faults(aState.simulatedFaults);
+        stateBuilder.add_simulated_conditions(conditions);
         stateBuilder.add_self_test_step(aState.selfTestStep);
         stateBuilder.add_energy_kwh(aState.energy);
         stateBuilder.add_is_restored(aState.isRestored);

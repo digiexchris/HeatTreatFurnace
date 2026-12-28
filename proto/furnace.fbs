@@ -52,7 +52,22 @@ enum SimulatedFault : byte {
   K1StuckClosed = 4,
   K2StuckClosed = 5,
   ElementFailed = 6,
-  KilnThermocoupleDisplaced = 7
+  KilnThermocoupleDisplaced = 7,
+  LidSwitchChattering = 8,
+  LidSwitchDisconnected = 9,  // Reads as open
+  LidContactsDisagree = 10  // The one in K1's coil circuit stays open
+}
+
+// Simulator only: what the furnace and its parts are like
+enum SimulatedCondition : byte {
+  RoomTemp = 0,  // °C
+  LineVoltage = 1,  // Percent of normal
+  ElementWear = 2,  // Percent less current than when new
+  HeaterPower = 3,  // Percent of normal
+  HeatCapacity = 4,  // Percent of normal
+  SsrDelay = 5,  // How long each takes to switch, in ms
+  K1Delay = 6,
+  K2Delay = 7
 }
 
 enum MarkerType : byte {
@@ -150,6 +165,7 @@ table State {
   clock_ms: long;  // Like clock seconds, in milliseconds
   time_source: TimeSource;
   simulated_internet: bool;  // Simulator only
+  simulated_conditions: [float];  // Simulator only: one for each SimulatedCondition
   drift_percent: short;  // Tell the user that it has changed by this much: 10, 20, -10... 0 if there's nothing to tell
 }
 
@@ -268,6 +284,8 @@ table PressButtonCommand { button: FurnaceButton; }
 table SetLidCommand { open: bool; }
 // Simulator-only: Switch a simulated fault on or off
 table SetSimulatedFaultCommand { fault: SimulatedFault; active: bool; }
+// Simulator-only: Change what the furnace is like
+table SetSimulatedConditionCommand { condition: SimulatedCondition; value: float; }
 
 // Note: Firmware upload uses HTTP POST /update-firmware
 
@@ -329,7 +347,8 @@ union ClientMessage {
   LearnCurrentCommand,
   DismissDriftCommand,
   SetClockCommand,
-  SetInternetCommand  // Simulator only
+  SetInternetCommand,  // Simulator only
+  SetSimulatedConditionCommand  // Simulator only
 }
 
 union ServerMessage {

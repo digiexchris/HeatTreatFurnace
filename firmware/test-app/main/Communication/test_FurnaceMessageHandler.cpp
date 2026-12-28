@@ -34,7 +34,10 @@ namespace HeatTreatFurnace::Test
         void SetInternet(bool anIsConnected) override { hasInternet = anIsConnected; }
 
         bool isLidOpen = false;
+        void SetCondition(::Furnace::SimulatedCondition aCondition, float aValue) override { condition = {aCondition, aValue}; }
+
         bool hasInternet = false;
+        std::pair<::Furnace::SimulatedCondition, float> condition;
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) override { fault = anIsActive ? std::optional(aFault) : std::nullopt; }
     };
 
@@ -331,6 +334,7 @@ namespace HeatTreatFurnace::Test
 
             CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetLidCommand(4, true)).success);
             CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetInternetCommand(4, true)).success);
+            CHECK_FALSE(furnace.Send(TestClientEncoder::EncodeSetSimulatedConditionCommand(4, ::Furnace::SimulatedCondition::LineVoltage, 90.0F)).success);
 
             FakeSimulatorControls controls;
             HandlerFixture simulator(&controls);
@@ -342,6 +346,8 @@ namespace HeatTreatFurnace::Test
             CHECK(controls.button == false);
             CHECK(simulator.Send(TestClientEncoder::EncodeSetInternetCommand(4, true)).success);
             CHECK(controls.hasInternet);
+            CHECK(simulator.Send(TestClientEncoder::EncodeSetSimulatedConditionCommand(4, ::Furnace::SimulatedCondition::LineVoltage, 90.0F)).success);
+            CHECK(controls.condition == std::pair(::Furnace::SimulatedCondition::LineVoltage, 90.0F));
             CHECK(simulator.Send(TestClientEncoder::EncodeSetLidCommand(4, true)).success);
             CHECK(controls.isLidOpen);
             CHECK(simulator.Send(TestClientEncoder::EncodeSetLidCommand(5, false)).success);

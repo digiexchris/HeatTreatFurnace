@@ -45,9 +45,11 @@ export { SetClockCommand, SetClockCommandT } from './furnace/set-clock-command.j
 export { SetInternetCommand, SetInternetCommandT } from './furnace/set-internet-command.js';
 export { SetLidCommand, SetLidCommandT } from './furnace/set-lid-command.js';
 export { SetModeCommand, SetModeCommandT } from './furnace/set-mode-command.js';
+export { SetSimulatedConditionCommand, SetSimulatedConditionCommandT } from './furnace/set-simulated-condition-command.js';
 export { SetSimulatedFaultCommand, SetSimulatedFaultCommandT } from './furnace/set-simulated-fault-command.js';
 export { SetTempCommand, SetTempCommandT } from './furnace/set-temp-command.js';
 export { SetTimeScaleCommand, SetTimeScaleCommandT } from './furnace/set-time-scale-command.js';
+export { SimulatedCondition } from './furnace/simulated-condition.js';
 export { SimulatedFault } from './furnace/simulated-fault.js';
 export { StartCommand, StartCommandT } from './furnace/start-command.js';
 export { Startup, StartupT } from './furnace/startup.js';

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <cstddef>
 #include <chrono>
@@ -14,15 +15,36 @@ namespace Simulator::Config
     constexpr float HEATER_POWER = 0.5f; // degC/sec at full power, before losses
     constexpr float COOLING_COEFFICIENT = 0.00035f; // Heat loss in degC/sec per degC above ambient
     constexpr float OPEN_LID_COOLING = 8.0f; ///< Times faster than with the lid closed
-    constexpr float AMBIENT_TEMP = 20.0f; // degC
     constexpr float CASE_TEMP_FACTOR = 0.03f; // Case temp is this fraction of kiln temp above ambient
-    constexpr float ELEMENT_CURRENT = 30.0f; // Amps
+    constexpr float ELEMENT_CURRENT = 30.0f; // Amps, when cold
+    // Kanthal A-1's resistance is about 4% higher from 1000 degC than below 400 degC
+    constexpr float ELEMENT_WARMING_TEMP = 400.0f;
+    constexpr float ELEMENT_HOT_TEMP = 1000.0f;
+    constexpr float ELEMENT_HOT_RESISTANCE = 0.04f;
     constexpr float BOARD_WARMTH = 5.0f; // degC above ambient, from its own electronics
     constexpr float BOARD_TEMP_FACTOR = 0.6f; // The board is near the case, and gets this share of its temperature above ambient
     constexpr std::chrono::nanoseconds HALF_MAINS_CYCLE{8333333}; // 60 Hz
     constexpr float OVERHEATED_CASE_TEMP = 90.0f; // degC, for the simulated fault
     constexpr float THERMOCOUPLE_TIME = 10.0f; // Seconds to settle after being moved
-    constexpr std::chrono::milliseconds CONTACTOR_DELAY{100}; // Time K1 takes to move
+    constexpr std::chrono::milliseconds LID_CHATTER{300}; ///< Time between changes of a chattering lid switch
+
+    /// What the furnace is like, unless changed: one for each SimulatedCondition, and the limits
+    struct Condition
+    {
+        float normal;
+        float lowest;
+        float highest;
+    };
+    constexpr std::array<Condition, 8> CONDITIONS{{
+        {20.0f, -30.0f, 60.0f}, // Room temperature
+        {100.0f, 50.0f, 150.0f}, // Line voltage
+        {0.0f, 0.0f, 90.0f}, // Element wear
+        {100.0f, 5.0f, 500.0f}, // Heater power
+        {100.0f, 5.0f, 1000.0f}, // Heat capacity
+        {0.0f, 0.0f, 1000.0f}, // SSR delay, besides waiting for the mains to cross zero
+        {100.0f, 0.0f, 5000.0f}, // K1 delay
+        {50.0f, 0.0f, 5000.0f}, // K2 delay
+    }};
 
     // Reboot after a firmware update
     constexpr std::chrono::milliseconds REBOOT_DELAY{300}; // Time for the reply to reach the browser

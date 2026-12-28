@@ -9,5 +9,8 @@ export enum SimulatedFault {
   K1StuckClosed = 4,
   K2StuckClosed = 5,
   ElementFailed = 6,
-  KilnThermocoupleDisplaced = 7
+  KilnThermocoupleDisplaced = 7,
+  LidSwitchChattering = 8,
+  LidSwitchDisconnected = 9,
+  LidContactsDisagree = 10
 }

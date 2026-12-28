@@ -39,6 +39,7 @@ namespace Simulator
         void SetLid(bool anIsOpen) override;
         void SetInternet(bool anIsConnected) override;
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive) override;
+        void SetCondition(::Furnace::SimulatedCondition aCondition, float aValue) override;
         void AddState(HeatTreatFurnace::Communication::FurnaceStateData& aState) const override;
 
         /// Since the firmware started
