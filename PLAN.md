@@ -609,7 +609,12 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Still to check: that the screen can be read from where you stand, and its temperature limit near the case. Link the datasheets
 - [x] **DECIDED:** what the panel can do: load a stored profile, start, stop, choose the start point, hold a temperature, change mode, and clear a fault. Writing profiles and changing preferences stay on the web page
 - [x] **DECIDED:** the main controller is an ESP32-S3, which has enough pins for the panel. The pins are in Phase 5's table. The original ESP32 is the hardware simulator, because it needs a DAC
-- [ ] Draw the screens for you to review before building, as with the web page: idle, choosing a profile, running, holding, paused, lid open, main power off, and fault
+- [ ] **Review the drawn screens:** [panel.html](frontend/docs/mockups/panel.html), with a knob and buttons that work. *Proposed there:*
+  - Only START can start the heat, and it needs a second press. The knob only chooses. Jumping while running works the same way
+  - STOP acts at once from any screen
+  - It goes back to the main screen after a minute untouched, but never by itself while a fault is showing
+  - Dim the screen after 10 minutes untouched, and shift the picture a pixel now and then, because an OLED wears where it's lit. Turning the knob or a fault brightens it
+- [ ] **DECIDE:** the screen's size. On the common 0.96 inch one, the temperature is about 5 mm tall and the small text about 1 mm. A 2.42 inch one has the same 128 by 64 pixels and shows them about 12 mm and 3 mm tall. It usually has an SSD1309, which is close to the SSD1306, so check that the driver works with it
 
 **Build**
 

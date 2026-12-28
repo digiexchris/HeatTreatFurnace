@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Front Panel Mockup</title>
+<style>
+:root{--bg:#f3f4f6;--fg:#1c2330;--dim:#566072;--card:#fff;--line:#cfd5de;--focus:#1d5fd1}
+@media(prefers-color-scheme:dark){:root{--bg:#12161d;--fg:#e8ebf0;--dim:#a3adbd;--card:#1b212b;--line:#343d4b;--focus:#7fb0ff}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 16px 48px;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:auto}
+h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.15rem;margin:36px 0 4px}
+p{margin:0 0 14px;color:var(--dim);max-width:70ch}
+label{display:inline-flex;flex-direction:column;font-size:.85rem;color:var(--dim);gap:3px}
+select{font:inherit;font-size:1rem;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-height:44px}
+.opts{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+.panel{display:flex;flex-wrap:wrap;gap:26px;align-items:center;justify-content:center;background:#2a2f38;border-radius:14px;padding:26px}
+.glass{background:#000;padding:12px;border-radius:6px;line-height:0;max-width:100%}
+canvas{image-rendering:pixelated;display:block;max-width:100%;height:auto}
+#screen{width:640px}
+.knobs{display:flex;flex-direction:column;gap:16px;align-items:center}
+.row{display:flex;gap:10px;align-items:center}
+button{font:inherit;font-weight:600;min-height:48px;min-width:48px;border-radius:8px;border:2px solid transparent;cursor:pointer;color:#fff;background:#4a5362}
+button:focus-visible,select:focus-visible{outline:3px solid #9cc3ff;outline-offset:2px}
+#press{width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#7b8494,#3d4450);touch-action:none}
+#start{background:#1b7a3d;min-width:104px}#stop{background:#b3261e;min-width:104px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+figure canvas{width:256px;margin:auto}figure .glass{display:flex;justify-content:center;padding:8px}
+figcaption{padding-top:8px;font-size:.93rem}figcaption b{display:block}
+ul{margin:0 0 14px;padding-left:20px;max-width:75ch}
+</style>
+</head>
+<body>
+<main>
+<h1>Front Panel Mockup</h1>
+<p>The screen is drawn at its real 128 by 64 pixels. Turn the knob with the mouse wheel over it, the arrow buttons, or the arrow keys. Press it with a click or Enter. The readings are made up, and time doesn't pass.</p>
+<div class="opts">
+<label>Situation<select id="scene"></select></label>
+<label>Screen<select id="size"><option value="640">Enlarged</option><option value="0.96">0.96 inch, about real size</option><option value="2.42">2.42 inch, about real size</option></select></label>
+<label>Color<select id="color"><option value="white">White</option><option value="split">Yellow and blue</option></select></label>
+<label>Unit<select id="unit"><option>C</option><option>F</option></select></label>
+</div>
+<div class="panel">
+<div class="glass"><canvas id="screen" width="128" height="64" role="img" aria-live="polite"></canvas></div>
+<div class="knobs">
+<div class="row"><button id="left" aria-label="Turn left">◀</button><button id="press" aria-label="Press the knob">PRESS</button><button id="right" aria-label="Turn right">▶</button></div>
+<div class="row"><button id="start">START</button><button id="stop">STOP</button></div>
+</div>
+</div>
+<h2>How it works</h2>
+<ul>
+<li><b>Only START can start the heat.</b> It shows what will happen first, and needs a second press. The knob only chooses.</li>
+<li><b>STOP acts at once</b>, from any screen, with no question.</li>
+<li><b>Turn the knob</b> to move or change a value, and <b>press it</b> to choose. After a minute untouched, it goes back to the main screen.</li>
+<li>The solid bar at the top means something needs you: main power, the lid, or a fault.</li>
+</ul>
+<h2>Every screen</h2>
+<div class="grid" id="all"></div>
+</main>
+<script>
+'use strict';
+// 5x7 letters, one byte per column, from space to ~
+const HEX='0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649562050 0008070300 001C224100 0041221C00 2A1C7F1C2A 08083E0808 0080703000 0808080808 0000606000 2010080402 3E4141413E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 0040340000 0008142241 1414141414 0041221408 0201590906 3E415D594E 7C1211127C 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6159494D43 007F414141 0204081020 004141417F 0402010204 4040404040 0003070800 2054547840 7F28444438 3844444428 384444287F 3854545418 00087E0902 18A4A49C78 7F08040478 00447D4000 2040403D00 7F10284400 00417F4000 7C04780478 7C08040478 3844444438 FC18242418 18242418FC 7C08040408 4854545424 04043F4424 3C4040207C 1C2040201C 3C4030403C 4428102844 4C9090907C 4464544C44'.split(' ');
+const FONT={'°':'0006090906'};
+HEX.forEach((h,i)=>FONT[String.fromCharCode(32+i)]=h);
+const cols=c=>(FONT[c]||FONT['?']).match(/../g).map(x=>parseInt(x,16));
+
+class Screen{
+  constructor(){this.p=new Uint8Array(128*64)}
+  set(x,y,v=1){if(x>=0&&x<128&&y>=0&&y<64)this.p[y*128+x]=v}
+  box(x,y,w,h,v=1){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)this.set(i,j,v)}
+  text(x,y,s,v=1){for(const c of s){cols(c).forEach((b,i)=>{for(let j=0;j<8;j++)if(b>>j&1)this.set(x+i,y+j,v)});x+=6}return x}
+  center(y,s,v=1){this.text(Math.max(0,64-s.length*3),y,s,v)}
+  right(y,s,v=1){this.text(127-s.length*6+1,y,s,v)}
+  // Four times the size, with the corners rounded off
+  big(x,y,s){for(const c of s){let g=Array.from({length:8},(_,j)=>cols(c).map(b=>b>>j&1));for(let n=0;n<2;n++)g=smooth(g);g.forEach((r,j)=>r.forEach((b,i)=>{if(b)this.set(x+i,y+j)}));x+=24}return x}
+  line(x0,y0,x1,y1){const n=Math.max(1,Math.abs(x1-x0),Math.abs(y1-y0));for(let i=0;i<=n;i++)this.set(Math.round(x0+(x1-x0)*i/n),Math.round(y0+(y1-y0)*i/n))}
+}
+function smooth(g){const H=g.length,W=g[0].length,at=(y,x)=>y<0||x<0||y>=H||x>=W?0:g[y][x],o=Array.from({length:H*2},()=>Array(W*2).fill(0));
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const p=at(y,x),a=at(y-1,x),b=at(y,x+1),c=at(y,x-1),d=at(y+1,x);
+    o[2*y][2*x]=c===a&&c!==d&&a!==b?a:p;o[2*y][2*x+1]=a===b&&a!==c&&b!==d?b:p;o[2*y+1][2*x]=d===c&&d!==b&&c!==a?c:p;o[2*y+1][2*x+1]=b===d&&b!==a&&d!==c?d:p}
+  return o}
+
+// Steps are [target, ramp minutes, dwell minutes], from a start temperature of 20
+const PROFILES={
+  'Anneal 1095':[[650,90,15],[800,30,30],[650,300,0]],
+  'Bisque cone 04':[[100,60,60],[600,300,0],[1060,300,15]],
+  'Quick check':[[60,5,5],[100,5,5],[50,10,0]],
+  'Stress relief 600c':[[600,180,60],[300,180,0]],
+  'Temper twice 200c':[[200,45,120],[50,120,10],[200,45,120]],
+};
+const NAMES=Object.keys(PROFILES);
+function curve(name){let t=0,v=20;const pts=[[0,20]];PROFILES[name].forEach(([to,r,d],i)=>{pts.push([t+=r,to,i]);if(d)pts.push([t+=d,to,i]);v=to});return pts}
+const total=n=>curve(n).at(-1)[0];
+function at(name,min){const c=curve(name);for(let i=1;i<c.length;i++)if(min<=c[i][0]){const[a,b]=[c[i-1],c[i]],k=(min-a[0])/(b[0]-a[0]||1);return{temp:a[1]+(b[1]-a[1])*k,step:b[2]+1,way:Math.sign(b[1]-a[1])}}return{temp:c.at(-1)[1],step:PROFILES[name].length,way:0}}
+
+let unit='C';
+const show=c=>Math.round(unit==='C'?c:c*9/5+32);
+const deg=c=>show(c)+'°'+unit;
+const dur=m=>{m=Math.round(m);return m>=60?`${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`:`${m}m`};
+
+const BASE={state:'off',power:true,lid:false,fault:null,profile:null,place:0,temp:24,hold:null,catching:false,started:false};
+const SCENES={
+  'Main power off':{power:false},
+  'Off':{},
+  'Ready':{state:'ready',profile:'Anneal 1095'},
+  'Heating':{state:'running',profile:'Anneal 1095',place:52,temp:380,started:true},
+  'Catching up':{state:'running',profile:'Bisque cone 04',place:560,temp:775,catching:true,started:true},
+  'Dwell':{state:'running',profile:'Temper twice 200c',place:80,temp:200,started:true},
+  'Cooling':{state:'running',profile:'Anneal 1095',place:240,temp:751,started:true},
+  'Lid open':{state:'paused',profile:'Anneal 1095',place:52,temp:341,lid:true,started:true},
+  'Stopped':{state:'stopped',profile:'Anneal 1095',place:52,temp:322,started:true},
+  'Finished':{state:'done',profile:'Quick check',place:30,temp:54,started:true},
+  'Holding a temperature':{state:'holding',hold:500,temp:498},
+  'Fault':{fault:[202,'Case thermocouple fault: open circuit'],temp:612,profile:'Anneal 1095',place:70},
+  'Fault that needs the disconnect':{fault:[301,'SSR stuck on'],urgent:true,temp:905,profile:'Anneal 1095',place:70},
+};
+const fresh=n=>({...BASE,...SCENES[n],view:'home',i:0,msg:null});
+const active=s=>['running','holding','paused'].includes(s.state)&&!s.fault;
+const target=s=>s.state==='holding'?s.hold:s.profile&&s.state!=='off'?at(s.profile,s.place).temp:null;
+
+function wrap(t,n=21){const out=[''];for(const w of t.split(' ')){if((out.at(-1)+' '+w).trim().length>n)out.push(w);else out[out.length-1]=(out.at(-1)+' '+w).trim()}return out}
+function menu(s){
+  const m=[];
+  if(s.fault)m.push(['Clear fault','clear']);
+  if(!s.fault&&!active(s)){m.push(['Load a profile','profiles']);if(s.profile)m.push(['Clear profile','unload'])}
+  if(!s.fault&&s.profile&&s.state!=='off'&&s.state!=='holding')m.push([active(s)?'Jump to a point':'Choose start point','point']);
+  if(!s.fault&&(!active(s)||s.state==='holding'))m.push([s.state==='holding'?'Change temperature':'Hold a temperature','hold']);
+  if(!s.fault)m.push(['Mode','mode']);
+  m.push(['Name and address','info'],['Back','home']);return m}
+const list=s=>s.view==='menu'?menu(s):s.view==='profiles'?[...NAMES.map(n=>[n,n]),['Back','home']]:[['Off','off'],['Profile','profile'],['Manual','manual'],['Back','home']];
+
+function bar(d,left,right,alert){if(alert){d.box(0,0,128,16);if(right){d.text(4,4,left,0);d.right(4,right,0)}else d.center(4,left,0)}else{d.text(1,3,left);if(right)d.right(3,right);d.box(0,14,128,1)}}
+function arrow(d,x,y,way){for(let i=0;i<7;i++)if(way>0)d.box(x+6-i,y+i,2*i+1,1);else if(way<0)d.box(x+6-i,y+6-i,2*i+1,1);if(!way)d.box(x,y+2,13,3)}
+function home(d,s){
+  if(s.fault){bar(d,'FAULT '+s.fault[0],'',true);let y=19;for(const l of wrap(s.fault[1])){d.text(1,y,l);y+=10}
+    if(s.urgent){d.text(1,33,'SWITCH OFF AT THE');d.text(1,43,'DISCONNECT NOW')}d.text(1,56,`Now ${deg(s.temp)}`);d.right(56,'Knob: menu');return}
+  const t=target(s),p=s.profile&&at(s.profile,s.place),n=p&&`${p.step}/${PROFILES[s.profile].length}`;let a,b;
+  if(s.lid){bar(d,'LID IS OPEN','',true);a='Close the lid';b=active(s)?'to resume heating':'before starting'}
+  else if(!s.power){bar(d,'MAIN POWER IS OFF','',true);a='Press ON at the';b='furnace to heat'}
+  else if(s.state==='off'){bar(d,'OFF');a='Press the knob';b='to choose what to do'}
+  else if(s.state==='ready'){bar(d,'READY',dur(total(s.profile)));a='START to begin';b=s.place?`from ${dur(s.place)}, ${deg(p.temp)}`:s.profile}
+  else if(s.state==='stopped'){bar(d,'STOPPED','step '+n);a='START to resume';b=`from ${dur(s.place)}, ${deg(p.temp)}`}
+  else if(s.state==='done'){bar(d,'FINISHED',dur(total(s.profile)));a=s.profile;b='START to run again'}
+  else if(s.state==='manual'){bar(d,'MANUAL');a='Press the knob to';b='choose a temperature'}
+  else if(s.state==='holding'){bar(d,s.temp<s.hold-25?'HEATING':'HOLDING','manual');a=`Target ${deg(s.hold)}`;b='STOP to end'}
+  else{bar(d,s.catching?'CATCHING UP':p.way>0?'HEATING':p.way<0?'COOLING':'HOLDING','step '+n);a=`Target ${deg(p.temp)}`;b=`${dur(total(s.profile)-s.place)} left`}
+  const x=d.big(2,17,String(show(s.temp)));d.text(x,17,'°'+unit);
+  if(active(s)&&!s.lid)arrow(d,x+1,35,s.state==='holding'?(s.temp<s.hold-25?1:0):s.catching?1:p.way);
+  d.text(1,47,a);d.text(1,56,b)}
+function rows(d,s,title){bar(d,title);const l=list(s),top=Math.min(Math.max(0,s.i-2),Math.max(0,l.length-4));
+  l.slice(top,top+4).forEach(([t],k)=>{const y=16+k*12,on=top+k===s.i;if(on)d.box(0,y,124,12);d.text(4,y+2,t,on?0:1)});
+  if(l.length>4){const h=Math.round(48*4/l.length);d.box(126,16+Math.round((48-h)*top/(l.length-4)),2,h)}}
+function point(d,s){const c=curve(s.profile),T=c.at(-1)[0],hi=Math.max(...c.map(q=>q[1])),X=m=>Math.round(m/T*125)+1,Y=v=>62-Math.round((v-20)/(hi-20)*32),q=at(s.profile,s.pick);
+  d.text(1,0,`${active(s)?'Jump to':'Start at'} ${dur(s.pick)}`);d.text(1,10,`${deg(q.temp)}, ${q.way>0?'heating':q.way<0?'cooling':'dwell'}`);d.right(10,'step '+q.step);
+  for(let i=1;i<c.length;i++)d.line(X(c[i-1][0]),Y(c[i-1][1]),X(c[i][0]),Y(c[i][1]));
+  const x=X(s.pick);for(let y=22;y<64;y+=2)d.set(x,y);d.box(x-2,Y(q.temp)-2,5,5);d.box(x-1,Y(q.temp)-1,3,3,0)}
+function hold(d,s){bar(d,'HOLD A TEMPERATURE');const x=d.big(2,17,String(show(s.pick)));d.text(x,17,'°'+unit);d.text(1,47,'Turn to change');d.text(1,56,active(s)?'START to change it':'START to heat')}
+function confirm(d,s){bar(d,s.ask.title,'',true);s.ask.lines.forEach((l,k)=>d.text(1,19+k*9,l));d.box(0,53,128,1);d.text(1,56,'START: yes');d.right(56,'Knob: no')}
+function render(s){const d=new Screen();
+  if(s.msg){bar(d,'NOT STARTED','',true);wrap(s.msg).forEach((l,k)=>d.text(1,20+k*10,l))}
+  else if(s.view==='home')home(d,s);
+  else if(s.view==='menu')rows(d,s,'MENU');
+  else if(s.view==='profiles')rows(d,s,'LOAD A PROFILE');
+  else if(s.view==='mode')rows(d,s,'MODE');
+  else if(s.view==='point')point(d,s);
+  else if(s.view==='hold')hold(d,s);
+  else if(s.view==='confirm')confirm(d,s);
+  else if(s.view==='info'){bar(d,'NAME AND ADDRESS');d.text(1,20,'Furnace');d.text(1,31,'furnace.local');d.text(1,42,'192.168.1.40');d.text(1,56,'Wi-Fi connected')}
+  return d}
+
+function go(s,view,i=0){s.view=view;s.i=i}
+function press(s){
+  if(s.msg){s.msg=null;return}
+  if(s.view==='home')return go(s,'menu');
+  if(s.view==='confirm'||s.view==='info')return go(s,'home');
+  if(s.view==='hold')return go(s,'home');
+  if(s.view==='point'){if(active(s))return ask(s);s.place=s.pick;s.state=s.place||s.started?'stopped':'ready';if(!s.started&&s.place)s.state='ready';return go(s,'home')}
+  const v=list(s)[s.i][1];
+  if(v==='home')return go(s,'home');
+  if(s.view==='profiles'){Object.assign(s,{profile:v,state:'ready',place:0,started:false,hold:null});return go(s,'home')}
+  if(s.view==='mode'){s.catching=false;s.state=v==='off'?'off':v==='manual'?'manual':s.profile?(s.started?'stopped':'ready'):'off';if(v==='profile'&&!s.profile)return go(s,'profiles');if(v==='manual'){s.pick=100;return go(s,'hold')}return go(s,'home')}
+  if(v==='clear'){s.fault=null;s.urgent=false;s.state='off';s.started=true;s.power=false; /* a fault drops K2 */return go(s,'home')}
+  if(v==='unload'){s.profile=null;s.state='off';s.started=false;return go(s,'home')}
+  if(v==='point'){s.pick=s.place;return go(s,'point')}
+  if(v==='hold'){s.pick=s.hold||100;return go(s,'hold')}
+  if(v==='mode')return go(s,'mode',s.state==='off'?0:['holding','manual'].includes(s.state)?2:1);
+  go(s,v)}
+function turn(s,n){
+  if(s.msg){s.msg=null;return}
+  if(s.view==='point')s.pick=Math.min(total(s.profile),Math.max(0,s.pick+n*5));
+  else if(s.view==='hold'){const step=unit==='C'?5:25/9;s.pick=Math.min(1200,Math.max(20,s.pick+n*step))}
+  else if(['menu','profiles','mode'].includes(s.view))s.i=Math.min(list(s).length-1,Math.max(0,s.i+n))}
+function gap(s,to){const d=Math.round(to-s.temp);return d>25?`Heats to ${deg(to)}`:d<-25?`Cools to ${deg(to)} first`:`Already near ${deg(to)}`}
+function ask(s){
+  if(s.view==='hold')s.ask={kind:'hold',title:'HOLD '+deg(s.pick)+'?',lines:[`Now ${deg(s.temp)}`,gap(s,s.pick)]};
+  else{const m=s.view==='point'?s.pick:s.state==='done'?0:s.place,q=at(s.profile,m);s.ask={kind:'run',m,title:active(s)?'JUMP TO HERE?':m?'START FROM '+dur(m)+'?':'START PROFILE?',lines:[s.profile,gap(s,q.temp),`${dur(total(s.profile)-m)} left to run`]}}
+  s.view='confirm'}
+function start(s){
+  if(s.msg){s.msg=null;return}
+  const no=s.fault?'Clear the fault first':!s.power?'The main power is off. Press ON at the furnace.':s.lid?'The lid is open. Close it first.':null;
+  if(no){s.view='home';s.msg=no;return}
+  if(s.view==='confirm'){if(s.ask.kind==='hold'){s.hold=s.pick;s.state='holding'}else{s.place=s.ask.m;s.state='running';s.started=true;s.catching=s.temp<at(s.profile,s.place).temp-25}return go(s,'home')}
+  if(s.view==='hold'||s.view==='point')return ask(s);
+  if(active(s))return go(s,'home');
+  if(s.profile&&['ready','stopped','done'].includes(s.state))return ask(s);
+  s.view='home';s.msg='Load a profile or choose a temperature first.'}
+function stop(s){s.msg=null;go(s,'home');if(!active(s))return;s.catching=false;s.state=s.state==='holding'?'manual':'stopped';s.hold=null}
+
+let color='white';
+function paint(cv,d){const g=cv.getContext('2d'),im=g.createImageData(128,64);d.p.forEach((v,i)=>{const c=!v?[6,8,12]:color==='white'?[235,243,255]:i<16*128?[255,214,50]:[90,190,255];im.data.set([...c,255],i*4)});g.putImageData(im,0,0)}
+const $=id=>document.getElementById(id);
+let s=fresh('Off');
+const step=(name,f)=>{const q=fresh(name);f&&f(q);return q};
+const ALL=[
+  ['Main power off','The furnace\'s ON button hasn\'t been pressed',step('Main power off')],
+  ['Off','',step('Off')],
+  ['Menu','Turn to move, press to choose',step('Ready',q=>{press(q);turn(q,2)})],
+  ['Load a profile','A bar at the side shows there\'s more',step('Off',q=>{press(q);press(q);turn(q,3)})],
+  ['Ready','Loaded, with its total time',step('Ready')],
+  ['Choose the start point','Turning moves the marker along the profile, 5 minutes at a time',step('Ready',q=>{q.view='point';q.pick=105})],
+  ['Start: first press','The second press of START begins heating',step('Ready',q=>{start(q)})],
+  ['Heating','The arrow shows which way it\'s going',step('Heating')],
+  ['Catching up','The profile is waiting for the furnace',step('Catching up')],
+  ['Dwell','',step('Dwell')],
+  ['Cooling','',step('Cooling')],
+  ['Jump while running','Same as on the web page',step('Heating',q=>{q.view='point';q.pick=135;ask(q)})],
+  ['Lid open','Heating stops, and resumes when it\'s closed',step('Lid open')],
+  ['Stopped','It remembers its place',step('Stopped')],
+  ['Finished','',step('Finished')],
+  ['Hold a temperature','5 degrees a click. Fast turning would move further',step('Off',q=>{q.view='hold';q.pick=500})],
+  ['Holding','',step('Holding a temperature')],
+  ['Fault','The menu then has Clear fault at the top',step('Fault')],
+  ['Fault that needs the disconnect','For faults 301, 304, 402, and 403',step('Fault that needs the disconnect')],
+  ['START refused','It says why',step('Main power off',q=>start(q))],
+  ['Mode','',step('Heating',q=>{q.view='mode';q.i=1})],
+  ['Name and address','To find the web page',step('Off',q=>go(q,'info'))],
+];
+function draw(){paint($('screen'),render(s));$('screen').setAttribute('aria-label','Panel screen: '+s.view)}
+function drawAll(){$('all').replaceChildren(...ALL.map(([t,n,q])=>{const f=document.createElement('figure'),g=document.createElement('div'),c=document.createElement('canvas'),k=document.createElement('figcaption'),b=document.createElement('b');g.className='glass';c.width=128;c.height=64;paint(c,render(q));g.append(c);b.textContent=t;k.append(b,n);f.append(g,k);return f}))}
+for(const n of Object.keys(SCENES))$('scene').add(new Option(n));
+$('scene').value='Off';
+$('scene').onchange=e=>{s=fresh(e.target.value);draw()};
+$('size').onchange=e=>{const v=+e.target.value;$('screen').style.width=v>100?v+'px':v*25.4*2/Math.sqrt(5)+'mm'};
+$('color').onchange=e=>{color=e.target.value;draw();drawAll()};
+$('unit').onchange=e=>{unit=e.target.value;draw();drawAll()};
+const on=(id,f)=>$(id).onclick=()=>{f(s);draw()};
+on('press',press);on('left',q=>turn(q,-1));on('right',q=>turn(q,1));on('start',start);on('stop',stop);
+$('press').addEventListener('wheel',e=>{e.preventDefault();turn(s,e.deltaY>0?1:-1);draw()},{passive:false});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;const n={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[e.key];if(n){e.preventDefault();turn(s,n);draw()}else if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){press(s);draw()}});
+draw();drawAll();
+</script>
+</body>
+</html>
