@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <atomic>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -54,8 +55,13 @@ namespace Simulator
         struct HttpReply
         {
             std::string_view status;
-            std::string json;
+            std::string body;
+            std::string_view type = "application/json";
         };
+
+        /// Answers a GET before the web assets do, or returns nothing to leave it to them
+        using GetHandler = std::function<std::optional<HttpReply>(std::string_view aPath)>;
+        void SetGetHandler(GetHandler aHandler) { myGetHandler = std::move(aHandler); }
 
         /// Gets the path and body of each POST. Requests from other websites are refused before they get here
         using PostHandler = std::function<HttpReply(std::string_view aPath, std::string_view aBody)>;
@@ -127,6 +133,7 @@ namespace Simulator
         void* myTickUserData;
         struct us_timer_t* myTickTimer;
 
+        GetHandler myGetHandler;
         PostHandler myPostHandler;
     };
 } // namespace Simulator

@@ -341,6 +341,19 @@ Opening the lid stops the heat. Closing it carries on from the same place, with 
 - `ElementStore` saves the table and the last 5 results. When all 5 are past a 10% step in the same direction, the UI suggests calibrating again. It can be dismissed until the next step, or turned off with `Drift_Reminder`. It's never a fault
 - **New elements:** "Clear Saved Element Current Curve" clears the table but keeps the sensor's calibration. The fixed `Current_Min` and `Current_Max` apply until the first band is learned. It's refused while the sensor isn't calibrated
 
+### Front panel
+
+A 128 by 64 pixel screen, a knob that turns and presses, and START and STOP buttons, so the furnace can be used with no computer. [panel.html](../../frontend/docs/mockups/panel.html) shows every screen.
+
+- It sends the same commands as the web page through the same mailbox, and offers only what the current state allows
+- **Only START can start the heat,** and only when pressed again at least half a second after the screen has asked. The knob only chooses. A jump during a run is confirmed the same way
+- **STOP acts at once from any screen.** If there's no room for the command, it's sent again until there is. It also cancels a start that's on its way. It's a command, not a safety device: the E-stop and OFF don't depend on the ESP32
+- START is ignored while STOP is held, and a button that's already closed at startup does nothing until it's released
+- Untouched for 30 seconds (`Panel_Timeout`, 5 to 600), it goes back to the main screen and drops any question it was asking
+- Untouched for 10 minutes, it dims, and the first turn or press of the knob only brightens it. START and STOP still act. A fault brightens it too
+- If the web page changes what a question was about, the question is dropped
+- It runs on the network task, in real time. The control loop doesn't wait for it, and works the same without it
+
 ## 3. Hardware safety
 
 **Power path, one 240 V circuit with two live conductors.** The contactors and SSR are 3-phase parts with their poles chained, each output feeding the next input.

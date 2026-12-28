@@ -513,7 +513,8 @@
       background: var(--surface-2);
       color: var(--text);
     }
-    summary.btn-small { display: grid; place-items: center; list-style: none; }
+    summary.btn-small, a.btn-small { display: grid; place-items: center; list-style: none; }
+    a.btn-small { text-decoration: none; }
 
     .btn-small:hover { background: var(--primary); }
     .btn-small.primary, .btn-small.primary:hover { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -846,6 +847,7 @@
       <span id="timeScaleLabel" class="time-scale-label">1.0x</span>
       <button class="btn-small" title="Press ON at the furnace" onclick="sendCommand('press_button', { on: true })">ON</button>
       <button class="btn-small" title="Press OFF at the furnace" onclick="sendCommand('press_button', { on: false })">OFF</button>
+      <a class="btn-small" id="panelLink" href="/panel" target="_blank" title="Use the screen, knob, and buttons on the furnace">Front Panel</a>
       <label title="Open the furnace's lid"><input type="checkbox" id="simulatedLid" onchange="sendCommand('set_lid', { open: this.checked })"> Lid open</label>
       <label title="Give the furnace the time from the internet"><input type="checkbox" id="simulatedInternet" onchange="sendCommand('set_internet', { connected: this.checked })"> Internet</label>
       <details class="fault-menu">

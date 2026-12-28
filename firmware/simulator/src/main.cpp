@@ -3,6 +3,7 @@
 #include "SimulatorFileStore.hpp"
 #include "SimulatorSystemInfo.hpp"
 #include "FilesystemAssetProvider.hpp"
+#include "PanelPage.hpp"
 #include "uWebSocketsTransport.hpp"
 
 #include "App/FurnaceApp.hpp"
@@ -40,6 +41,13 @@ namespace
         Simulator::uWebSocketsTransport* transport;
         Clock::time_point lastBroadcast;
         std::optional<Clock::time_point> rebootTime;
+        Clock::time_point bootTime = Clock::now();
+
+        /// Since startup, whatever the simulation's speed
+        [[nodiscard]] HeatTreatFurnace::Control::Millis GetRealUptime() const
+        {
+            return std::chrono::duration_cast<HeatTreatFurnace::Control::Millis>(Clock::now() - bootTime);
+        }
     };
 
     void OnTick(void* aUserData)
@@ -47,6 +55,7 @@ namespace
         auto* ctx = static_cast<TickContext*>(aUserData);
 
         ctx->runner->Tick();
+        ctx->app->GetPanel().Update(ctx->GetRealUptime());
         ctx->app->Update(ctx->runner->GetUptime());
         if (const std::optional<int64_t> time = ctx->runner->GetInternetTimeMs())
         {
@@ -74,6 +83,68 @@ namespace
         return {aStatus, R"({"success":false,"error":")" + std::string(aReason) + "\"}"};
     }
 
+    /// The front panel's screen as it is now: a byte for every 8 pixels down, as in the screen's own memory
+    Simulator::uWebSocketsTransport::HttpReply ShowPanel(const HeatTreatFurnace::Panel::FrontPanel& aPanel)
+    {
+        constexpr std::string_view DIGITS = "0123456789abcdef";
+        HeatTreatFurnace::Panel::PanelScreen screen;
+        aPanel.Draw(screen);
+
+        std::string json = R"({"pixels":")";
+        for (const uint8_t byte : screen.GetPixels())
+        {
+            json += DIGITS[byte / 16U];
+            json += DIGITS[byte % 16U];
+        }
+        json += R"(","isDimmed":)" + std::string(aPanel.IsDimmed() ? "true" : "false") + R"(,"text":")";
+        const etl::string_view text = screen.GetText();
+        for (const char letter : text)
+        {
+            if (letter == '\n')
+            {
+                json += "\\n";
+                continue;
+            }
+            if (letter == '"' || letter == '\\')
+            {
+                json += '\\';
+            }
+            json += letter;
+        }
+        return {"200 OK", json + "\"}"};
+    }
+
+    std::optional<Simulator::uWebSocketsTransport::HttpReply> HandleGet(const TickContext& aContext, std::string_view aPath)
+    {
+        if (aPath == "/panel")
+        {
+            return Simulator::uWebSocketsTransport::HttpReply{"200 OK", Simulator::PANEL_PAGE, "text/html"};
+        }
+        if (aPath == "/api/panel")
+        {
+            return ShowPanel(aContext.app->GetPanel());
+        }
+        return std::nullopt;
+    }
+
+    /// Turn, press, START, or STOP on the front panel
+    Simulator::uWebSocketsTransport::HttpReply UsePanel(const TickContext& aContext, std::string_view anAction)
+    {
+        HeatTreatFurnace::Panel::FrontPanel& panel = aContext.app->GetPanel();
+        HeatTreatFurnace::Panel::PanelEvents events;
+        events.clicksRight = anAction == "right" ? 1U : 0U;
+        events.clicksLeft = anAction == "left" ? 1U : 0U;
+        events.isKnobPressed = anAction == "press";
+        events.isStartPressed = anAction == "start";
+        events.isStopPressed = anAction == "stop";
+        if (events.clicksRight + events.clicksLeft == 0U && !events.isKnobPressed && !events.isStartPressed && !events.isStopPressed)
+        {
+            return Refuse("404 Not Found", "Not found");
+        }
+        panel.Handle(events, aContext.GetRealUptime());
+        return ShowPanel(panel);
+    }
+
     Simulator::uWebSocketsTransport::HttpReply HandlePost(TickContext& aContext, std::string_view aPath, std::string_view aBody)
     {
         constexpr char IMAGE_MAGIC = '\xE9'; // First byte of every ESP32 firmware image
@@ -82,6 +153,11 @@ namespace
         {
             return aContext.app->Stop() ? Simulator::uWebSocketsTransport::HttpReply{"200 OK", R"({"success":true})"}
                                         : Refuse("503 Service Unavailable", "Too many commands are waiting; try again");
+        }
+        constexpr std::string_view PANEL_PATH = "/api/panel/";
+        if (aPath.starts_with(PANEL_PATH))
+        {
+            return UsePanel(aContext, aPath.substr(PANEL_PATH.size()));
         }
         if (aPath != "/update-firmware")
         {
@@ -140,9 +216,12 @@ namespace
         // Run the firmware's control loop against a simulated furnace
         runner.Start(app->GetMailbox(), app->GetControlSettings());
         app->Restore(runner.GetLoop());
+        const std::string address = "localhost:" + std::to_string(aHardware.port);
+        app->GetPanel().SetNetwork("Simulator", {address.data(), address.size()}, "Connected");
 
         TickContext context{&runner, app.get(), &transport, Clock::now(), std::nullopt};
         transport.SetMessageHandler(&app->GetMessageHandler());
+        transport.SetGetHandler([&context](std::string_view aPath) { return HandleGet(context, aPath); });
         transport.SetPostHandler([&context](std::string_view aPath, std::string_view aBody) { return HandlePost(context, aPath, aBody); });
         transport.SetTickCallback(OnTick, &context);
 

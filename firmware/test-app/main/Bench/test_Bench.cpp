@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include "FurnaceBench/Bench.hpp"
+#include "Panel/PanelInput.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -396,6 +397,49 @@ namespace FurnaceBench::Test
             {
                 CHECK(rig.Do({"set"}).find(condition.name) != std::string::npos);
             }
+        }
+
+        TEST_CASE("The front panel's knob and buttons")
+        {
+            namespace Panel = HeatTreatFurnace::Panel;
+            Rig rig;
+            Panel::PanelInput input;
+            const auto use = [&](Millis aTime) {
+                for (Millis time{0}; time < aTime; time += Rig::STEP)
+                {
+                    rig.Run(Rig::STEP);
+                    const PanelContacts& contacts = rig.outputs.panel;
+                    input.Sample({.start = contacts.start, .stop = contacts.stop, .knob = contacts.knob, .encoderA = contacts.encoderA, .encoderB = contacts.encoderB}, Rig::STEP);
+                }
+                return input.Take();
+            };
+            use(100ms);
+
+            CHECK(rig.Do({"panel", "right", "4"}) == "ok\n");
+            CHECK(use(600ms).clicksRight == 4U);
+            CHECK(rig.Do({"panel", "left"}) == "ok\n");
+            Panel::PanelEvents events = use(200ms);
+            CHECK(events.clicksLeft == 1U);
+            CHECK(events.clicksRight == 0U);
+
+            CHECK(rig.Do({"panel", "press"}) == "ok\n");
+            CHECK(use(200ms).isKnobPressed);
+            CHECK(rig.Do({"panel", "start"}) == "ok\n");
+            CHECK(use(200ms).isStartPressed);
+            CHECK(rig.Do({"panel", "stop", "hold"}) == "ok\n");
+            CHECK(use(200ms).isStopPressed);
+            CHECK(rig.Do({"panel", "start"}) == "ok\n");
+            CHECK_FALSE(use(200ms).isStartPressed); // STOP is still held
+            CHECK(rig.Do({"normal"}) == "ok\n");
+            events = use(200ms);
+            CHECK_FALSE(rig.outputs.panel.stop);
+
+            for (const char* mistake : {"up", "", "start now"})
+            {
+                CHECK(rig.Do({"panel", mistake}).starts_with("error: use panel"));
+            }
+            CHECK(rig.Do({"panel", "right", "0"}).starts_with("error: "));
+            CHECK(rig.Do({"panel", "start", "now"}).starts_with("error: "));
         }
     }
 }

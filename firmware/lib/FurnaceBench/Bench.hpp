@@ -23,6 +23,16 @@ namespace FurnaceBench
         std::uint32_t caseReads = 0U;
     };
 
+    /// The front panel's buttons and knob. True is a closed contact, which pulls its wire low
+    struct PanelContacts
+    {
+        bool start = false;
+        bool stop = false;
+        bool knob = false;
+        bool encoderA = false;
+        bool encoderB = false;
+    };
+
     /// What the controller should see
     struct BenchOutputs
     {
@@ -34,6 +44,7 @@ namespace FurnaceBench
         bool isK2FeedbackClosed = false;
         bool isLidClosed = false;
         bool isWatchdogTripped = false;
+        PanelContacts panel;
         bool isControllerOff = false; ///< Hold the controller in reset
     };
 
@@ -97,6 +108,8 @@ namespace FurnaceBench
         std::string PrivFault(std::span<const std::string_view> someArguments);
         std::string PrivSet(std::span<const std::string_view> someArguments);
         std::string PrivButton(std::string_view aName);
+        std::string PrivPanel(std::span<const std::string_view> someArguments);
+        [[nodiscard]] PanelContacts PrivMovePanel(Millis anElapsed);
         std::string PrivWatchdog(std::string_view aValue);
         std::string PrivWatch(std::string_view aValue);
         std::string PrivPower(std::string_view aValue);
@@ -112,6 +125,11 @@ namespace FurnaceBench
         Millis myCaseReadTime{0};
         Millis mySsrOffTime{0};
         Millis myResetTime{0}; ///< Left of a press of RESET
+        PanelContacts myHeld; ///< Stuck buttons
+        PanelContacts myPressed; ///< Buttons held for a moment
+        Millis myPressTime{0}; ///< Left of that moment
+        Millis myTurnTime{0}; ///< Left of turning the knob
+        bool myIsTurningRight = false;
         Millis myWatchdogTimeout;
         double myMillivoltsPerAmp;
         double myMiddleVolts;

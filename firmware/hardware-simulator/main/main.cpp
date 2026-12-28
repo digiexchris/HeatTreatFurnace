@@ -22,11 +22,11 @@ namespace
 {
     using namespace FurnaceBench;
 
-    // Wiring: see README.md. GPIO 0, 2, 5, 12, and 15 are left alone because they affect how the chip starts
+    // Wiring: see README.md. GPIO 0, 2, 5, 12, and 15 affect how the chip starts, so only the knob uses any of them
     constexpr gpio_num_t SSR = GPIO_NUM_32;
-    constexpr gpio_num_t K1_COIL = GPIO_NUM_33;
-    constexpr gpio_num_t K2_HOLD = GPIO_NUM_27;
-    constexpr gpio_num_t WATCHDOG = GPIO_NUM_26;
+    constexpr gpio_num_t K1_COIL = GPIO_NUM_39;
+    constexpr gpio_num_t K2_HOLD = GPIO_NUM_34;
+    constexpr gpio_num_t WATCHDOG = GPIO_NUM_35;
     constexpr gpio_num_t THERMOCOUPLE_CLOCK = GPIO_NUM_18;
     constexpr gpio_num_t KILN_SELECT = GPIO_NUM_19;
     constexpr gpio_num_t CASE_SELECT = GPIO_NUM_21;
@@ -37,6 +37,11 @@ namespace
     constexpr gpio_num_t WATCHDOG_TRIPPED = GPIO_NUM_14;
     constexpr gpio_num_t LID = GPIO_NUM_16;
     constexpr gpio_num_t CONTROLLER_RESET = GPIO_NUM_17;
+    constexpr gpio_num_t PANEL_START = GPIO_NUM_26;
+    constexpr gpio_num_t PANEL_STOP = GPIO_NUM_27;
+    constexpr gpio_num_t PANEL_KNOB = GPIO_NUM_33;
+    constexpr gpio_num_t ENCODER_A = GPIO_NUM_5;
+    constexpr gpio_num_t ENCODER_B = GPIO_NUM_15;
     constexpr dac_channel_t CURRENT = DAC_CHAN_0; // GPIO 25
 
     struct Wire
@@ -48,7 +53,7 @@ namespace
         const char* low;
     };
 
-    constexpr std::array<Wire, 9> WIRES{{
+    constexpr std::array<Wire, 14> WIRES{{
         {"SSR", SSR, "4", "on", "off"},
         {"K1 coil", K1_COIL, "5", "on", "off"},
         {"K2 trip relay", K2_HOLD, "6", "enabled", "tripped"},
@@ -58,6 +63,11 @@ namespace
         {"Watchdog latch", WATCHDOG_TRIPPED, "17", "tripped", "ok"},
         {"Lid switch", LID, "21", "closed", "open"},
         {"Controller reset", CONTROLLER_RESET, "EN", "running", "held in reset"},
+        {"Panel START", PANEL_START, "2", "released", "pressed"},
+        {"Panel STOP", PANEL_STOP, "14", "released", "pressed"},
+        {"Knob push", PANEL_KNOB, "42", "released", "pressed"},
+        {"Knob A", ENCODER_A, "40", "open", "closed"},
+        {"Knob B", ENCODER_B, "41", "open", "closed"},
     }};
 
     constexpr std::uint32_t TIMER_FREQUENCY = 10'000'000U;
@@ -176,18 +186,21 @@ namespace
 
     void SetUpPins()
     {
-        // Before switching to output, so the controller isn't reset as this starts
-        gpio_set_level(CONTROLLER_RESET, 1);
-        gpio_config_t reset{};
-        reset.pin_bit_mask = 1ULL << CONTROLLER_RESET;
-        reset.mode = GPIO_MODE_INPUT_OUTPUT_OD;
-        ESP_ERROR_CHECK(gpio_config(&reset));
+        // These only pull down, like a closed contact. Released before switching to output, so nothing is pressed as this starts
+        gpio_config_t contacts{};
+        for (const gpio_num_t pin : {CONTROLLER_RESET, PANEL_START, PANEL_STOP, PANEL_KNOB, ENCODER_A, ENCODER_B})
+        {
+            gpio_set_level(pin, 1);
+            contacts.pin_bit_mask |= 1ULL << pin;
+        }
+        contacts.mode = GPIO_MODE_INPUT_OUTPUT_OD;
+        ESP_ERROR_CHECK(gpio_config(&contacts));
 
         gpio_config_t inputs{};
         inputs.pin_bit_mask = (1ULL << SSR) | (1ULL << K1_COIL) | (1ULL << K2_HOLD) | (1ULL << WATCHDOG);
         inputs.mode = GPIO_MODE_INPUT;
-        inputs.pull_down_en = GPIO_PULLDOWN_ENABLE; // As on the real relay drivers
-        ESP_ERROR_CHECK(gpio_config(&inputs));
+        ESP_ERROR_CHECK(gpio_config(&inputs)); // GPIO 34 to 39 have no pull-downs of their own, so they need resistors
+        ESP_ERROR_CHECK(gpio_set_pull_mode(SSR, GPIO_PULLDOWN_ONLY)); // As on the real relay drivers
 
         gpio_config_t outputs{};
         outputs.pin_bit_mask = (1ULL << K1_FEEDBACK) | (1ULL << K2_FEEDBACK) | (1ULL << WATCHDOG_TRIPPED) | (1ULL << LID);
@@ -246,6 +259,11 @@ namespace
             gpio_set_level(LID, outputs.isLidClosed ? 1U : 0U);
             gpio_set_level(WATCHDOG_TRIPPED, outputs.isWatchdogTripped ? 1U : 0U);
             gpio_set_level(CONTROLLER_RESET, outputs.isControllerOff ? 0U : 1U);
+            gpio_set_level(PANEL_START, outputs.panel.start ? 0U : 1U);
+            gpio_set_level(PANEL_STOP, outputs.panel.stop ? 0U : 1U);
+            gpio_set_level(PANEL_KNOB, outputs.panel.knob ? 0U : 1U);
+            gpio_set_level(ENCODER_A, outputs.panel.encoderA ? 0U : 1U);
+            gpio_set_level(ENCODER_B, outputs.panel.encoderB ? 0U : 1U);
             if (outputs.mainsFrequency != frequency)
             {
                 frequency = outputs.mainsFrequency;

@@ -15,6 +15,9 @@ namespace FurnaceBench
     {
         constexpr Millis WATCHDOG_TIMEOUT{7800}; // TPS3431 with 100 nF
         constexpr Millis RESET_PRESS{300};
+        constexpr Millis PANEL_PRESS{100};
+        constexpr Millis QUARTER_CLICK{10};
+        constexpr Millis CLICK_TIME{100}; // Slow enough not to count as turning quickly
         constexpr Millis SILENCE{1000};
         constexpr std::size_t MAX_EVENTS = 4096U; // Characters waiting to be shown
         constexpr Millis IDLE{2000}; // Longer than the gaps in most SSR windows
@@ -61,7 +64,7 @@ namespace FurnaceBench
             {"missing", ChipState::Missing},
         }};
 
-        constexpr std::array<ConsoleCommand, 14> COMMANDS{{
+        constexpr std::array<ConsoleCommand, 15> COMMANDS{{
             {"status", "", "Show what the controller is doing and what it's being told"},
             {"watch", "on|all|off", "Show every change as it happens. All adds each switch of the SSR"},
             {"kiln", "<C> | hold <C> | auto", "Set the kiln temperature; hold keeps it there whatever the heater does"},
@@ -71,6 +74,7 @@ namespace FurnaceBench
             {"fault", "<name> on|off", "Break a part. On its own, lists the parts"},
             {"lid", "open|closed", "Open or close the lid"},
             {"button", "on|off|reset", "Press a button on the furnace"},
+            {"panel", "start|stop|press [hold|release] | left|right [clicks]", "Use the front panel. Hold keeps a button stuck until release"},
             {"estop", "pressed|released", "Emergency stop"},
             {"thermal", "open|closed", "Case thermal switch"},
             {"watchdog", "on|off|<seconds>", "External watchdog. Switch it off while stopped in a debugger"},
@@ -180,6 +184,7 @@ namespace FurnaceBench
         result.isK2FeedbackClosed = myModel.IsK2FeedbackClosed();
         result.isLidClosed = myModel.IsLidFeedbackClosed();
         result.isWatchdogTripped = myModel.IsWatchdogTripped();
+        result.panel = PrivMovePanel(anElapsed);
         result.isControllerOff = isControllerOff;
         return result;
     }
@@ -234,6 +239,10 @@ namespace FurnaceBench
         if (name == "set")
         {
             return PrivSet(arguments);
+        }
+        if (name == "panel")
+        {
+            return PrivPanel(arguments);
         }
         if (arguments.size() == 1U)
         {
@@ -665,8 +674,68 @@ namespace FurnaceBench
         return "ok\n";
     }
 
+    std::string Bench::PrivPanel(std::span<const std::string_view> someArguments)
+    {
+        const std::string_view name = someArguments.empty() ? std::string_view{} : someArguments.front();
+        const std::string_view value = someArguments.size() > 1U ? someArguments[1] : std::string_view{};
+
+        if (name == "left" || name == "right")
+        {
+            const std::optional<double> clicks = value.empty() ? 1.0 : ParseNumber(value, 1.0, 100.0);
+            if (!clicks || someArguments.size() > 2U)
+            {
+                return Usage("panel");
+            }
+            myIsTurningRight = name == "right";
+            myTurnTime = CLICK_TIME * static_cast<std::int64_t>(*clicks);
+            return "ok\n";
+        }
+
+        const auto choose = [name](PanelContacts& someContacts) {
+            return name == "start" ? &someContacts.start : name == "stop" ? &someContacts.stop : name == "press" ? &someContacts.knob : nullptr;
+        };
+        bool* const held = choose(myHeld);
+        if (held == nullptr || someArguments.size() > 2U || (!value.empty() && value != "hold" && value != "release"))
+        {
+            return Usage("panel");
+        }
+        if (!value.empty())
+        {
+            *held = value == "hold";
+            return "ok\n";
+        }
+        myPressed = PanelContacts{};
+        *choose(myPressed) = true;
+        myPressTime = PANEL_PRESS;
+        return *held ? "ok, but it's already held\n" : "ok\n";
+    }
+
+    PanelContacts Bench::PrivMovePanel(Millis anElapsed)
+    {
+        PanelContacts contacts = myHeld;
+        if (myPressTime > Millis{0})
+        {
+            contacts.start = contacts.start || myPressed.start;
+            contacts.stop = contacts.stop || myPressed.stop;
+            contacts.knob = contacts.knob || myPressed.knob;
+        }
+        if (myTurnTime > Millis{0})
+        {
+            // Turning right closes A first: A, both, B, and then neither until the next click
+            const auto phase = (CLICK_TIME - Millis{1} - (myTurnTime - Millis{1}) % CLICK_TIME) / QUARTER_CLICK;
+            const bool isFirstClosed = phase == 0 || phase == 1;
+            const bool isSecondClosed = phase == 1 || phase == 2;
+            contacts.encoderA = myIsTurningRight ? isFirstClosed : isSecondClosed;
+            contacts.encoderB = myIsTurningRight ? isSecondClosed : isFirstClosed;
+        }
+        myPressTime = std::max(Millis{0}, myPressTime - anElapsed);
+        myTurnTime = std::max(Millis{0}, myTurnTime - anElapsed);
+        return contacts;
+    }
+
     std::string Bench::PrivNormal()
     {
+        myHeld = PanelContacts{};
         myModel.ClearFaults();
         myModel.HoldKilnTemp(std::nullopt);
         myModel.HoldCaseTemp(std::nullopt);

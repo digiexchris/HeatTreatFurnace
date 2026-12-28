@@ -1,6 +1,6 @@
 # Hardware simulator
 
-A second ESP32 that pretends to be the furnace, so the real controller can be tested on a bench with no mains voltage. It stands in for K1, K2, the SSR, the elements, both thermocouple chips, the current transformer, the lid switch, the watchdog and its latch, and the furnace's buttons.
+A second ESP32 that pretends to be the furnace, so the real controller can be tested on a bench with no mains voltage. It stands in for K1, K2, the SSR, the elements, both thermocouple chips, the current transformer, the lid switch, the watchdog and its latch, the furnace's buttons, and the front panel's knob and buttons. The panel's screen isn't simulated: connect a real one to the main ESP32, or use the PC simulator's.
 
 You control it from a text console: set a temperature, break a part, open the lid, or press ON, and watch what the controller does. The furnace behind it is [FurnaceBench](../lib/FurnaceBench/), the same one the PC simulator uses.
 
@@ -12,6 +12,7 @@ You control it from a text console: set a temperature, break a part, open the li
 
 - An original ESP32 board, such as one with an ESP32-WROOM-32. The current signal comes from its DAC. Newer chips, such as the S3 used for the main controller, don't have one
 - Series resistors: 1 kΩ for each signal wire. They protect both boards if a pin is set up wrongly, or if only one board has power
+- Three 10 kΩ resistors, from the simulator's GPIO 34, 35, and 39 to ground. Those pins have no pull-downs of their own, so without them a loose wire reads as anything
 
 ## Build and flash
 
@@ -31,9 +32,9 @@ Connect the two boards' grounds first. The `wiring` command shows this table wit
 | Signal | Direction | Simulator GPIO | Main ESP32-S3 GPIO | High means |
 |---|---|---|---|---|
 | SSR | from main | 32 | 4 | on |
-| K1 coil | from main | 33 | 5 | on |
-| K2 trip relay | from main | 27 | 6 | enabled |
-| Watchdog pulse | from main | 26 | 7 | counts falling edges |
+| K1 coil | from main | 39 | 5 | on |
+| K2 trip relay | from main | 34 | 6 | enabled |
+| Watchdog pulse | from main | 35 | 7 | counts falling edges |
 | MAX31855 clock | from main | 18 | 12 | |
 | Kiln chip select | from main | 19 | 10 | not selected |
 | Case chip select | from main | 21 | 11 | not selected |
@@ -45,6 +46,13 @@ Connect the two boards' grounds first. The `wiring` command shows this table wit
 | Watchdog latch | to main | 14 | 17 | tripped |
 | Lid switch | to main | 16 | 21 | closed |
 | Reset | to main | 17 | EN | running |
+| Panel START | to main | 26 | 2 | released |
+| Panel STOP | to main | 27 | 14 | released |
+| Knob push | to main | 33 | 42 | released |
+| Knob A | to main | 5 | 40 | open |
+| Knob B | to main | 15 | 41 | open |
+
+The panel's wires only pull down, so a real knob and buttons can stay connected to the same pins. GPIO 5 and 15 can change for a moment as the simulator starts, which can only turn the knob by a click.
 
 Fit the external pull-downs on the main ESP32's feedback and lid inputs, as on the real furnace. Then a loose wire reads as open here too.
 
@@ -94,6 +102,9 @@ Stopping in the debugger also stops the watchdog pulses, and the simulated watch
 | `set speed 20` | Change one. This one makes the kiln heat and cool 20 times faster |
 | `lid open` / `closed` | |
 | `button on` / `off` / `reset` | Press a furnace button |
+| `panel start` / `stop` / `press` | Press a button on the front panel, or its knob |
+| `panel start hold` / `release` | Keep it pressed, as if stuck / let it go |
+| `panel right 3` / `left 3` | Turn the knob 3 clicks |
 | `estop pressed` / `released` | |
 | `thermal open` / `closed` | The case's thermal switch |
 | `watchdog off` / `on` / `5` | Switch the watchdog off, on, or set its timeout in seconds |
@@ -136,6 +147,6 @@ GPIO 25 gives a 50 or 60 Hz wave around 1.65 V, as a current transformer and bur
 Do these on the real boards before relying on it. Nothing here has been measured yet.
 
 1. **On its own:** run `status`. Look at GPIO 25 with a scope, using `fault ssr-stuck-on on`, `fault k1-stuck-closed on`, and `fault k2-stuck-closed on`. It should be a clean 60 Hz wave of 0.76 V each way
-2. **Watch line:** connect GPIO 26 to 3.3 V and then ground a few times, and check that `status` counts the pulses
+2. **Watch line:** connect GPIO 35 to 3.3 V and then ground a few times, and check that `status` counts the pulses
 3. **With the controller:** run `wiring`, and switch each output to check that every wire is in the right place
 4. **Data line:** the check in [The thermocouple data line](#the-thermocouple-data-line)

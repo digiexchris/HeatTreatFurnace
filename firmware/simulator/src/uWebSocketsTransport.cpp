@@ -79,6 +79,14 @@ namespace Simulator
             std::cout << "[Simulator] Registering HTTP GET /* route" << std::endl;
             myApp->get("/*", [this](auto* res, auto* req) {
                 auto urlView = req->getUrl();
+                if (const std::optional<HttpReply> reply = myGetHandler ? myGetHandler(urlView) : std::nullopt)
+                {
+                    res->writeStatus(reply->status);
+                    res->writeHeader("Content-Type", reply->type);
+                    res->writeHeader("Cache-Control", "no-store");
+                    res->end(reply->body);
+                    return;
+                }
                 etl::string<Config::MAX_PATH_LENGTH> url(urlView.data(), urlView.size());
                 
                 std::cout << "[Simulator] HTTP GET " << url.c_str() << std::endl;
@@ -191,8 +199,8 @@ namespace Simulator
                         ? HttpReply{"413 Payload Too Large", R"({"success":false,"error":"The file is too large"})"}
                         : (myPostHandler ? myPostHandler(upload->path, upload->body) : HttpReply{"404 Not Found", "{}"});
                     res->writeStatus(reply.status);
-                    res->writeHeader("Content-Type", "application/json");
-                    res->end(reply.json);
+                    res->writeHeader("Content-Type", reply.type);
+                    res->end(reply.body);
                 }
             });
         });

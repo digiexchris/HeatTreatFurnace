@@ -609,29 +609,30 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Still to check: that the screen can be read from where you stand, and its temperature limit near the case. Link the datasheets
 - [x] **DECIDED:** what the panel can do: load a stored profile, start, stop, choose the start point, hold a temperature, change mode, and clear a fault. Writing profiles and changing preferences stay on the web page
 - [x] **DECIDED:** the main controller is an ESP32-S3, which has enough pins for the panel. The pins are in Phase 5's table. The original ESP32 is the hardware simulator, because it needs a DAC
-- [ ] **Review the drawn screens:** [panel.html](frontend/docs/mockups/panel.html), with a knob and buttons that work. *Proposed there:*
+- [x] **REVIEWED:** the drawn screens, [panel.html](frontend/docs/mockups/panel.html), with a knob and buttons that work
   - Only START can start the heat, and it needs a second press. The knob only chooses. Jumping while running works the same way
   - STOP acts at once from any screen
   - Every main screen shows a knob and "MENU" in the bottom right corner, and turning or pressing the knob opens it. Label the knob "MENU: turn and press" on the panel itself
   - If the screen has dimmed, the first turn or press only brightens it. STOP and START still act
   - Start point: "Choose start point" is the first line of the menu when a profile is loaded. Turn to move the marker, press to set it, then START twice. START on the graph skips the setting step. While running it's "Jump to a point"
-  - It goes back to the main screen after a minute untouched, but never by itself while a fault is showing
-  - Dim the screen after 10 minutes untouched, and shift the picture a pixel now and then, because an OLED wears where it's lit. Turning the knob or a fault brightens it
+  - **DECIDED:** it goes back to the main screen after 30 seconds untouched. `Panel_Timeout` in Preferences changes this, from 5 to 600 seconds
+  - Turning the knob quickly moves 5 times as far, on the graph and for temperatures
+  - Dim the screen after 10 minutes untouched, and shift the picture a pixel now and then, because an OLED wears where it's lit. Using it or a fault brightens it
 - [x] **DECIDED:** a 2.42 inch screen, 128 by 64 pixels. The temperature is about 12 mm tall and the small text about 3 mm
 - [ ] Check which chip the 2.42 inch screen has, usually an SSD1309, and that the SSD1306 driver works with it
 
 **Build**
 
-- [ ] Put the menus in the shared library, with unit tests. They use the same commands, allowed-command list, and wording as the web page, so the two can't disagree
-- [ ] Always show the state, temperature, and target. A fault, open lid, or main power off takes over the screen and says what to do
-- [ ] Stop acts at once from any screen. Start says what it will do first, and needs a second press
-- [ ] Debounce the buttons and encoder. A stuck or disconnected button must never start the heat
-- [ ] Label the panel's Start and Stop so they can't be confused with ON, OFF, or the E-stop. Those stay wired directly, and work without the ESP32. Stop on the panel is a command, not a safety device
-- [ ] Show the furnace's name and IP address, so the web page can be found
-- [ ] Screen updates run at low priority on core 0 and can't delay the control loop. The furnace works the same with the screen unplugged
-- [ ] Use the chosen equipment type and temperature unit
-- [ ] A virtual panel in the simulator, with browser tests, and panel buttons in the hardware simulator (Phase 4.6)
-- [ ] Add the pins to the table in [control-architecture.md](firmware/docs/control-architecture.md), and the panel to the user guides (Phase 8) and schematic (Phase 9)
+- [x] Menus in the shared library ([Panel](firmware/lib/HeatTreatFurnace/Panel/)), with unit tests. They use the same commands, allowed-command list, and refusal messages as the web page
+- [x] Always show the state and temperature, and the target when there is one. A fault, open lid, or main power off takes over the main screen and says what to do
+- [x] Stop acts at once from any screen. Start says what it will do first, and needs a second press, at least half a second later, so a bouncing or double press can't start the heat
+- [x] Debounce the buttons and encoder. A button that's stuck when the furnace starts up does nothing, and START is ignored while STOP is held
+- [x] Show the furnace's name and IP address. Phase 5 fills them in
+- [x] Use the chosen equipment type. The panel has its own temperature unit (`Panel_Unit`), because the web page's °C/°F switch belongs to each browser
+- [x] A virtual panel in the PC simulator, opened with "Front Panel" beside the other simulator controls, with browser tests
+- [x] Panel buttons and knob in the hardware simulator (`panel start`, `panel right 3`). Three of its input wires moved to make room, and need 10 kΩ pull-downs: see its [wiring](firmware/hardware-simulator/README.md#wiring)
+- [x] Add the pins and behaviour to [control-architecture.md](firmware/docs/control-architecture.md)
+- The screen driver and wiring are in Phase 5, the user guide in Phase 8, and the panel's labels in Phase 9
 
 ## Phase 5: Run the controller on the real ESP32: sensors, outputs, storage, and Wi-Fi
 
@@ -683,6 +684,12 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [ ] Serve gzipped frontend files from flash
 - [ ] Firmware update with rollback, refused unless the furnace is OFF
 - [ ] HTTP endpoints as in `API.md`: use `GetUpdateRefusal`, tell the browser the update succeeded before rebooting, and refuse requests from other websites, including WebSocket connections
+- [ ] **Front panel:** connect the shared `FrontPanel` to a real screen, knob, and buttons
+  - Call `PanelInput::Sample` about every millisecond, and pass what it `Take`s to `FrontPanel::Handle` on the network task. Wake that task when there's an event, so STOP isn't delayed
+  - Draw the screen from a low-priority task on core 0, only when the picture changes. A missing or failing screen must not delay anything else, and it should come back when reconnected
+  - Lower the brightness while `IsDimmed`
+  - Pass the furnace's name, address, and Wi-Fi state to `SetNetwork`
+  - *On the bench:* pull the screen's cable during a run, hold each button at power-up, and turn the knob fast to look for missed clicks
 - [ ] Require login for control, preferences, and firmware update; no shipped default password
 
 **ACCEPTED:** pins, set in Kconfig. These are placeholders to confirm before wiring:
@@ -783,6 +790,7 @@ For the person building or running the furnace, not the developer. **DECIDED:** 
 
 - [x] First draft of the [fault codes](docs/user/fault-codes.md): what each one means and what to check
 - [ ] Update the fault codes with the final Phase 4.5 wording, and link each fault message in the web page to its entry in the wiki. The message itself must say enough to act on, because the link needs internet. A test checks that every code in the firmware is on the page
+- [ ] A page on using the front panel: opening the menu, running a profile, choosing the start point, jumping, and holding a temperature
 - [ ] Fill in the pages from Phase 7.7, and publish them
 - [ ] `README.md` for the project: what it is, pictures, what it can and can't do, and links to the guides
 - [ ] Quick start: ON button, load a profile, Start, Stop, and what a normal run looks like
@@ -810,6 +818,7 @@ For the person building or running the furnace, not the developer. **DECIDED:** 
 Turn section 3 of [control-architecture.md](firmware/docs/control-architecture.md) into a circuit someone else can build. The bench hardware for Phase 5 can be wired by hand first; what's learned there goes into this design.
 
 - [ ] Find out whether the schematic can be drawn in KiCad through a KiCad MCP server, or by generating the files directly. Otherwise, provide a complete connection list to draw it from
+- [ ] Label the front panel. The knob says "MENU: turn and press". Its START and STOP can't be mistaken for ON, OFF, or the E-stop, which stay wired directly and work without the ESP32. STOP on the panel is a command, not a safety device
 - [ ] **Schematic,** covering:
   - Power: fused supply from ahead of K2, regulators, and the RESET button
   - ESP32-S3 module, with its USB port for flashing and JTAG

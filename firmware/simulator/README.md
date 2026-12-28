@@ -116,6 +116,15 @@ Open **Faults** in the page header to switch faults on and off: failed or displa
 
 The lid switch can chatter or be disconnected, which both read as an open lid. "Contacts disagree" means the lid reads closed while its other contact keeps K1's coil off, which the self-test finds as fault 401.
 
+### Front Panel
+
+"Front Panel" beside the other simulator controls opens a stand-in for the screen, knob, and buttons at `/panel`. The picture comes from the same code as on the real furnace, pixel for pixel. It works in real time, whatever the simulation speed.
+
+- `GET /api/panel` returns the screen: `pixels` in hexadecimal, a byte for every 8 pixels down, plus its `text` and `isDimmed`
+- `POST /api/panel/left`, `right`, `press`, `start`, or `stop` uses it
+
+Only the simulator has these addresses.
+
 ### Conditions
 
 Open **Conditions** in the page header to change what the furnace is like. Values return to normal when the simulator starts.
