@@ -614,7 +614,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - STOP acts at once from any screen
   - It goes back to the main screen after a minute untouched, but never by itself while a fault is showing
   - Dim the screen after 10 minutes untouched, and shift the picture a pixel now and then, because an OLED wears where it's lit. Turning the knob or a fault brightens it
-- [ ] **DECIDE:** the screen's size. On the common 0.96 inch one, the temperature is about 5 mm tall and the small text about 1 mm. A 2.42 inch one has the same 128 by 64 pixels and shows them about 12 mm and 3 mm tall. It usually has an SSD1309, which is close to the SSD1306, so check that the driver works with it
+- [x] **DECIDED:** a 2.42 inch screen, 128 by 64 pixels. The temperature is about 12 mm tall and the small text about 3 mm
+- [ ] Check which chip the 2.42 inch screen has, usually an SSD1309, and that the SSD1306 driver works with it
 
 **Build**
 
