@@ -612,6 +612,9 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 - [ ] **Review the drawn screens:** [panel.html](frontend/docs/mockups/panel.html), with a knob and buttons that work. *Proposed there:*
   - Only START can start the heat, and it needs a second press. The knob only chooses. Jumping while running works the same way
   - STOP acts at once from any screen
+  - Every main screen shows a knob and "MENU" in the bottom right corner, and turning or pressing the knob opens it. Label the knob "MENU: turn and press" on the panel itself
+  - If the screen has dimmed, the first turn or press only brightens it. STOP and START still act
+  - Start point: "Choose start point" is the first line of the menu when a profile is loaded. Turn to move the marker, press to set it, then START twice. START on the graph skips the setting step. While running it's "Jump to a point"
   - It goes back to the main screen after a minute untouched, but never by itself while a fault is showing
   - Dim the screen after 10 minutes untouched, and shift the picture a pixel now and then, because an OLED wears where it's lit. Turning the knob or a fault brightens it
 - [x] **DECIDED:** a 2.42 inch screen, 128 by 64 pixels. The temperature is about 12 mm tall and the small text about 3 mm
