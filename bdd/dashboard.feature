@@ -267,7 +267,7 @@ Feature: Dashboard View
   @dashboard @current-sensor
   Scenario: New elements are learned again
     Given the current sensor is calibrated
-    When I click "Detect Element Current" in Preferences and confirm
+    When I click "Calibrate Element Current" in Preferences and confirm
     Then the sensor should stay calibrated
     And the energy card should show "Calibrating..." while it learns the new elements' current
     And then show kWh again, with nothing lost from the total

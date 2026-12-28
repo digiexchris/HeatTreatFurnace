@@ -647,6 +647,10 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Record the temperature ripple, the power needed to hold, the current reading and failed checks, the SSR's heatsink temperature, and whether lights flicker on the same supply
   - Element life can't be tested this way. It would take thousands of hours, so that part rests on Watlow's tests
   - Update the default, the recommended range, and the [guide](docs/user/pid-window.md) from the results
+- [ ] **DECIDE: how the element current is measured and kept, once it can be tried on real elements.** Energy, the 10% reminder, and the 30% fault limits all depend on it, so it needs to be right. The simulator can't settle it, because its elements follow a tidy datasheet curve
+  - *How it works now:* a table with one current for every 50°C. Calibrating with the clamp meter sets the sensor's scale and clears the table. After that, 5 good SSR checks at a temperature fill in its entry while the furnace heats normally. Each later run moves an entry a quarter of the way to what it measured. "Calibrate Element Current" clears the table but keeps the sensor's scale
+  - *Measure:* the current from cold to the highest working temperature, heating and cooling, on several runs, against a clamp meter. Log the line voltage too
+  - *Then decide:* whether 50°C steps and 5 checks are right; whether elements still cold at the start of a pulse, or much hotter than the furnace at full power, spoil the readings; how to tell ageing from a change in line voltage; and whether a separate calibration run, from cold to hot, would be better than learning during normal use
 - [ ] Implement `IFileStore` on LittleFS. Everything saved goes through it: profiles, preferences, logs, history, faults, calibration, and run recovery. `Write` must replace a file completely or not at all, by writing a temporary file and renaming it
 - [ ] Create `FurnaceApp` with a history buffer of 2,880 points at 30-second intervals, and call its `Flush` before a planned restart
 - [ ] Get the time over NTP, from the servers in the preferences, and pass it to `FurnaceApp::SetInternetTime` whenever it arrives. Nothing waits for it
@@ -744,7 +748,7 @@ The web page already links to wiki pages that don't exist. This phase makes the 
 - [ ] Create `docs/wiki/`, with one Markdown file for each page. GitHub names each page after its file, so `PID-Window.md` becomes `/wiki/PID-Window`
 - [ ] `Home.md` with links to every page, and `_Sidebar.md` for the menu
 - [ ] Move the drafts there from `docs/user/`, renamed to match the web page's links: fault codes, profile file format, and choosing a PID window. Update the links to them in this plan and the other documents
-- [ ] Write the pages that the web page links to and that have no draft: `Element-current` (why it changes, calibrating, Detect Element Current, and the reminder) and `Energy` (how it's worked out, and what each figure covers)
+- [ ] Write the pages that the web page links to and that have no draft: `Element-current` (why it changes, calibrating, Calibrate Element Current, and the reminder) and `Energy` (how it's worked out, and what each figure covers)
 - [ ] A test that every wiki link in the web page has a file in `docs/wiki/`, and that links between the pages work
 - [ ] A script that copies the folder to the wiki. A GitHub wiki is its own git repository, separate from this one, so the folder here is the original and changes made on GitHub's website would be overwritten
 - [ ] **You:** switch the wiki on in the repository's settings and create its first page there. GitHub doesn't create the wiki's repository until then

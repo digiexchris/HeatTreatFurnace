@@ -145,8 +145,8 @@ export function calibrateCurrent() {
 }
 
 export async function learnCurrent() {
-  const message = say('Do this after fitting new elements. The furnace forgets the current of the old elements, and measures the new ones as it heats. If you also changed the current sensor or its wiring, calibrate it with a clamp meter instead.');
-  if (await ask('Detect the element current again?', message, 'Detect Element Current')) sendCommand('learn_current');
+  const message = say('Do this after fitting new elements. The furnace forgets the current of the old elements, and measures the new ones by itself as it heats, at each temperature. You do not need a clamp meter. If you also changed the current sensor or its wiring, use Calibrate instead, with a clamp meter.');
+  if (await ask('Calibrate the element current again?', message, 'Calibrate Element Current')) sendCommand('learn_current');
 }
 
 export function initSimulatedFaults() {

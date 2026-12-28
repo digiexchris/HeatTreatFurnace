@@ -162,7 +162,9 @@ test(scenario('dashboard', 'Move along the chart at the same zoom'), async ({ op
   const end = await view();
   expect(width(end)).toBeGreaterThan(width(before) - 3);
   await later.click();
-  expect(await view()).toEqual(end);
+  // The end moves on with the time, so a minute may have passed
+  const still = await view();
+  still.forEach((minute, i) => expect(minutesBetween(end[i], minute)).toBeLessThanOrEqual(1));
 });
 
 test(scenario('dashboard', 'The start point is shown beside Start'), async ({ operator }) => {
@@ -423,7 +425,7 @@ test(scenario('dashboard', 'New elements are learned again'), async ({ operator 
   await expect(operator.text('calibrationStatus')).toHaveText('Calibrated');
   await operator.setSpeed(1);
   await operator.text('learnBtn').click();
-  await operator.answer('Detect the element current again?', 'Detect Element Current');
+  await operator.answer('Calibrate the element current again?', 'Calibrate Element Current');
   await expect(operator.text('calibrationStatus')).toHaveText('Calibrated');
   await operator.go('#/');
   await expect(operator.text('dashEnergy')).toHaveText('Calibrating...');
