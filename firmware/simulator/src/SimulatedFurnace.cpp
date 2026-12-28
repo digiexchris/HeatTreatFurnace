@@ -2,19 +2,22 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace Simulator
 {
     using ::Furnace::SimulatedCondition;
     using ::Furnace::SimulatedFault;
+    using FurnaceBench::Condition;
+    using FurnaceBench::Fault;
+
+    static_assert(static_cast<int>(SimulatedCondition::K2Delay) == static_cast<int>(Condition::K2Delay));
 
     SimulatedFurnace::SimulatedFurnace()
     {
-        std::ranges::transform(Config::CONDITIONS, myConditions.begin(), &Config::Condition::normal);
-        myKilnTemp = GetCondition(SimulatedCondition::RoomTemp);
-        myReadings.kilnTemp = myKilnTemp;
-        myReadings.caseTemp = myKilnTemp;
-        myReadings.boardTemp = myKilnTemp + Config::BOARD_WARMTH;
+        myReadings.kilnTemp = static_cast<float>(myModel.GetKilnProbeTemp());
+        myReadings.caseTemp = static_cast<float>(myModel.GetCaseTemp());
+        myReadings.boardTemp = static_cast<float>(myModel.GetBoardTemp());
         myReadings.isKilnValid = true;
         myReadings.isCaseValid = true;
         myReadings.isLidClosed = true;
@@ -51,7 +54,7 @@ namespace Simulator
         if (step.isOn != mySsrInput)
         {
             mySsrInput = step.isOn;
-            mySsrChanges.emplace_back(myNow + PrivGetDelay(SimulatedCondition::SsrDelay), mySsrInput);
+            mySsrChanges.emplace_back(myNow + myModel.GetDelay(Condition::SsrDelay), mySsrInput);
         }
         PrivMoveSsr();
     }
@@ -63,29 +66,6 @@ namespace Simulator
             mySsr = mySsrChanges.front().second;
             mySsrChanges.pop_front();
         }
-    }
-
-    void SimulatedFurnace::PrivMoveContactors(Millis anElapsed)
-    {
-        const bool isChattering = PrivHas(SimulatedFault::LidSwitchChattering) && (std::chrono::duration_cast<Millis>(myNow) / Config::LID_CHATTER) % 2 != 0;
-        const bool isSwitchClosed = !myIsLidOpen && !isChattering;
-        myReadings.isLidClosed = isSwitchClosed && !PrivHas(SimulatedFault::LidSwitchDisconnected);
-
-        const bool isK1Coil = myK1 && isSwitchClosed && !PrivHas(SimulatedFault::LidContactsDisagree);
-        myK1Time = isK1Coil == myK1Coil ? myK1Time + anElapsed : Millis{0};
-        myK1Coil = isK1Coil;
-        if (myK1Time >= PrivGetDelay(SimulatedCondition::K1Delay))
-        {
-            myReadings.isK1Closed = myK1Coil;
-        }
-        myReadings.isK1Closed = myReadings.isK1Closed || PrivHas(SimulatedFault::K1StuckClosed);
-
-        myK2Time += anElapsed;
-        if (myK2Time >= PrivGetDelay(SimulatedCondition::K2Delay))
-        {
-            myReadings.isK2Closed = myK2Coil;
-        }
-        myReadings.isK2Closed = myReadings.isK2Closed || PrivHas(SimulatedFault::K2StuckClosed);
     }
 
     void SimulatedFurnace::PrivCrossZero()
@@ -104,18 +84,17 @@ namespace Simulator
     float SimulatedFurnace::PrivGetCurrent() const
     {
         const auto count = std::count(myHalfCycles.begin(), myHalfCycles.end(), true);
-        return PrivGetElementCurrent() * std::sqrt(static_cast<float>(count) / static_cast<float>(myHalfCycles.size()));
+        return static_cast<float>(myModel.GetElementCurrent()) * std::sqrt(static_cast<float>(count) / static_cast<float>(myHalfCycles.size()));
     }
 
     void SimulatedFurnace::SetK1(bool anIsClosed)
     {
-        myK1 = anIsClosed;
+        myCoils.k1 = anIsClosed;
     }
 
     void SimulatedFurnace::SetK2Hold(bool anIsHeld)
     {
-        myK2Hold = anIsHeld;
-        PrivSwitchK2(myK2Coil && anIsHeld);
+        myCoils.k2Hold = anIsHeld;
     }
 
     void SimulatedFurnace::PulseWatchdog()
@@ -125,40 +104,56 @@ namespace Simulator
 
     void SimulatedFurnace::PressButton(bool anIsOn)
     {
-        PrivSwitchK2(anIsOn && myK2Hold);
-    }
-
-    void SimulatedFurnace::PrivSwitchK2(bool anIsOn)
-    {
-        myK2Time = anIsOn == myK2Coil ? myK2Time : Millis{0};
-        myK2Coil = anIsOn;
+        anIsOn ? myModel.PressOn() : myModel.PressOff();
     }
 
     void SimulatedFurnace::SetLid(bool anIsOpen)
     {
-        myIsLidOpen = anIsOpen;
+        myModel.SetLid(anIsOpen);
     }
 
     void SimulatedFurnace::SetCondition(SimulatedCondition aCondition, float aValue)
     {
-        const auto index = static_cast<size_t>(aCondition);
-        if (index < myConditions.size() && std::isfinite(aValue))
+        if (static_cast<size_t>(aCondition) < Config::CONDITION_COUNT)
         {
-            myConditions[index] = std::clamp(aValue, Config::CONDITIONS[index].lowest, Config::CONDITIONS[index].highest);
+            myModel.SetCondition(static_cast<Condition>(aCondition), static_cast<double>(aValue));
         }
+    }
+
+    float SimulatedFurnace::GetCondition(SimulatedCondition aCondition) const
+    {
+        return static_cast<float>(myModel.GetCondition(static_cast<Condition>(aCondition)));
     }
 
     void SimulatedFurnace::SetFault(::Furnace::SimulatedFault aFault, bool anIsActive)
     {
         const uint32_t bit = 1U << static_cast<uint32_t>(aFault);
         myFaults = anIsActive ? (myFaults | bit) : (myFaults & ~bit);
+
+        // Thermocouple failures aren't here, because only the readings show them
+        switch (aFault)
+        {
+            case SimulatedFault::CaseOverheated:
+                myModel.HoldCaseTemp(anIsActive ? std::optional(Config::OVERHEATED_CASE_TEMP) : std::nullopt);
+                break;
+            case SimulatedFault::SsrStuckOn: myModel.SetFault(Fault::SsrStuckOn, anIsActive); break;
+            case SimulatedFault::K1StuckClosed: myModel.SetFault(Fault::K1StuckClosed, anIsActive); break;
+            case SimulatedFault::K2StuckClosed: myModel.SetFault(Fault::K2StuckClosed, anIsActive); break;
+            case SimulatedFault::ElementFailed: myModel.SetFault(Fault::ElementFailed, anIsActive); break;
+            case SimulatedFault::KilnThermocoupleDisplaced: myModel.SetFault(Fault::KilnProbeOutOfPlace, anIsActive); break;
+            case SimulatedFault::LidSwitchChattering: myModel.SetFault(Fault::LidSwitchChattering, anIsActive); break;
+            case SimulatedFault::LidSwitchDisconnected: myModel.SetFault(Fault::LidSwitchDisconnected, anIsActive); break;
+            case SimulatedFault::LidContactsDisagree: myModel.SetFault(Fault::LidContactsDisagree, anIsActive); break;
+            default: break;
+        }
     }
 
     void SimulatedFurnace::Advance(Millis anElapsed)
     {
-        const float seconds = static_cast<float>(anElapsed.count()) / 1000.0f;
-        const float room = GetCondition(SimulatedCondition::RoomTemp);
-        PrivMoveContactors(anElapsed);
+        myModel.Switch(anElapsed, myCoils);
+        myReadings.isK1Closed = myModel.IsK1FeedbackClosed();
+        myReadings.isK2Closed = myModel.IsK2FeedbackClosed();
+        myReadings.isLidClosed = myModel.IsLidFeedbackClosed();
 
         const std::chrono::nanoseconds end = myNow + anElapsed;
         myPoweredTime = std::chrono::nanoseconds{0};
@@ -166,7 +161,7 @@ namespace Simulator
         {
             const auto next = std::max(myNow, std::min({myNextCrossing, myNextTimer, mySsrChanges.empty() ? end : mySsrChanges.front().first, end}));
             // A contactor cuts the current at once, even between crossings
-            myIsConducting = myIsConducting && myReadings.isK1Closed && myReadings.isK2Closed;
+            myIsConducting = myIsConducting && myModel.CanConduct();
             myPoweredTime += myIsConducting ? next - myNow : std::chrono::nanoseconds{0};
             myNow = next;
             if (myNow >= myNextTimer)
@@ -181,13 +176,8 @@ namespace Simulator
         }
         myReadings.current = PrivGetCurrent();
 
-        // A volt less is also an amp less
-        const float voltage = GetCondition(SimulatedCondition::LineVoltage) / 100.0f;
-        const float power = GetCondition(SimulatedCondition::HeaterPower) / 100.0f * voltage * PrivGetElementCurrent() / Config::ELEMENT_CURRENT;
-        const float share = seconds > 0.0f ? std::chrono::duration<float>(myPoweredTime).count() / seconds : 0.0f;
-        const float cooling = Config::COOLING_COEFFICIENT * (myIsLidOpen ? Config::OPEN_LID_COOLING : 1.0f);
-        const float loss = cooling * (myKilnTemp - room);
-        myKilnTemp += (Config::HEATER_POWER * power * share - loss) * seconds / (GetCondition(SimulatedCondition::HeatCapacity) / 100.0f);
+        const double share = anElapsed > Millis{0} ? std::chrono::duration<double>(myPoweredTime) / std::chrono::duration<double>(anElapsed) : 0.0;
+        myModel.Heat(anElapsed, share);
 
         // A failed reading keeps the last good value, and gets older
         myReadings.isKilnValid = !PrivHas(SimulatedFault::KilnThermocouple);
@@ -195,45 +185,23 @@ namespace Simulator
         myReadings.kilnAge = myReadings.isKilnValid ? Millis{0} : myReadings.kilnAge + anElapsed;
         if (myReadings.isKilnValid)
         {
-            // A displaced thermocouple settles near room temperature
-            const float seen = PrivHas(SimulatedFault::KilnThermocoupleDisplaced) ? room : myKilnTemp;
-            const bool isFollowing = seen == myKilnTemp && std::fabs(seen - myReadings.kilnTemp) < 5.0f;
-            const float follow = isFollowing ? 1.0f : seconds / Config::THERMOCOUPLE_TIME;
-            myReadings.kilnTemp += (seen - myReadings.kilnTemp) * follow;
+            myReadings.kilnTemp = static_cast<float>(myModel.GetKilnProbeTemp());
         }
 
-        const float normal = room + (myKilnTemp - room) * Config::CASE_TEMP_FACTOR;
-        myReadings.boardTemp = room + Config::BOARD_WARMTH + (normal - room) * Config::BOARD_TEMP_FACTOR;
+        myReadings.boardTemp = static_cast<float>(myModel.GetBoardTemp());
 
         myReadings.isCaseValid = !PrivHas(SimulatedFault::CaseThermocouple);
         myReadings.caseError = myReadings.isCaseValid ? HeatTreatFurnace::Control::SensorError::None : HeatTreatFurnace::Control::SensorError::OpenCircuit;
         myReadings.caseAge = myReadings.isCaseValid ? Millis{0} : myReadings.caseAge + anElapsed;
         if (myReadings.isCaseValid)
         {
-            myReadings.caseTemp = PrivHas(SimulatedFault::CaseOverheated) ? Config::OVERHEATED_CASE_TEMP : normal;
+            myReadings.caseTemp = static_cast<float>(myModel.GetCaseTemp());
         }
     }
 
     bool SimulatedFurnace::PrivIsPowered() const
     {
-        const bool isSsrOn = mySsr || PrivHas(SimulatedFault::SsrStuckOn);
-        return isSsrOn && myReadings.isK1Closed && myReadings.isK2Closed && !PrivHas(SimulatedFault::ElementFailed);
-    }
-
-    Millis SimulatedFurnace::PrivGetDelay(SimulatedCondition aCondition) const
-    {
-        return Millis{std::lround(GetCondition(aCondition))};
-    }
-
-    float SimulatedFurnace::PrivGetElementCurrent() const
-    {
-        constexpr auto LAST = static_cast<float>(Config::ELEMENT_RESISTANCE.size() - 1);
-        const float place = std::clamp(myKilnTemp / Config::ELEMENT_RESISTANCE_STEP, 0.0f, LAST);
-        const auto below = static_cast<size_t>(place);
-        const size_t above = std::min(below + 1, Config::ELEMENT_RESISTANCE.size() - 1);
-        const float resistance = std::lerp(Config::ELEMENT_RESISTANCE[below], Config::ELEMENT_RESISTANCE[above], place - static_cast<float>(below));
-        const float wear = 1.0f - GetCondition(SimulatedCondition::ElementWear) / 100.0f;
-        return Config::ELEMENT_CURRENT * GetCondition(SimulatedCondition::LineVoltage) / 100.0f * wear / resistance;
+        return (mySsr || myModel.Has(Fault::SsrStuckOn)) && myModel.CanConduct();
     }
 
     bool SimulatedFurnace::PrivHas(::Furnace::SimulatedFault aFault) const

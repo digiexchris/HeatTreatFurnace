@@ -56,6 +56,7 @@ target_include_directories(furnace_simulator PRIVATE
 
 target_link_libraries(furnace_simulator
         HeatTreatFurnace
+        FurnaceBench
         uSockets
         z
 )

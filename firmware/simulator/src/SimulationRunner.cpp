@@ -91,7 +91,7 @@ namespace Simulator
         aState.isSimulator = true;
         aState.hasSimulatedInternet = myHasInternet;
         aState.simulatedFaults = myFurnace.GetFaults();
-        for (size_t i = 0; i < Config::CONDITIONS.size(); ++i)
+        for (size_t i = 0; i < Config::CONDITION_COUNT; ++i)
         {
             aState.simulatedConditions.push_back(myFurnace.GetCondition(static_cast<::Furnace::SimulatedCondition>(i)));
         }

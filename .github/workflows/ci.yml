@@ -46,6 +46,16 @@ jobs:
           name: browser-tests
           path: build/e2e
 
+  hardware-simulator:
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5.7
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -C firmware/hardware-simulator -B "$RUNNER_TEMP/build" build
+
   frontend:
     runs-on: ubuntu-24.04
     defaults:

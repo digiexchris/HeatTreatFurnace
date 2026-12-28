@@ -48,6 +48,8 @@ idf.py flash
 idf.py monitor
 ```
 
+4. To test the controller without a furnace, a second ESP32 can stand in for the hardware: see [hardware-simulator](hardware-simulator/README.md)
+
 ## Component Organization
 
 - **`firmware/components/`**: Hardware-agnostic components that work with both ESP32 and Linux targets. Use only standard C/C++ libraries, no ESP-IDF hardware APIs.

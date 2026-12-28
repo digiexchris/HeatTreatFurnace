@@ -3,6 +3,7 @@
 #include "Communication/Generated/furnace_generated.h"
 #include "Control/IFurnaceIo.hpp"
 #include "Control/SsrTimer.hpp"
+#include "FurnaceBench/FurnaceModel.hpp"
 #include "SimulatorConfig.hpp"
 
 #include <array>
@@ -18,7 +19,7 @@ namespace Simulator
      * @brief Simulated kiln, contactors, SSR and sensors
      *
      * Knows nothing about modes or targets: like the real furnace, it heats when both contactors are closed
-     * and the SSR is on. The SSR only switches when the mains voltage crosses zero, twice in each cycle.
+     * and the SSR is on. The furnace itself is shared with the hardware simulator; this adds the SSR's timing. The SSR only switches when the mains voltage crosses zero, twice in each cycle.
      */
     class SimulatedFurnace : public HeatTreatFurnace::Control::IFurnaceIo
     {
@@ -38,9 +39,9 @@ namespace Simulator
         void SetLid(bool anIsOpen);
 
         void SetCondition(::Furnace::SimulatedCondition aCondition, float aValue);
-        [[nodiscard]] float GetCondition(::Furnace::SimulatedCondition aCondition) const { return myConditions.at(static_cast<size_t>(aCondition)); }
+        [[nodiscard]] float GetCondition(::Furnace::SimulatedCondition aCondition) const;
         /// What the furnace really is, whatever the sensor says
-        [[nodiscard]] float GetKilnTemp() const { return myKilnTemp; }
+        [[nodiscard]] float GetKilnTemp() const { return static_cast<float>(myModel.GetKilnTemp()); }
 
         void SetFault(::Furnace::SimulatedFault aFault, bool anIsActive);
         /// One bit for each SimulatedFault that's on
@@ -53,21 +54,15 @@ namespace Simulator
         void PrivRunTimer();
         /// The SSR follows its input after a delay
         void PrivMoveSsr();
-        void PrivSwitchK2(bool anIsOn);
-        void PrivMoveContactors(Millis anElapsed);
-        [[nodiscard]] Millis PrivGetDelay(::Furnace::SimulatedCondition aCondition) const;
-        [[nodiscard]] float PrivGetElementCurrent() const; ///< While on
         /// The mains voltage crosses zero: record the half cycle that ends, and start the next
         void PrivCrossZero();
         [[nodiscard]] float PrivGetCurrent() const; ///< Over the last 2 mains cycles
         [[nodiscard]] bool PrivHas(::Furnace::SimulatedFault aFault) const;
 
         HeatTreatFurnace::Control::Readings myReadings;
-        std::array<float, Config::CONDITIONS.size()> myConditions{};
-        float myKilnTemp;
+        FurnaceBench::FurnaceModel myModel;
+        FurnaceBench::Coils myCoils;
         uint32_t myFaults = 0U;
-        Millis myK1Time{0}; ///< Since each coil was switched
-        Millis myK2Time{0};
         std::deque<std::pair<std::chrono::nanoseconds, bool>> mySsrChanges; ///< Those its output hasn't followed yet
         HeatTreatFurnace::Control::SsrTimer mySsrTimer;
         HeatTreatFurnace::Control::SsrStatus myMeasured;
@@ -80,11 +75,6 @@ namespace Simulator
         float myPeakCurrent = 0.0f;
         bool mySsrInput = false;
         bool mySsr = false;
-        bool myIsLidOpen = false;
-        bool myK1Coil = false; ///< Commanded on, with the lid switch's contact closed
         bool myIsConducting = false; ///< Until the next crossing
-        bool myK1 = false;
-        bool myK2Hold = false;
-        bool myK2Coil = false;
     };
 }

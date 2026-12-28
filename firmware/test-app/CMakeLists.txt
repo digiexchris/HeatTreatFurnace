@@ -42,6 +42,7 @@ add_executable(test_app
         main/Control/test_Safety.cpp
         main/Simulator/test_SimulatedFurnace.cpp
         ../simulator/src/SimulatedFurnace.cpp
+        main/Bench/test_Bench.cpp
         main/Control/test_ElementTable.cpp
         main/Storage/test_ElementStore.cpp
         main/Storage/test_SafetyRecorder.cpp
@@ -58,6 +59,7 @@ add_executable(test_app
 
 target_link_libraries(test_app
         HeatTreatFurnace
+        FurnaceBench
         doctest::doctest
         trompeloeil::trompeloeil
 )

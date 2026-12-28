@@ -12,6 +12,7 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/firmware/lib)
 add_subdirectory(firmware/lib/etl-20.44.2)
 add_subdirectory(firmware/lib/fmt-12.1.0)
 add_subdirectory(firmware/lib/HeatTreatFurnace)
+add_subdirectory(firmware/lib/FurnaceBench)
 
 if (FURNACE_BUILD_TESTS)
     enable_testing()

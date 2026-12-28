@@ -584,16 +584,17 @@ Each item needs a control in the simulator's strip on the page, a unit test, and
 
 ## Phase 4.6: Build a second ESP32 that stands in for the furnace hardware
 
-A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both thermocouple chips, the current transformer, the watchdog, and the furnace buttons. Its console sets conditions and shows what the main ESP32 is doing. **Paused until Phase 4.5 is done.** A first draft of its furnace model and commands is in `build/handover/FurnaceBench`. It hasn't been compiled or tested.
+A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both thermocouple chips, the current transformer, the watchdog, and the furnace buttons. Its console sets conditions and shows what the main ESP32 is doing. It's in [firmware/hardware-simulator](firmware/hardware-simulator/README.md), with its wiring and commands.
 
-- [ ] Furnace model shared with the PC simulator, so both behave the same
-- [ ] Console: set temperatures, break any part, press buttons, open the lid, cut the power; show SSR duty, contactors, watchdog pulses, and sensor reads
-- [ ] Offer the same faults and conditions as the PC simulator: the lid switch chattering, disconnected, or with its two contacts disagreeing; room temperature, line voltage, element wear, heater power, heat capacity, and how long the SSR, K1, and K2 take to switch
-- [ ] Pretend to be two MAX31855 chips on one bus. Check first that an ESP32 releases the shared data line while it isn't selected; if not, each needs a buffer chip
-- [ ] A 60 Hz signal for the current sensor input. Needs the current transformer's rating, burden resistor, and bias voltage, which are still to be chosen (Phase 9). Include a signal past the ADC's range
-- [ ] Warn when K1 moves while the SSR is on
-- [ ] Wiring guide, keeping GPIO 12 to 15 free on the main ESP32 for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
-- [ ] Unit tests on the PC, and a build in CI
+- [x] Furnace model shared with the PC simulator, so both behave the same: `firmware/lib/FurnaceBench`
+- [x] Console: set temperatures, break any part, press buttons, open the lid, cut the power; show SSR duty, contactors, watchdog pulses, and sensor reads
+- [x] Offer the same faults and conditions as the PC simulator: the lid switch chattering, disconnected, or with its two contacts disagreeing; room temperature, line voltage, element wear, heater power, heat capacity, and how long the SSR, K1, and K2 take to switch
+- [x] Pretend to be two MAX31855 chips on one bus. It isn't confirmed that an ESP32 releases the shared data line while it isn't selected, so the wiring uses a 74HC125 buffer. The guide has a check to find out whether it's needed
+- [x] A 50 or 60 Hz signal for the current sensor input, switched at the zero crossings, including one past the ADC's range. Its size is a placeholder until the current transformer, burden resistor, and bias voltage are chosen (Phase 9): `set ct` and `set ct-middle` change it
+- [x] Warn when K1 moves while the SSR is on
+- [x] Wiring guide, keeping GPIO 12 to 15 free on the main ESP32 for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
+- [x] Unit tests on the PC, and a build in CI
+- [ ] Try it on a real ESP32: the guide's "First checks", with a scope or a meter. So far it has only run in an emulator
 
 ## Phase 4.7: Design and build a front panel: screen, Start and Stop buttons, and encoder
 
