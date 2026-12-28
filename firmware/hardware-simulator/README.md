@@ -10,8 +10,7 @@ You control it from a text console: set a temperature, break a part, open the li
 
 ## What you need
 
-- An original ESP32 board, such as one with an ESP32-WROOM-32. The S2 also has a DAC, but the pins and settings here are for the original. The S3, C3, and C6 have no DAC, and don't work
-- A 74HC125 buffer chip (**HC**, powered from 3.3 V)
+- An original ESP32 board, such as one with an ESP32-WROOM-32. The current signal comes from its DAC. An S3 has no DAC, but could make the signal with fast PWM and a small filter, which would need changes here. The C3 and C6 have only one usable SPI port, and two thermocouple chips need two
 - Series resistors: 1 kΩ for each signal wire. They protect both boards if a pin is set up wrongly, or if only one board has power
 
 ## Build and flash
@@ -38,8 +37,8 @@ Connect the two boards' grounds first. The `wiring` command shows this table wit
 | MAX31855 clock | from main | 18 | 18 | |
 | Kiln chip select | from main | 19 | 5 | not selected |
 | Case chip select | from main | 21 | 17 | not selected |
-| Kiln chip data | to main | 22, through the buffer | 19 | |
-| Case chip data | to main | 23, through the buffer | 19 | |
+| Kiln chip data | to main | 22 | 19 | |
+| Case chip data | to main | 23 | 19 | |
 | Element current | to main | 25 | 35 | |
 | K1 feedback | to main | 4 | 34 | closed |
 | K2 feedback | to main | 13 | 39 | closed |
@@ -53,7 +52,13 @@ The main ESP32's pins are the placeholders in [control-architecture.md](../docs/
 
 ### The thermocouple data line
 
-Two real MAX31855 chips can share one data wire, because each lets go of it while it isn't selected. I haven't confirmed that an ESP32 does the same, so each data pin goes through one gate of the 74HC125:
+The real furnace needs nothing special here: a MAX31855 lets go of the data wire while its chip select is off, so two can share it.
+
+The simulator is an ESP32 pretending to be both chips, on two pins. Whether those pins let go in the same way isn't confirmed. Join both to the main ESP32's GPIO 19, each through its own 1 kΩ resistor, which keeps it harmless if they don't. Then check:
+
+1. Run `kiln hold 500` and `case 40`
+2. If the main ESP32 reads 500°C and 40°C steadily, nothing more is needed
+3. If the readings are wrong or jump about, put a 74HC125 buffer between them, powered from 3.3 V:
 
 | 74HC125 pin | Connect to |
 |---|---|
@@ -64,8 +69,6 @@ Two real MAX31855 chips can share one data wire, because each lets go of it whil
 | 2A | Simulator GPIO 23 |
 | 2Y | Main GPIO 19 |
 | VCC / GND | 3.3 V / ground. Tie the unused gates' inputs and OE to 3.3 V |
-
-*To find out whether the buffer is needed:* disconnect GPIO 22 and hold the main ESP32 in reset with `power off`. Connect GPIO 22 to 3.3 V through 10 kΩ and measure its voltage, then to ground through 10 kΩ and measure again. If it follows the resistor both times, the ESP32 lets go of the line. Check GPIO 23 the same way. If both do, connect them straight to the main ESP32's GPIO 19.
 
 Start with a clock of 1 MHz or less. An ESP32 answers more slowly than a real MAX31855.
 
@@ -134,5 +137,5 @@ Do these on the real boards before relying on it. Nothing here has been measured
 
 1. **On its own:** run `status`. Look at GPIO 25 with a scope, using `fault ssr-stuck-on on`, `fault k1-stuck-closed on`, and `fault k2-stuck-closed on`. It should be a clean 60 Hz wave of 0.76 V each way
 2. **Watch line:** connect GPIO 26 to 3.3 V and then ground a few times, and check that `status` counts the pulses
-3. **Data line:** the buffer check above
-4. **With the controller:** run `wiring`, and switch each output to check that every wire is in the right place
+3. **With the controller:** run `wiring`, and switch each output to check that every wire is in the right place
+4. **Data line:** the check in [The thermocouple data line](#the-thermocouple-data-line)

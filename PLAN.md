@@ -75,7 +75,7 @@ From `.claude/rules/` and `CLAUDE.md`:
 - [x] Align the frontend `flatbuffers` package (24.12.23) with the C++ version (23.5.26)
 - [x] Build and run the existing C++ tests: 81 of 81 pass
 - [x] Write CI for host tests, simulator build, frontend typecheck/build, clang-tidy, and MISRA; add the ESP32 build in Phase 5
-- [ ] Confirm CI passes on GitHub after the first push
+- [ ] Confirm CI passes on GitHub. It runs only when started by hand: Actions, CI, Run workflow
 - [x] Add an MIT licence
 - [x] Remove the PIDKiln files, which are GPL-2.0, and rewrite `config.conf`
 - [x] User rebuilds and reloads the container, after the tools above are added
@@ -589,11 +589,11 @@ A second ESP32 wired to the main one. It stands in for K1, K2, the SSR, both the
 - [x] Furnace model shared with the PC simulator, so both behave the same: `firmware/lib/FurnaceBench`
 - [x] Console: set temperatures, break any part, press buttons, open the lid, cut the power; show SSR duty, contactors, watchdog pulses, and sensor reads
 - [x] Offer the same faults and conditions as the PC simulator: the lid switch chattering, disconnected, or with its two contacts disagreeing; room temperature, line voltage, element wear, heater power, heat capacity, and how long the SSR, K1, and K2 take to switch
-- [x] Pretend to be two MAX31855 chips on one bus. It isn't confirmed that an ESP32 releases the shared data line while it isn't selected, so the wiring uses a 74HC125 buffer. The guide has a check to find out whether it's needed
+- [x] Pretend to be two MAX31855 chips on one bus. Real ones release the shared data line while they aren't selected. It isn't confirmed that an ESP32 does, so the guide has a check, and a 74HC125 buffer to add if it doesn't
 - [x] A 50 or 60 Hz signal for the current sensor input, switched at the zero crossings, including one past the ADC's range. Its size is a placeholder until the current transformer, burden resistor, and bias voltage are chosen (Phase 9): `set ct` and `set ct-middle` change it
 - [x] Warn when K1 moves while the SSR is on
 - [x] Wiring guide, keeping GPIO 12 to 15 free on the main ESP32 for JTAG. Stopping in a debugger also stops the watchdog pulses, so the simulated watchdog can be switched off
-- [x] Unit tests on the PC, and a build in CI
+- [x] Unit tests on the PC, and a build in CI. CI runs only when started by hand
 - [ ] Try it on a real ESP32: the guide's "First checks", with a scope or a meter. So far it has only run in an emulator
 
 ## Phase 4.7: Design and build a front panel: screen, Start and Stop buttons, and encoder
@@ -602,9 +602,15 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 
 **Decide first**
 
-- [ ] **DECIDE:** the screen. Compare a small OLED with a larger color LCD for how far away it can be read, its operating temperature near a hot case, its connection (I2C or SPI), and the memory it needs. Link the datasheets
+- [x] **DECIDED:** an SSD1306 OLED and an EC11 encoder. *Recommended:* connect the screen by I2C
+  - I2C needs 2 pins. SPI needs 3 or 4, even when sharing wires, and would share the thermocouples' bus, where a fault in the screen could stop the temperature readings
+  - I2C is slower, about 25 ms for a full screen at 400 kHz, which is plenty for text and menus
+  - Keep the cable short and away from the contactors' wiring. If the screen stops answering, the furnace carries on without it
+  - Still to check: that the screen can be read from where you stand, and its temperature limit near the case. Link the datasheets
 - [ ] **DECIDE:** what the panel can do. *Proposed:* load a stored profile, start, stop, choose the start point, hold a temperature, change mode, and clear a fault. Writing profiles and changing preferences stay on the web page
-- [ ] **DECIDE:** the pins. A screen, two buttons, and an encoder with a push switch need about 7 to 9, and few are free. Keep GPIO 12 to 15 free for JTAG. If they don't fit, use an I2C expander for the buttons and encoder, or a module with more pins
+- [ ] **DECIDE:** the pins. They need 7: 2 for the screen, 3 for the encoder and its push switch, and 2 for Start and Stop. The original ESP32 has 5 free: 4, 16, 21, 22, and 23. GPIO 12 to 15 are kept for JTAG
+  - *Either* use an ESP32-S3 as the main controller. It has enough pins, and JTAG over its own USB port. Every pin in the table would change
+  - *Or* keep the original ESP32, and put Start and the encoder's push switch on a small I2C expander, on the screen's wires. Stop and the encoder's turning keep their own pins
 - [ ] Draw the screens for you to review before building, as with the web page: idle, choosing a profile, running, holding, paused, lid open, main power off, and fault
 
 **Build**
