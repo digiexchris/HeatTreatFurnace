@@ -597,9 +597,47 @@ namespace HeatTreatFurnace::Test
                 ControlFixture fixture;
                 item.breakIt(fixture.furnace.readings);
                 const bool isReadError = item.expected == FaultCode::KilnThermocouple || item.expected == FaultCode::CaseThermocouple;
-                fixture.Run(isReadError ? ControlFixture::CYCLE * fixture.config.sensorFaultLimit : ControlFixture::CYCLE);
+                fixture.Run(isReadError ? ControlFixture::CYCLE * fixture.config.kilnSensor.faultLimit : ControlFixture::CYCLE);
                 CHECK(fixture.Get().fault == item.expected);
             }
+        }
+
+        TEST_CASE("Each sensor has its own error limit")
+        {
+            for (const bool isKiln : {true, false})
+            {
+                CAPTURE(isKiln);
+                ControlFixture fixture;
+                ControlSettings settings{fixture.config, {}};
+                settings.config.kilnSensor.faultLimit = isKiln ? 2U : 9U;
+                settings.config.caseSensor.faultLimit = isKiln ? 9U : 2U;
+                REQUIRE(fixture.mailbox.SubmitSettings(5U, settings));
+                fixture.Run(ControlFixture::CYCLE);
+                fixture.furnace.readings.isKilnValid = false;
+                fixture.furnace.readings.isCaseValid = false;
+                fixture.Run(ControlFixture::CYCLE);
+                CHECK(fixture.Get().fault == FaultCode::None);
+                fixture.Run(ControlFixture::CYCLE);
+                CHECK(fixture.Get().fault == (isKiln ? FaultCode::KilnThermocouple : FaultCode::CaseThermocouple));
+            }
+        }
+
+        TEST_CASE("The sensors are given their settings at the start, and new ones only once the heat is off")
+        {
+            ControlFixture fixture;
+            REQUIRE(fixture.furnace.configs.size() == 1U);
+            ControlSettings settings{fixture.config, {}};
+            settings.config.kilnSensor.chip = Sensors::SensorChip::Max31856;
+            settings.config.caseSensor.offset = 3.0F;
+            REQUIRE(fixture.Configure(settings) == Result::Accepted);
+            REQUIRE(fixture.furnace.configs.size() == 2U);
+            CHECK(fixture.furnace.configs[1].kilnSensor.chip == Sensors::SensorChip::Max31856);
+            CHECK(fixture.furnace.configs[1].caseSensor.offset == 3.0F);
+
+            fixture.Send(CommandId::SelectManual);
+            REQUIRE(fixture.SetTemp(500.0F) == Result::Accepted);
+            CHECK(fixture.Configure(settings) == Result::NotAllowedNow);
+            CHECK(fixture.furnace.configs.size() == 2U);
         }
 
         TEST_CASE("The watchdog is pulsed once every cycle, even in a fault")

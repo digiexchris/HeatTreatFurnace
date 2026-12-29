@@ -144,6 +144,7 @@ function showStatus(message: string, isError = false) {
 
 /** Everything that depends on the unit or the equipment type */
 function showWords() {
+  document.querySelectorAll<HTMLElement>('.pref-group h2').forEach(title => { title.textContent = say(title.dataset.title!); });
   for (const { setting, input } of fields) {
     const row = input.closest('.pref')!;
     const label = say(setting.label) + (isTemperature(setting) ? `, °${getUnit()}` : '');
@@ -187,7 +188,7 @@ function render(container: HTMLElement) {
     .map(group => ({ ...group, settings: group.settings.filter(setting => preferences[setting.name] !== undefined) }))
     .filter(group => group.settings.length > 0);
 
-  container.innerHTML = groups.map(group => `<section class="card pref-group"><h2>${escapeHtml(group.title)}</h2>
+  container.innerHTML = groups.map(group => `<section class="card pref-group"><h2 data-title="${escapeHtml(group.title)}"></h2>
     ${group.note ? `<p class="field-note">${escapeHtml(group.note)}</p>` : ''}${group.settings.map(buildSetting).join('')}</section>`).join('');
 
   fields = groups.flatMap(group => group.settings).map(setting => {

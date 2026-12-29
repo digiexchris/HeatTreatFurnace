@@ -1,6 +1,7 @@
 #include "Settings/Preferences.hpp"
 
 #include "Furnace/Profile/Profile.hpp"
+#include "Sensors/ThermocoupleCurve.hpp"
 #include "Text/Counting.hpp"
 #include "Text/Fields.hpp"
 #include "Text/JsonReader.hpp"
@@ -46,8 +47,19 @@ namespace HeatTreatFurnace::Settings
             {"MAX_Housing_Temperature", "70", 30.0F, 85.0F, Kind::Real, true},
             {"Thermal_Runaway", "15", 0.0F, 240.0F, Kind::Whole, true},
             {"Alarm_Timeout", "5", 0.0F, 3600.0F, Kind::Whole, false},
-            {"MAX31855_Error_Grace_Count", "5", 1.0F, 16.0F, Kind::Whole, true},
-            {"MAX31855_Error_Window", "10", 1.0F, 600.0F, Kind::Whole, true},
+            {"Main_Sensor_Chip", "0", 0.0F, 1.0F, Kind::Whole, true},
+            {"Main_Sensor_Type", "0", 0.0F, 7.0F, Kind::Whole, true},
+            {"Main_Sensor_Offset", "0", -25.0F, 25.0F, Kind::Real, true},
+            {"Main_Sensor_Averaging", "0", 0.0F, 2.0F, Kind::Whole, true},
+            {"Main_Sensor_Error_Count", "5", 1.0F, 16.0F, Kind::Whole, true},
+            {"Main_Sensor_Error_Window", "10", 1.0F, 600.0F, Kind::Whole, true},
+            {"Case_Sensor_Chip", "0", 0.0F, 1.0F, Kind::Whole, true},
+            {"Case_Sensor_Type", "0", 0.0F, 7.0F, Kind::Whole, true},
+            {"Case_Sensor_Offset", "0", -25.0F, 25.0F, Kind::Real, true},
+            {"Case_Sensor_Averaging", "0", 0.0F, 2.0F, Kind::Whole, true},
+            {"Case_Sensor_Error_Count", "5", 1.0F, 16.0F, Kind::Whole, true},
+            {"Case_Sensor_Error_Window", "10", 1.0F, 600.0F, Kind::Whole, true},
+            {"Mains_Filter", "0", 0.0F, 1.0F, Kind::Whole, true},
             {"Sensor_Stale_Time", "2000", 500.0F, 10000.0F, Kind::Whole, true},
             {"SSR_Switch_Time", "20", 0.0F, 2000.0F, Kind::Whole, true},
             {"Contactor_Settle_Time", "250", 50.0F, 5000.0F, Kind::Whole, true},
@@ -192,6 +204,9 @@ namespace HeatTreatFurnace::Settings
 
     bool Preferences::Check(ErrorText& anError) const
     {
+        constexpr Sensors::ThermocoupleType TYPE_B = Sensors::ThermocoupleType::B;
+        const Sensors::SensorConfig kiln = PrivGetSensor(true);
+        const Sensors::SensorConfig housing = PrivGetSensor(false);
         bool isValid = false;
 
         if (GetNumber("Current_Off_Threshold") >= GetNumber("Current_Min"))
@@ -205,6 +220,18 @@ namespace HeatTreatFurnace::Settings
         else if (GetNumber("MIN_Temperature") >= GetNumber("MAX_Temperature"))
         {
             anError = "MIN_Temperature must be below MAX_Temperature";
+        }
+        else if (GetNumber("MAX_Temperature") > Sensors::GetMaxTemp(kiln.type))
+        {
+            anError = "MAX_Temperature is above what the Main_Sensor_Type can measure";
+        }
+        else if ((kiln.type == TYPE_B) && (kiln.chip != Sensors::SensorChip::Max31856))
+        {
+            anError = "Main_Sensor_Type B needs a MAX31856";
+        }
+        else if (housing.type == TYPE_B)
+        {
+            anError = "Case_Sensor_Type can't be B, which can't measure a temperature as low as the case's";
         }
         else
         {
@@ -351,8 +378,8 @@ namespace HeatTreatFurnace::Settings
         config.minOnCurrent = GetNumber("Current_Min");
         config.maxOnCurrent = GetNumber("Current_Max");
         config.currentTolerance = GetNumber("Current_Tolerance") / PERCENT;
-        config.sensorFaultLimit = toCount("MAX31855_Error_Grace_Count");
-        config.sensorFaultWindow = std::chrono::seconds(std::lround(GetNumber("MAX31855_Error_Window")));
+        config.kilnSensor = PrivGetSensor(true);
+        config.caseSensor = PrivGetSensor(false);
         config.ssrCheckFailLimit = toCount("SSR_Check_Fail_Limit");
         config.noRiseTime = std::chrono::minutes(std::lround(GetNumber("Thermal_Runaway")));
         config.isLidSwitchFitted = GetNumber("Lid_Switch_Fitted") > 0.0F;
@@ -364,6 +391,23 @@ namespace HeatTreatFurnace::Settings
         settings.pid.integralMin = -GetNumber("PID_Integral_Limit");
         settings.pid.integralMax = GetNumber("PID_Integral_Limit");
         return settings;
+    }
+
+    Sensors::SensorConfig Preferences::PrivGetSensor(bool anIsKiln) const
+    {
+        const auto toNumber = [this, anIsKiln](const char* aKilnName, const char* aCaseName) { return GetNumber(anIsKiln ? aKilnName : aCaseName); };
+        // The limits keep these within each list
+        const auto toChoice = [&toNumber](const char* aKilnName, const char* aCaseName) { return static_cast<std::uint8_t>(std::lround(toNumber(aKilnName, aCaseName))); };
+
+        Sensors::SensorConfig sensor;
+        sensor.chip = static_cast<Sensors::SensorChip>(toChoice("Main_Sensor_Chip", "Case_Sensor_Chip"));
+        sensor.type = static_cast<Sensors::ThermocoupleType>(toChoice("Main_Sensor_Type", "Case_Sensor_Type"));
+        sensor.averaging = static_cast<Sensors::Averaging>(toChoice("Main_Sensor_Averaging", "Case_Sensor_Averaging"));
+        sensor.offset = toNumber("Main_Sensor_Offset", "Case_Sensor_Offset");
+        sensor.faultLimit = static_cast<std::uint32_t>(std::lround(toNumber("Main_Sensor_Error_Count", "Case_Sensor_Error_Count")));
+        sensor.faultWindow = std::chrono::seconds(std::lround(toNumber("Main_Sensor_Error_Window", "Case_Sensor_Error_Window")));
+        sensor.isMains50Hz = GetNumber("Mains_Filter") > 0.0F;
+        return sensor;
     }
 
     Text::Equipment Preferences::GetEquipment() const

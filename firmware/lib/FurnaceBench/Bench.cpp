@@ -183,8 +183,9 @@ namespace FurnaceBench
 
         BenchOutputs result;
         result.wave = PrivGetWave();
-        result.kilnFrame = EncodeMax31855(myModel.GetKilnProbeTemp(), myModel.GetBoardTemp(), myKilnChip);
-        result.caseFrame = EncodeMax31855(myModel.GetCaseTemp(), myModel.GetBoardTemp(), myCaseChip);
+        const double boardTemp = myModel.GetBoardTemp();
+        result.kilnFrame = EncodeMax31855(ToMax31855Temp(myModel.GetKilnProbeTemp(), boardTemp), boardTemp, myKilnChip);
+        result.caseFrame = EncodeMax31855(ToMax31855Temp(myModel.GetCaseTemp(), boardTemp), boardTemp, myCaseChip);
         result.mainsFrequency = static_cast<std::uint32_t>(std::lround(myModel.GetCondition(Condition::MainsFrequency)));
         result.isK1FeedbackClosed = myModel.IsK1FeedbackClosed();
         result.isK2FeedbackClosed = myModel.IsK2FeedbackClosed();

@@ -2,6 +2,8 @@
 CONFIG_IDF_TARGET="esp32"
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 CONFIG_COMPILER_OPTIMIZATION_PERF=y
+# The furnace library's vendor code needs it
+CONFIG_COMPILER_CXX_EXCEPTIONS=y
 
 # The furnace is worked out every 5 ms
 CONFIG_FREERTOS_HZ=1000

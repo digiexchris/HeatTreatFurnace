@@ -41,7 +41,7 @@ namespace HeatTreatFurnace::Settings
     {
     public:
         static constexpr std::size_t MAX_VALUE = 64U;
-        static constexpr std::size_t COUNT = 49U;
+        static constexpr std::size_t COUNT = 60U;
         using ErrorText = etl::string<120>;
 
         /// Starts with the defaults
@@ -74,6 +74,8 @@ namespace HeatTreatFurnace::Settings
         [[nodiscard]] bool HasSameControlSettings(const Preferences& anOther) const;
 
     private:
+        [[nodiscard]] Sensors::SensorConfig PrivGetSensor(bool anIsKiln) const;
+
         etl::array<etl::string<MAX_VALUE>, COUNT> myValues;
     };
 }

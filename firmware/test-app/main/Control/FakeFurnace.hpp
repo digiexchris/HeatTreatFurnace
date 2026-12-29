@@ -16,6 +16,7 @@ namespace HeatTreatFurnace::Test
     {
     public:
         Readings readings;
+        std::vector<ControlConfig> configs; ///< Every one it was given
         SsrCommand ssrCommand; ///< The last one
         bool ssr = false;
         bool k1 = false;
@@ -44,6 +45,11 @@ namespace HeatTreatFurnace::Test
             readings.isKilnValid = true;
             readings.isCaseValid = true;
             readings.isLidClosed = true;
+        }
+
+        void Configure(const ControlConfig& aConfig) override
+        {
+            configs.push_back(aConfig);
         }
 
         Readings Read() override

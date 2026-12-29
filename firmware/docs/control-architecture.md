@@ -408,14 +408,14 @@ Points to know:
   - A trip pulse lasts only 170-230 ms, so it triggers the watchdog latch
 - Pull-down resistors hold both contactors and the SSR off during reset
 
-**Sensors:** kiln MAX31855; case MAX31855; an auxiliary contact input from each contactor, separate from K2's latching contact; one current transformer on the element circuit. Its size, burden resistor, and spike protection are still to be worked out (Phase 9 of [PLAN.md](../../PLAN.md)).
+**Sensors:** a MAX31855 or MAX31856 each for the kiln and the case, chosen in the preferences; an auxiliary contact input from each contactor, separate from K2's latching contact; one current transformer on the element circuit. Its size, burden resistor, and spike protection are still to be worked out (Phase 9 of [PLAN.md](../../PLAN.md)).
 
 **Faults the firmware detects:**
 
 | Fault | Detected by |
 |---|---|
 | Furnace over 1200°C, kiln under its minimum, or case over its limit | Thermocouples, configurable limits |
-| Sensor failure or stale reading | MAX31855 faults, after a configurable count within a configurable time; reading older than a configurable age |
+| Sensor failure or stale reading | The thermocouple chips' faults, after a configurable count within a configurable time, set separately for the kiln and the case; reading older than a configurable age |
 | SSR stuck on | Current for longer than the settling time while commanded off: at once in the power self-test, or after several failed checks in a row while heating |
 | K1 and SSR both stuck on | Current while K1 is commanded open |
 | K1 stuck open or closed | Power self-test, and its auxiliary contact disagreeing with its command |
@@ -441,7 +441,8 @@ Points to know:
 | Heater contactor K1 | 5 |
 | Fault trip for K2 | 6 |
 | Watchdog pulse | 7 |
-| MAX31855 SCK / MISO | 12 / 13 |
+| Thermocouple chips SCK / MISO | 12 / 13 |
+| Thermocouple chips MOSI (MAX31856 only) | 18 |
 | Kiln CS / case CS | 10 / 11 |
 | Element current (ADC1, usable alongside Wi-Fi) | 1 |
 | K1 / K2 feedback (isolated, high = closed, external pull-downs) | 15 / 16 |

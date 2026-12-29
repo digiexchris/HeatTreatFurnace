@@ -30,6 +30,8 @@ namespace Simulator
         void SetSsr(const HeatTreatFurnace::Control::SsrCommand& aCommand) override;
         void SetK1(bool anIsClosed) override;
         void SetK2Hold(bool anIsHeld) override;
+        /// The simulated sensors need no setting up
+        void Configure(const HeatTreatFurnace::Control::ControlConfig&) override {}
         void PulseWatchdog() override;
 
         /// Press ON or OFF at the furnace. ON does nothing while a fault holds K2 open

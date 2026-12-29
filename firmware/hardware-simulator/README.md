@@ -60,6 +60,8 @@ The main ESP32's pins are the placeholders in [control-architecture.md](../docs/
 
 ### The thermocouple data line
 
+Both simulated chips are MAX31855Ks, so choose MAX31855 and type K for both sensors in the preferences. They have the real chip's straight-line error, which the controller corrects.
+
 The real furnace needs nothing special here: a MAX31855 lets go of the data wire while its chip select is off, so two can share it.
 
 The simulator is an ESP32 pretending to be both chips, on two pins. Whether those pins let go in the same way isn't confirmed. Join both to the main ESP32's GPIO 13, each through its own 1 kΩ resistor, which keeps it harmless if they don't. Then check:

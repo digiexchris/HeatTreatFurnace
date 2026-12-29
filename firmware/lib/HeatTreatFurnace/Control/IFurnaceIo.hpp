@@ -1,6 +1,7 @@
 #ifndef HEATTREATFURNACE_CONTROL_I_FURNACE_IO_HPP
 #define HEATTREATFURNACE_CONTROL_I_FURNACE_IO_HPP
 
+#include "Control/ControlConfig.hpp"
 #include "Control/ControlTypes.hpp"
 
 namespace HeatTreatFurnace::Control
@@ -15,6 +16,8 @@ namespace HeatTreatFurnace::Control
         IFurnaceIo(IFurnaceIo&&) = delete;
         IFurnaceIo& operator=(IFurnaceIo&&) = delete;
 
+        /// Set up the thermocouples. Called at startup, and when the preferences change, which is never while heating
+        virtual void Configure(const ControlConfig& aConfig) = 0;
         virtual Readings Read() = 0;
         /**
          * @brief Pass the command to the SSR's timer. See SsrTimer

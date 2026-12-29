@@ -82,10 +82,14 @@ namespace FurnaceBench
 
         // Power is the voltage times the current, compared with new elements at the normal voltage
         const double voltage = GetCondition(Condition::LineVoltage) / 100.0;
-        const double current = voltage * (1.0 - GetCondition(Condition::ElementWear) / 100.0) / GetResistance(myKilnTemp);
+        const double factor = GetResistance(myKilnTemp);
+        const double resistance = (factor > 1.0) ? factor : 1.0; // Compared with cold, so never less
+        const double current = voltage * (1.0 - GetCondition(Condition::ElementWear) / 100.0) / resistance;
         const double heating = HEATER_RATE * GetCondition(Condition::HeaterPower) / 100.0 * voltage * current * aShare;
         const double loss = COOLING_RATE * (myIsLidOpen ? OPEN_LID_COOLING : 1.0) * (myKilnTemp - room);
-        myKilnTemp = myHeldKilnTemp.value_or(myKilnTemp + (heating - loss) * thermalSeconds / (GetCondition(Condition::HeatCapacity) / 100.0));
+        const double share = GetCondition(Condition::HeatCapacity) / 100.0;
+        const double capacity = (share > 0.01) ? share : 0.01;
+        myKilnTemp = myHeldKilnTemp.value_or(myKilnTemp + (heating - loss) * thermalSeconds / capacity);
 
         // One that's out of place settles near the room's temperature
         const double seen = Has(Fault::KilnProbeOutOfPlace) ? room : myKilnTemp;

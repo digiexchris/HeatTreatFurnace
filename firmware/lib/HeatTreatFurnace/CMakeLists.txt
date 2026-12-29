@@ -27,6 +27,9 @@ set(FURNACE_SOURCES
         Panel/PanelScreen.cpp
         Panel/PanelText.cpp
         Pid/PidController.cpp
+        Sensors/Thermocouple.cpp
+        Sensors/ThermocoupleChips.cpp
+        Sensors/ThermocoupleCurve.cpp
         Settings/Preferences.cpp
         Settings/PreferencesStore.cpp
         Storage/CalibrationText.cpp

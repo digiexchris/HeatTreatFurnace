@@ -2,6 +2,7 @@
 
 #include "FurnaceBench/Bench.hpp"
 #include "Panel/PanelInput.hpp"
+#include "Sensors/ThermocoupleChips.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -88,7 +89,9 @@ namespace FurnaceBench::Test
 
         double DecodeProbe(std::uint32_t aFrame)
         {
-            return static_cast<double>(static_cast<std::int32_t>(aFrame) >> 18) * 0.25;
+            using namespace HeatTreatFurnace::Sensors;
+            const auto byte = [aFrame](unsigned aShift) { return static_cast<std::uint8_t>(aFrame >> aShift); };
+            return DecodeMax31855(Max31855Data{{byte(24U), byte(16U), byte(8U), byte(0U)}}, ThermocoupleType::K).temp;
         }
     }
 
@@ -194,7 +197,7 @@ namespace FurnaceBench::Test
             rig.Heat();
             rig.Run(20s);
             CHECK(DecodeProbe(rig.outputs.kilnFrame) == doctest::Approx(30.0).epsilon(0.03));
-            CHECK(DecodeProbe(rig.outputs.caseFrame) == doctest::Approx(20.25));
+            CHECK(DecodeProbe(rig.outputs.caseFrame) == doctest::Approx(20.25).epsilon(0.01));
             CHECK(rig.Do({"set", "speed", "100"}) == "ok\n");
             rig.Run(10s);
             CHECK(DecodeProbe(rig.outputs.kilnFrame) > 400.0);

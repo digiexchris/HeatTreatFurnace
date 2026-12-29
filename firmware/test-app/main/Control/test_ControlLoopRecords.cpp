@@ -215,7 +215,8 @@ namespace HeatTreatFurnace::Test
             }
             SUBCASE("Bad readings allowed")
             {
-                settings.config.sensorFaultLimit = 2U;
+                settings.config.kilnSensor.faultLimit = 2U;
+                settings.config.caseSensor.faultLimit = 2U;
                 REQUIRE(fixture.Configure(settings) == Result::Accepted);
                 SUBCASE("Kiln")
                 {

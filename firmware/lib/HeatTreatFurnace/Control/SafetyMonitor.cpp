@@ -4,16 +4,16 @@ namespace HeatTreatFurnace::Control
 {
     SafetyMonitor::SafetyMonitor(const ControlConfig& aConfig)
         : myConfig(aConfig),
-          myKilnErrors(aConfig.sensorFaultLimit, aConfig.sensorFaultWindow),
-          myCaseErrors(aConfig.sensorFaultLimit, aConfig.sensorFaultWindow)
+          myKilnErrors(aConfig.kilnSensor.faultLimit, aConfig.kilnSensor.faultWindow),
+          myCaseErrors(aConfig.caseSensor.faultLimit, aConfig.caseSensor.faultWindow)
     {
     }
 
     void SafetyMonitor::SetConfig(const ControlConfig& aConfig)
     {
         myConfig = aConfig;
-        myKilnErrors = FaultCounter(aConfig.sensorFaultLimit, aConfig.sensorFaultWindow);
-        myCaseErrors = FaultCounter(aConfig.sensorFaultLimit, aConfig.sensorFaultWindow);
+        myKilnErrors = FaultCounter(aConfig.kilnSensor.faultLimit, aConfig.kilnSensor.faultWindow);
+        myCaseErrors = FaultCounter(aConfig.caseSensor.faultLimit, aConfig.caseSensor.faultWindow);
     }
 
     void SafetyMonitor::Update(const Readings& aReadings, const PowerRequest& anOutputs, const CurrentLimits& aLimits, Millis anElapsed)

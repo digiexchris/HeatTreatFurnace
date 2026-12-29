@@ -9,7 +9,7 @@ The state machine, PID, message codec, simulator shell, and frontend exist, but 
 Decisions made so far:
 
 - ESP-IDF v5.5.7, pinned in the dev container Dockerfiles
-- Hardware: ESP32-S3 for the main controller, and an original ESP32 as the hardware simulator; MAX31855 thermocouples on the kiln and the case; two 3-phase contactors and a 3-phase SSR with their poles chained; feedback from both contactors; element current sensor; TPS3431 watchdog chip
+- Hardware: ESP32-S3 for the main controller, and an original ESP32 as the hardware simulator; a MAX31855 or MAX31856 thermocouple chip each for the kiln and the case; two 3-phase contactors and a 3-phase SSR with their poles chained; feedback from both contactors; element current sensor; TPS3431 watchdog chip
 - 240 V supply with two live conductors
 - Maximum temperature 1200°C
 - Manual mode holds a set temperature until the user turns it off, with no profile
@@ -658,7 +658,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - With 4 MB of flash, run logs get about 0.4 MB. At 10 seconds a row that's about 15 hours of heating, then the oldest logs are deleted. 30 seconds a row gives three times as much
   - 8 MB or more removes the limit. Check the board with `esptool.py flash_id`
 - [x] Partition table with two app slots for updates (1.6 MB each) plus storage (768 KB); add `sdkconfig.defaults`
-- [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
+- [x] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
   - *Reviewed v1.0.0 plus later commits, up to `9792b30`.* It builds for the ESP32-S3 with ESP-IDF 5.5.7, needs no Arduino code, and allows two sensors on one bus (up to 3). Not tried on hardware
   - *MAX31855, to fix upstream, most important first:*
     1. `read()` returns true when the thermocouple is open or shorted, along with a temperature. A caller that only checks the return value uses a bad reading
@@ -674,28 +674,33 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
     2. The settings are only written once. If the chip resets, such as from a dip in its supply, it stops converting and the registers go back to 0. That reads as 0°C with no fault. Each read should check that the settings are still there
     3. `read()` returns true when there's a fault. While the chip reports a voltage fault it stops converting, so the temperature returned is an old one
     4. The thermocouple type, cold junction offset, and fault mask settings are ignored. Only type K works, because it's the chip's default
-    5. `enableFault` and `disableFault` are swapped, so setup ends with every fault masked. The datasheet isn't clear on whether that also hides them in the status register. Check on hardware
+    5. `enableFault` and `disableFault` are swapped, so setup ends with every fault masked. The status register still shows them, so only the chip's FAULT pin is affected
     6. Averaging 4 samples sets 8, and 8 sets 16, because of wrong bit patterns
     7. Setup reads and writes register 8, a temperature limit, where it means register 0. It does no harm, because the limit is written again afterwards
     8. A missing chip only logs a warning, and setup still reports success. There's no setting for 50 Hz mains
   - **DECIDED:** the driver supports the MAX31855 and the MAX31856, and the kiln and case sensors can be different chips on the same bus. ESP-IDF's SPI driver allows it, because each device has its own SPI mode
-  - The MAX31856 needs a data line to the chip as well (SDI). *Proposed:* GPIO 18. The MAX31855 doesn't use it
-  - *Proposed:* set which chip each sensor is next to the pins in Kconfig, and report a fault if the chip that answers isn't the one expected
+  - The MAX31856 needs a data line to the chip as well (SDI), on GPIO 18. The MAX31855 doesn't use it
   - The hardware simulator only pretends to be MAX31855s. Testing the MAX31856 on the bench needs a real one, or its registers added to the simulator
-  - **DECIDE:** fix the component, or write our own driver for both chips on Espressif's SPI driver. *Proposed:* our own. The settings, decoding, and the decision whether to trust a temperature go in the shared library, unit tested and checked against MISRA, and only the SPI transfers are ESP32 code
-- [ ] **Correct the MAX31855's thermocouple curve.** The MAX31856 corrects its own, so leave that alone. The MAX31855 assumes a type K thermocouple gives exactly 41.276 µV/°C, and its datasheet says to correct the result. Against NIST's type K table, with the board at 25°C, it reads:
+  - **DECIDED:** our own driver for both chips, on Espressif's SPI driver, instead of the component. *Built* as `Sensors/Thermocouple` in the shared library, and `SpiDevice` for the ESP32. Only the simulators and unit tests have used it so far
+    - GPIO 10 selects the kiln's chip and GPIO 11 the case's. In the preferences, each has its own chip, thermocouple type (K, J, N, R, S, T, E, or B), offset, averaging (MAX31856 only), and how many bad readings in how long make a fault. These replace the shared `MAX31855_Error_*` preferences. The mains frequency is shared
+    - `MAX_Temperature` can't be above what the kiln's thermocouple type can measure: 760°C for J, 400°C for T, and 1000°C for E
+    - Type B needs a MAX31856, and can't be used on the case. The chip's datasheet gives its range as 250°C to 1820°C, so a cold furnace shows its lowest value, and a profile has to start above that
+    - A bad reading never replaces the last good temperature. All zeros and all ones are bad readings
+    - Every read of a MAX31856 checks its settings. If they're gone, it's set up again, and the reading is stale until it answers
+  - [ ] *On the bench:* read a real MAX31855 and MAX31856 on the same bus, in ice water and boiling water. Unplug each thermocouple, each chip, and the MAX31856's supply during a run. Measure how long a control cycle's reads take
+- [x] **Correct the MAX31855's thermocouple curve.** The MAX31856 corrects its own, so leave that alone. The MAX31855 assumes a type K thermocouple gives exactly 41.276 µV/°C, and its datasheet says to correct the result. Against NIST's type K table, with the board at 25°C, it reads:
 
   | Real temperature | 250 | 400 | 550 | 700 | 850 | 1000 | 1100 | 1200 | 1300 |
   |---|---|---|---|---|---|---|---|---|---|
   | Error in the reading, °C | -3 | -2 | +3 | +7 | +6 | +1 | -6 | -16 | -30 |
 
   - Reading low at the top is the dangerous direction: when it shows 1200°C the furnace is hotter than that, and the maximum temperature limit acts late too
-  - Do it in the shared library, from the chip's reading and board temperature, with NIST's equation, and test it against NIST's table. Correct the kiln and the case
-  - Make the hardware simulator send what a real chip would, with the same error, so the correction is tested end to end
+  - *Built* in the shared library for every type except B, from the chip's reading and board temperature, with NIST's equations. Tested against values from NIST's tables
+  - The hardware simulator sends what a real MAX31855K would, with the same error
 - [ ] Ignore contact bounce on the K1, K2, watchdog latch, and lid inputs, by reading them every millisecond and accepting a change after 20 ms. The panel's buttons and knob already are. It matters most for K2: one reading of "open" while heating is a fault that has to be cleared at the furnace
   - If the inputs are isolated from AC, they may pulse at the line frequency even while closed. Check with a scope, and wait longer than one cycle
-- [ ] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the MAX31855's fault bits. Messages already show it
-- [ ] Components: MAX31855 over SPI using https://github.com/digiexchris/esp-max318-thermocouple, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
+- [x] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the chip's fault bits. The MAX31856 only reports open circuits. Messages already show it
+- [ ] Components: connect `Thermocouple` to the control loop's readings, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
 - [ ] **SSR driver:** run `SsrTimer` from a GPTimer callback, which runs in the interrupt, and set the alarm to the time it returns
   - Set `CONFIG_GPTIMER_ISR_CACHE_SAFE`, and keep `SsrTimer` and what it calls in RAM, so a flash write can't make a pulse up to 0.4 s too long
   - Keep the interrupt out while the control loop passes a command or reads the status
@@ -757,7 +762,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 | Heater contactor K1 | 5 |
 | Fault trip for K2 | 6 |
 | Watchdog pulse | 7 |
-| MAX31855 SCK / MISO | 12 / 13 |
+| Thermocouple chips SCK / MISO | 12 / 13 |
+| Thermocouple chips MOSI (MAX31856 only) | 18 |
 | Kiln CS / case CS | 10 / 11 |
 | Element current (ADC1, usable alongside Wi-Fi) | 1 |
 | K1 / K2 feedback (isolated, high = closed, external pull-downs) | 15 / 16 |
@@ -884,7 +890,7 @@ Turn section 3 of [control-architecture.md](firmware/docs/control-architecture.m
 - [ ] **Schematic,** covering:
   - Power: fused supply from ahead of K2, regulators, and the RESET button
   - ESP32-S3 module, with its USB port for flashing and JTAG
-  - Both MAX31855s and their thermocouple connectors
+  - Both thermocouple chips, each a MAX31855 or MAX31856, and their thermocouple connectors
   - SSR driver, K1 coil driver, and K2 trip relay, each held off by a pull-down during reset
   - External watchdog with its latch, relay, LED, and trigger filter
   - Isolated inputs: K1 and K2 feedback, and the lid switch

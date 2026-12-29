@@ -16,4 +16,24 @@ menu "Furnace pins"
         int "External watchdog pulse"
         default 7
 
+    config FURNACE_PIN_SPI_CLOCK
+        int "Thermocouple chips: clock (SCK)"
+        default 12
+
+    config FURNACE_PIN_SPI_INPUT
+        int "Thermocouple chips: data from them (SO or SDO)"
+        default 13
+
+    config FURNACE_PIN_SPI_OUTPUT
+        int "Thermocouple chips: data to them (SDI, MAX31856 only)"
+        default 18
+
+    config FURNACE_PIN_KILN_SELECT
+        int "Kiln thermocouple chip select (CS)"
+        default 10
+
+    config FURNACE_PIN_CASE_SELECT
+        int "Case thermocouple chip select (CS)"
+        default 11
+
 endmenu

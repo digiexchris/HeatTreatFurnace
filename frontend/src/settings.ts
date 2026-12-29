@@ -42,6 +42,16 @@ const onOff = (name: string, label: string, help: string): Setting => ({ name, l
 const NO_LIMIT = 1e9;
 const LONGEST_TEXT = 64;
 
+/** The furnace's and the case's have the same settings */
+const thermocouple = (prefix: string, owner: string, typeNote: string): Setting[] => [
+  { name: `${prefix}_Sensor_Chip`, label: `${owner} thermocouple chip`, kind: 'choice', min: 0, max: 1, isWhole: true, choices: ['MAX31855', 'MAX31856'], help: 'Printed on the small chip of the thermocouple board. The two sensors can use different ones.' },
+  { name: `${prefix}_Sensor_Type`, label: `${owner} thermocouple type`, kind: 'choice', min: 0, max: 7, isWhole: true, choices: ['K', 'J', 'N', 'R', 'S', 'T', 'E', 'B'], help: 'Each type has its own voltage curve, so the wrong one gives a wrong temperature. A MAX31855 is made for one type, shown by the letter after its name: a MAX31855K needs type K. A MAX31856 works with any of these.' + typeNote },
+  number(`${prefix}_Sensor_Offset`, `Correction added to the ${owner.toLowerCase()} temperature`, -25, 25, 'Use this if a thermometer you trust reads differently. If it shows 5 more than this page, enter 5.', { kind: 'difference' }),
+  { name: `${prefix}_Sensor_Averaging`, label: `Measurements to average for each ${owner.toLowerCase()} reading`, kind: 'choice', min: 0, max: 2, isWhole: true, choices: ['1', '2', '4'], help: 'More gives a steadier reading that reacts slightly later. Only the MAX31856 can do this.' },
+  whole(`${prefix}_Sensor_Error_Count`, `Bad ${owner.toLowerCase()} readings that make a fault`, 1, 16, 'A reading is bad when the chip reports a broken or shorted thermocouple, or sends nonsense. This many within the time below is a fault. One bad reading is usually electrical noise.'),
+  whole(`${prefix}_Sensor_Error_Window`, `Seconds to count bad ${owner.toLowerCase()} readings over`, 1, 600, 'Bad readings further apart than this are not counted together.'),
+];
+
 export const SETTING_GROUPS: SettingGroup[] = [
   {
     title: 'General',
@@ -99,6 +109,8 @@ export const SETTING_GROUPS: SettingGroup[] = [
       whole('SSR_Switch_Time', 'SSR switching time, in milliseconds', 0, 2000, "The longest turn-on or turn-off time in your SSR's datasheet. If it says one cycle, enter 17 for 60 Hz or 20 for 50 Hz. If you get SSR or current faults on good hardware, make it longer."),
     ],
   },
+  { title: 'Advanced: furnace thermocouple', settings: thermocouple('Main', 'Furnace', " Type B is only for very hot work. It can't measure a cold furnace, and shows the same low temperature until it's warm enough, so start profiles above that.") },
+  { title: 'Advanced: case thermocouple', settings: thermocouple('Case', 'Case', " Type B can't be used here, because it can't measure temperatures this low.") },
   {
     title: 'Advanced: safety',
     settings: [
@@ -106,8 +118,6 @@ export const SETTING_GROUPS: SettingGroup[] = [
       number('MIN_Temperature', 'Lowest furnace temperature allowed', -40, 100, 'Below this is a fault. It catches a thermocouple that is wired backwards, which reads lower as the furnace heats. Set it below the coldest your building gets.', { kind: 'temperature' }),
       number('MAX_Housing_Temperature', 'Highest case temperature allowed', 30, 85, 'A hotter case is a fault, which switches the heat off.', { kind: 'temperature' }),
       whole('Thermal_Runaway', 'Minutes at full power without a rise before a fault', 0, 240, "This catches a thermocouple that has slipped out. At lower power it allows more time. 0 turns the check off."),
-      whole('MAX31855_Error_Grace_Count', 'Bad temperature readings that make a fault', 1, 16, 'The MAX31855 thermocouple chip reports an error when a thermocouple is broken or shorted. This many errors within the time below is a fault. One bad reading is usually electrical noise.'),
-      whole('MAX31855_Error_Window', 'Seconds to count bad readings over', 1, 600, 'Bad readings further apart than this are not counted together.'),
       number('Sensor_Stale_Time', 'Oldest temperature reading allowed, in seconds', 500, 10000, "If the temperature hasn't been read for this long, it is a fault.", { isWhole: true, scale: 1000 }),
       whole('Alarm_Timeout', 'Seconds to sound the alarm after a fault', 0, 3600, '0 turns the alarm off.'),
     ],
@@ -121,6 +131,7 @@ export const SETTING_GROUPS: SettingGroup[] = [
       number('Current_Min', 'Lowest current while the heat is on, in amps', 0.1, 200, 'Less than this means a failed element, an open circuit, or an SSR that is stuck off.'),
       number('Current_Max', 'Highest current while the heat is on, in amps', 1, 200, 'More than this is a fault straight away. Set it above the normal current, but below what your wiring and SSR can carry.'),
       number('Current_Tolerance', 'Change in current allowed, in percent', 5, 90, 'Used once the current sensor is calibrated. A current further than this from normal is a fault, such as when one of several elements fails.'),
+      { name: 'Mains_Filter', label: 'Mains frequency', kind: 'choice', min: 0, max: 1, isWhole: true, choices: ['60 Hz', '50 Hz'], help: 'North America uses 60 Hz, and Europe 50 Hz. A MAX31856 uses this to filter out electrical noise. A MAX31855 ignores it.' },
       whole('SSR_Check_Fail_Limit', 'Failed SSR checks that make a fault', 1, 20, 'The controller checks that current flows when the SSR is on, and stops when it is off. This many failures in a row is a fault.'),
     ],
   },

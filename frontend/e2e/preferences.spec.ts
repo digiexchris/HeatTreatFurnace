@@ -25,8 +25,8 @@ test(scenario('preferences', 'Every preference has a plain name, a unit, and an 
   await expect(operator.text('pref_Sensor_Stale_Time')).toHaveValue('2');
   await expect(operator.text('help_Lid_Open_Limit')).toContainText('Enter from 1 to 120.');
 
-  const help = operator.text('help_MAX31855_Error_Grace_Count');
-  const button = operator.page.getByRole('button', { name: 'About: Bad temperature readings that make a fault' });
+  const help = operator.text('help_Main_Sensor_Error_Count');
+  const button = operator.page.getByRole('button', { name: 'About: Bad furnace readings that make a fault' });
   await expect(help).toBeHidden();
   await button.focus();
   await operator.page.keyboard.press('Enter');

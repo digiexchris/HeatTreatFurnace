@@ -77,8 +77,16 @@ namespace HeatTreatFurnace::Test
             CHECK(config.minOnCurrent == expected.minOnCurrent);
             CHECK(config.maxOnCurrent == expected.maxOnCurrent);
             CHECK(config.currentTolerance == doctest::Approx(expected.currentTolerance));
-            CHECK(config.sensorFaultWindow == expected.sensorFaultWindow);
-            CHECK(config.sensorFaultLimit == expected.sensorFaultLimit);
+            for (const auto sensor : {&Control::ControlConfig::kilnSensor, &Control::ControlConfig::caseSensor})
+            {
+                CHECK((config.*sensor).faultWindow == (expected.*sensor).faultWindow);
+                CHECK((config.*sensor).faultLimit == (expected.*sensor).faultLimit);
+                CHECK((config.*sensor).offset == (expected.*sensor).offset);
+                CHECK((config.*sensor).chip == (expected.*sensor).chip);
+                CHECK((config.*sensor).type == (expected.*sensor).type);
+                CHECK((config.*sensor).averaging == (expected.*sensor).averaging);
+                CHECK((config.*sensor).isMains50Hz == (expected.*sensor).isMains50Hz);
+            }
             CHECK(config.ssrCheckFailLimit == expected.ssrCheckFailLimit);
             CHECK(config.noRiseTime == expected.noRiseTime);
             CHECK(config.isLidSwitchFitted == expected.isLidSwitchFitted);
@@ -112,8 +120,20 @@ namespace HeatTreatFurnace::Test
                 {"MAX_Temperature", "1018", 1018.0F, [](const Settings& s) { return s.config.maxTargetTemp; }},
                 {"MAX_Housing_Temperature", "59", 59.0F, [](const Settings& s) { return s.config.maxCaseTemp; }},
                 {"Thermal_Runaway", "20", 1200000.0F, [](const Settings& s) { return static_cast<float>(s.config.noRiseTime.count()); }},
-                {"MAX31855_Error_Grace_Count", "6", 6.0F, [](const Settings& s) { return static_cast<float>(s.config.sensorFaultLimit); }},
-                {"MAX31855_Error_Window", "22", 22000.0F, [](const Settings& s) { return static_cast<float>(s.config.sensorFaultWindow.count()); }},
+                {"Main_Sensor_Chip", "1", 1.0F, [](const Settings& s) { return static_cast<float>(s.config.kilnSensor.chip); }},
+                {"Main_Sensor_Type", "3", 3.0F, [](const Settings& s) { return static_cast<float>(s.config.kilnSensor.type); }},
+                {"Main_Sensor_Offset", "-2.5", -2.5F, [](const Settings& s) { return s.config.kilnSensor.offset; }},
+                {"Main_Sensor_Averaging", "2", 2.0F, [](const Settings& s) { return static_cast<float>(s.config.kilnSensor.averaging); }},
+                {"Main_Sensor_Error_Count", "6", 6.0F, [](const Settings& s) { return static_cast<float>(s.config.kilnSensor.faultLimit); }},
+                {"Main_Sensor_Error_Window", "22", 22000.0F, [](const Settings& s) { return static_cast<float>(s.config.kilnSensor.faultWindow.count()); }},
+                {"Mains_Filter", "1", 1.0F, [](const Settings& s) { return s.config.kilnSensor.isMains50Hz ? 1.0F : 0.0F; }},
+                {"Case_Sensor_Chip", "1", 1.0F, [](const Settings& s) { return static_cast<float>(s.config.caseSensor.chip); }},
+                {"Case_Sensor_Type", "3", 3.0F, [](const Settings& s) { return static_cast<float>(s.config.caseSensor.type); }},
+                {"Case_Sensor_Offset", "-2.5", -2.5F, [](const Settings& s) { return s.config.caseSensor.offset; }},
+                {"Case_Sensor_Averaging", "2", 2.0F, [](const Settings& s) { return static_cast<float>(s.config.caseSensor.averaging); }},
+                {"Case_Sensor_Error_Count", "6", 6.0F, [](const Settings& s) { return static_cast<float>(s.config.caseSensor.faultLimit); }},
+                {"Case_Sensor_Error_Window", "22", 22000.0F, [](const Settings& s) { return static_cast<float>(s.config.caseSensor.faultWindow.count()); }},
+                {"Mains_Filter", "1", 1.0F, [](const Settings& s) { return s.config.caseSensor.isMains50Hz ? 1.0F : 0.0F; }},
                 {"Sensor_Stale_Time", "2300", 2300.0F, [](const Settings& s) { return static_cast<float>(s.config.maxReadingAge.count()); }},
                 {"SSR_Switch_Time", "24", 24.0F, [](const Settings& s) { return static_cast<float>(s.config.ssrSwitchTime.count()); }},
                 {"Contactor_Settle_Time", "255", 255.0F, [](const Settings& s) { return static_cast<float>(s.config.contactorSettleTime.count()); }},
@@ -172,13 +192,30 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("Preferences that contradict each other are refused")
         {
-            for (const char* json : {R"({"Current_Min":70})", R"({"Current_Off_Threshold":"6"})", R"({"MIN_Temperature":90,"MAX_Temperature":80})"})
+            for (const char* json : {R"({"Current_Min":70})", R"({"Current_Off_Threshold":"6"})", R"({"MIN_Temperature":90,"MAX_Temperature":80})",
+                                     R"({"Main_Sensor_Type":1,"MAX_Temperature":761})", R"({"Main_Sensor_Type":5,"MAX_Temperature":401})",
+                                     R"({"Main_Sensor_Type":6,"MAX_Temperature":1001})", R"({"Main_Sensor_Type":7})",
+                                     R"({"Case_Sensor_Type":7,"Case_Sensor_Chip":1})"})
             {
                 CAPTURE(json);
                 Preferences preferences;
                 Preferences::ErrorText error;
                 CHECK_FALSE(preferences.ReadJson(json, error));
                 CHECK_FALSE(error.empty());
+            }
+        }
+
+        TEST_CASE("Every thermocouple type is allowed with a chip and a temperature limit that suit it")
+        {
+            for (const char* json : {R"({"Main_Sensor_Type":0})", R"({"Main_Sensor_Type":1,"MAX_Temperature":760})", R"({"Main_Sensor_Type":2})",
+                                     R"({"Main_Sensor_Type":3})", R"({"Main_Sensor_Type":4})", R"({"Main_Sensor_Type":5,"MAX_Temperature":400})",
+                                     R"({"Main_Sensor_Type":6,"MAX_Temperature":1000})", R"({"Main_Sensor_Type":7,"Main_Sensor_Chip":1})",
+                                     R"({"Case_Sensor_Type":5})"})
+            {
+                CAPTURE(json);
+                Preferences preferences;
+                Preferences::ErrorText error;
+                CHECK(preferences.ReadJson(json, error));
             }
         }
 
@@ -253,8 +290,19 @@ namespace HeatTreatFurnace::Test
                 {"MAX_Temperature", "49.9", "50", "1200", "1200.1"},
                 {"MAX_Housing_Temperature", "29.9", "30", "85", "85.1"},
                 {"Thermal_Runaway", "-1", "0", "240", "241"},
-                {"MAX31855_Error_Grace_Count", "0", "1", "16", "17"},
-                {"MAX31855_Error_Window", "0", "1", "600", "601"},
+                {"Main_Sensor_Chip", "-1", "0", "1", "2"},
+                {"Main_Sensor_Type", "-1", "0", "7", "8"},
+                {"Main_Sensor_Offset", "-25.1", "-25", "25", "25.1"},
+                {"Main_Sensor_Averaging", "-1", "0", "2", "3"},
+                {"Main_Sensor_Error_Count", "0", "1", "16", "17"},
+                {"Main_Sensor_Error_Window", "0", "1", "600", "601"},
+                {"Case_Sensor_Chip", "-1", "0", "1", "2"},
+                {"Case_Sensor_Type", "-1", "0", "7", "8"},
+                {"Case_Sensor_Offset", "-25.1", "-25", "25", "25.1"},
+                {"Case_Sensor_Averaging", "-1", "0", "2", "3"},
+                {"Case_Sensor_Error_Count", "0", "1", "16", "17"},
+                {"Case_Sensor_Error_Window", "0", "1", "600", "601"},
+                {"Mains_Filter", "-1", "0", "1", "2"},
                 {"Sensor_Stale_Time", "499", "500", "10000", "10001"},
                 {"SSR_Switch_Time", "-1", "0", "2000", "2001"},
                 {"Contactor_Settle_Time", "49", "50", "5000", "5001"},

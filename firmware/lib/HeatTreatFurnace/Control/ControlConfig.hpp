@@ -3,6 +3,7 @@
 
 #include "Control/ControlTypes.hpp"
 #include "Pid/PidConfig.hpp"
+#include "Sensors/SensorConfig.hpp"
 
 namespace HeatTreatFurnace::Control
 {
@@ -35,8 +36,8 @@ namespace HeatTreatFurnace::Control
         float minCalibrationFactor = 0.5F;
         float maxCalibrationFactor = 2.0F;
         std::uint32_t minCalibrationReadings = 5U; ///< Measurements to average before calibrating
-        Millis sensorFaultWindow{10000};
-        std::uint32_t sensorFaultLimit = 5U; ///< Bad readings within the window before a fault, up to FaultCounter::MAX_LIMIT
+        Sensors::SensorConfig kilnSensor;
+        Sensors::SensorConfig caseSensor;
         std::uint32_t ssrCheckFailLimit = 3U; ///< Failed checks in a row before a fault
         Millis noRiseTime{std::chrono::minutes(15)}; ///< At full power; longer at less. 0 turns the check off
         float minRise = 5.0F;

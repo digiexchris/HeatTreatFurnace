@@ -22,6 +22,7 @@ namespace HeatTreatFurnace::Control
           mySelfTest(aConfig),
           myOutputs(anIo)
     {
+        myIo.Configure(aConfig);
     }
 
     void ControlLoop::Restore(const SavedSafety& aSaved)
@@ -268,6 +269,7 @@ namespace HeatTreatFurnace::Control
             mySafety.SetConfig(settings.config);
             mySsrMonitor.SetConfig(settings.config);
             myMode.SetConfig(settings.config);
+            myIo.Configure(settings.config);
 
             // One that was never calibrated has nothing better than what's here
             if (measurements.has_value() && measurements->calibration.isCalibrated)
