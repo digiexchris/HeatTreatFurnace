@@ -1,6 +1,6 @@
 # MISRA C++:2023 Checking and Deviations
 
-The shared library, `firmware/lib/HeatTreatFurnace`, and the ESP32 app, `firmware/esp32`, are checked against MISRA C++:2023. Every source file and header we wrote in them is checked. Describe them as "checked with deviations", not "compliant".
+The shared library, `firmware/lib/HeatTreatFurnace`, and the ESP32 app, `firmware/esp32`, are checked against MISRA C++:2023. Every source file and header we wrote in them is checked. Describe them as "checked against MISRA C++:2023", not "compliant", because the tools can't fully check every rule.
 
 Out of scope: generated code, vendor code (ESP-IDF, LittleFS, the ETL, fmt, and FlatBuffers), the PC simulator, the hardware simulator, and tests.
 
@@ -28,9 +28,7 @@ One CodeQL false positive is filtered out in `check_findings.py`: a type alias m
 
 ## Deviations
 
-| Rule | Deviation | Reason |
-|---|---|---|
-| 4.1.1 (required) | C++23 is allowed. The rule requires C++17 | Project decision. Features newer than C++17 aren't covered by the rules, so they need manual review |
+None. All our C++ is C++17, which rule 4.1.1 requires. That includes the simulators and tests, though they aren't checked against the other rules. ESP-IDF compiles its own code as C++23.
 
 ## Not fully checked
 

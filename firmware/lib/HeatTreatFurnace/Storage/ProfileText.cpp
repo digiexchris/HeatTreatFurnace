@@ -322,15 +322,14 @@ namespace HeatTreatFurnace::Storage
 
         void AppendTime(etl::istring& aText, const char* aName, std::chrono::seconds aTime)
         {
-            const std::chrono::hh_mm_ss time(aTime);
             (void)aText.append(",\"");
             (void)aText.append(aName);
             (void)aText.append("\":{\"hours\":");
-            (void)etl::to_string(static_cast<std::int64_t>(time.hours().count()), aText, true);
+            (void)etl::to_string(static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::hours>(aTime).count()), aText, true);
             (void)aText.append(",\"minutes\":");
-            (void)etl::to_string(static_cast<std::int64_t>(time.minutes().count()), aText, true);
+            (void)etl::to_string(static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::minutes>(aTime % std::chrono::hours{1}).count()), aText, true);
             (void)aText.append(",\"seconds\":");
-            (void)etl::to_string(static_cast<std::int64_t>(time.seconds().count()), aText, true);
+            (void)etl::to_string(static_cast<std::int64_t>((aTime % std::chrono::minutes{1}).count()), aText, true);
             (void)aText.append("}");
         }
     }

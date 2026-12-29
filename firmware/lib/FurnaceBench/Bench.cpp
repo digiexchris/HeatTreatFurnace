@@ -6,7 +6,6 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
-#include <numbers>
 #include <optional>
 
 namespace FurnaceBench
@@ -82,6 +81,13 @@ namespace FurnaceBench
             {"normal", "", "Undo every fault, setting, and held temperature. Leaves the kiln temperature as it is"},
         }};
 
+        /// The entry whose member has this value, or the end
+        template <typename Entry, std::size_t SIZE, typename Member, typename Value>
+        const Entry* Find(const std::array<Entry, SIZE>& someEntries, const Value& aValue, Member Entry::* aMember)
+        {
+            return std::find_if(someEntries.begin(), someEntries.end(), [&](const Entry& anEntry) { return anEntry.*aMember == aValue; });
+        }
+
         [[gnu::format(printf, 1, 2)]] std::string Format(const char* aFormat, ...)
         {
             std::array<char, 200> text{};
@@ -118,13 +124,13 @@ namespace FurnaceBench
 
         std::string Usage(std::string_view aName)
         {
-            const auto* const command = std::ranges::find(COMMANDS, aName, &ConsoleCommand::name);
+            const auto* const command = Find(COMMANDS, aName, &ConsoleCommand::name);
             return std::string("error: use ") + command->name + " " + command->arguments + "\n";
         }
 
         const char* ToText(ChipState aState)
         {
-            return std::ranges::find(CHIP_STATES, aState, &NamedChipState::state)->name.data();
+            return Find(CHIP_STATES, aState, &NamedChipState::state)->name.data();
         }
 
         double ToSeconds(Millis aTime)
@@ -193,7 +199,7 @@ namespace FurnaceBench
     {
         constexpr double STEPS_PER_VOLT = 255.0 / SUPPLY_VOLTS;
         const double amps = myModel.Has(Fault::CurrentSensorDead) ? 0.0 : myModel.GetElementCurrent();
-        const double peakVolts = amps * std::numbers::sqrt2 * myMillivoltsPerAmp / 1000.0;
+        const double peakVolts = amps * std::sqrt(2.0) * myMillivoltsPerAmp / 1000.0;
         const double samplesPerMs = myModel.GetCondition(Condition::MainsFrequency) * MainsWave::SAMPLES_PER_CYCLE / 1000.0;
 
         WaveSettings wave;
@@ -206,14 +212,14 @@ namespace FurnaceBench
         return wave;
     }
 
-    std::string Bench::Execute(std::span<const std::string_view> someWords)
+    std::string Bench::Execute(const Words& someWords)
     {
         if (someWords.empty())
         {
             return {};
         }
         const std::string_view name = someWords.front();
-        const auto arguments = someWords.subspan(1);
+        const Words arguments(someWords.begin() + 1, someWords.end());
         const std::string_view first = arguments.empty() ? std::string_view() : arguments.front();
 
         if (name == "status" && arguments.empty())
@@ -292,7 +298,7 @@ namespace FurnaceBench
             }
         }
 
-        const bool isKnown = std::ranges::find(COMMANDS, name, &ConsoleCommand::name) != COMMANDS.end();
+        const bool isKnown = Find(COMMANDS, name, &ConsoleCommand::name) != COMMANDS.end();
         return isKnown ? Usage(name) : "error: unknown command\n";
     }
 
@@ -303,9 +309,9 @@ namespace FurnaceBench
         return events;
     }
 
-    std::span<const ConsoleCommand> Bench::GetCommands()
+    std::vector<ConsoleCommand> Bench::GetCommands()
     {
-        return COMMANDS;
+        return {COMMANDS.begin(), COMMANDS.end()};
     }
 
     void Bench::PrivCount(Millis anElapsed, const BenchInputs& anInputs)
@@ -460,7 +466,7 @@ namespace FurnaceBench
         return text;
     }
 
-    std::string Bench::PrivKiln(std::span<const std::string_view> someArguments)
+    std::string Bench::PrivKiln(const Words& someArguments)
     {
         const bool isHold = someArguments.size() == 2U && someArguments[0] == "hold";
         if (someArguments.size() != 1U && !isHold)
@@ -499,14 +505,14 @@ namespace FurnaceBench
         return "ok\n";
     }
 
-    std::string Bench::PrivSensor(std::span<const std::string_view> someArguments)
+    std::string Bench::PrivSensor(const Words& someArguments)
     {
         if (someArguments.size() != 2U)
         {
             return Usage("sensor");
         }
         const auto isKiln = ParseChoice(someArguments[0], "kiln", "case");
-        const auto* const chip = std::ranges::find(CHIP_STATES, someArguments[1], &NamedChipState::name);
+        const auto* const chip = Find(CHIP_STATES, someArguments[1], &NamedChipState::name);
         if (!isKiln || chip == CHIP_STATES.end())
         {
             return Usage("sensor");
@@ -515,7 +521,7 @@ namespace FurnaceBench
         return "ok\n";
     }
 
-    std::string Bench::PrivFault(std::span<const std::string_view> someArguments)
+    std::string Bench::PrivFault(const Words& someArguments)
     {
         if (someArguments.empty())
         {
@@ -526,7 +532,7 @@ namespace FurnaceBench
             }
             return text;
         }
-        const auto* const fault = std::ranges::find(FAULTS, someArguments[0], &NamedFault::name);
+        const auto* const fault = Find(FAULTS, someArguments[0], &NamedFault::name);
         const auto isOn = someArguments.size() == 2U ? ParseChoice(someArguments[1], "on", "off") : std::nullopt;
         if (fault == FAULTS.end() || !isOn)
         {
@@ -536,7 +542,7 @@ namespace FurnaceBench
         return "ok\n";
     }
 
-    std::string Bench::PrivSet(std::span<const std::string_view> someArguments)
+    std::string Bench::PrivSet(const Words& someArguments)
     {
         struct Signal
         {
@@ -674,7 +680,7 @@ namespace FurnaceBench
         return "ok\n";
     }
 
-    std::string Bench::PrivPanel(std::span<const std::string_view> someArguments)
+    std::string Bench::PrivPanel(const Words& someArguments)
     {
         const std::string_view name = someArguments.empty() ? std::string_view{} : someArguments.front();
         const std::string_view value = someArguments.size() > 1U ? someArguments[1] : std::string_view{};

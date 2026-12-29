@@ -89,12 +89,13 @@ add_dependencies(${FURNACE_TARGET} FirmwareVersion)
 target_compile_definitions(${FURNACE_TARGET} PUBLIC FMT_USE_LOCALE=0)
 
 if (ESP_PLATFORM)
+    target_compile_options(${FURNACE_TARGET} PRIVATE -std=c++17)
     return()
 endif ()
 
 target_link_libraries(HeatTreatFurnace PUBLIC etl::etl fmt::fmt-header-only)
 
-set_property(TARGET HeatTreatFurnace PROPERTY CXX_STANDARD 23)
+set_target_properties(HeatTreatFurnace PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_include_directories(HeatTreatFurnace PUBLIC . ${CMAKE_CURRENT_LIST_DIR}/../flatbuffers-23.5.26/include)
 
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

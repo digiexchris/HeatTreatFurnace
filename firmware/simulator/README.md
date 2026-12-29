@@ -7,7 +7,7 @@ A C++ simulator for the Heat Treat Furnace that runs on standard Linux x86 syste
 ### Prerequisites
 
 - CMake 3.28.3 or later
-- C++23 compatible compiler (GCC 13+, Clang 17+)
+- C++17 compatible compiler
 - OpenSSL development libraries
 - zlib
 

@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 namespace FurnaceBench
 {
@@ -11,6 +10,7 @@ namespace FurnaceBench
         constexpr std::int32_t FULL = 16384;
         constexpr int SCALE_BITS = 22; // FULL, and the 1/256 steps of the peak
         constexpr std::int64_t SCALE = 1LL << SCALE_BITS;
+        constexpr double PI = 3.14159265358979323846;
         using Sine = std::array<std::int16_t, MainsWave::SAMPLES_PER_CYCLE>;
 
         [[nodiscard]] Sine MakeSine()
@@ -18,7 +18,7 @@ namespace FurnaceBench
             Sine sine{};
             for (std::size_t i = 0U; i < sine.size(); ++i)
             {
-                const double angle = 2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(sine.size());
+                const double angle = 2.0 * PI * static_cast<double>(i) / static_cast<double>(sine.size());
                 sine[i] = static_cast<std::int16_t>(std::lround(std::sin(angle) * FULL));
             }
             return sine;

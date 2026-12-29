@@ -6,6 +6,7 @@
 #include <etl/to_arithmetic.h>
 #include <etl/to_string.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 
@@ -20,6 +21,47 @@ namespace HeatTreatFurnace::Text
             etl::format_spec format;
             (void)format.width(aWidth).fill('0');
             (void)etl::to_string(aValue, aText, format, true);
+        }
+
+        using Days = std::chrono::duration<std::int64_t, std::ratio<86400>>;
+        using Months = std::chrono::duration<std::int64_t, std::ratio<2629746>>; // A twelfth of an average year
+        using Years = std::chrono::duration<std::int64_t, std::ratio<31556952>>;
+
+        struct Date
+        {
+            Years year;
+            Months month;
+            Days day;
+        };
+
+        /// Takes as many whole periods from the days as fit, up to a limit, and returns how many years they last
+        [[nodiscard]] Years TakePeriods(Days& someDays, Days aLength, Years aPeriod, std::int64_t aLimit)
+        {
+            const std::int64_t count = std::min(someDays / aLength, aLimit);
+            someDays -= aLength * count;
+            return aPeriod * count;
+        }
+
+        /// From the time since 1970, in the Gregorian calendar. Limited to the years 0 to 9999.
+        /// Counts in years that start in March, so that a leap day comes last
+        [[nodiscard]] Date ToDate(Days aTime)
+        {
+            constexpr Days TO_1970{719468}; // From 1 March of year 0
+            constexpr Days LAST{3652364}; // To 31 December 9999
+            constexpr std::int64_t MOST = 24; // Periods of 400 years by then, and of 4 years in a century
+            constexpr std::int64_t FOURTH = 3; // Counted from 0
+
+            Days rest = std::clamp(aTime + TO_1970, Days::zero(), LAST);
+            Years year = TakePeriods(rest, Days{146097}, Years{400}, MOST);
+            year += TakePeriods(rest, Days{36524}, Years{100}, FOURTH); // The 4th century has a day more
+            year += TakePeriods(rest, Days{1461}, Years{4}, MOST);
+            year += TakePeriods(rest, Days{365}, Years{1}, FOURTH); // The 4th year has a day more
+
+            const Months sinceMarch{((rest * 5) + Days{2}) / Days{153}}; // Each 5 months have 153 days
+            const Days monthStart = ((Days{153} * sinceMarch.count()) + Days{2}) / 5;
+            const bool isNextYear = sinceMarch >= Months{10};
+
+            return {isNextYear ? (year + Years{1}) : year, isNextYear ? (sinceMarch - Months{9}) : (sinceMarch + Months{3}), (rest - monthStart) + Days{1}};
         }
 
         template <typename T>
@@ -242,23 +284,22 @@ namespace HeatTreatFurnace::Text
 
     void AppendTime(etl::istring& aText, std::int64_t aTimeMs)
     {
-        const std::chrono::sys_time<std::chrono::milliseconds> time{std::chrono::milliseconds(aTimeMs)};
-        const auto day = std::chrono::floor<std::chrono::days>(time);
-        const std::chrono::year_month_day date(day);
-        const std::chrono::hh_mm_ss clock(std::chrono::floor<std::chrono::seconds>(time - day));
-        const std::chrono::months month = (date.month() - std::chrono::January) + std::chrono::months{1};
+        const std::chrono::milliseconds time(aTimeMs);
+        const Days day = std::chrono::floor<Days>(time);
+        const std::chrono::seconds clock = std::chrono::floor<std::chrono::seconds>(time - day);
+        const Date date = ToDate(day);
 
-        AppendPadded(aText, (date.year() - std::chrono::year{0}).count(), 4U);
+        AppendPadded(aText, date.year.count(), 4U);
         (void)aText.append("-");
-        AppendPadded(aText, month.count(), 2U);
+        AppendPadded(aText, date.month.count(), 2U);
         (void)aText.append("-");
-        AppendPadded(aText, (date.day() - std::chrono::day{0}).count(), 2U);
+        AppendPadded(aText, date.day.count(), 2U);
         (void)aText.append("T");
-        AppendPadded(aText, clock.hours().count(), 2U);
+        AppendPadded(aText, std::chrono::duration_cast<std::chrono::hours>(clock).count(), 2U);
         (void)aText.append(":");
-        AppendPadded(aText, clock.minutes().count(), 2U);
+        AppendPadded(aText, std::chrono::duration_cast<std::chrono::minutes>(clock % std::chrono::hours{1}).count(), 2U);
         (void)aText.append(":");
-        AppendPadded(aText, clock.seconds().count(), 2U);
+        AppendPadded(aText, (clock % std::chrono::minutes{1}).count(), 2U);
         (void)aText.append("Z");
     }
 }

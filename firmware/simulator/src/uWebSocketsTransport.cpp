@@ -115,36 +115,36 @@ namespace Simulator
         PrivAddPostRoute();
 
         // WebSocket endpoint
-        myApp->ws<PerSocketData>(Config::WS_PATH, {
-            .compression = uWS::DISABLED,
-            .maxPayloadLength = 16 * 1024,
-            .idleTimeout = 120,
-            .maxBackpressure = 1 * 1024 * 1024,
+        uWS::App::WebSocketBehavior<PerSocketData> behavior;
+        behavior.compression = uWS::DISABLED;
+        behavior.maxPayloadLength = 16 * 1024;
+        behavior.idleTimeout = 120;
+        behavior.maxBackpressure = 1 * 1024 * 1024;
 
-            .open = [this](WebSocket* ws) {
+        behavior.open = [this](WebSocket* ws) {
+            auto* userData = ws->getUserData();
+            userData->clientId = myNextClientId++;
+            myClients[userData->clientId] = ws;
+            std::cout << "[Simulator] Client " << userData->clientId << " connected" << std::endl;
+        };
+
+        behavior.message = [this](WebSocket* ws, std::string_view message, uWS::OpCode opCode) {
+            if (opCode == uWS::OpCode::BINARY && myHandler != nullptr)
+            {
                 auto* userData = ws->getUserData();
-                userData->clientId = myNextClientId++;
-                myClients[userData->clientId] = ws;
-                std::cout << "[Simulator] Client " << userData->clientId << " connected" << std::endl;
-            },
-
-            .message = [this](WebSocket* ws, std::string_view message, uWS::OpCode opCode) {
-                if (opCode == uWS::OpCode::BINARY && myHandler != nullptr)
-                {
-                    auto* userData = ws->getUserData();
-                    myHandler->HandleMessage(
-                        userData->clientId,
-                        reinterpret_cast<const uint8_t*>(message.data()),
-                        message.size());
-                }
-            },
-
-            .close = [this](WebSocket* ws, int /*code*/, std::string_view /*message*/) {
-                auto* userData = ws->getUserData();
-                std::cout << "[Simulator] Client " << userData->clientId << " disconnected" << std::endl;
-                myClients.erase(userData->clientId);
+                myHandler->HandleMessage(
+                    userData->clientId,
+                    reinterpret_cast<const uint8_t*>(message.data()),
+                    message.size());
             }
-        });
+        };
+
+        behavior.close = [this](WebSocket* ws, int /*code*/, std::string_view /*message*/) {
+            auto* userData = ws->getUserData();
+            std::cout << "[Simulator] Client " << userData->clientId << " disconnected" << std::endl;
+            myClients.erase(userData->clientId);
+        };
+        myApp->ws<PerSocketData>(Config::WS_PATH, std::move(behavior));
 
         // Exclusive, or a second simulator could share the port and answer some of the requests
         myApp->listen(myPort, LIBUS_LISTEN_EXCLUSIVE_PORT, [this](us_listen_socket_t* listenSocket) {

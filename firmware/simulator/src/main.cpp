@@ -155,7 +155,7 @@ namespace
                                         : Refuse("503 Service Unavailable", "Too many commands are waiting; try again");
         }
         constexpr std::string_view PANEL_PATH = "/api/panel/";
-        if (aPath.starts_with(PANEL_PATH))
+        if (aPath.substr(0, PANEL_PATH.size()) == PANEL_PATH)
         {
             return UsePanel(aContext, aPath.substr(PANEL_PATH.size()));
         }

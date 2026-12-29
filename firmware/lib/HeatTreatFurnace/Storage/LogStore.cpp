@@ -152,7 +152,9 @@ namespace HeatTreatFurnace::Storage
         while ((!isFound) && (oldest < myFiles.size()))
         {
             const etl::string_view name(myFiles.at(oldest).name);
-            isFound = (name != aName) && (name != aKeptName);
+            const bool isNew = name == aName;
+            const bool isKept = name == aKeptName;
+            isFound = (!isNew) && (!isKept);
             oldest = isFound ? oldest : Text::Next(oldest);
         }
 

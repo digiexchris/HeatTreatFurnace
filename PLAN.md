@@ -24,7 +24,7 @@ Decisions made so far:
 - Below 250°C, power is capped at 50% duty cycle, for both the PID and full power. Both values are configurable
 - A stopped profile keeps its place, including through Manual, Off, or a restart, until another program is loaded
 - No Arduino SDK
-- The shared library and the ESP32 app are checked against MISRA C++:2023, with C++23 allowed
+- The shared library and the ESP32 app are checked against MISRA C++:2023. All our C++ is C++17, the version those rules cover
 
 ## State of the project when this plan was written
 
@@ -46,13 +46,13 @@ The C++ tests build and all 81 pass, but 22 new tests that reproduce the bugs be
 
 From `.claude/rules/` and `CLAUDE.md`:
 
-- C++23, `.hpp`/`.cpp`, braces on their own line, `my` members, `a`/`an`/`some` parameters, `Priv` prefix on non-public methods
+- C++17, `.hpp`/`.cpp`, braces on their own line, `my` members, `a`/`an`/`some` parameters, `Priv` prefix on non-public methods
 - Memory and type safety come before performance; members are ordered for packing
 - All new code gets tests where possible. Control, safety, storage, and parsing logic therefore goes in `firmware/lib/HeatTreatFurnace` behind interfaces, leaving ESP32 drivers thin
 - ESP32-only code goes in `firmware/esp32/components/`
 - Code that can only be checked on hardware is listed under Verification
 - No Arduino SDK, including Arduino as an ESP-IDF component and libraries that depend on it
-- Library and ESP32 app code follows MISRA C++:2023, with deviations recorded in `firmware/docs/misra-deviations.md`
+- Library and ESP32 app code follows MISRA C++:2023 with no deviations. What the tools can't fully check is recorded in `firmware/docs/misra-deviations.md`
 - Comments only where they help readability; `bak/` is never used
 
 ## Phase A: Agree the control architecture, states, and hardware safety
@@ -82,14 +82,14 @@ From `.claude/rules/` and `CLAUDE.md`:
 
 **MISRA C++:2023** on `firmware/lib/HeatTreatFurnace`, excluding generated and third-party code:
 
-- [x] Try GitHub's CodeQL coding standards queries. They run on this code in C++23 mode
+- [x] Try GitHub's CodeQL coding standards queries. They run on this code
 - [x] Coverage: queries exist for 175 rules, so paid tools aren't needed for now
 - [x] Add strict warnings and `clang-tidy`; CI fails on violations
-- [x] Record deviations in `firmware/docs/misra-deviations.md`, starting with Rule 4.1.1 (requires C++17; this project allows C++23)
+- [x] Switch all our C++ from C++23 to C++17, which rule 4.1.1 requires. That was the only deviation, so none are left
 - [x] Fix all 286 findings in our code and remove the baseline, so CI fails on any finding
 - [x] Rule 8.7.1 (pointer arithmetic): the CodeQL query can't be used at any speed. It never finishes if any code, including ETL, fmt, or FlatBuffers headers, adds to a pointer in a loop. `clang-tidy` bans pointer arithmetic in our code instead
 
-The rules were written for C++17, so newer features need manual review. The library can be described as "checked with deviations", not "compliant".
+The library can be described as "checked against MISRA C++:2023", not "compliant", because the tools can't fully check every rule.
 
 **Done when:** a fresh container builds and tests everything except the ESP32 app.
 

@@ -12,7 +12,6 @@
 
 #include <array>
 #include <atomic>
-#include <bit>
 #include <cstdio>
 #include <mutex>
 #include <string>
@@ -155,7 +154,7 @@ namespace
         Chip& chip = *static_cast<Chip*>(aContext);
         while (true)
         {
-            const std::uint32_t frame = std::byteswap(chip.frame.load()); // The top bit goes first
+            const std::uint32_t frame = __builtin_bswap32(chip.frame.load()); // The top bit goes first
             spi_slave_transaction_t transaction{};
             transaction.length = 32U;
             transaction.tx_buffer = &frame;

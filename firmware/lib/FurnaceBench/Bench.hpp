@@ -7,9 +7,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace FurnaceBench
 {
@@ -55,6 +55,8 @@ namespace FurnaceBench
         const char* help;
     };
 
+    using Words = std::vector<std::string_view>;
+
     /// A furnace that a real controller is wired to, driven from a text console
     class Bench
     {
@@ -64,12 +66,12 @@ namespace FurnaceBench
         BenchOutputs Update(Millis anElapsed, const BenchInputs& anInputs);
 
         /// Run a command such as {"kiln", "500"}. Returns the text to show. Mistakes start with "error: "
-        std::string Execute(std::span<const std::string_view> someWords);
+        std::string Execute(const Words& someWords);
 
         /// What happened since this was last called, one per line. Empty unless watching
         std::string TakeEvents();
 
-        [[nodiscard]] static std::span<const ConsoleCommand> GetCommands();
+        [[nodiscard]] static std::vector<ConsoleCommand> GetCommands();
         [[nodiscard]] const FurnaceModel& GetModel() const { return myModel; }
 
     private:
@@ -102,13 +104,13 @@ namespace FurnaceBench
         [[nodiscard]] WaveSettings PrivGetWave() const;
 
         [[nodiscard]] std::string PrivStatus() const;
-        std::string PrivKiln(std::span<const std::string_view> someArguments);
+        std::string PrivKiln(const Words& someArguments);
         std::string PrivCase(std::string_view aValue);
-        std::string PrivSensor(std::span<const std::string_view> someArguments);
-        std::string PrivFault(std::span<const std::string_view> someArguments);
-        std::string PrivSet(std::span<const std::string_view> someArguments);
+        std::string PrivSensor(const Words& someArguments);
+        std::string PrivFault(const Words& someArguments);
+        std::string PrivSet(const Words& someArguments);
         std::string PrivButton(std::string_view aName);
-        std::string PrivPanel(std::span<const std::string_view> someArguments);
+        std::string PrivPanel(const Words& someArguments);
         [[nodiscard]] PanelContacts PrivMovePanel(Millis anElapsed);
         std::string PrivWatchdog(std::string_view aValue);
         std::string PrivWatch(std::string_view aValue);

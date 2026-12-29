@@ -49,7 +49,7 @@ add_executable(furnace_simulator
         src/FilesystemAssetProvider.cpp
 )
 
-target_include_directories(furnace_simulator PRIVATE
+target_include_directories(furnace_simulator SYSTEM PRIVATE
         ${uwebsockets_SOURCE_DIR}/src
         ${usockets_SOURCE_DIR}/src
 )
@@ -62,6 +62,11 @@ target_link_libraries(furnace_simulator
 )
 
 set_target_properties(furnace_simulator PROPERTIES
-        CXX_STANDARD 23
+        CXX_STANDARD 17
         CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
 )
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Otherwise clang accepts some newer features with only a warning
+    target_compile_options(furnace_simulator PRIVATE -Werror=c++20-extensions)
+endif ()

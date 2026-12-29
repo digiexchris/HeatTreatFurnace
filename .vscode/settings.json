@@ -69,7 +69,7 @@
     "idf.toolsPath": "/opt/esp",
     "idf.pythonInstallPath": "/usr/bin/python3",
     "cmake.sourceDirectory": "${workspaceFolder}",
-    "C_Cpp.default.cppStandard": "gnu++23",
+    "C_Cpp.default.cppStandard": "c++17",
     "C_Cpp.default.cStandard": "gnu23",
     "C_Cpp.doxygen.generatedStyle": "/**",
     "idf.currentSetup": "/opt/esp/idf"

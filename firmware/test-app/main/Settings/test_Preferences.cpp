@@ -84,10 +84,12 @@ namespace HeatTreatFurnace::Test
         {
             Preferences preferences;
             Preferences::ErrorText error;
-            for (const auto& [name, value] : {std::pair{"MAX_Temperature", "1201"}, {"MAX_Temperature", "hot"}, {"MAX_Temperature", ""}, {"MAX_Temperature", "nan"},
+            for (const auto& item : {std::pair{"MAX_Temperature", "1201"}, {"MAX_Temperature", "hot"}, {"MAX_Temperature", ""}, {"MAX_Temperature", "nan"},
                                               {"PID_Window", "5000.5"}, {"PID_Window", "0"}, {"SSR_Switch_Time", "-1"}, {"LOG_Files_Limit", "0"}, {"WiFi_SSID", "a\nMAX_Temperature = 5"},
                                               {"WiFi_SSID", " a"}, {"WiFi_SSID", "123456789012345678901234567890123"}, {"Nothing", "1"}})
             {
+                const auto& name = item.first;
+                const auto& value = item.second;
                 CAPTURE(name);
                 CAPTURE(value);
                 error.clear();

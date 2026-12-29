@@ -8,12 +8,13 @@ set(FURNACE_BENCH_SOURCES
 
 if (ESP_PLATFORM)
     idf_component_register(SRCS ${FURNACE_BENCH_SOURCES} INCLUDE_DIRS "..")
+    target_compile_options(${COMPONENT_LIB} PRIVATE -std=c++17)
     return()
 endif ()
 
 add_library(FurnaceBench STATIC ${FURNACE_BENCH_SOURCES})
 target_include_directories(FurnaceBench PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
-set_target_properties(FurnaceBench PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON)
+set_target_properties(FurnaceBench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     target_compile_options(FurnaceBench PRIVATE
             -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast -Werror)

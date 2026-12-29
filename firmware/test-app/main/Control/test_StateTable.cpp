@@ -96,7 +96,19 @@ namespace HeatTreatFurnace::Test
     {
         TEST_CASE("Every state and command gives the agreed result")
         {
-            using enum State;
+            constexpr State Off = State::Off;
+            constexpr State ProfileEmpty = State::ProfileEmpty;
+            constexpr State ProfileReady = State::ProfileReady;
+            constexpr State ProfileChecking = State::ProfileChecking;
+            constexpr State ProfileRunning = State::ProfileRunning;
+            constexpr State ProfilePaused = State::ProfilePaused;
+            constexpr State ProfileStopped = State::ProfileStopped;
+            constexpr State ProfileCompleted = State::ProfileCompleted;
+            constexpr State ManualIdle = State::ManualIdle;
+            constexpr State ManualChecking = State::ManualChecking;
+            constexpr State ManualHolding = State::ManualHolding;
+            constexpr State ManualPaused = State::ManualPaused;
+            constexpr State Fault = State::Fault;
             const Row rows[] = {
                 // from            load          clear         start            setTemp         stop              off    profile           manual      jump
                 {Off, ProfileReady, X, X, X, Off, Off, ProfileEmpty, ManualIdle},
@@ -122,8 +134,10 @@ namespace HeatTreatFurnace::Test
                     {CommandId::SetTemp, row.setTemp}, {CommandId::Stop, row.stop}, {CommandId::Off, row.off},
                     {CommandId::SelectProfile, row.profile}, {CommandId::SelectManual, row.manual}, {CommandId::Jump, row.jump}};
 
-                for (const auto& [id, expected] : cases)
+                for (const auto& item : cases)
                 {
+                    const auto& id = item.first;
+                    const auto& expected = item.second;
                     CAPTURE(static_cast<int>(row.from));
                     CAPTURE(static_cast<int>(id));
                     ModeController mode{ControlConfig{}};

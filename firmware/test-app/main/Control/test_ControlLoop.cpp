@@ -196,8 +196,10 @@ namespace HeatTreatFurnace::Test
             fixture.RunUntil(State::ProfileRunning, 5s);
             fixture.Run(60s);
             const Snapshot before = fixture.Get();
-            for (const auto& [time, target] : {std::pair{std::chrono::seconds(12min), 100.0F}, {std::chrono::seconds(20min), 125.0F}, {std::chrono::seconds(28min), 150.0F}, {0s, 20.0F}})
+            for (const auto& item : {std::pair{std::chrono::seconds(12min), 100.0F}, {std::chrono::seconds(20min), 125.0F}, {std::chrono::seconds(28min), 150.0F}, {0s, 20.0F}})
             {
+                const auto& time = item.first;
+                const auto& target = item.second;
                 CAPTURE(time.count());
                 CHECK(fixture.Jump(time) == Result::Accepted);
                 CHECK(fixture.Get().state == State::ProfileRunning);
@@ -232,8 +234,10 @@ namespace HeatTreatFurnace::Test
             fixture.RunUntil(State::ProfileRunning, 5s);
             CHECK(fixture.Get().runNumber == 1U); // Where it stopped, though that's near the beginning
 
-            for (const auto& [time, run] : {std::pair{std::chrono::seconds(20min), 1U}, {361s, 1U}, {360s, 2U}, {0s, 3U}})
+            for (const auto& item : {std::pair{std::chrono::seconds(20min), 1U}, {361s, 1U}, {360s, 2U}, {0s, 3U}})
             {
+                const auto& time = item.first;
+                const auto& run = item.second;
                 CAPTURE(time.count());
                 const RunPlace before = fixture.Get().place;
                 fixture.Send(CommandId::Stop);
@@ -798,8 +802,10 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("Current may take up to the settling time to stop")
         {
-            for (const auto& [decay, expected] : {std::pair{200ms, State::ManualHolding}, std::pair{500ms, State::Fault}})
+            for (const auto& item : {std::pair{200ms, State::ManualHolding}, std::pair{500ms, State::Fault}})
             {
+                const auto& decay = item.first;
+                const auto& expected = item.second;
                 ControlConfig config;
                 ControlFixture fixture(config);
                 StartHold(fixture);

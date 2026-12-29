@@ -27,6 +27,13 @@ namespace HeatTreatFurnace::Test
             [[nodiscard]] const char* GetVersion() const override { return "test"; }
         };
 
+        constexpr PanelEvents KNOB{0U, 0U, true, false, false};
+        constexpr PanelEvents START{0U, 0U, false, true, false};
+        constexpr PanelEvents STOP{0U, 0U, false, false, true};
+
+        constexpr PanelEvents Right(std::uint32_t aClicks) { return {aClicks, 0U, false, false, false}; }
+        constexpr PanelEvents Left(std::uint32_t aClicks) { return {0U, aClicks, false, false, false}; }
+
         /// Someone standing at the furnace
         struct Stand
         {
@@ -83,14 +90,14 @@ namespace HeatTreatFurnace::Test
                 Wait(600ms);
             }
 
-            void Press() { Send({.isKnobPressed = true}); }
-            void Start() { Send({.isStartPressed = true}); }
-            void Stop() { Send({.isStopPressed = true}); }
+            void Press() { Send(KNOB); }
+            void Start() { Send(START); }
+            void Stop() { Send(STOP); }
             void Turn(int aClicks)
             {
                 for (int i = 0; i < std::abs(aClicks); ++i)
                 {
-                    Send({.clicksRight = aClicks > 0 ? 1U : 0U, .clicksLeft = aClicks > 0 ? 0U : 1U});
+                    Send(aClicks > 0 ? Right(1U) : Left(1U));
                 }
             }
 
@@ -199,8 +206,8 @@ namespace HeatTreatFurnace::Test
         {
             Stand stand;
             stand.Load();
-            stand.app->GetPanel().Handle({.isStartPressed = true}, stand.now);
-            stand.app->GetPanel().Handle({.isStartPressed = true}, stand.now + 200ms);
+            stand.app->GetPanel().Handle(START, stand.now);
+            stand.app->GetPanel().Handle(START, stand.now + 200ms);
             stand.Wait(1s);
             CHECK(stand.GetState() == State::ProfileReady);
             CHECK_MESSAGE(stand.Shows("START PROFILE?"), stand.seen);
@@ -299,7 +306,7 @@ namespace HeatTreatFurnace::Test
             stand.Press();
             stand.Turn(3);
             stand.Start();
-            stand.app->GetPanel().Handle({.isStartPressed = true}, stand.now);
+            stand.app->GetPanel().Handle(START, stand.now);
             // The web page loads another profile just before the jump gets there
             Reply reply;
             reply.ticket = FrontPanel::TICKET;
@@ -331,7 +338,7 @@ namespace HeatTreatFurnace::Test
             stand.Press();
             stand.Turn(3);
             CHECK_MESSAGE(stand.Shows("Start at 0m 15s"), stand.seen);
-            stand.app->GetPanel().Handle({.clicksRight = 5000U}, stand.now + 10s);
+            stand.app->GetPanel().Handle(Right(5000U), stand.now + 10s);
             CHECK_MESSAGE(stand.Shows("Start at 7m 59s"), stand.seen); // The end itself isn't a place to start from
         }
 
@@ -343,10 +350,10 @@ namespace HeatTreatFurnace::Test
             stand.Press();
             stand.Turn(1);
             CHECK_MESSAGE(stand.Shows("Start at 5m"), stand.seen);
-            stand.app->GetPanel().Handle({.clicksRight = 1U}, stand.now + 1000ms);
-            stand.app->GetPanel().Handle({.clicksRight = 1U}, stand.now + 1030ms);
+            stand.app->GetPanel().Handle(Right(1U), stand.now + 1000ms);
+            stand.app->GetPanel().Handle(Right(1U), stand.now + 1030ms);
             CHECK_MESSAGE(stand.Shows("Start at 35m"), stand.seen);
-            stand.app->GetPanel().Handle({.clicksRight = 3U}, stand.now + 1100ms);
+            stand.app->GetPanel().Handle(Right(3U), stand.now + 1100ms);
             CHECK_MESSAGE(stand.Shows("Start at 1h 50m"), stand.seen);
         }
 
@@ -399,9 +406,9 @@ namespace HeatTreatFurnace::Test
             // Never past the limits, which are 20 to 1200 degrees C
             stand.Press();
             stand.Press();
-            stand.app->GetPanel().Handle({.clicksRight = 5000U}, stand.now);
+            stand.app->GetPanel().Handle(Right(5000U), stand.now);
             CHECK_MESSAGE(stand.Shows("2192"), stand.seen);
-            stand.app->GetPanel().Handle({.clicksLeft = 5000U}, stand.now);
+            stand.app->GetPanel().Handle(Left(5000U), stand.now);
             CHECK_MESSAGE(stand.Shows("68"), stand.seen);
         }
 
@@ -507,7 +514,7 @@ namespace HeatTreatFurnace::Test
             while (stand.app->GetMailbox().Submit(command))
             {
             }
-            stand.app->GetPanel().Handle({.isStopPressed = true}, stand.now);
+            stand.app->GetPanel().Handle(STOP, stand.now);
             stand.Wait(500ms);
             CHECK(stand.GetState() == State::ProfileStopped);
         }
@@ -520,8 +527,8 @@ namespace HeatTreatFurnace::Test
             stand.Press();
             stand.Turn(4);
             stand.Start();
-            stand.app->GetPanel().Handle({.isStartPressed = true}, stand.now);
-            stand.app->GetPanel().Handle({.isStopPressed = true}, stand.now);
+            stand.app->GetPanel().Handle(START, stand.now);
+            stand.app->GetPanel().Handle(STOP, stand.now);
             stand.Wait(5s);
             CHECK(stand.GetState() == State::ProfileReady);
         }
@@ -532,7 +539,10 @@ namespace HeatTreatFurnace::Test
             stand.Load();
             stand.Start();
             REQUIRE(stand.Shows("START PROFILE?"));
-            REQUIRE(stand.app->GetMailbox().Submit({.ticket = 99U, .id = CommandId::Clear}));
+            Command clear;
+            clear.ticket = 99U;
+            clear.id = CommandId::Clear;
+            REQUIRE(stand.app->GetMailbox().Submit(clear));
             stand.Wait(300ms);
             CHECK_MESSAGE(stand.Shows("PROFILE"), stand.seen);
             CHECK_FALSE(stand.Shows("START PROFILE?"));
@@ -669,7 +679,7 @@ namespace HeatTreatFurnace::Test
             for (const char* title : {"OFF", "READY", "STOPPED", "MANUAL", "HEATING", "MODE", "MENU", "LOAD A PROFILE", "HOLD A TEMPERATURE", "JUMP TO HERE?", "LID IS OPEN", "NOT STARTED"})
             {
                 CAPTURE(title);
-                CHECK(titles.contains(title));
+                CHECK(titles.count(title) > 0U);
             }
         }
     }

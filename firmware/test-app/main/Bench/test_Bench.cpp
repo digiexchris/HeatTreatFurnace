@@ -15,6 +15,11 @@ namespace FurnaceBench::Test
 
     namespace
     {
+        [[nodiscard]] bool StartsWith(const std::string& aText, std::string_view aStart)
+        {
+            return aText.compare(0, aStart.size(), aStart) == 0;
+        }
+
         /// The bench and its wave, as the ESP32 runs them, with a controller that does what it's told
         struct Rig
         {
@@ -55,7 +60,7 @@ namespace FurnaceBench::Test
 
             std::string Do(std::initializer_list<std::string_view> someWords)
             {
-                return bench.Execute(std::span(someWords.begin(), someWords.size()));
+                return bench.Execute(Words(someWords));
             }
 
             /// K2 and K1 closed, and the SSR on
@@ -114,7 +119,7 @@ namespace FurnaceBench::Test
                 Rig rig;
                 rig.Do({"set", "mains", frequency});
                 rig.Run(1s);
-                CHECK(std::ranges::all_of(rig.signal, [](std::uint8_t aSample) { return aSample == 128U; }));
+                CHECK(std::all_of(rig.signal.begin(), rig.signal.end(), [](std::uint8_t aSample) { return aSample == 128U; }));
                 rig.Heat();
                 rig.Run(1s);
                 CHECK(rig.signal.size() == static_cast<std::size_t>(std::stoi(frequency)) * 128U);
@@ -142,7 +147,7 @@ namespace FurnaceBench::Test
                 }
                 CHECK(wave.GetCounts().conducting == 256U);
                 CHECK(wave.GetCounts().lastOn == 256U);
-                const auto first = std::ranges::find_if(heights, [](int aHeight) { return aHeight != 0; }) - heights.begin();
+                const auto first = std::find_if(heights.begin(), heights.end(), [](int aHeight) { return aHeight != 0; }) - heights.begin();
                 CHECK(first <= start + 65U);
                 CHECK(first % 64 == 1); // The wave is still zero at the crossing itself
                 int sum = 0;
@@ -202,7 +207,7 @@ namespace FurnaceBench::Test
                 aBreak();
                 rig.Run(100ms);
                 CHECK_FALSE(rig.outputs.isK2FeedbackClosed);
-                CHECK(rig.Do({"button", "on"}).starts_with("K2 can't close: "));
+                CHECK(StartsWith(rig.Do({"button", "on"}), "K2 can't close: "));
                 rig.Run(300ms); // Until ON is let go
                 aRepair();
                 rig.Run(100ms);
@@ -308,8 +313,8 @@ namespace FurnaceBench::Test
             CHECK(rig.Do({"set", "ct", "100"}) == "ok\n");
             rig.Run(100ms);
             rig.Run(500ms);
-            CHECK(std::ranges::max(rig.signal) == 255U);
-            CHECK(std::ranges::min(rig.signal) == 0U);
+            CHECK(*std::max_element(rig.signal.begin(), rig.signal.end()) == 255U);
+            CHECK(*std::min_element(rig.signal.begin(), rig.signal.end()) == 0U);
             rig.Do({"normal"});
             rig.isSsrOn = false;
             rig.Do({"set", "ct-middle", "0.5"}); // As if its bias had failed
@@ -373,13 +378,13 @@ namespace FurnaceBench::Test
         TEST_CASE("Mistakes are explained, and change nothing")
         {
             Rig rig;
-            CHECK(rig.Do({"kiln"}).starts_with("error: use kiln "));
-            CHECK(rig.Do({"kiln", "hot"}).starts_with("error: "));
-            CHECK(rig.Do({"kiln", "nan"}).starts_with("error: "));
-            CHECK(rig.Do({"fault", "nothing", "on"}).starts_with("error: "));
+            CHECK(StartsWith(rig.Do({"kiln"}), "error: use kiln "));
+            CHECK(StartsWith(rig.Do({"kiln", "hot"}), "error: "));
+            CHECK(StartsWith(rig.Do({"kiln", "nan"}), "error: "));
+            CHECK(StartsWith(rig.Do({"fault", "nothing", "on"}), "error: "));
             CHECK(rig.Do({"set", "voltage", "500"}) == "error: voltage goes from 50 to 150\n");
-            CHECK(rig.Do({"set", "nothing", "5"}).starts_with("error: use set "));
-            CHECK(rig.Do({"lid", "ajar"}).starts_with("error: use lid "));
+            CHECK(StartsWith(rig.Do({"set", "nothing", "5"}), "error: use set "));
+            CHECK(StartsWith(rig.Do({"lid", "ajar"}), "error: use lid "));
             CHECK(rig.Do({"dance"}) == "error: unknown command\n");
             CHECK(rig.Do({}).empty());
             CHECK(rig.bench.GetModel().GetKilnTemp() == doctest::Approx(20.0));
@@ -410,7 +415,13 @@ namespace FurnaceBench::Test
                 {
                     rig.Run(Rig::STEP);
                     const PanelContacts& contacts = rig.outputs.panel;
-                    input.Sample({.start = contacts.start, .stop = contacts.stop, .knob = contacts.knob, .encoderA = contacts.encoderA, .encoderB = contacts.encoderB}, Rig::STEP);
+                    HeatTreatFurnace::Panel::PanelContacts seen;
+                    seen.start = contacts.start;
+                    seen.stop = contacts.stop;
+                    seen.knob = contacts.knob;
+                    seen.encoderA = contacts.encoderA;
+                    seen.encoderB = contacts.encoderB;
+                    input.Sample(seen, Rig::STEP);
                 }
                 return input.Take();
             };
@@ -437,10 +448,10 @@ namespace FurnaceBench::Test
 
             for (const char* mistake : {"up", "", "start now"})
             {
-                CHECK(rig.Do({"panel", mistake}).starts_with("error: use panel"));
+                CHECK(StartsWith(rig.Do({"panel", mistake}), "error: use panel"));
             }
-            CHECK(rig.Do({"panel", "right", "0"}).starts_with("error: "));
-            CHECK(rig.Do({"panel", "start", "now"}).starts_with("error: "));
+            CHECK(StartsWith(rig.Do({"panel", "right", "0"}), "error: "));
+            CHECK(StartsWith(rig.Do({"panel", "start", "now"}), "error: "));
         }
     }
 }

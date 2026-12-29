@@ -2,9 +2,9 @@
 
 #include "Text/Counting.hpp"
 
+#include <etl/bit.h>
 #include <etl/to_arithmetic.h>
 
-#include <bit>
 #include <cmath>
 
 namespace HeatTreatFurnace::Text
@@ -21,12 +21,12 @@ namespace HeatTreatFurnace::Text
 
         [[nodiscard]] std::uint32_t ToCode(char aCharacter)
         {
-            return static_cast<std::uint32_t>(std::bit_cast<std::uint8_t>(aCharacter));
+            return static_cast<std::uint32_t>(etl::bit_cast<std::uint8_t>(aCharacter));
         }
 
         [[nodiscard]] char ToChar(std::uint32_t aCode)
         {
-            return std::bit_cast<char>(static_cast<std::uint8_t>(aCode));
+            return etl::bit_cast<char>(static_cast<std::uint8_t>(aCode));
         }
 
         [[nodiscard]] bool IsContinuation(char aCharacter)

@@ -3,6 +3,8 @@
 
 #include "etl/string.h"
 
+#include <cstdint>
+
 namespace HeatTreatFurnace::Log
 {
     enum class LogLevel: std::uint8_t

@@ -6,9 +6,9 @@ paths:
 
 ## Language Version & Preferences
 
-- Prefer C++23 standard
+- Use C++17 everywhere, because MISRA C++:2023 requires it. Newer features fail the build
 - Prefer C++ style casts and features over C features when possible
-- Prefer object-oriented design common with C++23 projects
+- Prefer object-oriented design common with C++17 projects
 
 ## Code Style & Formatting
 

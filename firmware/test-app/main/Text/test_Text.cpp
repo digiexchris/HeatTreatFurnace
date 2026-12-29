@@ -4,6 +4,7 @@
 #include "Text/Fields.hpp"
 #include "Text/JsonReader.hpp"
 
+#include <limits>
 #include <random>
 #include <string>
 
@@ -129,6 +130,17 @@ namespace HeatTreatFurnace::Test
             text.clear();
             AppendTime(text, 1709164800000);
             CHECK(text == "2024-02-29T00:00:00Z");
+
+            const std::pair<std::int64_t, const char*> dates[] = {
+                {0, "1970-01-01T00:00:00Z"}, {-1, "1969-12-31T23:59:59Z"}, {951782400000, "2000-02-29T00:00:00Z"},
+                {978307199000, "2000-12-31T23:59:59Z"}, {4107542399000, "2100-02-28T23:59:59Z"}, {4107542400000, "2100-03-01T00:00:00Z"},
+                {std::numeric_limits<std::int64_t>::max(), "9999-12-31T07:12:55Z"}};
+            for (const auto& date : dates)
+            {
+                text.clear();
+                AppendTime(text, date.first);
+                CHECK(text == date.second);
+            }
         }
     }
 }

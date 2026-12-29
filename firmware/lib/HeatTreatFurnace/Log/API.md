@@ -269,7 +269,7 @@ TEST_CASE("Logging test")
 3. **Per-Domain Filtering**: Each backend can filter messages by domain and level
 4. **Ownership**: LogService takes ownership of backends via `unique_ptr`
 5. **Format Once**: Message formatting happens once in LogService, then forwarded to backends
-6. **Type Safety**: Uses C++23 `std::format` for type-safe message formatting
+6. **Type Safety**: Uses fmt for type-safe message formatting
 
 ## File Structure
 

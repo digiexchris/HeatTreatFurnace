@@ -79,7 +79,12 @@ target_compile_definitions(test_app PRIVATE
 )
 
 set_target_properties(test_app PROPERTIES
-        CXX_STANDARD 23
+        CXX_STANDARD 17
         CXX_STANDARD_REQUIRED ON
+        CXX_EXTENSIONS OFF
 )
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    # Otherwise clang accepts some newer features with only a warning
+    target_compile_options(test_app PRIVATE -Werror=c++20-extensions)
+endif ()
 add_test(NAME test_app COMMAND test_app)

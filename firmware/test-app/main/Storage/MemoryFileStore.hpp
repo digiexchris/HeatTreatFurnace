@@ -78,7 +78,7 @@ namespace HeatTreatFurnace::Test
         }
 
         std::string& At(Folder aFolder, const std::string& aName) { return files.at({aFolder, aName}); }
-        [[nodiscard]] bool Has(Folder aFolder, const std::string& aName) const { return files.contains({aFolder, aName}); }
+        [[nodiscard]] bool Has(Folder aFolder, const std::string& aName) const { return files.count({aFolder, aName}) > 0U; }
 
     private:
         static std::pair<Folder, std::string> Key(Folder aFolder, etl::string_view aName)

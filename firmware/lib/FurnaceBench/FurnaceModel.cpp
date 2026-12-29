@@ -28,13 +28,13 @@ namespace FurnaceBench
             const double place = std::clamp(aTemp / RESISTANCE_STEP, 0.0, static_cast<double>(RESISTANCE.size() - 1U));
             const auto below = static_cast<std::size_t>(place);
             const std::size_t above = std::min(below + 1U, RESISTANCE.size() - 1U);
-            return std::lerp(RESISTANCE[below], RESISTANCE[above], place - static_cast<double>(below));
+            return RESISTANCE[below] + (RESISTANCE[above] - RESISTANCE[below]) * (place - static_cast<double>(below));
         }
     }
 
     FurnaceModel::FurnaceModel()
     {
-        std::ranges::transform(CONDITIONS, myConditions.begin(), &ConditionLimits::normal);
+        std::transform(CONDITIONS.begin(), CONDITIONS.end(), myConditions.begin(), [](const ConditionLimits& aLimits) { return aLimits.normal; });
         myKilnTemp = GetCondition(Condition::RoomTemp);
         myProbeTemp = myKilnTemp;
     }
