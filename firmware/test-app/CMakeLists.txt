@@ -41,6 +41,7 @@ add_executable(test_app
         main/Storage/test_ElementStore.cpp
         main/Storage/test_SafetyRecorder.cpp
         main/Storage/test_Profiles.cpp
+        main/Storage/test_Stores.cpp
         main/Settings/test_Preferences.cpp
         main/Text/test_Text.cpp
         main/App/test_FurnaceApp.cpp

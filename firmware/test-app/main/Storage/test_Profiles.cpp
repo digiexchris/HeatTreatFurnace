@@ -7,7 +7,6 @@
 #include "Storage/ProfileStore.hpp"
 
 #include <fstream>
-#include <sstream>
 #include <memory>
 #include <sstream>
 
@@ -167,6 +166,109 @@ namespace HeatTreatFurnace::Test
             fixture.files.isWorking = false;
             CHECK_FALSE(fixture.Save("a"));
             CHECK_FALSE(fixture.error.empty());
+        }
+
+        TEST_CASE("The list shows each profile's length, highest temperature, description, and size")
+        {
+            ProfileFixture fixture;
+            const std::string text = ProfileText(R"({"target":900,"ramp_time":{"hours":1},"dwell_time":{"minutes":5}},)" + SEGMENT);
+            REQUIRE(fixture.Save("hot", text));
+            REQUIRE(fixture.Save("cooling", R"({"start_temp":700,"segments":[)" + SEGMENT + R"(],"description":"Last","unit":"C","wait_within":0})"));
+            fixture.files.files[{Folder::Profiles, "damaged.json"}] = R"({"description":"Still shown","unit":"C"})";
+            fixture.files.files[{Folder::Profiles, "number.json"}] = R"({"description":5,"unit":"C"})";
+
+            ProfileList list;
+            fixture.store->List(list);
+            REQUIRE(list.size() == 4);
+            CHECK(list[0].description == "Last");
+            CHECK(list[0].highestTemp == 700.0F);
+            CHECK(list[0].length == std::chrono::seconds(5710));
+            CHECK(list[1].description == "Still shown");
+            CHECK(list[1].length == std::chrono::seconds(0));
+            CHECK(list[2].description == "A test");
+            CHECK(list[2].highestTemp == 900.0F);
+            CHECK(list[2].length == std::chrono::seconds(3900 + 5710));
+            CHECK(list[2].size == text.size());
+            CHECK(list[3].description.empty());
+
+            ProfileNames names;
+            fixture.files.files[{Folder::Profiles, "notes.txt"}] = "x";
+            fixture.store->ListNames(names);
+            REQUIRE(names.size() == 4);
+            CHECK(names[2] == "hot.json");
+        }
+
+        TEST_CASE("Each refusal says why, and success clears the last one")
+        {
+            ProfileFixture fixture;
+            CHECK_FALSE(fixture.Save("../x"));
+            const std::string badName = fixture.error.c_str();
+            CHECK_FALSE(badName.empty());
+            CHECK(fixture.Save("a"));
+            CHECK(fixture.error.empty());
+
+            Furnace::Profile profile;
+            CHECK_FALSE(fixture.store->Load("../x", profile, fixture.error));
+            CHECK(fixture.error == "Profile not found, or too large");
+            CHECK(fixture.store->Load("a", profile, fixture.error));
+            CHECK(fixture.error.empty());
+
+            CHECK_FALSE(fixture.store->Remove("b", fixture.error));
+            CHECK(fixture.error == "Profile not found, or it can't be deleted");
+            CHECK(fixture.store->Remove("a", fixture.error));
+            CHECK(fixture.error.empty());
+        }
+
+        TEST_CASE("The largest size and the longest name are allowed, and one more isn't")
+        {
+            ProfileFixture fixture;
+            const std::string text = ProfileText(SEGMENT);
+            CHECK(fixture.Save("a", text + std::string(MAX_PROFILE_SIZE - text.size(), ' ')));
+            CHECK_FALSE(fixture.Save("a", text + std::string(MAX_PROFILE_SIZE + 1U - text.size(), ' ')));
+            CHECK(fixture.error == "This profile is larger than 10 KB");
+            Furnace::Profile profile;
+            CHECK(fixture.store->Load("a", profile, fixture.error));
+
+            const std::size_t longest = Furnace::MAX_PROFILE_NAME_LEN - 5U;
+            CHECK(fixture.Save(std::string(longest, 'n').c_str()));
+            CHECK_FALSE(fixture.Save(std::string(longest + 1U, 'n').c_str()));
+        }
+
+        TEST_CASE("Nothing is left from the profile that was there before")
+        {
+            Furnace::Profile profile;
+            ErrorText error("An old mistake");
+            profile.description = "Old";
+            profile.startTemp = 400.0F;
+            profile.waitWithin = 50.0F;
+            profile.segments.push_back({});
+            REQUIRE(ParseProfile((R"({"unit":"C","segments":[)" + SEGMENT + "]}").c_str(), profile, error));
+            CHECK(profile.description.empty());
+            CHECK(profile.startTemp == 20.0F);
+            CHECK_FALSE(profile.waitWithin.has_value());
+            CHECK(profile.segments.size() == 1);
+            CHECK(error.empty());
+
+            error = "An old mistake";
+            CHECK(CheckLimits(profile, 20.0F, 1200.0F, error));
+            CHECK(error.empty());
+        }
+
+        TEST_CASE("A temperature on a limit is allowed, and the first step past one is named")
+        {
+            Furnace::Profile profile;
+            ErrorText error;
+            profile.startTemp = 20.0F;
+            for (const float target : {20.0F, 1200.0F, 19.5F, 1200.5F})
+            {
+                profile.segments.push_back({target, std::chrono::hours(1), std::chrono::seconds(0)});
+            }
+            CHECK_FALSE(CheckLimits(profile, 20.0F, 1200.0F, error));
+            CHECK(std::string(error.c_str()).rfind("Step 3 has a target of 19.5", 0) == 0);
+            CHECK(CheckLimits(profile, 19.5F, 1200.5F, error));
+            profile.startTemp = 19.0F;
+            CHECK_FALSE(CheckLimits(profile, 19.5F, 1200.5F, error));
+            CHECK(std::string(error.c_str()).rfind("The start temperature is 19", 0) == 0);
         }
     }
 }
