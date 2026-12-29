@@ -659,8 +659,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - 8 MB or more removes the limit. Check the board with `esptool.py flash_id`
 - [x] Partition table with two app slots for updates (1.6 MB each) plus storage (768 KB); add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
-  - *Reviewed v1.0.0 plus later commits, up to `9792b30`, for the MAX31855 only.* It builds for the ESP32-S3 with ESP-IDF 5.5.7, needs no Arduino code, and allows two sensors on one bus (up to 3). Not tried on hardware
-  - *To fix upstream, most important first:*
+  - *Reviewed v1.0.0 plus later commits, up to `9792b30`.* It builds for the ESP32-S3 with ESP-IDF 5.5.7, needs no Arduino code, and allows two sensors on one bus (up to 3). Not tried on hardware
+  - *MAX31855, to fix upstream, most important first:*
     1. `read()` returns true when the thermocouple is open or shorted, along with a temperature. A caller that only checks the return value uses a bad reading
     2. A dead chip that sends all zeros reads as a valid 0°C
     3. The chip's straight-line error isn't corrected. The code has a "todo" for it. See the next item
@@ -669,8 +669,21 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
     6. `SPIManager`'s default bus settings are all zero, which means GPIO 0 for every pin
     7. `averaging_samples` is accepted but does nothing on the MAX31855, though the header says it's done in software
     8. Failing to add a device is only caught by an `assert`, which does nothing if assertions are turned off
-  - **DECIDE:** use the component once it's fixed, or write a small driver of our own on Espressif's SPI driver. *Proposed:* our own. We need one 32-bit read, and then the code that decides whether a temperature can be trusted is ours, unit tested, and checked against MISRA
-- [ ] **Correct the thermocouple's curve.** The MAX31855 assumes a type K thermocouple gives exactly 41.276 µV/°C, and its datasheet says to correct the result. Against NIST's type K table, with the board at 25°C, it reads:
+  - *MAX31856, to fix upstream, most important first:*
+    1. `oc_fault_type` is never sent to the chip, so its open circuit check stays off. A broken thermocouple isn't reported
+    2. The settings are only written once. If the chip resets, such as from a dip in its supply, it stops converting and the registers go back to 0. That reads as 0°C with no fault. Each read should check that the settings are still there
+    3. `read()` returns true when there's a fault. While the chip reports a voltage fault it stops converting, so the temperature returned is an old one
+    4. The thermocouple type, cold junction offset, and fault mask settings are ignored. Only type K works, because it's the chip's default
+    5. `enableFault` and `disableFault` are swapped, so setup ends with every fault masked. The datasheet isn't clear on whether that also hides them in the status register. Check on hardware
+    6. Averaging 4 samples sets 8, and 8 sets 16, because of wrong bit patterns
+    7. Setup reads and writes register 8, a temperature limit, where it means register 0. It does no harm, because the limit is written again afterwards
+    8. A missing chip only logs a warning, and setup still reports success. There's no setting for 50 Hz mains
+  - **DECIDED:** the driver supports the MAX31855 and the MAX31856, and the kiln and case sensors can be different chips on the same bus. ESP-IDF's SPI driver allows it, because each device has its own SPI mode
+  - The MAX31856 needs a data line to the chip as well (SDI). *Proposed:* GPIO 18. The MAX31855 doesn't use it
+  - *Proposed:* set which chip each sensor is next to the pins in Kconfig, and report a fault if the chip that answers isn't the one expected
+  - The hardware simulator only pretends to be MAX31855s. Testing the MAX31856 on the bench needs a real one, or its registers added to the simulator
+  - **DECIDE:** fix the component, or write our own driver for both chips on Espressif's SPI driver. *Proposed:* our own. The settings, decoding, and the decision whether to trust a temperature go in the shared library, unit tested and checked against MISRA, and only the SPI transfers are ESP32 code
+- [ ] **Correct the MAX31855's thermocouple curve.** The MAX31856 corrects its own, so leave that alone. The MAX31855 assumes a type K thermocouple gives exactly 41.276 µV/°C, and its datasheet says to correct the result. Against NIST's type K table, with the board at 25°C, it reads:
 
   | Real temperature | 250 | 400 | 550 | 700 | 850 | 1000 | 1100 | 1200 | 1300 |
   |---|---|---|---|---|---|---|---|---|---|
