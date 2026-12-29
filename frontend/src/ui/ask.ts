@@ -4,6 +4,15 @@ import { escapeHtml } from '../utils.js';
 
 const get = (id: string) => document.getElementById(id)!;
 
+/** Keeps the question inside the page area, clear of the header and its Stop button */
+function place() {
+  const area = document.querySelector('.content')!.getBoundingClientRect();
+  const { style } = get('ask');
+  style.inset = `${area.top}px ${window.innerWidth - area.right}px ${window.innerHeight - area.bottom}px ${area.left}px`;
+  style.maxWidth = `${area.width - 16}px`;
+  style.maxHeight = `${area.height - 16}px`;
+}
+
 let cancelLast = () => {};
 
 /** Resolves to true if they choose the action, or false for Cancel, Escape, or another page. Stop still works meanwhile */
@@ -21,6 +30,7 @@ export function ask(title: string, message: string, action: string, isDanger = f
     const finish = (isAgreed: boolean) => {
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('hashchange', cancel);
+      sizes.disconnect();
       cancelLast = () => {};
       behind.forEach(el => { el.inert = false; });
       get('askCover').hidden = true;
@@ -28,6 +38,7 @@ export function ask(title: string, message: string, action: string, isDanger = f
       before?.focus();
       resolve(isAgreed);
     };
+    const sizes = new ResizeObserver(place);
     const cancel = () => finish(false);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') cancel();
@@ -40,6 +51,8 @@ export function ask(title: string, message: string, action: string, isDanger = f
     // Not showModal, which would cover the header and its Stop button
     behind.forEach(el => { el.inert = true; });
     get('askCover').hidden = false;
+    place();
+    sizes.observe(document.querySelector('.content')!);
     dialog.show();
   });
 }

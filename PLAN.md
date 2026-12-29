@@ -762,7 +762,7 @@ For users who don't know PID tuning. Placed after the ESP32 app because its resu
 - [ ] Go to the dashboard after loading a profile
 - [ ] Add and remove points on the profile graph. Moving them is in Phase 4.5
 - [x] Back up and restore everything in one file: preferences, every profile, the sensor calibration, the element current curve, and each profile's last run
-  - **DECIDED:** restoring applies the file at once, with nothing to approve or save
+  - **DECIDED:** after the file is checked, the page asks for confirmation, lists what will be replaced, and says it can't be undone. Restoring then applies everything, with nothing further to save
   - The page and the furnace check the whole file before anything changes. It's refused while heating
   - Profiles that aren't in the file are kept. A backup made before the sensor was calibrated leaves the calibration and curve alone
   - Not in the file: passwords, which the furnace never sends, and run logs, which are large

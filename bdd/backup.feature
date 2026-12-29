@@ -19,9 +19,18 @@ Feature: Backup
   Scenario: Restore a backup
     Given I have changed preferences and deleted and edited profiles since the backup
     When I choose the file with the "Restore Backup" button
-    Then everything in it should be put back at once, with nothing to approve or save
+    Then the page should list what will be replaced, say it can't be undone, and ask me to confirm
+    When I confirm
+    Then everything in it should be put back, with nothing more to save
     And profiles that aren't in it should be kept
     And the page should say what was restored
+
+  @backup @restore @cancel
+  Scenario: Cancel a restore
+    When I choose a backup file, then press Cancel or Escape when asked to confirm
+    Then nothing should change on the furnace
+    And the page should say so
+    And I should be able to choose the same file again
 
   @backup @restore @refused
   Scenario: Refuse a bad backup without changing anything
@@ -35,3 +44,4 @@ Feature: Backup
     When I choose a backup file
     Then the page should say to press Stop first
     And the profile should keep running, and nothing should change
+    And the same should happen if heating starts while I'm being asked to confirm

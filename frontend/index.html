@@ -626,8 +626,9 @@
     .ask-cover { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.6); }
     .top { position: relative; z-index: 30; }
     .ask { position: fixed; z-index: 25; inset: 0; margin: auto; height: fit-content; width: min(420px, calc(100vw - 32px)); padding: 20px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); }
+    .ask[open] { display: flex; flex-direction: column; }
     .ask h2 { font-size: 1.15rem; overflow-wrap: anywhere; }
-    .ask p { margin: 8px 0 18px; overflow-wrap: anywhere; }
+    .ask p { min-height: 0; overflow-y: auto; white-space: pre-line; margin: 8px 0 18px; overflow-wrap: anywhere; }
     .ask-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; }
 
     .more-links { display: grid; gap: 0.75rem; }
@@ -1098,7 +1099,7 @@
         <div class="card" style="margin-top: 1rem;">
           <div class="card-title">Backup</div>
           <p class="caption">One file with the preferences, every profile, the sensor calibration, the element current curve, and each profile's last run. Logs and passwords aren't in it.</p>
-          <p class="caption">Restoring starts as soon as you choose the file. It replaces the preferences and measurements, and any profile with the same name. Other profiles are kept.</p>
+          <p class="caption">Restoring can't be undone, so you'll be asked to confirm after you choose the file. It replaces the preferences and measurements, and any profile with the same name. Other profiles are kept.</p>
           <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
             <button class="btn-small" id="backupBtn" onclick="downloadBackup()">Download Backup</button>
             <button class="btn-small" id="restoreBtn" onclick="document.getElementById('restoreFile').click()">Restore Backup</button>

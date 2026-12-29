@@ -14,6 +14,7 @@ import type { DecodedBackupResponse, DecodedPreferencesResponse, DecodedProfileC
 import { parseProfile } from '../profile.js';
 import { SETTING_GROUPS } from '../settings.js';
 import { previewCache, ws } from '../state.js';
+import { ask } from '../ui/ask.js';
 import { getErrorMessage, NOT_CONNECTED, saveFile, toTitle } from '../utils.js';
 import { loadPreferences, useLabels } from './preferences.js';
 import { loadProfileList, loadProfileSelect } from './profiles.js';
@@ -132,6 +133,20 @@ function writeText(profile: unknown): string {
   return text.length > MAX_PROFILE_SIZE ? JSON.stringify(profile) : text;
 }
 
+const isCalibrated = (backup: Backup) => /^calibrated = 1$/m.test(backup.measurements.calibration);
+
+function confirmRestore(fileName: string, backup: Backup, stored: string[]): Promise<boolean> {
+  const made = new Date(backup.created);
+  const replaced = Object.keys(backup.profiles).filter(name => stored.includes(name)).map(toTitle);
+  const count = replaced.length === 1 ? '1 profile' : `${replaced.length} profiles`;
+  return ask("Replace your settings? This can't be undone.", [
+    `This replaces all your preferences, ${isCalibrated(backup) ? 'the sensor calibration, the element current curve, ' : ''}${replaced.length ? `the last run figures, and ${count}` : 'and the last run figures'}.`,
+    'To keep a copy of what you have now, press Cancel, then Download Backup.',
+    `Backup: ${fileName}${Number.isNaN(made.getTime()) ? '' : `, made ${made.toLocaleString()}`}`,
+    replaced.length ? `Profiles replaced: ${replaced.join(', ')}` : '',
+  ].filter(Boolean).join('\n\n'), 'Replace', true);
+}
+
 export async function restoreBackup(file: File) {
   let restored = 0;
   let count = 0;
@@ -147,11 +162,21 @@ export async function restoreBackup(file: File) {
     const notUsed = entries.map(([name]) => name).filter(name => !(name in known));
     const profiles = Object.entries(backup.profiles);
     count = profiles.length;
-    const names = new Set([...await getProfileNames(socket), ...Object.keys(backup.profiles)]);
+    const stored = await getProfileNames(socket);
+    const names = new Set([...stored, ...Object.keys(backup.profiles)]);
     if (names.size > MAX_PROFILES) throw new Error(`With the profiles already stored, there would be ${names.size}. There is only room for ${MAX_PROFILES}, so delete some first.`);
 
     // The furnace checks everything before anything changes
-    await sendRequest(socket, encodeRestoreBackupRequest(json, backup.measurements, true));
+    const check = () => sendRequest(socket, encodeRestoreBackupRequest(json, backup.measurements, true));
+    await check();
+    showResult('');
+    if (!await confirmRestore(file.name, backup, stored)) {
+      showResult('Restore cancelled. Nothing has changed.');
+      setBusy(false);
+      return;
+    }
+    // Heating may have started while the question was open
+    await check();
     showResult('Restoring...');
     hasStarted = true;
     for (const [name, profile] of profiles) {
@@ -161,10 +186,9 @@ export async function restoreBackup(file: File) {
     }
     await sendRequest(socket, encodeRestoreBackupRequest(json, backup.measurements, false));
 
-    const isCalibrated = /^calibrated = 1$/m.test(backup.measurements.calibration);
     showResult([
-      say(`Restored the preferences, ${count} ${count === 1 ? 'profile' : 'profiles'}, ${isCalibrated ? 'sensor calibration, element current curve, ' : ''}and last runs.`),
-      isCalibrated ? '' : say('The backup has no sensor calibration, so nothing about the current sensor or elements changed.'),
+      say(`Restored the preferences, ${count} ${count === 1 ? 'profile' : 'profiles'}, ${isCalibrated(backup) ? 'sensor calibration, element current curve, ' : ''}and last runs.`),
+      isCalibrated(backup) ? '' : say('The backup has no sensor calibration, so nothing about the current sensor or elements changed.'),
       say("Passwords aren't in a backup, so the furnace kept the ones it had. If this is a new controller, set them above."),
       notUsed.length ? `Not used, because this version doesn't have them: ${notUsed.join(', ')}.` : '',
     ].filter(Boolean).join('\n'));
