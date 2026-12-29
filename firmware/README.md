@@ -68,6 +68,12 @@ firmware/esp32-test/run.sh
 
 `test-app` holds the unit tests, which use doctest and run on a PC. They cover `firmware/lib/`. The components in `firmware/esp32/components/` need ESP-IDF, so `esp32-test` tests them on an emulated ESP32-S3.
 
+To see which code the unit tests run:
+```bash
+firmware/tools/coverage.sh
+```
+It builds and runs the tests, prints the coverage of each file, and writes a page to `build/coverage/html/index.html` that shows the lines and branches never run. Coverage only shows what the tests run, not whether they check the result. The report leaves out the parts of the simulator that the unit tests don't build: its web server, file access and startup.
+
 ## CMake Presets
 
 CMake presets are configured in `CMakePresets.json`:
