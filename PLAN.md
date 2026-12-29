@@ -659,7 +659,26 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - 8 MB or more removes the limit. Check the board with `esptool.py flash_id`
 - [x] Partition table with two app slots for updates (1.6 MB each) plus storage (768 KB); add `sdkconfig.defaults`
 - [ ] Evaluate https://github.com/digiexchris/esp-max318-thermocouple for bugs and suggest fixes to be submitted upstream. Check that it doesn't depend on Arduino, and that it supports two sensors on one bus
-  - *Found so far:* no Arduino dependency outside its Arduino example. `read()` checks the chip temperature limits before it has read the chip temperature, so that check uses the previous value. A dead chip that sends all zeros reads as a valid 0°C
+  - *Reviewed v1.0.0 plus later commits, up to `9792b30`, for the MAX31855 only.* It builds for the ESP32-S3 with ESP-IDF 5.5.7, needs no Arduino code, and allows two sensors on one bus (up to 3). Not tried on hardware
+  - *To fix upstream, most important first:*
+    1. `read()` returns true when the thermocouple is open or shorted, along with a temperature. A caller that only checks the return value uses a bad reading
+    2. A dead chip that sends all zeros reads as a valid 0°C
+    3. The chip's straight-line error isn't corrected. The code has a "todo" for it. See the next item
+    4. The chip temperature limits are checked before the chip temperature is read, so they use the previous value, or an unset one on the first read
+    5. Each read with a fault allocates memory for its text, and the SPI driver may allocate a buffer too, because the receive buffer isn't guaranteed to suit DMA. `SPI_TRANS_USE_RXDATA` avoids the second
+    6. `SPIManager`'s default bus settings are all zero, which means GPIO 0 for every pin
+    7. `averaging_samples` is accepted but does nothing on the MAX31855, though the header says it's done in software
+    8. Failing to add a device is only caught by an `assert`, which does nothing if assertions are turned off
+  - **DECIDE:** use the component once it's fixed, or write a small driver of our own on Espressif's SPI driver. *Proposed:* our own. We need one 32-bit read, and then the code that decides whether a temperature can be trusted is ours, unit tested, and checked against MISRA
+- [ ] **Correct the thermocouple's curve.** The MAX31855 assumes a type K thermocouple gives exactly 41.276 µV/°C, and its datasheet says to correct the result. Against NIST's type K table, with the board at 25°C, it reads:
+
+  | Real temperature | 250 | 400 | 550 | 700 | 850 | 1000 | 1100 | 1200 | 1300 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Error in the reading, °C | -3 | -2 | +3 | +7 | +6 | +1 | -6 | -16 | -30 |
+
+  - Reading low at the top is the dangerous direction: when it shows 1200°C the furnace is hotter than that, and the maximum temperature limit acts late too
+  - Do it in the shared library, from the chip's reading and board temperature, with NIST's equation, and test it against NIST's table. Correct the kiln and the case
+  - Make the hardware simulator send what a real chip would, with the same error, so the correction is tested end to end
 - [ ] Ignore contact bounce on the K1, K2, watchdog latch, and lid inputs, by reading them every millisecond and accepting a change after 20 ms. The panel's buttons and knob already are. It matters most for K2: one reading of "open" while heating is a fault that has to be cleared at the furnace
   - If the inputs are isolated from AC, they may pulse at the line frequency even while closed. Check with a scope, and wait longer than one cycle
 - [ ] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the MAX31855's fault bits. Messages already show it
