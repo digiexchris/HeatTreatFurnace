@@ -19,6 +19,13 @@ This document provides configuration and guidelines for AI when working on the p
 
 ---
 
+## Stale Code
+
+- Delete code, files, settings, and tests that nothing uses any more, as part of the change that made them stale
+- Check for uses in every target first (library, simulator, tests, ESP32 app, frontend)
+
+---
+
 ## Context Search Rules
 
 - Do not search or use any files in the `bak/` directory for any purpose

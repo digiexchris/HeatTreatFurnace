@@ -1,7 +1,10 @@
 // Checks the file store on an ESP32-S3, then writes until the power is cut. run.sh does the cutting, and reads the output
+#include "EspLogBackend.hpp"
 #include "LittleFsFileStore.hpp"
 
 #include <esp_rom_uart.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -17,7 +20,9 @@ namespace
     constexpr const char* APPENDED = "appended.csv";
     constexpr std::size_t LINE = 8U;
 
-    Esp32::LittleFsFileStore gFiles;
+    Esp32::EspLogBackend gLogBackend(HeatTreatFurnace::Log::LogLevel::Info);
+    HeatTreatFurnace::Log::LogService gLogger(&gLogBackend);
+    Esp32::LittleFsFileStore gFiles(gLogger);
     etl::string<6000> gText;
     FileList gList;
     int gFailures = 0;
@@ -169,6 +174,7 @@ extern "C" void app_main()
 
     int replaced = ReadReplaced();
     int appended = ReadAppended();
+    Say("STACK-LEFT", static_cast<int>(uxTaskGetStackHighWaterMark(nullptr)));
     Say("FOUND-REPLACED", replaced);
     Say("FOUND-APPENDED", appended);
     while (replaced >= 0 && appended >= 0)

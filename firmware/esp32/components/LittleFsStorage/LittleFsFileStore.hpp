@@ -1,5 +1,7 @@
-#pragma once
+#ifndef ESP32_LITTLEFS_FILE_STORE_HPP
+#define ESP32_LITTLEFS_FILE_STORE_HPP
 
+#include "Log/LogService.hpp"
 #include "Storage/IFileStore.hpp"
 
 namespace Esp32
@@ -8,8 +10,12 @@ namespace Esp32
     class LittleFsFileStore : public HeatTreatFurnace::Storage::IFileStore
     {
     public:
-        LittleFsFileStore() = default;
+        explicit LittleFsFileStore(HeatTreatFurnace::Log::LogService& aLogger);
         ~LittleFsFileStore() override;
+        LittleFsFileStore(const LittleFsFileStore&) = delete;
+        LittleFsFileStore& operator=(const LittleFsFileStore&) = delete;
+        LittleFsFileStore(LittleFsFileStore&&) = delete;
+        LittleFsFileStore& operator=(LittleFsFileStore&&) = delete;
 
         /**
          * @brief Call before anything else. Until it succeeds there are no files, and every write fails
@@ -28,6 +34,9 @@ namespace Esp32
         HeatTreatFurnace::Storage::Space GetSpace() override;
 
     private:
+        HeatTreatFurnace::Log::LogService& myLogger;
         bool myIsMounted = false;
     };
 }
+
+#endif // ESP32_LITTLEFS_FILE_STORE_HPP

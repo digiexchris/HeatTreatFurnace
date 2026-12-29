@@ -1,4 +1,4 @@
-"""Lists MISRA findings in the shared library, and fails if there are any."""
+"""Lists MISRA findings in one folder of our code, and fails if there are any."""
 import argparse
 import json
 import pathlib
@@ -7,8 +7,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 
-LIBRARY = "firmware/lib/HeatTreatFurnace/"
-EXCLUDED = (LIBRARY + "Communication/Generated/",)
+EXCLUDED = ("firmware/lib/HeatTreatFurnace/Communication/Generated/", "firmware/esp32/managed_components/")
 
 
 def declared_type(physical_location):
@@ -29,14 +28,14 @@ def is_false_alias_mismatch(result):
     return here != "" and here == other
 
 
-def load_findings(path):
+def load_findings(path, folder):
     with open(path, encoding="utf-8") as handle:
         run = json.load(handle)["runs"][0]
     findings = set()
     for result in run["results"]:
         location = result["locations"][0]["physicalLocation"]
         uri = location["artifactLocation"]["uri"]
-        if uri.startswith(LIBRARY) and not uri.startswith(EXCLUDED) and not is_false_alias_mismatch(result):
+        if uri.startswith(folder) and not uri.startswith(EXCLUDED) and not is_false_alias_mismatch(result):
             line = location.get("region", {}).get("startLine", 1)
             message = result["message"]["text"].splitlines()[0]
             findings.add((uri, line, result["ruleId"], message))
@@ -46,11 +45,13 @@ def load_findings(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("sarif")
-    findings = load_findings(parser.parse_args().sarif)
+    parser.add_argument("folder", help="relative to the repository, ending in /")
+    args = parser.parse_args()
+    findings = load_findings(args.sarif, args.folder)
 
     for uri, line, rule, message in findings:
         print(f"{uri}:{line}: {rule}: {message}")
-    print(f"{len(findings)} findings")
+    print(f"{len(findings)} findings in {args.folder}")
     return 1 if findings else 0
 
 

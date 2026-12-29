@@ -1,18 +1,21 @@
 #include "LittleFsFileStore.hpp"
 
 #include <esp_littlefs.h>
-#include <esp_log.h>
 #include <esp_partition.h>
+#include <esp_vfs.h>
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <dirent.h>
 #include <fcntl.h>
+#include <iterator>
 #include <sys/stat.h>
 #include <unistd.h>
 
 namespace Esp32
 {
+    using HeatTreatFurnace::Log::LogLevel;
     using HeatTreatFurnace::Storage::FileInfo;
     using HeatTreatFurnace::Storage::FileList;
     using HeatTreatFurnace::Storage::Folder;
@@ -21,12 +24,18 @@ namespace Esp32
 
     namespace
     {
-        constexpr const char* TAG = "storage";
+        constexpr const char* DOMAIN = "Storage";
         constexpr const char* PARTITION = "storage";
         constexpr const char* ROOT = "/storage";
-        constexpr etl::string_view TEMPORARY = ".tmp"; ///< Ends the name of a file that's still being written
+        constexpr const char* TEMPORARY = ".tmp"; ///< Ends the name of a file that's still being written
 
-        static_assert(CONFIG_LITTLEFS_OBJ_NAME_LEN > MAX_FILE_NAME + TEMPORARY.size());
+        constexpr std::int32_t LONGEST_NAME = static_cast<std::int32_t>(MAX_FILE_NAME) + static_cast<std::int32_t>(etl::string_view(TEMPORARY).size());
+        static_assert(LONGEST_NAME < CONFIG_LITTLEFS_OBJ_NAME_LEN);
+
+        constexpr std::uint32_t WRITE = static_cast<std::uint32_t>(O_WRONLY) | static_cast<std::uint32_t>(O_CREAT);
+        constexpr std::uint32_t REPLACE = WRITE | static_cast<std::uint32_t>(O_TRUNC);
+        constexpr std::uint32_t EXTEND = WRITE | static_cast<std::uint32_t>(O_APPEND);
+        constexpr std::int32_t ANYONE = 0x1FF; ///< LittleFS keeps no permissions, so it ignores this
 
         using Path = etl::string<MAX_FILE_NAME + 32U>;
 
@@ -48,7 +57,7 @@ namespace Esp32
         {
             Path path(GetFolder(aFolder));
             path += '/';
-            path.append(aName.data(), aName.size());
+            static_cast<void>(path.append(aName.data(), aName.size()));
             return path;
         }
 
@@ -57,70 +66,125 @@ namespace Esp32
             return aName.ends_with(TEMPORARY);
         }
 
+        /// Returns a negative number if it can't be opened
+        std::int32_t Open(const Path& aPath, std::uint32_t someFlags)
+        {
+            return esp_vfs_open(_REENT, aPath.c_str(), static_cast<int>(someFlags), static_cast<int>(ANYONE));
+        }
+
         /// Write everything and close the file. LittleFS commits it to flash when it's closed
-        bool WriteAndClose(int aFile, etl::string_view aText)
+        bool WriteAndClose(std::int32_t aFile, etl::string_view aText)
         {
             bool isWritten = true;
             while (isWritten && !aText.empty())
             {
-                const ssize_t count = write(aFile, aText.data(), aText.size());
+                const ssize_t count = write(static_cast<int>(aFile), aText.data(), aText.size());
                 isWritten = count > 0;
                 if (isWritten)
                 {
                     aText.remove_prefix(static_cast<std::size_t>(count));
                 }
             }
-            return (close(aFile) == 0) && isWritten;
+            const bool isClosed = close(static_cast<int>(aFile)) == 0;
+            return isClosed && isWritten;
         }
 
         /// LittleFS keeps its description in the first two blocks, so they're only blank on a partition it has never used
         bool IsBlank(const esp_partition_t& aPartition)
         {
-            constexpr std::size_t STEP = 256U;
-            const std::size_t end = 2U * aPartition.erase_size;
-            std::array<std::uint8_t, STEP> bytes{};
-            for (std::size_t offset = 0U; offset < end; offset += STEP)
+            constexpr std::uint32_t STEPS = 32U; // Of 256 bytes, which is two blocks of 4 KB
+            std::array<std::uint8_t, 256U> bytes{};
+            bool isBlank = true;
+            for (std::uint32_t step = 0U; step < STEPS; ++step)
             {
-                if (esp_partition_read(&aPartition, offset, bytes.data(), bytes.size()) != ESP_OK ||
-                    !std::all_of(bytes.begin(), bytes.end(), [](std::uint8_t aByte) { return aByte == 0xFFU; }))
+                const esp_err_t error = esp_partition_read(&aPartition, static_cast<std::size_t>(step) * bytes.size(), bytes.data(), bytes.size());
+                const bool isErased = std::all_of(bytes.begin(), bytes.end(), [](std::uint8_t aByte) { return aByte == 0xFFU; });
+                isBlank = isBlank && (error == ESP_OK) && isErased;
+            }
+            return isBlank;
+        }
+
+        /// Returns false at the end of the folder
+        bool ReadNext(DIR& aDirectory, dirent& anEntry)
+        {
+            dirent* found = nullptr;
+            const std::int32_t error = readdir_r(&aDirectory, &anEntry, &found);
+            return (error == 0) && (found != nullptr);
+        }
+
+        /// The list stays in order of name. When it's full, the last names are left out
+        void AddInOrder(FileList& aList, const etl::string_view& aName, std::uint32_t aSize)
+        {
+            const auto count = static_cast<std::uint32_t>(aList.size());
+            std::uint32_t place = count; // Of the first name that comes after this one
+            for (std::uint32_t i = 0U; i < count; ++i)
+            {
+                const bool isAfter = etl::string_view(aList[i].name) > aName;
+                if ((place == count) && isAfter)
                 {
-                    return false;
+                    place = i;
                 }
             }
-            return true;
+            if (aList.full())
+            {
+                if (place == count)
+                {
+                    return;
+                }
+                aList.pop_back();
+            }
+            FileInfo file;
+            file.name.assign(aName.data(), aName.size());
+            file.size = aSize;
+            static_cast<void>(aList.insert(std::next(aList.begin(), static_cast<std::ptrdiff_t>(place)), file));
+        }
+
+        /// Returns an empty path if there are none
+        Path FindTemporaryFile(Folder aFolder)
+        {
+            Path path;
+            DIR* const directory = opendir(GetFolder(aFolder));
+            if (directory == nullptr)
+            {
+                return path;
+            }
+            dirent entry{};
+            while (path.empty() && ReadNext(*directory, entry))
+            {
+                const etl::string_view name(std::data(entry.d_name));
+                if (IsTemporary(name))
+                {
+                    path = GetPath(aFolder, name);
+                }
+            }
+            static_cast<void>(closedir(directory));
+            return path;
         }
 
         /// Files that were being written when the power failed. The ones they would have replaced are still there
         void RemoveTemporaryFiles(Folder aFolder)
         {
-            DIR* const directory = opendir(GetFolder(aFolder));
-            if (directory == nullptr)
+            // One at a time, because a list of them would need too much of the stack
+            Path path = FindTemporaryFile(aFolder);
+            bool isRemoved = true;
+            while (isRemoved && (!path.empty()))
             {
-                return;
-            }
-            etl::vector<Path, 8U> leftovers;
-            const dirent* entry = readdir(directory);
-            while (entry != nullptr && !leftovers.full())
-            {
-                if (IsTemporary(entry->d_name))
-                {
-                    leftovers.push_back(GetPath(aFolder, entry->d_name));
-                }
-                entry = readdir(directory);
-            }
-            closedir(directory);
-            for (const Path& path : leftovers)
-            {
-                unlink(path.c_str());
+                isRemoved = unlink(path.c_str()) == 0;
+                path = FindTemporaryFile(aFolder);
             }
         }
+    }
+
+    LittleFsFileStore::LittleFsFileStore(HeatTreatFurnace::Log::LogService& aLogger) :
+        IFileStore(), myLogger(aLogger)
+    {
     }
 
     LittleFsFileStore::~LittleFsFileStore()
     {
         if (myIsMounted)
         {
-            esp_vfs_littlefs_unregister(PARTITION);
+            static_cast<void>(esp_vfs_littlefs_unregister(PARTITION));
         }
     }
 
@@ -130,7 +194,7 @@ namespace Esp32
             esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, PARTITION);
         if (partition == nullptr)
         {
-            ESP_LOGE(TAG, "There is no storage partition");
+            myLogger.Log(LogLevel::Error, DOMAIN, "There is no storage partition");
             return false;
         }
 
@@ -140,19 +204,19 @@ namespace Esp32
         config.format_if_mount_failed = IsBlank(*partition);
         if (config.format_if_mount_failed)
         {
-            ESP_LOGI(TAG, "New storage. LittleFS will report an error, then format it");
+            myLogger.Log(LogLevel::Info, DOMAIN, "New storage. LittleFS will report an error, then format it");
         }
         const esp_err_t error = esp_vfs_littlefs_register(&config);
         if (error != ESP_OK)
         {
-            ESP_LOGE(TAG, "Storage can't be read (%s). Nothing will be saved", esp_err_to_name(error));
+            myLogger.Log(LogLevel::Error, DOMAIN, "Storage can't be read ({}). Nothing will be saved", esp_err_to_name(error));
             return false;
         }
 
         myIsMounted = true;
         for (const Folder folder : {Folder::Profiles, Folder::Logs, Folder::State})
         {
-            mkdir(GetFolder(folder), 0777); // Fails harmlessly if it's already there
+            static_cast<void>(mkdir(GetFolder(folder), static_cast<mode_t>(ANYONE))); // Fails harmlessly if it's already there
             RemoveTemporaryFiles(folder);
         }
         return true;
@@ -160,8 +224,14 @@ namespace Esp32
 
     std::optional<std::uint32_t> LittleFsFileStore::GetSize(Folder aFolder, etl::string_view aName)
     {
+        if (aName.size() > MAX_FILE_NAME)
+        {
+            return std::nullopt;
+        }
         struct stat info{};
-        if (aName.size() > MAX_FILE_NAME || stat(GetPath(aFolder, aName).c_str(), &info) != 0 || !S_ISREG(info.st_mode))
+        const bool isFound = stat(GetPath(aFolder, aName).c_str(), &info) == 0;
+        const bool isFile = (info.st_mode & static_cast<mode_t>(S_IFMT)) == static_cast<mode_t>(S_IFREG);
+        if ((!isFound) || (!isFile))
         {
             return std::nullopt;
         }
@@ -171,20 +241,20 @@ namespace Esp32
     bool LittleFsFileStore::Read(Folder aFolder, etl::string_view aName, std::uint32_t anOffset, etl::istring& aText)
     {
         aText.clear();
-        const int file = (aName.size() > MAX_FILE_NAME) ? -1 : open(GetPath(aFolder, aName).c_str(), O_RDONLY);
+        if (aName.size() > MAX_FILE_NAME)
+        {
+            return false;
+        }
+        const std::int32_t file = Open(GetPath(aFolder, aName), static_cast<std::uint32_t>(O_RDONLY));
         if (file < 0)
         {
             return false;
         }
-        bool isRead = lseek(file, static_cast<off_t>(anOffset), SEEK_SET) >= 0;
-        if (isRead)
-        {
-            aText.initialize_free_space();
-            const ssize_t count = read(file, aText.data(), aText.capacity());
-            isRead = count >= 0;
-            aText.uninitialized_resize(isRead ? static_cast<std::size_t>(count) : 0U);
-        }
-        close(file);
+        aText.initialize_free_space();
+        const ssize_t count = pread(static_cast<int>(file), aText.data(), aText.capacity(), static_cast<off_t>(anOffset));
+        const bool isRead = count >= 0;
+        aText.uninitialized_resize(isRead ? static_cast<std::size_t>(count) : 0U);
+        static_cast<void>(close(static_cast<int>(file)));
         return isRead;
     }
 
@@ -196,35 +266,50 @@ namespace Esp32
         }
         const Path path = GetPath(aFolder, aName);
         Path temporary = path;
-        temporary.append(TEMPORARY.data(), TEMPORARY.size());
+        static_cast<void>(temporary.append(TEMPORARY));
 
-        const int file = open(temporary.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        const std::int32_t file = Open(temporary, REPLACE);
         if (file < 0)
         {
             return false;
         }
-        // LittleFS renames in one step, so a power cut leaves either the old file or the new one
-        if (!WriteAndClose(file, aText) || rename(temporary.c_str(), path.c_str()) != 0)
+        bool isSaved = WriteAndClose(file, aText);
+        if (isSaved)
         {
-            unlink(temporary.c_str());
-            return false;
+            // LittleFS renames in one step, so a power cut leaves either the old file or the new one
+            isSaved = esp_vfs_rename(_REENT, temporary.c_str(), path.c_str()) == 0;
         }
-        return true;
+        if (!isSaved)
+        {
+            static_cast<void>(unlink(temporary.c_str()));
+        }
+        return isSaved;
     }
 
     bool LittleFsFileStore::Append(Folder aFolder, etl::string_view aName, etl::string_view aText)
     {
-        const int file =
-            (aName.size() > MAX_FILE_NAME) ? -1 : open(GetPath(aFolder, aName).c_str(), O_WRONLY | O_CREAT | O_APPEND, 0666);
-        return (file >= 0) && WriteAndClose(file, aText);
+        if (aName.size() > MAX_FILE_NAME)
+        {
+            return false;
+        }
+        const std::int32_t file = Open(GetPath(aFolder, aName), EXTEND);
+        if (file < 0)
+        {
+            return false;
+        }
+        return WriteAndClose(file, aText);
     }
 
     bool LittleFsFileStore::Remove(Folder aFolder, etl::string_view aName)
     {
-        return (aName.size() <= MAX_FILE_NAME) && (unlink(GetPath(aFolder, aName).c_str()) == 0);
+        if (aName.size() > MAX_FILE_NAME)
+        {
+            return false;
+        }
+        return unlink(GetPath(aFolder, aName).c_str()) == 0;
     }
 
-    void LittleFsFileStore::List(Folder aFolder, FileList& aList)
+    void LittleFsFileStore::List(Folder aFolder, HeatTreatFurnace::Storage::FileList& aList)
     {
         aList.clear();
         DIR* const directory = opendir(GetFolder(aFolder));
@@ -232,37 +317,34 @@ namespace Esp32
         {
             return;
         }
-        for (const dirent* entry = readdir(directory); entry != nullptr; entry = readdir(directory))
+        dirent entry{};
+        while (ReadNext(*directory, entry))
         {
-            const etl::string_view name(entry->d_name);
-            if (entry->d_type != DT_REG || name.size() > MAX_FILE_NAME || IsTemporary(name))
+            const etl::string_view name(std::data(entry.d_name));
+            const bool isFile = static_cast<std::uint32_t>(entry.d_type) == static_cast<std::uint32_t>(DT_REG);
+            const bool isUnfinished = IsTemporary(name);
+            if (isFile && (name.size() <= MAX_FILE_NAME) && (!isUnfinished))
             {
-                continue;
+                AddInOrder(aList, name, GetSize(aFolder, name).value_or(0U));
             }
-            const auto place = std::lower_bound(aList.begin(), aList.end(), name, [](const FileInfo& aFile, const etl::string_view& aName) {
-                return etl::string_view(aFile.name) < aName;
-            });
-            if (aList.full())
-            {
-                if (place == aList.end())
-                {
-                    continue;
-                }
-                aList.pop_back();
-            }
-            aList.insert(place, FileInfo{entry->d_name, GetSize(aFolder, name).value_or(0U)});
         }
-        closedir(directory);
+        static_cast<void>(closedir(directory));
     }
 
     Space LittleFsFileStore::GetSpace()
     {
-        std::size_t total = 0U;
-        std::size_t used = 0U;
-        if (!myIsMounted || esp_littlefs_info(PARTITION, &total, &used) != ESP_OK)
+        Space space;
+        if (myIsMounted)
         {
-            return Space{};
+            std::size_t total = 0U;
+            std::size_t used = 0U;
+            const esp_err_t error = esp_littlefs_info(PARTITION, &total, &used);
+            if ((error == ESP_OK) && (used <= total))
+            {
+                space.total = static_cast<std::uint64_t>(total);
+                space.free = static_cast<std::uint64_t>(total - used);
+            }
         }
-        return Space{total, total - std::min(used, total)};
+        return space;
     }
 }

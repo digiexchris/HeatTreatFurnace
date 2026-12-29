@@ -12,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 START_TIMEOUT = 60
+SMALLEST_STACK_LEFT = 1024
+CRASHES = ("FAIL", "Guru", "***ERROR***", "assert failed", "abort()")
 
 
 def run_board(image: bytes, folder: Path, board: int, cuts: int) -> list[str]:
@@ -20,6 +22,7 @@ def run_board(image: bytes, folder: Path, board: int, cuts: int) -> list[str]:
     flash.write_bytes(image)
     last = {"REPLACED": 0, "APPENDED": 0}
     problems = []
+    least = sys.maxsize
     for cut in range(cuts):
         log = folder / f"board{board}-{cut}.log"
         log.touch()
@@ -28,14 +31,16 @@ def run_board(image: bytes, folder: Path, board: int, cuts: int) -> list[str]:
              "-drive", f"file={flash},if=mtd,format=raw"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end = time.monotonic() + START_TIMEOUT
-        while b"FOUND-APPENDED" not in log.read_bytes() and time.monotonic() < end and qemu.poll() is None:
+        while not re.search(rb"FOUND-APPENDED|Rebooting", log.read_bytes()) and time.monotonic() < end and qemu.poll() is None:
             time.sleep(0.05)
         time.sleep(choose.uniform(0.05, 1.5))
         qemu.kill()
         qemu.wait()
 
         text = log.read_text(errors="replace")
-        problems += [f"board {board}, start {cut + 1}: {line}" for line in text.splitlines() if "FAIL" in line or "Guru" in line]
+        problems += [f"board {board}, start {cut + 1}: {line}" for line in text.splitlines() if any(crash in line for crash in CRASHES)]
+        stack = [int(left) for left in re.findall(r"^STACK-LEFT (\d+)", text, re.M)]
+        least = min([least, *stack])
         if cut == 0 and "CHECKED failures=0" not in text:
             problems.append(f"board {board}: the checks didn't finish")
         for name, number in last.items():
@@ -45,7 +50,9 @@ def run_board(image: bytes, folder: Path, board: int, cuts: int) -> list[str]:
                 problems.append(f"board {board}, start {cut + 1}: {name} was {number}, found {found and found[1]}")
             done = re.findall(rf"^{name} (\d+)\r?$", text, re.M)
             last[name] = int(done[-1]) if done else int(found[1]) if found else number
-    print(f"board {board}: {cuts} power cuts, {last['REPLACED']} files replaced, {last['APPENDED']} lines added", flush=True)
+    if least < SMALLEST_STACK_LEFT:
+        problems.append(f"board {board}: only {least} bytes of stack left")
+    print(f"board {board}: {cuts} power cuts, {least} bytes of stack left, {last['REPLACED']} files replaced, {last['APPENDED']} lines added", flush=True)
     return problems
 
 

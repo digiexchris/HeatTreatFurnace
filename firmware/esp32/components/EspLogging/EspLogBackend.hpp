@@ -1,4 +1,5 @@
-#pragma once
+#ifndef ESP32_ESP_LOG_BACKEND_HPP
+#define ESP32_ESP_LOG_BACKEND_HPP
 
 #include "Log/LogBackend.hpp"
 
@@ -13,3 +14,5 @@ namespace Esp32
         void WriteLog(HeatTreatFurnace::Log::LogLevel aLevel, etl::string_view aDomain, etl::string_view aMessage) override;
     };
 }
+
+#endif // ESP32_ESP_LOG_BACKEND_HPP

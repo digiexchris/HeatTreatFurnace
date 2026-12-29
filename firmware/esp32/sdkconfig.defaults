@@ -21,3 +21,6 @@ CONFIG_LITTLEFS_OBJ_NAME_LEN=128
 CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
 CONFIG_FREERTOS_HZ=1000
+
+# The storage code needs more than the default 3584, mostly to clean up after a power cut
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144

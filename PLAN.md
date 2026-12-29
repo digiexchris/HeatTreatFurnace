@@ -24,7 +24,7 @@ Decisions made so far:
 - Below 250°C, power is capped at 50% duty cycle, for both the PID and full power. Both values are configurable
 - A stopped profile keeps its place, including through Manual, Off, or a restart, until another program is loaded
 - No Arduino SDK
-- The shared library is checked against MISRA C++:2023, with C++23 allowed
+- The shared library and the ESP32 app are checked against MISRA C++:2023, with C++23 allowed
 
 ## State of the project when this plan was written
 
@@ -52,7 +52,7 @@ From `.claude/rules/` and `CLAUDE.md`:
 - ESP32-only code goes in `firmware/esp32/components/`
 - Code that can only be checked on hardware is listed under Verification
 - No Arduino SDK, including Arduino as an ESP-IDF component and libraries that depend on it
-- Library code follows MISRA C++:2023, with deviations recorded in `firmware/docs/misra-deviations.md`
+- Library and ESP32 app code follows MISRA C++:2023, with deviations recorded in `firmware/docs/misra-deviations.md`
 - Comments only where they help readability; `bak/` is never used
 
 ## Phase A: Agree the control architecture, states, and hardware safety
@@ -648,6 +648,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - *Conversions that may change a value* in fmt (`format.h`, around lines 2537 to 2600): a 64-bit number put in a 32-bit size
   - ETL and fmt are marked `SYSTEM` in the library's `CMakeLists.txt`, which hides theirs only. ESP-IDF's come from macros used in our own files, so `LittleFsStorage` is built without `-Wold-style-cast`, and our code there isn't checked for it either
   - To see them again: remove `SYSTEM`, add `-Wold-style-cast` to that component, and build `firmware/esp32`
+- [x] Check the ESP32 app against MISRA C++:2023 as well, with CodeQL and Espressif's clang-tidy. All 93 findings are fixed in the code, with no new exceptions. It's a rule for the drivers below too
+  - The storage code overflowed the main task's stack while cleaning up after a power cut, and restarted for ever. Fixed, and the power-cut test now reports crashes and fails if less than 1 KB of stack is left. **Measure the stack left in every task added below**
 - [x] Update `LogBackend` to the current logging interface, as `EspLogBackend`; drop spdlog
 - [x] Fix the library's `LogBackend::ShouldLog`, which was inverted: it rejected the messages its comment says to keep
 - [x] Set the target to `esp32s3`

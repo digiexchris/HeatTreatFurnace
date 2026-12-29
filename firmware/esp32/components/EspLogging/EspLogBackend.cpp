@@ -1,6 +1,11 @@
 #include "EspLogBackend.hpp"
 
-#include <esp_log.h>
+#include <esp_log_timestamp.h>
+#include <fmt/format.h>
+
+#include <string>
+#include <string_view>
+#include <unistd.h>
 
 namespace Esp32
 {
@@ -8,26 +13,22 @@ namespace Esp32
 
     namespace
     {
-        // ESP-IDF remembers the tag's address, so it can't be the domain, which may be temporary
-        constexpr const char* TAG = "furnace";
-
-        esp_log_level_t Convert(LogLevel aLevel)
+        const char* GetLetter(LogLevel aLevel)
         {
             switch (aLevel)
             {
             case LogLevel::Error:
-                return ESP_LOG_ERROR;
+                return "E";
             case LogLevel::Warn:
-                return ESP_LOG_WARN;
+                return "W";
             case LogLevel::Info:
-                return ESP_LOG_INFO;
+                return "I";
             case LogLevel::Debug:
-                return ESP_LOG_DEBUG;
+                return "D";
             case LogLevel::Verbose:
-                return ESP_LOG_VERBOSE;
             case LogLevel::None:
             default:
-                return ESP_LOG_NONE;
+                return "V";
             }
         }
     }
@@ -36,8 +37,12 @@ namespace Esp32
     {
         if (ShouldLog(aLevel))
         {
-            ESP_LOG_LEVEL(Convert(aLevel), TAG, "[%.*s] %.*s", static_cast<int>(aDomain.size()), aDomain.data(),
-                          static_cast<int>(aMessage.size()), aMessage.data());
+            // Laid out like ESP-IDF's own messages. Its logging macros and functions break MISRA rules, so this writes to the
+            // console directly
+            const std::string line = fmt::format("{} ({}) furnace: [{}] {}\n", GetLetter(aLevel), esp_log_timestamp(),
+                                                 std::string_view(aDomain.data(), aDomain.size()),
+                                                 std::string_view(aMessage.data(), aMessage.size()));
+            static_cast<void>(write(STDOUT_FILENO, line.data(), line.size()));
         }
     }
 }

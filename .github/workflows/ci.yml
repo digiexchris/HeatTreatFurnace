@@ -110,18 +110,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y clang ninja-build
-      - name: Install CodeQL and the MISRA C++:2023 queries
+      - run: firmware/tools/misra/install_codeql.sh
+      - run: firmware/tools/misra/run.sh library
+
+  misra-esp32:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container: espressif/idf:v5.5.7
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y curl unzip
+      - run: python3 "$IDF_PATH/tools/idf_tools.py" install esp-clang
+      - run: firmware/tools/misra/install_codeql.sh
+        shell: bash
+      - shell: bash
         run: |
-          curl -fsSL -o /tmp/codeql.zip https://github.com/github/codeql-cli-binaries/releases/download/v2.23.9/codeql-linux64.zip
-          curl -fsSL -o /tmp/packs.zip https://github.com/github/codeql-coding-standards/releases/download/v2.63.0/coding-standards-codeql-packs.zip
-          sha256sum -c - <<'SUMS'
-          15e935b4e96fb86141d435ec07d4fda8355e1e2152cf5a4b6d9080ae7290a9a5  /tmp/codeql.zip
-          897f8bfb5a13683ad611fcdd07e4cd2cd96ab3973253c439ea6fc8882b32c8cc  /tmp/packs.zip
-          SUMS
-          mkdir -p "$RUNNER_TEMP/packs" "$RUNNER_TEMP/standards/misra-cpp"
-          unzip -q /tmp/codeql.zip -d "$RUNNER_TEMP"
-          unzip -q /tmp/packs.zip -d "$RUNNER_TEMP/packs"
-          tar xzf "$RUNNER_TEMP/packs/misra-cpp-coding-standards.tgz" -C "$RUNNER_TEMP/standards/misra-cpp"
-          echo "$RUNNER_TEMP/codeql" >> "$GITHUB_PATH"
-          echo "CODING_STANDARDS_DIR=$RUNNER_TEMP/standards" >> "$GITHUB_ENV"
-      - run: firmware/tools/misra/run.sh
+          . "$IDF_PATH/export.sh"
+          firmware/tools/misra/run.sh esp32
+          firmware/tools/misra/tidy_esp32.sh

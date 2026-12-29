@@ -43,6 +43,10 @@ RUN curl -fsSL -o /tmp/codeql.zip "https://github.com/github/codeql-cli-binaries
     && rm -rf /tmp/packs /tmp/packs.zip
 ENV PATH="/opt/codeql:${PATH}"
 
+# Espressif's clang-tidy, which checks the ESP32 app
+RUN python3 "$IDF_PATH/tools/idf_tools.py" install esp-clang \
+    && rm -rf "$IDF_TOOLS_PATH/dist"
+
 # Must match @playwright/test in frontend/package.json
 ARG PLAYWRIGHT_VERSION=1.66.1
 RUN npx -y playwright@${PLAYWRIGHT_VERSION} install --with-deps --only-shell chromium webkit \

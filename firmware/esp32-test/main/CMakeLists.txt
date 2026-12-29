@@ -1,1 +1,1 @@
-idf_component_register(SRCS main.cpp PRIV_REQUIRES HeatTreatFurnace LittleFsStorage esp_rom)
+idf_component_register(SRCS main.cpp PRIV_REQUIRES HeatTreatFurnace LittleFsStorage EspLogging esp_rom)
