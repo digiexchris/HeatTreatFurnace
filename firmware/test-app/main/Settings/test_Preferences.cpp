@@ -5,6 +5,7 @@
 #include "Settings/PreferencesStore.hpp"
 #include "Text/Fields.hpp"
 #include "mocks/LogBackend.hpp"
+#include "mocks/RecordingLog.hpp"
 
 #include <fstream>
 #include <memory>
@@ -227,6 +228,125 @@ namespace HeatTreatFurnace::Test
             files.At(Folder::State, "config.conf") = "Current_Min = 80\n";
             store.Load();
             CHECK(store.Get().GetNumber("Current_Min") == 5.0F);
+        }
+
+        TEST_CASE("The limits of each control preference are allowed, and just past them isn't")
+        {
+            struct Row
+            {
+                const char* name;
+                const char* below;
+                const char* lowest;
+                const char* highest;
+                const char* above;
+            };
+            const Row rows[] = {
+                {"PID_Window", "0", "1", "3600000", "3600001"},
+                {"PID_Kp", "-0.1", "0", "1000", "2e9"},
+                {"PID_Integral_Limit", "-0.1", "0", "1000", "2e9"},
+                {"PID_Temp_Threshold", "0.9", "1", "500", "500.1"},
+                {"Profile_Wait", "2.9", "3", "500", "500.1"},
+                {"PID_Band_Margin", "-0.1", "0", "50", "50.1"},
+                {"Low_Temp_Threshold", "-0.1", "0", "1200", "1200.1"},
+                {"Low_Temp_Max_Power", "0.9", "1", "100", "100.1"},
+                {"MIN_Temperature", "-40.1", "-40", "100", "100.1"},
+                {"MAX_Temperature", "49.9", "50", "1200", "1200.1"},
+                {"MAX_Housing_Temperature", "29.9", "30", "85", "85.1"},
+                {"Thermal_Runaway", "-1", "0", "240", "241"},
+                {"MAX31855_Error_Grace_Count", "0", "1", "16", "17"},
+                {"MAX31855_Error_Window", "0", "1", "600", "601"},
+                {"Sensor_Stale_Time", "499", "500", "10000", "10001"},
+                {"SSR_Switch_Time", "-1", "0", "2000", "2001"},
+                {"Contactor_Settle_Time", "49", "50", "5000", "5001"},
+                {"SSR_Check_Fail_Limit", "0", "1", "20", "21"},
+                {"Current_Off_Threshold", "0.09", "0.1", "100", "100.1"},
+                {"Current_Min", "0.09", "0.1", "200", "200.1"},
+                {"Current_Max", "0.9", "1", "200", "200.1"},
+                {"Current_Tolerance", "4.9", "5", "90", "90.1"},
+                {"Lid_Switch_Fitted", "-1", "0", "1", "2"},
+                {"Lid_Open_Limit", "0", "1", "120", "121"}};
+            Preferences preferences;
+            Preferences::ErrorText error;
+            for (const Row& row : rows)
+            {
+                CAPTURE(row.name);
+                CHECK_FALSE(preferences.Set(row.name, row.below, error));
+                CHECK(preferences.Set(row.name, row.lowest, error));
+                CHECK(preferences.Set(row.name, row.highest, error));
+                CHECK_FALSE(preferences.Set(row.name, row.above, error));
+                CHECK(preferences.GetText(row.name) == row.highest); // What was refused changed nothing
+            }
+        }
+
+        TEST_CASE("Text can be as long as its limit, and on one line")
+        {
+            for (const Definition& definition : Preferences::GetDefinitions())
+            {
+                if ((definition.kind == Kind::Text) || (definition.kind == Kind::Secret))
+                {
+                    CAPTURE(definition.name);
+                    Preferences preferences;
+                    Preferences::ErrorText error;
+                    const auto longest = static_cast<std::size_t>(definition.max);
+                    CHECK(preferences.Set(definition.name, std::string(longest, 'x').c_str(), error));
+                    CHECK(preferences.Set(definition.name, "", error));
+                    for (const char* text : {"a\nb", "a\rb", "a\tb", "a ", " a"})
+                    {
+                        CHECK_FALSE(preferences.Set(definition.name, text, error));
+                    }
+                }
+            }
+        }
+
+        TEST_CASE("Each refusal names the preference, and equal limits contradict each other")
+        {
+            for (const auto& item : {std::pair{R"({"MAX_Temperature":5000})", "MAX_Temperature is out of range, or isn't valid"},
+                                     {R"({"Nothing":1})", "There is no such preference: Nothing"},
+                                     {R"({"WiFi_SSID":"x")", "The preferences aren't valid JSON"},
+                                     {R"({"Current_Off_Threshold":6,"Current_Min":6})", "Current_Off_Threshold must be below Current_Min"},
+                                     {R"({"Current_Min":60})", "Current_Min must be below Current_Max"},
+                                     {R"({"MIN_Temperature":80,"MAX_Temperature":80})", "MIN_Temperature must be below MAX_Temperature"}})
+            {
+                CAPTURE(item.first);
+                Preferences preferences;
+                Preferences::ErrorText error;
+                CHECK_FALSE(preferences.ReadJson(item.first, error));
+                CHECK(error == item.second);
+                Preferences unchanged;
+                CHECK(unchanged.ReadJson("{}", error));
+                CHECK(error.empty());
+            }
+        }
+
+        TEST_CASE("A preference that isn't valid stops the rest from being read, and writing starts from nothing")
+        {
+            Preferences preferences;
+            Preferences::ErrorText error;
+            CHECK_FALSE(preferences.ReadJson(R"({"PID_Ki":"x","PID_Kp":7})", error));
+            CHECK(preferences.GetNumber("PID_Kp") == 20.0F);
+
+            etl::string<4096> text("PID_Kp = 9\n");
+            preferences.WriteText(text);
+            CHECK(text.find("PID_Kp = 9") == text.npos);
+        }
+
+        TEST_CASE("The log says when saved preferences can't be used")
+        {
+            RecordingLog log;
+            MemoryFileStore files;
+            PreferencesStore store(files, log.logger);
+            store.Load();
+            CHECK(log.Count("No saved preferences, so the defaults are used") == 1);
+            CHECK(store.Save(Preferences{}));
+            log.entries.clear();
+            store.Load();
+            CHECK(log.entries.empty());
+            files.At(Folder::State, "config.conf") = "MAX_Temperature = 9999\nPID_Kp = 7\nUnknown = 1\n";
+            store.Load();
+            CHECK(log.Count("2 preferences aren't valid, so their defaults are used") == 1);
+            files.At(Folder::State, "config.conf") = "Current_Min = 80\n";
+            store.Load();
+            CHECK(log.Count("All preferences reset to defaults: Current_Min must be below Current_Max") == 1);
         }
     }
 }

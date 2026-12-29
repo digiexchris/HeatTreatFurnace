@@ -6,10 +6,12 @@
 #include "mocks/MockTransport.hpp"
 #include "mocks/MockStateProvider.hpp"
 #include "../Storage/MemoryFileStore.hpp"
+#include "Storage/CalibrationText.hpp"
 #include "TestClientEncoder.hpp"
 #include "mocks/LogBackend.hpp"
 #include <cstring>
 #include <optional>
+#include <set>
 #include <string>
 
 namespace HeatTreatFurnace::Test
@@ -369,6 +371,147 @@ namespace HeatTreatFurnace::Test
             REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Error);
             auto* error = envelope->message_as_Error();
             REQUIRE(error->code() == ErrorCode::BadRequest);
+        }
+
+        TEST_CASE("A message with nothing in it is answered, and refused if something was needed")
+        {
+            using Type = ::Furnace::ClientMessage;
+            const std::set<Type> complete = {Type::StopCommand, Type::HistoryRequest, Type::ListProfilesRequest, Type::GetPreferencesRequest,
+                                             Type::GetDebugInfoRequest, Type::ListLogsRequest, Type::DismissDriftCommand, Type::SetClockCommand, Type::GetBackupRequest};
+            const std::set<Type> refusedByState = {Type::StartCommand, Type::UnloadCommand, Type::ClearFaultCommand, Type::LearnCurrentCommand};
+            FakeSimulatorControls controls;
+            for (const Type type : ::Furnace::EnumValuesClientMessage())
+            {
+                if (type != Type::NONE)
+                {
+                    const std::string name = ::Furnace::EnumNameClientMessage(type);
+                    CAPTURE(name);
+                    HandlerFixture fixture(&controls);
+                    fixture.Cycle();
+                    flatbuffers::FlatBufferBuilder builder(64);
+                    fixture.Post(TestClientEncoder::Finish(builder, 5U, type, 0));
+                    fixture.Cycle();
+                    REQUIRE(fixture.mockTransport.GetSentMessages().size() == 1);
+                    const auto* envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetSentMessages()[0].data.data());
+                    CHECK(envelope->request_id() == 5U);
+                    const auto* ack = envelope->message_as_Ack();
+                    const bool isRefused = (envelope->message_type() == ::Furnace::ServerMessage::Error) || ((ack != nullptr) && (!ack->success()));
+                    if (refusedByState.count(type) == 0U)
+                    {
+                        CHECK(isRefused == (complete.count(type) == 0U));
+                    }
+                }
+            }
+        }
+
+        TEST_CASE("A request that leaves out a part it needs, or isn't known, is refused")
+        {
+            using Type = ::Furnace::ClientMessage;
+            for (const Type type : {Type::LoadCommand, Type::GetProfileRequest, Type::SaveProfileRequest, Type::DeleteProfileRequest,
+                                    Type::SavePreferencesRequest, Type::RestoreBackupRequest, Type::GetLogRequest, static_cast<Type>(200)})
+            {
+                CAPTURE(static_cast<int>(type));
+                HandlerFixture fixture;
+                flatbuffers::FlatBufferBuilder builder(64);
+                const auto empty = flatbuffers::Offset<void>(builder.EndTable(builder.StartTable()));
+                fixture.Post(TestClientEncoder::Finish(builder, 5U, type, empty));
+                REQUIRE(fixture.mockTransport.GetSentMessages().size() == 1);
+                const auto* error = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetSentMessages()[0].data.data())->message_as_Error();
+                REQUIRE(error != nullptr);
+                CHECK(error->code() == ErrorCode::BadRequest);
+                CHECK(error->message()->str() == ((type == static_cast<Type>(200)) ? "Unknown message type" : "Invalid message format"));
+            }
+        }
+
+        TEST_CASE("Only one set of control preferences can wait at a time")
+        {
+            HandlerFixture fixture;
+            Backup backup;
+            fixture.Post(TestClientEncoder::EncodeSavePreferencesRequest(1, R"({"PID_Kp":7})"));
+            CHECK(fixture.mockTransport.GetSentMessages().empty());
+            fixture.Post(TestClientEncoder::EncodeSavePreferencesRequest(2, R"({"PID_Kp":8})"));
+            CHECK(fixture.GetAck(0).error == "Other preferences are being saved; try again");
+            fixture.Post(TestClientEncoder::EncodeRestoreBackupRequest(3, backup));
+            CHECK(fixture.GetAck(1).error == "Other preferences are being saved; try again");
+            fixture.Cycle();
+            CHECK(fixture.GetAck(2).requestId == 1);
+            CHECK(fixture.GetAck(2).success);
+            CHECK(fixture.preferences.Get().GetNumber("PID_Kp") == 7.0F);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSavePreferencesRequest(4, R"({"PID_Kp":8})")).success);
+            CHECK(fixture.preferences.Get().GetNumber("PID_Kp") == 8.0F);
+        }
+
+        TEST_CASE("Preferences that were refused don't come back with a backup, and a backup that was only checked isn't used")
+        {
+            HandlerFixture fixture;
+            fixture.Cycle();
+            fixture.Post(TestClientEncoder::EncodeGetBackupRequest(1));
+            const auto* response = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data())->message_as_BackupResponse();
+            REQUIRE(response != nullptr);
+            Backup backup{"{}", "", response->elements()->str(), response->last_runs()->str(), false};
+            Control::Calibration calibration{0.0F, 1.5F, 20.0F, true};
+            etl::string<256> text;
+            Storage::WriteCalibration(calibration, text);
+            backup.calibration = text.c_str();
+
+            // The first is valid, and the second isn't
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeSavePreferencesRequest(2, R"({"PID_Kp":7,"PID_Ki":"x"})")).success);
+            backup.check_only = true;
+            CHECK(fixture.Send(TestClientEncoder::EncodeRestoreBackupRequest(3, backup)).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeSavePreferencesRequest(4, R"({"PID_Kd":3})")).success);
+            CHECK_FALSE(fixture.control.Get().calibration.isCalibrated);
+
+            CHECK_FALSE(fixture.Send(TestClientEncoder::EncodeSavePreferencesRequest(5, R"({"PID_Kp":7,"PID_Ki":"x"})")).success);
+            backup.check_only = false;
+            CHECK(fixture.Send(TestClientEncoder::EncodeRestoreBackupRequest(6, backup)).success);
+            CHECK(fixture.control.Get().calibration.factor == doctest::Approx(1.5F));
+            CHECK(fixture.preferences.Get().GetNumber("PID_Kp") == 20.0F);
+            CHECK(fixture.preferences.Get().GetNumber("PID_Kd") == 3.0F);
+        }
+
+        TEST_CASE("A refused place or calibration says why")
+        {
+            HandlerFixture fixture;
+            fixture.control.furnace.readings.kilnTemp = 300.0F;
+            CHECK(fixture.Send(TestClientEncoder::EncodeLoadCommand(1, "MyProfile")).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeJumpCommand(2, 10000000U)).error == "That is past the end of the profile.");
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetModeCommand(2, ::Furnace::FurnaceMode::Manual)).success);
+            CHECK(fixture.Send(TestClientEncoder::EncodeLearnCurrentCommand(3)).error == "Calibrate the current sensor first.");
+            CHECK(fixture.Send(TestClientEncoder::EncodeSetTempCommand(3, 900.0F)).success);
+            REQUIRE(fixture.control.RunUntil(State::ManualHolding, std::chrono::seconds(10)));
+            CHECK(fixture.Send(TestClientEncoder::EncodeCalibrateCurrentCommand(4, 25.0F)).error == "Not enough heating measured yet. Try again in a few seconds.");
+            fixture.control.Run(std::chrono::seconds(12));
+            CHECK(fixture.Send(TestClientEncoder::EncodeCalibrateCurrentCommand(5, 150.0F)).error == "Too far from the sensor's reading. Check the meter and the sensor.");
+        }
+
+        TEST_CASE("A log can be read up to its very end, and not past it")
+        {
+            HandlerFixture fixture;
+            fixture.files.files[{Folder::Logs, "00001_a.csv"}] = "1234";
+            fixture.Post(TestClientEncoder::EncodeGetLogRequest(1, "00001_a.csv", 4U));
+            const auto* envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::LogContentResponse);
+            fixture.Post(TestClientEncoder::EncodeGetLogRequest(2, "00001_a.csv", 5U));
+            envelope = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data());
+            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::Error);
+            CHECK(envelope->message_as_Error()->code() == ErrorCode::NotFound);
+            CHECK(envelope->message_as_Error()->message()->str() == "Log not found");
+        }
+
+        TEST_CASE("History comes with every startup, so that its times can be dated")
+        {
+            HandlerFixture fixture;
+            fixture.clock.Load(0U);
+            fixture.clock.SetTime(1798381800000, Storage::TimeSource::Internet);
+            fixture.clock.Load(5000U);
+            fixture.Post(TestClientEncoder::EncodeHistoryRequest(1, 0U, 0));
+            const auto* history = ::Furnace::GetServerEnvelope(fixture.mockTransport.GetLastSentMessage()->data.data())->message_as_HistoryResponse();
+            REQUIRE(history != nullptr);
+            REQUIRE(history->startups()->size() == 2U);
+            CHECK(history->startups()->Get(0)->start_s() == 600U);
+            CHECK(history->startups()->Get(0)->zero_ms() == 1798381800000 - 600000);
+            CHECK(history->startups()->Get(1)->start_s() == 5600U);
+            CHECK(history->startups()->Get(1)->zero_ms() == 0);
         }
 
         TEST_CASE("A full list of profiles with the longest names and descriptions fits in one message")

@@ -161,6 +161,7 @@ namespace HeatTreatFurnace::Test
                 CHECK(fixture.Save(("p" + std::to_string(i)).c_str()));
             }
             CHECK_FALSE(fixture.Save("one more"));
+            CHECK(fixture.error == "There is only room for 32 profiles. Delete one first");
             CHECK(fixture.Save("a"));
 
             fixture.files.isWorking = false;
@@ -194,6 +195,7 @@ namespace HeatTreatFurnace::Test
             ProfileNames names;
             fixture.files.files[{Folder::Profiles, "notes.txt"}] = "x";
             fixture.store->ListNames(names);
+            fixture.store->ListNames(names); // Twice must not list them twice
             REQUIRE(names.size() == 4);
             CHECK(names[2] == "hot.json");
         }

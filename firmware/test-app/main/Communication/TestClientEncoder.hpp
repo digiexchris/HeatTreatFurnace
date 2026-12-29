@@ -305,7 +305,7 @@ namespace HeatTreatFurnace::Test
             return Finish(builder, aRequestId, ::Furnace::ClientMessage::DeleteProfileRequest, ::Furnace::CreateDeleteProfileRequest(builder, name).Union());
         }
 
-    private:
+        /// Any message, even one that a real client would never send
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> Finish(
             flatbuffers::FlatBufferBuilder& aBuilder, uint32_t aRequestId, ::Furnace::ClientMessage aType, flatbuffers::Offset<void> aMessage)
         {
@@ -313,6 +313,7 @@ namespace HeatTreatFurnace::Test
             return ToVector(aBuilder);
         }
 
+    private:
         static etl::vector<uint8_t, Communication::MAX_MESSAGE_SIZE> ToVector(flatbuffers::FlatBufferBuilder& aBuilder)
         {
             auto* ptr = aBuilder.GetBufferPointer();

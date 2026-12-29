@@ -144,6 +144,66 @@ namespace HeatTreatFurnace::Test
             CHECK(data.progEndMs == 0);
         }
 
+        TEST_CASE("Nothing is left from the state before")
+        {
+            Control::Snapshot busy;
+            busy.state = Control::State::Fault;
+            busy.fault = Control::FaultCode::CaseTooHot;
+            busy.segment = 1U;
+            busy.segmentCount = 3U;
+            busy.hasTarget = true;
+            busy.targetTemp = 500.0F;
+            busy.selfTestStep = Control::PowerSelfTest::Step::SsrBlocks;
+            FurnaceStateData data;
+            FillState(busy, 1000000, Text::Equipment::Furnace, data);
+            CHECK(data.step == "1 of 3");
+            CHECK(data.progStartMs != 0);
+            CHECK(data.selfTestStep == Control::PowerSelfTest::GetNumber(Control::PowerSelfTest::Step::SsrBlocks));
+            CHECK(data.selfTestStep != 0U);
+
+            FillState(Control::Snapshot{}, 1000000, Text::Equipment::Furnace, data);
+            CHECK(data.mode == ::Furnace::FurnaceMode::Off);
+            CHECK(data.step.empty());
+            CHECK(data.progStartMs == 0);
+            CHECK(data.progEndMs == 0);
+            CHECK(data.errorMessage.empty());
+            CHECK(data.setTemp == 0.0F);
+            CHECK(data.selfTestStep == 0U);
+        }
+
+        TEST_CASE("Only faults where power may still be on ask for the disconnect")
+        {
+            using Control::FaultCode;
+            for (const FaultCode code : {FaultCode::SsrStuckOn, FaultCode::K1NotBlocking, FaultCode::K1DidNotOpen, FaultCode::K2DidNotOpen})
+            {
+                CHECK(IsPowerStuck(code));
+            }
+            for (const FaultCode code : {FaultCode::None, FaultCode::KilnTooHot, FaultCode::CaseTooHot, FaultCode::KilnThermocouple, FaultCode::NoHeatingCurrent})
+            {
+                CHECK_FALSE(IsPowerStuck(code));
+            }
+        }
+
+        TEST_CASE("A last run's energy needs both the line voltage and a calibration")
+        {
+            Storage::LastRun run;
+            run.time = Control::Millis{65000};
+            run.charge = 15000.0;
+            run.endTimeMs = 7;
+            run.isEdited = true;
+            run.isCurrentCalibrated = true;
+            const LastRunData known = Describe(run, 240.0F);
+            CHECK(known.hasEnergy);
+            CHECK(known.energy == doctest::Approx(1.0F));
+            CHECK(known.timeSeconds == 65U);
+            CHECK(known.endTimeMs == 7);
+            CHECK(known.isEdited);
+            CHECK_FALSE(Describe(run, 0.0F).hasEnergy);
+            run.isCurrentCalibrated = false;
+            CHECK_FALSE(Describe(run, 240.0F).hasEnergy);
+            CHECK(Describe(run, 240.0F).energy == 0.0F);
+        }
+
         TEST_CASE("A fault is reported with its code, message, and what followed")
         {
             using Control::FaultCode;

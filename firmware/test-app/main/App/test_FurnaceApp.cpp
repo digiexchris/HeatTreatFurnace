@@ -9,6 +9,7 @@
 #include "Text/Fields.hpp"
 #include "mocks/LogBackend.hpp"
 
+#include <cmath>
 #include <memory>
 
 namespace HeatTreatFurnace::Test
@@ -1158,6 +1159,72 @@ namespace HeatTreatFurnace::Test
             world.boot->Run(3min);
             CHECK(world.boot->app.GetCurrentState().tempChange > 100.0F);
             CHECK(world.boot->app.GetCurrentState().tempChange < 1000.0F);
+        }
+
+        TEST_CASE("A flush before a planned restart loses nothing")
+        {
+            World world;
+            world.StartRun();
+            world.boot->Run(25s);
+            const Snapshot before = world.boot->Get();
+            const auto points = world.boot->history.size();
+            CHECK_FALSE(world.files.Has(Folder::Logs, "00001_test.csv"));
+            world.boot->app.Flush();
+            CHECK(world.files.Has(Folder::Logs, "00001_test.csv"));
+            world.Restart();
+            CHECK(world.boot->Get().place.elapsed == before.place.elapsed);
+            CHECK(world.boot->history.size() >= points);
+        }
+
+        TEST_CASE("The intervals for saving the place and logging come from the preferences")
+        {
+            World world;
+            CHECK(world.boot->Preferences(R"({"Run_Save_Interval":10,"LOG_Window":120})") == "");
+            world.StartRun();
+            const int before = world.files.writes["run-place"];
+            world.boot->Run(5min);
+            const int saves = world.files.writes["run-place"] - before;
+            CHECK(saves >= 29);
+            CHECK(saves <= 31);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(3)) == "");
+            const std::string& log = world.files.At(Folder::Logs, "00001_test.csv");
+            CHECK(Count(log, "\n") == 5); // The columns, start, 2 minutes, 4 minutes, and stop
+        }
+
+        TEST_CASE("A saved run gets its date in storage once the time is known")
+        {
+            World world(false);
+            world.StartRun();
+            world.boot->Run(6min);
+            CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(3)) == "");
+            CHECK(world.boot->Send(TestClientEncoder::EncodeUnloadCommand(4)) == "");
+            REQUIRE(world.files.Has(Folder::State, "last-runs"));
+            const int before = world.files.writes["last-runs"];
+            world.boot->app.SetInternetTime(world.timeMs);
+            world.boot->Run(1s);
+            CHECK(world.files.writes["last-runs"] == before + 1);
+        }
+
+        TEST_CASE("The temperature change is per hour, over at least 30 seconds, and ignores a missing reading")
+        {
+            World world;
+            const auto getChange = [&world]() { return world.boot->app.GetCurrentState().tempChange; };
+            const auto set = [&world](float aTemp) { world.furnace.readings.kilnTemp = aTemp; };
+            set(100.0F);
+            world.boot->Run(61s); // Long enough for the start to be forgotten
+            CHECK(std::fabs(getChange()) < 50.0F); // It cools a little on its own
+            for (int i = 1; i <= 120; ++i)
+            {
+                set(100.0F + static_cast<float>(i));
+                world.boot->Run(1s);
+                if (i > 60)
+                {
+                    CHECK(getChange() == doctest::Approx(3600.0F).epsilon(0.05));
+                }
+            }
+            set(NAN);
+            world.boot->Run(200ms);
+            CHECK(std::isfinite(getChange()));
         }
     }
 }

@@ -5,6 +5,7 @@
 #include "Storage/ElementStore.hpp"
 #include "Storage/HistoryStore.hpp"
 #include "Storage/LastRunStore.hpp"
+#include "Storage/ProfileStore.hpp"
 #include "Storage/RunRecorder.hpp"
 #include "Storage/SafetyRecorder.hpp"
 #include "Storage/SafetyStorage.hpp"
@@ -424,6 +425,52 @@ namespace HeatTreatFurnace::Test
             CHECK_FALSE(stores.files.Has(Folder::State, "run-place"));
         }
 
+        TEST_CASE("The figures from the moment a run ends are the ones kept")
+        {
+            Stores stores;
+            stores.StartRun();
+            stores.snapshot.place.charge = 100.0;
+            stores.Pass(10min);
+            stores.snapshot.place.charge = 150.0;
+            stores.snapshot.place.runTime = 11min;
+            stores.snapshot.place.isInProgress = false;
+            stores.clock.SetTime(NOW_MS, TimeSource::Internet);
+            stores.Enter(State::ProfileCompleted);
+            REQUIRE(stores.lastRuns.Find("test.json").has_value());
+            CHECK(stores.lastRuns.Find("test.json")->charge == Approx(150.0));
+            CHECK(stores.lastRuns.Find("test.json")->time == 11min);
+            CHECK(stores.recorder.GetStartTimeMs(stores.snapshot) == NOW_MS - 600000);
+            stores.Enter(State::ProfileReady);
+            CHECK(stores.recorder.GetStartTimeMs(stores.snapshot) == 0);
+        }
+
+        TEST_CASE("A run that isn't resumed after a restart ended when its place was saved")
+        {
+            Stores stores;
+            stores.StartRun();
+            stores.Pass(20s);
+            stores.Enter(State::ProfileStopped);
+            RunRecorder after(stores.files, stores.logs, stores.lastRuns, stores.clock, stores.mailbox, stores.log.logger);
+            SavedRun run;
+            after.Load(run);
+            stores.clock.Update(1h);
+            after.Update(stores.snapshot);
+            stores.snapshot.place.isEnded = true;
+            after.Update(stores.snapshot);
+            REQUIRE(stores.lastRuns.Find("test.json").has_value());
+            CHECK(stores.lastRuns.Find("test.json")->end == 620U);
+        }
+
+        TEST_CASE("A flush writes the log's waiting rows")
+        {
+            Stores stores;
+            stores.StartRun();
+            stores.Pass(20s);
+            CHECK_FALSE(stores.files.Has(Folder::Logs, "00001_test.csv"));
+            stores.recorder.Flush(stores.snapshot);
+            CHECK(stores.files.At(Folder::Logs, "00001_test.csv").find("\n,620,") != std::string::npos);
+        }
+
         TEST_CASE("A run that starts while another is open keeps its own figures")
         {
             Stores stores;
@@ -631,6 +678,20 @@ namespace HeatTreatFurnace::Test
             stores.lastRuns.Set("test.json", MakeRun(610U));
             const etl::string_view text = stores.lastRuns.Write();
             CHECK(std::string(text.begin(), text.end()).find("test.json = 65000 1234.6 5000 1 0 0\n") != std::string::npos);
+        }
+
+        TEST_CASE("There's always room for the newest, even if profiles were deleted some other way")
+        {
+            Stores stores;
+            for (std::size_t i = 0; i <= MAX_PROFILES; ++i)
+            {
+                const std::string name = "p" + std::to_string(i) + ".json";
+                stores.files.files[{Folder::Profiles, name}] = "{}";
+                stores.lastRuns.Set(name.c_str(), MakeRun());
+            }
+            CHECK_FALSE(stores.lastRuns.Find("p0.json").has_value());
+            CHECK(stores.lastRuns.Find("p1.json").has_value());
+            CHECK(stores.lastRuns.Find(("p" + std::to_string(MAX_PROFILES) + ".json").c_str()).has_value());
         }
 
         TEST_CASE("Damaged data and failed saves are told")
@@ -1050,6 +1111,10 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.stores.files.writes["history-0"] == 1);
             fixture.history.Flush(); // Nothing is waiting
             CHECK(fixture.stores.files.writes["history-0"] == 1);
+            fixture.Add(29);
+            CHECK(fixture.stores.files.writes["history-1"] == 0);
+            fixture.Add(1);
+            CHECK(fixture.stores.files.writes["history-1"] == 1);
         }
 
         TEST_CASE("Each file holds half of the buffer, and a restart carries on filling the same one")
