@@ -268,6 +268,7 @@ namespace HeatTreatFurnace::Test
             CHECK(status.windowsTime.count() == doctest::Approx(10.0e6).epsilon(0.001));
             CHECK(status.windowsOnTime.count() == doctest::Approx(3.0e6).epsilon(0.001));
             CHECK(status.onTime > status.windowsOnTime);
+            CHECK(status.switches == 5U); // On at 0, 5 and 10 s, and off between them
         }
     }
 }

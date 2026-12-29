@@ -274,7 +274,7 @@ namespace HeatTreatFurnace::Test
             ControlFixture fixture;
             Hold(fixture, 200.0F);
             fixture.furnace.elementCurrent = 80.0F;
-            TimeToFault(fixture, 6s);
+            CHECK(TimeToFault(fixture, 6s) <= 300ms);
             CHECK(fixture.Get().fault == FaultCode::CurrentTooHigh);
             CheckAllOff(fixture);
         }

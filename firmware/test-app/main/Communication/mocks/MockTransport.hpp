@@ -87,14 +87,6 @@ namespace HeatTreatFurnace::Test
             return &mySentMessages.back();
         }
 
-        /**
-         * @brief Check if a handler is registered
-         */
-        bool HasHandler() const
-        {
-            return myHandler != nullptr;
-        }
-
     private:
         Communication::IMessageHandler* myHandler = nullptr;
         etl::vector<SentMessage, 32> mySentMessages;

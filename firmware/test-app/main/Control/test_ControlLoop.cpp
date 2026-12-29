@@ -154,6 +154,24 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("Once caught up, falling behind takes 2 degrees more than the wait")
+        {
+            ControlFixture fixture;
+            fixture.furnace.heatRate = 0.0F;
+            fixture.furnace.readings.kilnTemp = 176.0F;
+            fixture.Load(ControlFixture::MakeProfile({{200.0F, 0, 600}}));
+            fixture.Start();
+            REQUIRE(fixture.RunUntil(State::ProfileRunning, 5s));
+            fixture.Run(1s);
+            for (const auto& item : {std::pair{174.0F, false}, {172.0F, true}, {174.0F, true}, {176.0F, false}})
+            {
+                CAPTURE(item.first);
+                fixture.furnace.readings.kilnTemp = item.first;
+                fixture.Run(200ms);
+                CHECK(fixture.Get().isWaitingForTemperature == item.second);
+            }
+        }
+
         TEST_CASE("A place part way into a ramp gives the target the profile planned, whatever the furnace's temperature")
         {
             Furnace::Profile profile = ControlFixture::TwoSegments();
@@ -344,12 +362,15 @@ namespace HeatTreatFurnace::Test
             fixture.Run(1s);
             fixture.Send(CommandId::Stop);
             const Millis held = fixture.Get().holdTime;
+            const double used = fixture.Get().holdCharge;
+            CHECK(used > 0.0);
             fixture.furnace.readings.isLidClosed = true;
             fixture.Run(5min);
             CHECK(fixture.Get().holdTime == held);
             fixture.SetTemp(100.0F);
             REQUIRE(fixture.RunUntil(State::ManualHolding, 5s));
             CHECK(fixture.Get().holdTime < 1s);
+            CHECK(fixture.Get().holdCharge < used / 10.0);
         }
 
         TEST_CASE("A completed profile starts again from the beginning, or from a chosen place")
@@ -405,6 +426,7 @@ namespace HeatTreatFurnace::Test
                 CHECK(fixture.furnace.readings.isK2Closed);
                 CHECK(fixture.Get().profileElapsed == before.profileElapsed);
                 CHECK(fixture.Get().pauseTimeLeft <= 60s);
+                CHECK(fixture.Get().pauseTimeLeft >= 59s);
 
                 fixture.furnace.readings.isLidClosed = true;
                 fixture.Run(1900ms);
@@ -500,13 +522,16 @@ namespace HeatTreatFurnace::Test
             config.isLidSwitchFitted = false;
             ControlFixture fixture(config);
             fixture.Load(ControlFixture::TwoSegments());
+            fixture.furnace.isLidSwitchFitted = false;
             fixture.furnace.readings.isLidClosed = false;
-            // The simulated contact in K1's coil would still open it
-            fixture.furnace.k1Welded = false;
+            fixture.Run(ControlFixture::CYCLE);
             CHECK(fixture.Get().isLidClosed);
             CHECK_FALSE(fixture.Get().isLidSwitchFitted);
             CHECK(fixture.Start() == Result::Accepted);
-            CHECK(fixture.Get().state == State::ProfileChecking);
+            CHECK(fixture.RunUntil(State::ProfileRunning, 5s));
+            fixture.Run(20min);
+            CHECK(fixture.Get().state == State::ProfileRunning);
+            CHECK_FALSE(fixture.Get().hasLidTimedOut);
         }
 
         TEST_CASE("Switching off at the furnace stops the run without a fault")
@@ -577,15 +602,43 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("The watchdog is pulsed once every cycle, even in a fault")
+        {
+            ControlFixture fixture;
+            const int before = fixture.furnace.watchdogPulses;
+            fixture.Run(10s);
+            CHECK(fixture.furnace.watchdogPulses == before + 100);
+            fixture.furnace.readings.caseTemp = 200.0F;
+            fixture.Run(10s);
+            REQUIRE(fixture.Get().state == State::Fault);
+            CHECK(fixture.furnace.watchdogPulses == before + 200);
+        }
+
         TEST_CASE("Power is capped while the kiln is cold")
         {
             HeatRegulator regulator(ControlConfig{}, ControlFixture::MakePid());
             CHECK(regulator.Update(800.0F, 249.0F, 100ms) == doctest::Approx(50.0F));
             CHECK(regulator.Update(800.0F, 250.0F, 100ms) == doctest::Approx(100.0F));
-            CHECK(regulator.Update(240.0F, 220.0F, 100ms) <= 50.0F);
+            CHECK(regulator.Update(240.0F, 220.0F, 100ms) == doctest::Approx(50.0F));
             CHECK(regulator.IsInBand());
             CHECK(regulator.Update(240.0F, 270.0F, 100ms) == doctest::Approx(0.0F));
             CHECK_FALSE(regulator.IsInBand());
+        }
+
+        TEST_CASE("Full power far from the target, and the PID near it, without flickering between them")
+        {
+            HeatRegulator regulator(ControlConfig{}, ControlFixture::MakePid());
+            CHECK(regulator.Update(800.0F, 774.0F, 100ms) == doctest::Approx(100.0F));
+            CHECK_FALSE(regulator.IsInBand());
+            CHECK(regulator.Update(800.0F, 798.0F, 100ms) == doctest::Approx(40.0F).epsilon(0.05));
+            CHECK(regulator.IsInBand());
+            (void)regulator.Update(800.0F, 774.0F, 100ms); // Going in takes 25, and leaving takes 2 more
+            CHECK(regulator.IsInBand());
+            (void)regulator.Update(800.0F, 772.0F, 100ms);
+            CHECK_FALSE(regulator.IsInBand());
+            (void)regulator.Update(800.0F, 774.0F, 100ms);
+            CHECK_FALSE(regulator.IsInBand());
+            CHECK(regulator.Update(800.0F, 826.0F, 100ms) == doctest::Approx(0.0F));
         }
 
         TEST_CASE("The integral doesn't build up while the output is capped")
@@ -800,19 +853,26 @@ namespace HeatTreatFurnace::Test
             CHECK(test.GetFault() == FaultCode::K1DidNotClose);
         }
 
+        TEST_CASE("Current while K1 says it's open fails the self-test")
+        {
+            const ControlConfig config;
+            PowerSelfTest test(config);
+            Readings readings;
+            for (int i = 0; i < 100 && test.GetStep() != PowerSelfTest::Step::Failed; ++i)
+            {
+                readings.current = test.GetRequest().ssr.mode == SsrMode::On ? 20.0F : 0.0F;
+                test.Update(readings, test.GetRequest(), CurrentMeter(config).GetLimits(), 100ms);
+            }
+            CHECK(test.GetFault() == FaultCode::K1NotBlocking);
+        }
+
         TEST_CASE("Current may take up to the settling time to stop")
         {
-            for (const auto& item : {std::pair{200ms, State::ManualHolding}, std::pair{500ms, State::Fault}})
+            for (const auto& item : {std::pair{200ms, PowerSelfTest::Step::K1Blocks}, std::pair{500ms, PowerSelfTest::Step::Failed}})
             {
                 const auto& decay = item.first;
                 const auto& expected = item.second;
-                ControlConfig config;
-                ControlFixture fixture(config);
-                StartHold(fixture);
-                REQUIRE(fixture.RunUntil(State::ManualHolding, 5s));
-                fixture.Send(CommandId::Stop);
-                fixture.Run(2s);
-                // Decay follows a powered period, so test the reading at the end of a step directly
+                const ControlConfig config;
                 PowerSelfTest test(config);
                 Readings readings;
                 Millis time{0};
@@ -822,7 +882,7 @@ namespace HeatTreatFurnace::Test
                     test.Update(readings, test.GetRequest(), CurrentMeter(config).GetLimits(), 50ms);
                     time += 50ms;
                 }
-                CHECK((test.GetStep() == PowerSelfTest::Step::Failed) == (expected == State::Fault));
+                CHECK(test.GetStep() == expected);
             }
         }
 

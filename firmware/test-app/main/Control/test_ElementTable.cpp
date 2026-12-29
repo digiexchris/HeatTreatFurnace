@@ -138,13 +138,18 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("One odd band doesn't change a run's result")
         {
-            ElementTable table;
-            Run(table, 30.0F);
-            Track(table, 110.0F, 15.0F);
-            Track(table, 160.0F, 29.4F);
-            Track(table, 210.0F, 29.4F);
-            table.EndRun(1.0F);
-            CHECK(table.GetReport().runDrift == Approx(-0.02F));
+            for (const float odd : {110.0F, 160.0F, 210.0F})
+            {
+                CAPTURE(odd);
+                ElementTable table;
+                Run(table, 30.0F);
+                for (const float temp : {110.0F, 160.0F, 210.0F})
+                {
+                    Track(table, temp, temp == odd ? 15.0F : 29.4F);
+                }
+                table.EndRun(1.0F);
+                CHECK(table.GetReport().runDrift == Approx(-0.02F));
+            }
         }
 
         TEST_CASE("A band first reached after ageing gets the reference it would have had")

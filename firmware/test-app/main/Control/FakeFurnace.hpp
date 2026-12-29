@@ -24,6 +24,7 @@ namespace HeatTreatFurnace::Test
         bool k1StuckOpen = false;
         bool elementFailed = false;
         bool k2Welded = false;
+        bool isLidSwitchFitted = true;
         bool isThermocoupleOut = false; ///< Reads normally, but not the kiln
         float elementCurrent = 20.0F;
         float sensorOffset = 0.0F;
@@ -33,7 +34,6 @@ namespace HeatTreatFurnace::Test
         int k1Closures = 0;
         int watchdogPulses = 0;
         Millis k1Delay{100}; ///< Time K1 takes to move
-        Millis currentDecay{0}; ///< Time current takes to stop
         float heatRate = 0.5F; ///< °C per second at full power
 
         FakeFurnace()
@@ -103,7 +103,7 @@ namespace HeatTreatFurnace::Test
             k1Time += anElapsed;
             if (k1Time >= k1Delay)
             {
-                readings.isK1Closed = ((k1 && readings.isLidClosed) || k1Welded) && !k1StuckOpen;
+                readings.isK1Closed = ((k1 && (readings.isLidClosed || !isLidSwitchFitted)) || k1Welded) && !k1StuckOpen;
             }
             const Micros end = now + anElapsed;
             Micros powered{0};
@@ -116,8 +116,7 @@ namespace HeatTreatFurnace::Test
                 RunTimer();
             }
             poweredTime = powered;
-            offTime = IsPowered() ? Millis{0} : offTime + anElapsed;
-            readings.current = (IsPowered() || (offTime <= currentDecay && offTime < Millis{10000})) ? elementCurrent : 0.0F;
+            readings.current = IsPowered() ? elementCurrent : 0.0F;
             const float seconds = static_cast<float>(anElapsed.count()) / 1000.0F;
             const float heatedSeconds = std::chrono::duration<float>(powered).count();
             readings.kilnTemp += (isThermocoupleOut ? 0.0F : heatRate * heatedSeconds) - ((readings.kilnTemp - 20.0F) * 0.00005F * seconds);
@@ -143,7 +142,6 @@ namespace HeatTreatFurnace::Test
         Micros nextTimer{0};
         float peakCurrent = 0.0F;
         Millis k1Time{0};
-        Millis offTime{20000};
     };
 
     struct ControlFixture

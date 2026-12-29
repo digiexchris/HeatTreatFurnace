@@ -835,7 +835,7 @@ namespace HeatTreatFurnace::Test
 
             // Far ahead, so it has to catch up
             CHECK(world.boot->Send(TestClientEncoder::EncodeJumpCommand(3, 1500)) == "");
-            world.boot->Run(15s);
+            world.boot->Run(25s);
             CHECK(last().isWaiting);
             CHECK(last().place == 1500);
             CHECK(last().power > 0);
@@ -846,6 +846,9 @@ namespace HeatTreatFurnace::Test
             CHECK(sent->waiting());
             CHECK(sent->has_place());
             CHECK(sent->place_s() == 1500);
+            CHECK(sent->set_temp() == doctest::Approx(150.0F));
+            CHECK(sent->heat_percent() == doctest::Approx(50).epsilon(0.03));
+            CHECK(sent->element_current() == doctest::Approx(10.0F).epsilon(0.03)); // The average, on for half the time
             CHECK_FALSE(sent->lid_open());
 
             // An open lid isn't catching up
@@ -854,6 +857,9 @@ namespace HeatTreatFurnace::Test
             CHECK(last().isLidOpen);
             CHECK_FALSE(last().isWaiting);
             CHECK(last().hasPlace);
+            page = world.boot->Ask(TestClientEncoder::EncodeHistoryRequest(4, 0, 0))->message_as_HistoryResponse();
+            REQUIRE(page != nullptr);
+            CHECK(page->data()->Get(page->data()->size() - 1)->lid_open());
             world.furnace.readings.isLidClosed = true;
 
             CHECK(world.boot->Send(TestClientEncoder::EncodeStopCommand(5)) == "");

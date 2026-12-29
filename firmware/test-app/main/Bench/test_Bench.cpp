@@ -96,7 +96,11 @@ namespace FurnaceBench::Test
     {
         TEST_CASE("The thermocouple chips' 32 bits match the datasheet's examples")
         {
-            CHECK(EncodeMax31855(1600.0, 127.0, ChipState::Ok) == EncodeMax31855(1350.0, 125.0, ChipState::Ok)); // The K type's limits
+            // Held at the K type's limits, and the chip's own
+            CHECK((EncodeMax31855(1600.0, 0.0, ChipState::Ok) >> 18U) == 0b01010100011000U);
+            CHECK((EncodeMax31855(-300.0, 0.0, ChipState::Ok) >> 18U) == 0b11110011100000U);
+            CHECK(((EncodeMax31855(0.0, 127.0, ChipState::Ok) >> 4U) & 0xFFFU) == 0b011111010000U);
+            CHECK(((EncodeMax31855(0.0, -60.0, ChipState::Ok) >> 4U) & 0xFFFU) == 0b110010010000U);
             CHECK((EncodeMax31855(1000.0, 0.0, ChipState::Ok) >> 18U) == 0b00111110100000U);
             CHECK((EncodeMax31855(100.75, 0.0, ChipState::Ok) >> 18U) == 0b00000110010011U);
             CHECK((EncodeMax31855(25.0, 0.0, ChipState::Ok) >> 18U) == 0b00000001100100U);
@@ -109,6 +113,7 @@ namespace FurnaceBench::Test
             CHECK((EncodeMax31855(25.0, 25.0, ChipState::ShortToSupply) & 0x1000FU) == 0x10004U);
             CHECK((EncodeMax31855(25.0, 25.0, ChipState::Ok) & 0x1000FU) == 0U);
             CHECK(EncodeMax31855(25.0, 25.0, ChipState::Dead) == 0U);
+            CHECK(EncodeMax31855(25.0, 25.0, ChipState::Missing) == 0xFFFFFFFFU);
         }
 
         TEST_CASE("The current signal is whole half waves of the right size")
@@ -390,7 +395,7 @@ namespace FurnaceBench::Test
             CHECK(rig.bench.GetModel().GetKilnTemp() == doctest::Approx(20.0));
         }
 
-        TEST_CASE("Every command in the list does something")
+        TEST_CASE("Every listed command and condition is recognised")
         {
             for (const ConsoleCommand& command : Bench::GetCommands())
             {

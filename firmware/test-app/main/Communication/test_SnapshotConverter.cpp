@@ -1,5 +1,8 @@
 #include <doctest/doctest.h>
+#include <iterator>
+#include <set>
 #include <string>
+#include <tuple>
 #include "Communication/MessageCodec.hpp"
 #include "Communication/SnapshotConverter.hpp"
 #include "Communication/Generated/furnace_generated.h"
@@ -28,17 +31,23 @@ namespace HeatTreatFurnace::Test
                 {Control::State::ProfileReady, Mode::Profile, ProfileState::Loaded, ManualState::Off},
                 {Control::State::ProfileChecking, Mode::Profile, ProfileState::Checking, ManualState::Off},
                 {Control::State::ProfileRunning, Mode::Profile, ProfileState::Running, ManualState::Off},
+                {Control::State::ProfilePaused, Mode::Profile, ProfileState::Paused, ManualState::Off},
                 {Control::State::ProfileStopped, Mode::Profile, ProfileState::Stopped, ManualState::Off},
                 {Control::State::ProfileCompleted, Mode::Profile, ProfileState::Completed, ManualState::Off},
                 {Control::State::ManualIdle, Mode::Manual, ProfileState::None, ManualState::Off},
                 {Control::State::ManualChecking, Mode::Manual, ProfileState::None, ManualState::Checking},
                 {Control::State::ManualHolding, Mode::Manual, ProfileState::None, ManualState::On},
+                {Control::State::ManualPaused, Mode::Manual, ProfileState::None, ManualState::Paused},
                 {Control::State::Fault, Mode::Fault, ProfileState::None, ManualState::Off},
             };
+
+            CHECK(std::size(rows) == static_cast<std::size_t>(Control::State::Fault) + 1U);
+            std::set<std::tuple<Mode, ProfileState, ManualState>> combinations;
 
             for (const Row& row : rows)
             {
                 CAPTURE(static_cast<int>(row.state));
+                CHECK(combinations.insert({row.mode, row.profile, row.manual}).second);
                 Control::Snapshot snapshot;
                 snapshot.state = row.state;
                 FurnaceStateData state;
@@ -69,6 +78,20 @@ namespace HeatTreatFurnace::Test
             snapshot.segmentCount = 3U;
             snapshot.profileElapsed = Control::Millis{60000};
             snapshot.profileLength = Control::Millis{200000};
+            snapshot.placeSegment = 4U;
+            snapshot.readings.boardTemp = 41.0F;
+            snapshot.faultRecord.code = Control::FaultCode::KilnTooHot;
+            snapshot.calibration.isCalibrated = true;
+            snapshot.isLearningCurrent = true;
+            snapshot.elements.ageing = -0.05F;
+            snapshot.place.runTime = Control::Millis{71000};
+            snapshot.place.waitTime = Control::Millis{12000};
+            snapshot.place.isEnded = true;
+            snapshot.holdTime = Control::Millis{33000};
+            snapshot.stoppedAt = Control::Millis{44000};
+            snapshot.pauseTimeLeft = Control::Millis{55000};
+            snapshot.isLidClosed = false;
+            snapshot.hasLidTimedOut = true;
 
             FurnaceStateData data;
             FillState(snapshot, 1000000, Text::Equipment::Furnace, data);
@@ -95,6 +118,30 @@ namespace HeatTreatFurnace::Test
             CHECK(state->prog_end_ms() == 1140000);
             CHECK(state->curr_time_ms() == 1000000);
             CHECK(state->fault_code() == 0);
+            CHECK(state->board_temp() == doctest::Approx(41.0F));
+            CHECK(state->last_fault_code() == 101);
+            CHECK(state->current_calibrated());
+            CHECK(state->learning_current());
+            CHECK(state->ageing_percent() == doctest::Approx(-5.0F));
+            CHECK(state->place_s() == 60U);
+            CHECK(state->profile_length_s() == 200U);
+            CHECK(state->place_segment() == 4U);
+            CHECK(state->run_time_s() == 71U);
+            CHECK(state->run_waiting_s() == 12U);
+            CHECK(state->run_ended());
+            CHECK(state->hold_time_s() == 33U);
+            CHECK(state->has_stopped_place());
+            CHECK(state->stopped_place_s() == 44U);
+            CHECK(state->pause_left_s() == 55U);
+            CHECK(state->lid_open());
+            CHECK(state->lid_switch_fitted());
+            CHECK(state->lid_timed_out());
+
+            snapshot.isLidSwitchFitted = false;
+            FillState(snapshot, 0, Text::Equipment::Furnace, data);
+            CHECK_FALSE(data.isLidSwitchFitted);
+            CHECK(data.progStartMs == 0); // The time isn't known
+            CHECK(data.progEndMs == 0);
         }
 
         TEST_CASE("A fault is reported with its code, message, and what followed")

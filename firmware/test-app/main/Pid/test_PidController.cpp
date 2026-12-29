@@ -81,7 +81,7 @@ namespace HeatTreatFurnace::Test
             Pid::PidConfig config;
             config.kp = 0.0f;
             config.ki = 1.0f;
-            config.kd = 0.0f;
+            config.kd = 1.0f;
             config.integralMin = -1000.0f;
             config.integralMax = 1000.0f;
             config.outputMin = -1000.0f;
@@ -90,10 +90,11 @@ namespace HeatTreatFurnace::Test
 
             Pid::PidController pid(config);
             pid.Compute(10.0f, 0.0f);
-            pid.Compute(10.0f, 0.0f);
+            pid.Compute(10.0f, 2.0f);
             pid.Reset();
-            float outputAfterReset = pid.Compute(10.0f, 0.0f);
-            CHECK(outputAfterReset == doctest::Approx(10.0f));
+            // Neither the old integral nor a derivative from the old measurement
+            float outputAfterReset = pid.Compute(10.0f, 4.0f);
+            CHECK(outputAfterReset == doctest::Approx(6.0f));
         }
 
         TEST_CASE("SetTunings changes PID gains")

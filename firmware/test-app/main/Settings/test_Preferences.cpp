@@ -8,6 +8,8 @@
 
 #include <fstream>
 #include <memory>
+#include <set>
+#include <string>
 #include <sstream>
 
 namespace HeatTreatFurnace::Test
@@ -78,6 +80,66 @@ namespace HeatTreatFurnace::Test
             CHECK(config.sensorFaultLimit == expected.sensorFaultLimit);
             CHECK(config.ssrCheckFailLimit == expected.ssrCheckFailLimit);
             CHECK(config.noRiseTime == expected.noRiseTime);
+            CHECK(config.isLidSwitchFitted == expected.isLidSwitchFitted);
+            CHECK(config.lidOpenLimit == expected.lidOpenLimit);
+        }
+
+        TEST_CASE("Every control preference reaches its own setting, and only those wait for the heat to stop")
+        {
+            using Settings = Control::ControlSettings;
+            struct Row
+            {
+                const char* name;
+                const char* value;
+                float expected;
+                float (*read)(const Settings&);
+            };
+            const Row rows[] = {
+                {"PID_Window", "321", 321.0F, [](const Settings& s) { return static_cast<float>(s.config.ssrWindow.count()); }},
+                {"PID_Kp", "7", 7.0F, [](const Settings& s) { return s.pid.kp; }},
+                {"PID_Ki", "8", 8.0F, [](const Settings& s) { return s.pid.ki; }},
+                {"PID_Kd", "9", 9.0F, [](const Settings& s) { return s.pid.kd; }},
+                {"PID_Integral_Limit", "11", 11.0F, [](const Settings& s) { return s.pid.integralMax; }},
+                {"PID_Integral_Limit", "11", -11.0F, [](const Settings& s) { return s.pid.integralMin; }},
+                {"PID_Temp_Threshold", "12", 12.0F, [](const Settings& s) { return s.config.bandWidth; }},
+                {"PID_Band_Margin", "13", 13.0F, [](const Settings& s) { return s.config.bandMargin; }},
+                {"Profile_Wait", "14", 14.0F, [](const Settings& s) { return s.config.profileWait; }},
+                {"Low_Temp_Threshold", "150", 150.0F, [](const Settings& s) { return s.config.lowTempThreshold; }},
+                {"Low_Temp_Max_Power", "16", 16.0F, [](const Settings& s) { return s.config.lowTempMaxPower; }},
+                {"MIN_Temperature", "-17", -17.0F, [](const Settings& s) { return s.config.minKilnTemp; }},
+                {"MAX_Temperature", "1018", 1018.0F, [](const Settings& s) { return s.config.maxKilnTemp; }},
+                {"MAX_Temperature", "1018", 1018.0F, [](const Settings& s) { return s.config.maxTargetTemp; }},
+                {"MAX_Housing_Temperature", "59", 59.0F, [](const Settings& s) { return s.config.maxCaseTemp; }},
+                {"Thermal_Runaway", "20", 1200000.0F, [](const Settings& s) { return static_cast<float>(s.config.noRiseTime.count()); }},
+                {"MAX31855_Error_Grace_Count", "6", 6.0F, [](const Settings& s) { return static_cast<float>(s.config.sensorFaultLimit); }},
+                {"MAX31855_Error_Window", "22", 22000.0F, [](const Settings& s) { return static_cast<float>(s.config.sensorFaultWindow.count()); }},
+                {"Sensor_Stale_Time", "2300", 2300.0F, [](const Settings& s) { return static_cast<float>(s.config.maxReadingAge.count()); }},
+                {"SSR_Switch_Time", "24", 24.0F, [](const Settings& s) { return static_cast<float>(s.config.ssrSwitchTime.count()); }},
+                {"Contactor_Settle_Time", "255", 255.0F, [](const Settings& s) { return static_cast<float>(s.config.contactorSettleTime.count()); }},
+                {"SSR_Check_Fail_Limit", "4", 4.0F, [](const Settings& s) { return static_cast<float>(s.config.ssrCheckFailLimit); }},
+                {"Current_Off_Threshold", "0.7", 0.7F, [](const Settings& s) { return s.config.maxOffCurrent; }},
+                {"Current_Min", "6", 6.0F, [](const Settings& s) { return s.config.minOnCurrent; }},
+                {"Current_Max", "55", 55.0F, [](const Settings& s) { return s.config.maxOnCurrent; }},
+                {"Current_Tolerance", "40", 0.4F, [](const Settings& s) { return s.config.currentTolerance; }},
+                {"Lid_Switch_Fitted", "0", 0.0F, [](const Settings& s) { return s.config.isLidSwitchFitted ? 1.0F : 0.0F; }},
+                {"Lid_Open_Limit", "10", 600000.0F, [](const Settings& s) { return static_cast<float>(s.config.lidOpenLimit.count()); }}};
+
+            std::set<std::string> names;
+            for (const Row& row : rows)
+            {
+                CAPTURE(row.name);
+                names.insert(row.name);
+                Preferences preferences;
+                Preferences::ErrorText error;
+                CHECK(row.read(preferences.GetControlSettings()) != doctest::Approx(row.expected));
+                REQUIRE(preferences.Set(row.name, row.value, error));
+                CHECK(row.read(preferences.GetControlSettings()) == doctest::Approx(row.expected));
+            }
+            for (const Definition& definition : Preferences::GetDefinitions())
+            {
+                CAPTURE(definition.name);
+                CHECK(definition.isControl == (names.count(definition.name) > 0U));
+            }
         }
 
         TEST_CASE("Values out of range are refused, with the reason")
@@ -126,6 +188,7 @@ namespace HeatTreatFurnace::Test
             CHECK(preferences->ReadJson(R"({"WiFi_Password":"hunter22","Auth_Password":"secret99","WiFi_SSID":"a\"b"})", error));
             etl::string<8192> json;
             preferences->WriteJson(json);
+            CHECK(json.find("\"WiFi_SSID\":\"a\\\"b\"") != json.npos);
             CHECK(json.find("hunter22") == json.npos);
             CHECK(json.find("secret99") == json.npos);
 

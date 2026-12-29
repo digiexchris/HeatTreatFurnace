@@ -43,6 +43,9 @@ namespace HeatTreatFurnace::Test
         {
             CHECK(Log::ToString(Log::LogLevel::None) == "None");
             CHECK(Log::ToString(Log::LogLevel::Error) == "Error");
+            CHECK(Log::ToString(Log::LogLevel::Warn) == "Warn");
+            CHECK(Log::ToString(Log::LogLevel::Info) == "Info");
+            CHECK(Log::ToString(Log::LogLevel::Debug) == "Debug");
             CHECK(Log::ToString(Log::LogLevel::Verbose) == "Verbose");
         }
     }

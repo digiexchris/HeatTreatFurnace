@@ -6,15 +6,6 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 SET(CMAKE_BUILD_TYPE Debug)
 include(FetchContent)
 
-#FetchContent_Declare(
-#        Catch2
-#        GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-#        GIT_TAG v3.8.1 # or a later release
-#)
-
-#FetchContent_MakeAvailable(Catch2)
-
-include(FetchContent)
 FetchContent_Declare(
         DocTest
         GIT_REPOSITORY "https://github.com/doctest/doctest"

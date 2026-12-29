@@ -3,6 +3,7 @@
 #include "Communication/Generated/furnace_generated.h"
 #include "TestClientEncoder.hpp"
 #include <cstring>
+#include <iterator>
 
 namespace HeatTreatFurnace::Test
 {
@@ -160,45 +161,169 @@ namespace HeatTreatFurnace::Test
             REQUIRE(std::strcmp(error->message()->c_str(), "Not found") == 0);
         }
 
-        TEST_CASE("EncodeState - full state data")
+        TEST_CASE("EncodeState - every field arrives in its own place")
         {
             FurnaceStateData state;
-            state.mode = ::Furnace::FurnaceMode::Profile;
-            state.profileState = ::Furnace::ProfileSubState::Running;
-            state.manualState = ::Furnace::ManualSubState::Off;
+            state.mode = ::Furnace::FurnaceMode::Manual;
+            state.profileState = ::Furnace::ProfileSubState::Stopped;
+            state.manualState = ::Furnace::ManualSubState::Checking;
+            state.equipment = ::Furnace::Equipment::Oven;
+            state.timeSource = ::Furnace::TimeSource::Browser;
             state.profileName = "TestProfile";
-            state.kilnTemp = 750.5f;
-            state.setTemp = 800.0f;
-            state.boardTemp = 25.0f;
-            state.caseTemp = 35.0f;
-            state.heatPercent = 75;
-            state.tempChange = 2.5f;
             state.step = "Ramp to 800";
-            state.progStartMs = 1000000;
-            state.progEndMs = 2000000;
-            state.currTimeMs = 1500000;
-            state.isSimulator = false;
-            state.timeScale = 1.0f;
+            state.errorMessage = "Too hot";
+            state.simulatedConditions = {1.5F, 2.5F};
+            state.kilnTemp = 1.5F;
+            state.setTemp = 2.5F;
+            state.boardTemp = 3.5F;
+            state.caseTemp = 4.5F;
+            state.tempChange = 5.5F;
+            state.timeScale = 6.5F;
+            state.elementCurrent = 7.5F;
+            state.energy = 8.5F;
+            state.powerKw = 9.5F;
+            state.restoredKilnTemp = 10.5F;
+            state.ageingPercent = 11.5F;
+            state.ssrOnCurrent = 12.5F;
+            state.progStartMs = 13;
+            state.progEndMs = 14;
+            state.currTimeMs = 15;
+            state.clockMs = 16;
+            state.startTimeMs = 17;
+            state.allowedCommands = 18U;
+            state.simulatedFaults = 19U;
+            state.runSeconds = 20U;
+            state.runWaitingSeconds = 21U;
+            state.holdSeconds = 22U;
+            state.placeSeconds = 23U;
+            state.stoppedPlaceSeconds = 24U;
+            state.profileLengthSeconds = 25U;
+            state.pauseLeftSeconds = 26U;
+            state.ssrReportNumber = 27U;
+            state.ssrReportMs = 28U;
+            state.ssrOnMs = 29U;
+            state.faultCode = 30U;
+            state.lastFaultCode = 31U;
+            state.driftPercent = 32;
+            state.heatPercent = 33U;
+            state.selfTestStep = 34U;
+            state.placeSegment = 35U;
 
             etl::vector<uint8_t, MAX_MESSAGE_SIZE> buffer;
-            auto size = MessageCodec::EncodeState(0, state, buffer);
+            REQUIRE(MessageCodec::EncodeState(77, state, buffer) > 0);
+            const auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
+            CHECK(envelope->request_id() == 77);
+            const auto* sent = envelope->message_as_State();
+            REQUIRE(sent != nullptr);
 
-            REQUIRE(size > 0);
+            CHECK(sent->mode() == ::Furnace::FurnaceMode::Manual);
+            CHECK(sent->profile_state() == ::Furnace::ProfileSubState::Stopped);
+            CHECK(sent->manual_state() == ::Furnace::ManualSubState::Checking);
+            CHECK(sent->equipment() == ::Furnace::Equipment::Oven);
+            CHECK(sent->time_source() == ::Furnace::TimeSource::Browser);
+            CHECK(sent->profile_name()->str() == "TestProfile");
+            CHECK(sent->step()->str() == "Ramp to 800");
+            CHECK(sent->error_message()->str() == "Too hot");
+            REQUIRE(sent->simulated_conditions()->size() == 2U);
+            CHECK(sent->simulated_conditions()->Get(1) == 2.5F);
+            CHECK(sent->last_run() == nullptr);
+            CHECK(sent->kiln_temp() == 1.5F);
+            CHECK(sent->set_temp() == 2.5F);
+            CHECK(sent->board_temp() == 3.5F);
+            CHECK(sent->case_temp() == 4.5F);
+            CHECK(sent->temp_change() == 5.5F);
+            CHECK(sent->time_scale() == 6.5F);
+            CHECK(sent->element_current() == 7.5F);
+            CHECK(sent->energy_kwh() == 8.5F);
+            CHECK(sent->power_kw() == 9.5F);
+            CHECK(sent->restored_kiln_temp() == 10.5F);
+            CHECK(sent->ageing_percent() == 11.5F);
+            CHECK(sent->ssr_on_current() == 12.5F);
+            CHECK(sent->prog_start_ms() == 13);
+            CHECK(sent->prog_end_ms() == 14);
+            CHECK(sent->curr_time_ms() == 15);
+            CHECK(sent->clock_ms() == 16);
+            CHECK(sent->start_ms() == 17);
+            CHECK(sent->allowed_commands() == 18U);
+            CHECK(sent->simulated_faults() == 19U);
+            CHECK(sent->run_time_s() == 20U);
+            CHECK(sent->run_waiting_s() == 21U);
+            CHECK(sent->hold_time_s() == 22U);
+            CHECK(sent->place_s() == 23U);
+            CHECK(sent->stopped_place_s() == 24U);
+            CHECK(sent->profile_length_s() == 25U);
+            CHECK(sent->pause_left_s() == 26U);
+            CHECK(sent->ssr_report_number() == 27U);
+            CHECK(sent->ssr_report_ms() == 28U);
+            CHECK(sent->ssr_on_ms() == 29U);
+            CHECK(sent->fault_code() == 30U);
+            CHECK(sent->last_fault_code() == 31U);
+            CHECK(sent->drift_percent() == 32);
+            CHECK(sent->heat_percent() == 33U);
+            CHECK(sent->self_test_step() == 34U);
+            CHECK(sent->place_segment() == 35U);
+        }
 
-            auto* envelope = ::Furnace::GetServerEnvelope(buffer.data());
-            REQUIRE(envelope != nullptr);
-            REQUIRE(envelope->request_id() == 0);
-            REQUIRE(envelope->message_type() == ::Furnace::ServerMessage::State);
+        TEST_CASE("EncodeState - every flag arrives in its own place")
+        {
+            struct Flag
+            {
+                bool FurnaceStateData::* field;
+                bool (::Furnace::State::*sent)() const;
+            };
+            const Flag flags[] = {
+                {&FurnaceStateData::isSimulator, &::Furnace::State::is_simulator},
+                {&FurnaceStateData::hasSimulatedInternet, &::Furnace::State::simulated_internet},
+                {&FurnaceStateData::isWaitingForTemperature, &::Furnace::State::waiting_for_temperature},
+                {&FurnaceStateData::isK1Closed, &::Furnace::State::heater_contactor_closed},
+                {&FurnaceStateData::isK2Closed, &::Furnace::State::main_contactor_closed},
+                {&FurnaceStateData::isCurrentCalibrated, &::Furnace::State::current_calibrated},
+                {&FurnaceStateData::isRestored, &::Furnace::State::is_restored},
+                {&FurnaceStateData::hasStoppedPlace, &::Furnace::State::has_stopped_place},
+                {&FurnaceStateData::isRunEnded, &::Furnace::State::run_ended},
+                {&FurnaceStateData::isVoltageKnown, &::Furnace::State::voltage_known},
+                {&FurnaceStateData::isLearningCurrent, &::Furnace::State::learning_current},
+                {&FurnaceStateData::isLidSwitchFitted, &::Furnace::State::lid_switch_fitted},
+                {&FurnaceStateData::isLidOpen, &::Furnace::State::lid_open},
+                {&FurnaceStateData::hasLidTimedOut, &::Furnace::State::lid_timed_out},
+            };
+            for (std::size_t i = 0; i < std::size(flags); ++i)
+            {
+                CAPTURE(i);
+                FurnaceStateData state;
+                state.*flags[i].field = true;
+                etl::vector<uint8_t, MAX_MESSAGE_SIZE> buffer;
+                REQUIRE(MessageCodec::EncodeState(0, state, buffer) > 0);
+                const auto* sent = ::Furnace::GetServerEnvelope(buffer.data())->message_as_State();
+                for (std::size_t other = 0; other < std::size(flags); ++other)
+                {
+                    CAPTURE(other);
+                    CHECK((sent->*flags[other].sent)() == (other == i));
+                }
+            }
+        }
 
-            auto* fbState = envelope->message_as_State();
-            REQUIRE(fbState != nullptr);
-            REQUIRE(fbState->mode() == ::Furnace::FurnaceMode::Profile);
-            REQUIRE(fbState->profile_state() == ::Furnace::ProfileSubState::Running);
-            REQUIRE(fbState->kiln_temp() == doctest::Approx(750.5f));
-            REQUIRE(fbState->set_temp() == doctest::Approx(800.0f));
-            REQUIRE(fbState->heat_percent() == 75);
-            REQUIRE(std::strcmp(fbState->profile_name()->c_str(), "TestProfile") == 0);
-            REQUIRE(std::strcmp(fbState->step()->c_str(), "Ramp to 800") == 0);
+        TEST_CASE("EncodeState - the last run arrives, with whether its energy is known")
+        {
+            for (const bool hasEnergy : {true, false})
+            {
+                FurnaceStateData state;
+                state.lastRun = LastRunData{};
+                state.lastRun->timeSeconds = 1234U;
+                state.lastRun->energy = 5.5F;
+                state.lastRun->hasEnergy = hasEnergy;
+                state.lastRun->endTimeMs = 1798381800000;
+                state.lastRun->isEdited = !hasEnergy;
+                etl::vector<uint8_t, MAX_MESSAGE_SIZE> buffer;
+                REQUIRE(MessageCodec::EncodeState(0, state, buffer) > 0);
+                const auto* run = ::Furnace::GetServerEnvelope(buffer.data())->message_as_State()->last_run();
+                REQUIRE(run != nullptr);
+                CHECK(run->time_s() == 1234U);
+                CHECK(run->energy_kwh() == 5.5F);
+                CHECK(run->has_energy() == hasEnergy);
+                CHECK(run->end_ms() == 1798381800000);
+                CHECK(run->edited() == !hasEnergy);
+            }
         }
 
         TEST_CASE("EncodeProfileListResponse - empty list")
@@ -216,6 +341,7 @@ namespace HeatTreatFurnace::Test
 
             auto* resp = envelope->message_as_ProfileListResponse();
             REQUIRE(resp != nullptr);
+            REQUIRE(resp->profiles() != nullptr);
             REQUIRE(resp->profiles()->size() == 0);
         }
 

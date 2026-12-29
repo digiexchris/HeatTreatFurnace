@@ -2,10 +2,12 @@
 
 #include "../Control/FakeFurnace.hpp"
 #include "SimulatedFurnace.hpp"
+#include "SimulatorConfig.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 namespace HeatTreatFurnace::Test
 {
@@ -149,8 +151,21 @@ namespace HeatTreatFurnace::Test
             CHECK(furnace.GetCondition(SimulatedCondition::HeatCapacity) == 5.0F);
             furnace.SetCondition(SimulatedCondition::HeatCapacity, std::numeric_limits<float>::quiet_NaN());
             CHECK(furnace.GetCondition(SimulatedCondition::HeatCapacity) == 5.0F);
+
+            const auto readAll = [&furnace]
+            {
+                std::vector<float> values;
+                for (std::size_t i = 0; i <= Simulator::Config::CONDITION_COUNT; ++i) // And the first one it can't set
+                {
+                    values.push_back(furnace.GetCondition(static_cast<SimulatedCondition>(i)));
+                }
+                return values;
+            };
+            const std::vector<float> before = readAll();
+            furnace.SetCondition(static_cast<SimulatedCondition>(Simulator::Config::CONDITION_COUNT), 1.0F);
             furnace.SetCondition(static_cast<SimulatedCondition>(100), 1.0F);
             furnace.SetCondition(static_cast<SimulatedCondition>(-1), 1.0F);
+            CHECK(readAll() == before);
         }
 
         TEST_CASE("The board is warmer than the room, and follows the case")
