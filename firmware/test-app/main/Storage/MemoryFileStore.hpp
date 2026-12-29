@@ -52,7 +52,7 @@ namespace HeatTreatFurnace::Test
 
         bool Remove(Folder aFolder, etl::string_view aName) override
         {
-            return files.erase(Key(aFolder, aName)) > 0;
+            return isWorking && (files.erase(Key(aFolder, aName)) > 0);
         }
 
         void List(Folder aFolder, Storage::FileList& aList) override

@@ -106,7 +106,6 @@ namespace FurnaceBench
 
     void FurnaceModel::PressOn()
     {
-        myK2Latched = myK2Latched || PrivIsK2CircuitClosed();
         myOnPress = PRESS_TIME;
     }
 

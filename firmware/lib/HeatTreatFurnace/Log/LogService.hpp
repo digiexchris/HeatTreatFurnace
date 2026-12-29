@@ -24,11 +24,6 @@ namespace HeatTreatFurnace::Log
             (myBackends.push_back(aBackends), ...);
         }
 
-        void AddBackend(LogBackend* aBackend)
-        {
-            myBackends.push_back(aBackend);
-        }
-
         template <typename... Args>
         void Log(LogLevel aLevel, const etl::string_view& aDomain, const etl::string_view& aFormat, Args&&... aArgs)
         {
@@ -42,31 +37,6 @@ namespace HeatTreatFurnace::Log
 
     private:
         LogBackendVec myBackends;
-    };
-
-    class Loggable
-    {
-    public:
-        explicit Loggable(LogService& aLogService) :
-            myLogService(aLogService)
-        {
-        }
-
-        virtual ~Loggable() = default;
-        Loggable(const Loggable&) = delete;
-        Loggable& operator=(const Loggable&) = delete;
-        Loggable(Loggable&&) = delete;
-        Loggable& operator=(Loggable&&) = delete;
-
-    protected:
-        template <typename... Args>
-        void Log(LogLevel aLevel, const etl::string_view& aDomain, const etl::string_view& aFormat, Args&&... aArgs)
-        {
-            myLogService.Log(aLevel, aDomain, aFormat, std::forward<Args>(aArgs)...);
-        }
-
-    private:
-        LogService& myLogService;
     };
 } //namespace Log
 

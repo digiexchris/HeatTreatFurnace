@@ -711,6 +711,7 @@ namespace HeatTreatFurnace::Test
             CHECK(world.boot->app.GetCurrentState().powerKw == 0.0F);
             CHECK(world.boot->Send(TestClientEncoder::EncodeCalibrateCurrentCommand(9, 25.0F)) == "");
             const float percent = world.boot->Get().power;
+            CHECK(percent > 1.0F);
             CHECK(world.boot->app.GetCurrentState().powerKw == doctest::Approx(percent / 100.0F * 5.0F).epsilon(0.02));
             CHECK(world.boot->app.GetCurrentState().isVoltageKnown);
             CHECK(world.boot->Preferences(R"({"Supply_Voltage":""})") == "");
@@ -1100,6 +1101,25 @@ namespace HeatTreatFurnace::Test
             CHECK(world.boot->Get().fault == FaultCode::CaseTooHot);
             CHECK(world.boot->Get().calibration.factor == doctest::Approx(1.1F));
             CHECK(world.boot->Get().place.isInProgress);
+        }
+
+        TEST_CASE("The simulator adds its own part to the state")
+        {
+            struct Controls : ISimulatorControls
+            {
+                void AddState(FurnaceStateData& aState) const override { aState.isSimulator = true; }
+                void SetTimeScale(float) override {}
+                void PressButton(bool) override {}
+                void SetLid(bool) override {}
+                void SetInternet(bool) override {}
+                void SetFault(::Furnace::SimulatedFault, bool) override {}
+                void SetCondition(::Furnace::SimulatedCondition, float) override {}
+            };
+            World world;
+            CHECK_FALSE(world.boot->app.GetCurrentState().isSimulator);
+            Controls controls;
+            const App::FurnaceApp simulated({world.files, world.boot->history, 10s, world.boot->transport, world.boot->systemInfo, world.boot->logger, &controls});
+            CHECK(simulated.GetCurrentState().isSimulator);
         }
 
         TEST_CASE("If storage fails, the furnace still runs and says that saving failed")

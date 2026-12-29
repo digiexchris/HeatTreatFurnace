@@ -340,6 +340,27 @@ namespace HeatTreatFurnace::Test
             CHECK(stores.log.Count("The saved profile is damaged") == 1);
         }
 
+        TEST_CASE("Clearing the profile deletes what was saved, and says if it can't")
+        {
+            for (const bool isWorking : {true, false})
+            {
+                Stores stores;
+                stores.StartRun();
+                stores.Enter(State::ProfileStopped);
+                REQUIRE(stores.files.Has(Folder::State, "run-place"));
+                stores.files.isWorking = isWorking;
+                stores.mailbox.PublishProfile(Furnace::Profile{});
+                stores.snapshot.profileNumber = 2U;
+                stores.snapshot.profileName.clear();
+                stores.snapshot.place = RunPlace{};
+                stores.Enter(State::ProfileEmpty);
+                CHECK(stores.files.Has(Folder::State, "run-place") != isWorking);
+                CHECK(stores.files.Has(Folder::State, "run-profile") != isWorking);
+                CHECK(stores.log.Count("Can't delete run-place") == (isWorking ? 0 : 1));
+                CHECK(stores.log.Count("Can't delete run-profile") == (isWorking ? 0 : 1));
+            }
+        }
+
         TEST_CASE("A flush saves the place while running, but not when nothing has changed")
         {
             Stores stores;

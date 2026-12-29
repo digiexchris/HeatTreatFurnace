@@ -3,7 +3,9 @@
 #include "Panel/PanelInput.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <random>
+#include <string>
 #include <vector>
 
 namespace HeatTreatFurnace::Test
@@ -195,6 +197,95 @@ namespace HeatTreatFurnace::Test
                     REQUIRE(events.clicksRight == (isRight ? 1U : 0U));
                     REQUIRE(events.clicksLeft == (isRight ? 0U : 1U));
                 }
+            }
+        }
+
+        TEST_CASE("A press needs 20 ms, and starts again after each bounce")
+        {
+            Hands hands;
+            hands.contacts.start = true;
+            hands.Wait(19ms);
+            CHECK_FALSE(hands.input.Take().isStartPressed);
+            hands.Wait(1ms);
+            CHECK(hands.input.Take().isStartPressed);
+
+            hands.contacts.start = false;
+            hands.Wait(19ms);
+            hands.contacts.start = true; // It never counted as let go
+            hands.Wait(1ms);
+            hands.contacts.start = false;
+            hands.Wait(19ms);
+            hands.contacts.start = true;
+            hands.Wait(100ms);
+            CHECK_FALSE(hands.input.Take().isStartPressed);
+
+            hands.contacts.start = false;
+            hands.Wait(20ms);
+            hands.contacts.start = true;
+            hands.Wait(19ms);
+            CHECK_FALSE(hands.input.Take().isStartPressed);
+            hands.Wait(1ms);
+            CHECK(hands.input.Take().isStartPressed);
+        }
+
+        TEST_CASE("A button is stuck after exactly 3 seconds")
+        {
+            PanelInput input;
+            PanelContacts contacts;
+            contacts.stop = true;
+            for (int i = 0; i < 2999; ++i)
+            {
+                input.Sample(contacts, 1ms);
+            }
+            CHECK(input.GetStuckButton() == Control::StuckButton::None);
+            input.Sample(contacts, 1ms);
+            CHECK(input.GetStuckButton() == Control::StuckButton::Stop);
+        }
+
+        TEST_CASE("Each way of moving the knob, one quarter at a time")
+        {
+            // The contacts of A and B as bits, from the first sample on, and the clicks to the right less those to the left
+            struct Row
+            {
+                const char* name;
+                std::vector<unsigned> positions;
+                int clicks;
+            };
+            const std::vector<Row> rows{
+                {"right", {0, 1, 3, 2, 0}, 1},
+                {"left", {0, 2, 3, 1, 0}, -1},
+                {"half way right, then back", {0, 1, 3, 1, 0}, 0},
+                {"half way left, then back", {0, 2, 3, 2, 0}, 0},
+                {"three quarters right, then back", {0, 1, 3, 2, 3, 1, 0}, 0},
+                {"right with bounce at each step", {0, 1, 0, 1, 3, 1, 3, 2, 3, 2, 0, 2, 0}, 1},
+                {"right with the first step missed", {0, 3, 2, 0}, 1},
+                {"left with the first step missed", {0, 3, 1, 0}, -1},
+                {"only one step seen each way", {0, 3, 0}, 0},
+                {"twice right", {0, 1, 3, 2, 0, 1, 3, 2, 0}, 2},
+                {"right, then left", {0, 1, 3, 2, 0, 2, 3, 1, 0}, 0},
+                {"a quarter each time never adds up", {0, 1, 3, 0, 1, 3, 0}, 2}, // The missed step was most likely the same way
+                {"at rest between clicks at startup", {3, 2, 0}, 1},
+                {"nearly at rest at startup", {2, 0}, 0},
+                {"nearly at rest at startup, the other way", {1, 0}, 0},
+            };
+            for (const Row& row : rows)
+            {
+                CAPTURE(row.name);
+                PanelInput input;
+                std::uint32_t right = 0U;
+                std::uint32_t left = 0U;
+                for (const unsigned position : row.positions)
+                {
+                    PanelContacts contacts;
+                    contacts.encoderA = (position & 1U) != 0U;
+                    contacts.encoderB = (position & 2U) != 0U;
+                    input.Sample(contacts, 1ms);
+                    const PanelEvents events = input.Take();
+                    right += events.clicksRight;
+                    left += events.clicksLeft;
+                }
+                CHECK(static_cast<int>(right) - static_cast<int>(left) == row.clicks);
+                CHECK(right + left == (std::string(row.name) == "right, then left" ? 2U : static_cast<unsigned>(std::abs(row.clicks))));
             }
         }
 

@@ -2,6 +2,8 @@
 #include "FakeFurnace.hpp"
 
 #include <cmath>
+#include <string>
+#include <utility>
 
 namespace HeatTreatFurnace::Test
 {
@@ -248,6 +250,26 @@ namespace HeatTreatFurnace::Test
             CHECK(fixture.SetTemp(1200.5F) == Result::TargetOutOfRange);
             CHECK(fixture.SetTemp(NAN) == Result::TargetOutOfRange);
             CHECK(fixture.Get().state == State::ManualIdle);
+        }
+
+        TEST_CASE("Every state and sensor error has its own name")
+        {
+            const std::pair<State, const char*> states[] = {
+                {State::Off, "Off"}, {State::ProfileEmpty, "Profile, none loaded"}, {State::ProfileReady, "Profile ready"},
+                {State::ProfileChecking, "power self-test"}, {State::ProfileRunning, "Profile running"}, {State::ProfilePaused, "Profile paused"},
+                {State::ProfileStopped, "Profile stopped"}, {State::ProfileCompleted, "Profile completed"}, {State::ManualIdle, "Manual idle"},
+                {State::ManualChecking, "power self-test"}, {State::ManualHolding, "Manual holding"}, {State::ManualPaused, "Manual paused"},
+                {State::Fault, "Fault"}, {static_cast<State>(200), "Unknown"}};
+            for (const auto& state : states)
+            {
+                CHECK(std::string(ToText(state.first)) == state.second);
+            }
+            const std::pair<SensorError, const char*> errors[] = {{SensorError::None, ""}, {SensorError::OpenCircuit, "open circuit"},
+                                                                  {SensorError::ShortToGround, "shorted to ground"}, {SensorError::ShortToSupply, "shorted to the supply"}};
+            for (const auto& error : errors)
+            {
+                CHECK(std::string(ToText(error.first)) == error.second);
+            }
         }
     }
 }

@@ -458,5 +458,397 @@ namespace FurnaceBench::Test
             CHECK(StartsWith(rig.Do({"panel", "right", "0"}), "error: "));
             CHECK(StartsWith(rig.Do({"panel", "start", "now"}), "error: "));
         }
+
+        TEST_CASE("Status shows everything, and each fault")
+        {
+            Rig rig;
+            rig.Heat();
+            rig.Run(20s);
+            CHECK(rig.Do({"status"}) ==
+                "From the controller, over the last 9 s\n"
+                "  SSR         on   100.0% on, 0.0 switches/s\n"
+                "  Last pulse  0.0 ms on, last gap 399.9 ms\n"
+                "  K1 coil     on\n"
+                "  K2          enabled\n"
+                "  Watchdog    200.1 pulses/s\n"
+                "  Reads       kiln 200.1/s, case 200.1/s\n"
+                "Furnace\n"
+                "  Kiln        30.0 C, sensor ok\n"
+                "  Kiln probe  30.0 C\n"
+                "  Case        20.3 C, sensor ok\n"
+                "  Current     30.0 A while on, flowing 100.0% of the time\n"
+                "  K1          closed\n"
+                "  K2          closed\n"
+                "  Lid         closed\n"
+                "  Watchdog    ok\n"
+                "  E-stop      released\n"
+                "  Case switch closed\n");
+
+            rig.isSsrOn = false;
+            rig.inputs.coils = Coils{};
+            rig.Do({"kiln", "hold", "600"});
+            rig.Do({"case", "50"});
+            rig.Do({"sensor", "kiln", "open"});
+            rig.Do({"sensor", "case", "dead"});
+            rig.Do({"lid", "open"});
+            rig.Do({"estop", "pressed"});
+            rig.Do({"thermal", "open"});
+            rig.Do({"fault", "ssr-stuck-on", "on"});
+            rig.Do({"fault", "lid-wire", "on"});
+            rig.isPulsing = false;
+            rig.Run(20s);
+            CHECK(rig.Do({"status"}) ==
+                "From the controller, over the last 9 s\n"
+                "  SSR         off  0.0% on, 0.0 switches/s\n"
+                "  Last pulse  20050.0 ms on, last gap 399.9 ms\n"
+                "  K1 coil     off\n"
+                "  K2          tripped\n"
+                "  Watchdog    0.0 pulses/s\n"
+                "  Reads       kiln 200.1/s, case 200.1/s\n"
+                "Furnace\n"
+                "  Kiln        600.0 C held, sensor open\n"
+                "  Kiln probe  600.0 C\n"
+                "  Case        50.0 C held, sensor dead\n"
+                "  Current     29.4 A while on, flowing 0.0% of the time\n"
+                "  K1          open\n"
+                "  K2          open\n"
+                "  Lid         OPEN\n"
+                "  Watchdog    TRIPPED: use button reset\n"
+                "  E-stop      PRESSED\n"
+                "  Case switch OPEN\n"
+                "  Fault       ssr-stuck-on\n"
+                "  Fault       lid-wire\n");
+            rig.Do({"watchdog", "off"});
+            rig.Do({"button", "reset"});
+            CHECK(rig.Do({"status"}).find("  Watchdog    switched off\n") != std::string::npos);
+            rig.Do({"power", "off"});
+            CHECK(StartsWith(rig.Do({"status"}), "From the controller (its power is off), over the last "));
+        }
+
+        TEST_CASE("Watching shows each change once, with its time")
+        {
+            Rig rig;
+            rig.Do({"button", "on"});
+            rig.Run(100ms);
+            CHECK(rig.bench.TakeEvents().empty()); // Off until asked for
+            CHECK(rig.Do({"watch", "all"}) == "ok\n");
+            rig.inputs.coils.k1 = true;
+            rig.Run(200ms);
+            rig.isSsrOn = true;
+            rig.Run(50ms);
+            rig.isSsrOn = false;
+            rig.Run(2100ms);
+            rig.inputs.coils.k1 = false;
+            rig.Run(200ms);
+            rig.Do({"lid", "open"});
+            rig.Run(10ms);
+            rig.Do({"lid", "closed"});
+            rig.inputs.coils.k2Hold = false;
+            rig.Run(100ms);
+            rig.inputs.coils.k2Hold = true;
+            rig.isPulsing = false;
+            rig.Run(9s);
+            rig.isPulsing = true;
+            rig.Run(10ms);
+            CHECK(rig.bench.TakeEvents() ==
+                "[0.205] K1 coil on\n"
+                "[0.305] K1 closed\n"
+                "[0.405] SSR on\n"
+                "[0.405] SSR started\n"
+                "[0.455] SSR off\n"
+                "[2.455] SSR has stayed off for 2 s\n"
+                "[2.555] K1 coil off\n"
+                "[2.655] K1 opened\n"
+                "[2.755] Lid switch opened\n"
+                "[2.765] K2 tripped by the controller\n"
+                "[2.765] Lid switch closed\n"
+                "[2.815] K2 opened\n"
+                "[2.865] K2 enabled\n"
+                "[3.860] Watchdog pulses stopped\n"
+                "[10.655] Watchdog latch TRIPPED: press RESET\n"
+                "[11.865] Watchdog pulses started\n");
+            rig.Do({"button", "reset"});
+            rig.Run(400ms);
+            CHECK(rig.bench.TakeEvents() ==
+                "[11.875] K2 tripped by the controller\n"
+                "[11.875] Watchdog latch cleared\n"
+                "[12.170] K2 enabled\n"
+                "[12.170] Watchdog pulses started\n"
+                "[12.170] Kiln thermocouple reads started\n"
+                "[12.170] Case thermocouple reads started\n");
+            rig.Do({"watch", "off"});
+            rig.inputs.coils.k1 = true;
+            rig.Run(1s);
+            CHECK(rig.bench.TakeEvents().empty());
+            CHECK(StartsWith(rig.Do({"watch", "maybe"}), "error: use watch on|all|off"));
+        }
+
+        TEST_CASE("Watching doesn't use up the memory if nobody reads it")
+        {
+            Rig rig;
+            rig.Do({"watch", "all"});
+            for (int i = 0; i < 3000; ++i)
+            {
+                rig.isSsrOn = !rig.isSsrOn;
+                rig.Run(5ms);
+            }
+            const std::size_t size = rig.bench.TakeEvents().size();
+            CHECK(size > 1000U);
+            CHECK(size < 10000U);
+        }
+
+        TEST_CASE("ON says everything that keeps K2 open")
+        {
+            Rig rig;
+            rig.isPulsing = false;
+            rig.Run(9s);
+            rig.Do({"estop", "pressed"});
+            rig.Do({"thermal", "open"});
+            rig.inputs.coils.k2Hold = false;
+            rig.Run(10ms);
+            CHECK(rig.Do({"button", "on"}) == "K2 can't close: the controller is holding it open, the watchdog latch has tripped, the E-stop is pressed, the case switch is open\n");
+            CHECK(StartsWith(rig.Do({"button", "stop"}), "error: use button on|off|reset"));
+        }
+
+        TEST_CASE("Each command's arguments and limits")
+        {
+            Rig rig;
+            for (const char* temp : {"-200", "1350", "0"})
+            {
+                CHECK(rig.Do({"kiln", temp}) == "ok\n");
+                CHECK(rig.bench.GetModel().GetKilnTemp() == std::stod(temp));
+                CHECK_FALSE(rig.bench.GetModel().IsKilnHeld());
+                CHECK(rig.Do({"case", temp}) == "ok\n");
+                CHECK(rig.bench.GetModel().GetCaseTemp() == std::stod(temp));
+            }
+            CHECK(rig.Do({"kiln", "hold", "300"}) == "ok\n");
+            CHECK(rig.bench.GetModel().IsKilnHeld());
+            CHECK(rig.Do({"kiln", "auto"}) == "ok\n");
+            CHECK_FALSE(rig.bench.GetModel().IsKilnHeld());
+            CHECK(rig.Do({"case", "auto"}) == "ok\n");
+            CHECK_FALSE(rig.bench.GetModel().IsCaseHeld());
+
+            const auto refuse = [&rig](std::initializer_list<std::string_view> someWords, const char* anAnswer)
+            {
+                const std::string status = rig.Do({"status"});
+                const std::string set = rig.Do({"set"});
+                CHECK(rig.Do(someWords) == anAnswer);
+                CHECK(rig.Do({"status"}) == status);
+                CHECK(rig.Do({"set"}) == set);
+            };
+            for (const char* temp : {"-200.1", "1350.1", "20C", "", "inf"})
+            {
+                refuse({"kiln", temp}, "error: use kiln <C> | hold <C> | auto\n");
+                refuse({"case", temp}, "error: use case <C> | auto\n");
+            }
+            refuse({"kiln", "keep", "300"}, "error: use kiln <C> | hold <C> | auto\n");
+            refuse({"kiln", "hold", "300", "now"}, "error: use kiln <C> | hold <C> | auto\n");
+            refuse({"sensor", "kiln"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing\n");
+            refuse({"sensor", "room", "ok"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing\n");
+            refuse({"sensor", "kiln", "broken"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing\n");
+            refuse({"fault", "element"}, "error: use fault <name> on|off\n");
+            refuse({"fault", "element", "maybe"}, "error: use fault <name> on|off\n");
+            refuse({"fault", "element", "on", "now"}, "error: use fault <name> on|off\n");
+            refuse({"power", "maybe"}, "error: use power on|off\n");
+            refuse({"estop", "on"}, "error: use estop pressed|released\n");
+            refuse({"thermal", "hot"}, "error: use thermal open|closed\n");
+            refuse({"watchdog", "0.09"}, "error: use watchdog on|off|<seconds>\n");
+            refuse({"watchdog", "100.1"}, "error: use watchdog on|off|<seconds>\n");
+            refuse({"status", "now"}, "error: use status \n");
+            refuse({"normal", "now"}, "error: use normal \n");
+            refuse({"lid", "open", "now"}, "error: use lid open|closed\n");
+            refuse({"set", "amps"}, "error: use set <name> <value>\n");
+            refuse({"set", "ct", "0.09"}, "error: ct goes from 0.1 to 1000\n");
+            refuse({"set", "ct", "1001"}, "error: ct goes from 0.1 to 1000\n");
+            refuse({"set", "ct-middle", "3.4"}, "error: ct-middle goes from 0 to 3.3\n");
+            refuse({"set", "ct-middle", "-0.1"}, "error: ct-middle goes from 0 to 3.3\n");
+            refuse({"panel", "right", "101"}, "error: use panel start|stop|press [hold|release] | left|right [clicks]\n");
+            refuse({"panel", "right", "2", "now"}, "error: use panel start|stop|press [hold|release] | left|right [clicks]\n");
+            refuse({"panel", "start", "hold", "now"}, "error: use panel start|stop|press [hold|release] | left|right [clicks]\n");
+        }
+
+        TEST_CASE("Listing the settings and faults, and putting everything back to normal")
+        {
+            Rig rig;
+            const std::string settings = rig.Do({"set"});
+            const std::string faults = rig.Do({"fault"});
+            CHECK(settings ==
+                "  room           20       Room temperature in C, -30 to 60\n"
+                "  voltage        100      Line voltage, % of normal, 50 to 150\n"
+                "  wear           0        Element wear, % less current, 0 to 90\n"
+                "  heater         100      Heater power, % of normal, 5 to 500\n"
+                "  heat-capacity  100      Heat needed to warm up, % of normal, 5 to 1000\n"
+                "  ssr-delay      0        SSR switching time in ms, 0 to 1000\n"
+                "  k1-delay       100      K1 switching time in ms, 0 to 5000\n"
+                "  k2-delay       50       K2 switching time in ms, 0 to 5000\n"
+                "  amps           30       Element current when new and cold, 0 to 200\n"
+                "  speed          1        Heat and cool this many times faster, 1 to 100\n"
+                "  mains          60       Mains frequency in Hz, 50 to 60\n"
+                "  ct             18       Current sensor signal in mV per amp, 0.1 to 1000\n"
+                "  ct-middle      1.65     Current sensor signal at no current, in V, 0 to 3.3\n");
+            CHECK(std::count(faults.begin(), faults.end(), '\n') == 14);
+            CHECK(faults.find("ON") == std::string::npos);
+            CHECK(StartsWith(faults, "  ssr-stuck-on        off\n"));
+
+            std::vector<std::string> names;
+            for (std::size_t start = 0U; start < faults.size(); start = faults.find('\n', start) + 1U)
+            {
+                names.push_back(faults.substr(start + 2U, faults.find(' ', start + 2U) - start - 2U));
+            }
+            std::string all = faults;
+            for (const std::string& name : names)
+            {
+                CAPTURE(name);
+                CHECK(rig.Do({"fault", name, "on"}) == "ok\n");
+                const std::size_t line = all.find("  " + name + " ") + 22U;
+                all.replace(line, 3U, "ON");
+                CHECK(rig.Do({"fault"}) == all);
+            }
+            for (const ConditionLimits& condition : CONDITIONS)
+            {
+                rig.Do({"set", condition.name, std::to_string(condition.lowest)});
+                rig.Do({"set", condition.name, std::to_string(condition.highest)});
+            }
+            rig.Do({"set", "ct", "1000"});
+            rig.Do({"set", "ct-middle", "0"});
+            rig.Do({"kiln", "hold", "500"});
+            rig.Do({"case", "60"});
+            rig.Do({"sensor", "kiln", "open"});
+            rig.Do({"sensor", "case", "vcc"});
+            rig.Do({"lid", "open"});
+            rig.Do({"estop", "pressed"});
+            rig.Do({"thermal", "open"});
+            rig.Do({"panel", "press", "hold"});
+            CHECK(rig.Do({"set"}) != settings);
+            CHECK(rig.Do({"normal"}) == "ok\n");
+            CHECK(rig.Do({"set"}) == settings);
+            CHECK(rig.Do({"fault"}) == faults);
+            rig.Run(10ms);
+            const FurnaceModel& model = rig.bench.GetModel();
+            CHECK(model.GetKilnTemp() == doctest::Approx(500.0).epsilon(0.001));
+            CHECK_FALSE(model.IsKilnHeld());
+            CHECK_FALSE(model.IsCaseHeld());
+            CHECK_FALSE(model.IsLidOpen());
+            CHECK_FALSE(model.IsEstopPressed());
+            CHECK_FALSE(model.IsCaseSwitchOpen());
+            CHECK_FALSE(rig.outputs.panel.knob);
+            const std::string status = rig.Do({"status"});
+            CHECK(status.find("  Kiln        500.0 C, sensor ok\n") != std::string::npos);
+            CHECK(status.find("  Case        34.4 C, sensor ok\n") != std::string::npos);
+        }
+
+        TEST_CASE("A broken sensor sends its own fault")
+        {
+            Rig rig;
+            rig.Do({"sensor", "case", "gnd"});
+            rig.Run(5ms);
+            CHECK((rig.outputs.caseFrame & 0x7U) == 2U);
+            CHECK((rig.outputs.kilnFrame & 0x7U) == 0U);
+            rig.Do({"sensor", "kiln", "vcc"});
+            rig.Do({"sensor", "case", "missing"});
+            rig.Run(5ms);
+            CHECK((rig.outputs.kilnFrame & 0x7U) == 4U);
+            CHECK(rig.outputs.caseFrame == 0xFFFFFFFFU);
+        }
+
+        TEST_CASE("The watchdog's time can be set, and is kept while it's off")
+        {
+            Rig rig;
+            const auto getTime = [&rig]
+            {
+                rig.isPulsing = true;
+                rig.Do({"button", "reset"});
+                rig.Run(300ms);
+                rig.isPulsing = false;
+                Millis time{0};
+                while (!rig.outputs.isWatchdogTripped && time < 20s)
+                {
+                    rig.Run(Rig::STEP);
+                    time += Rig::STEP;
+                }
+                return time;
+            };
+            // The step in which it was last pulsed counts too
+            const auto isNear = [](Millis aTime, Millis anExpected) { return aTime == anExpected || aTime == anExpected - Rig::STEP; };
+            CHECK(isNear(getTime(), 7800ms));
+            CHECK(rig.Do({"watchdog", "0.5"}) == "ok\n");
+            CHECK(isNear(getTime(), 500ms));
+            CHECK(rig.Do({"watchdog", "off"}) == "ok\n");
+            CHECK(getTime() == 20s);
+            CHECK(rig.Do({"watchdog", "on"}) == "ok\n");
+            CHECK(isNear(getTime(), 500ms));
+            CHECK(rig.Do({"watchdog", "0.1"}) == "ok\n");
+            CHECK(isNear(getTime(), 100ms));
+        }
+
+        TEST_CASE("How long a press, a click, and RESET last")
+        {
+            Rig rig;
+            const auto count = [&rig](auto aGet)
+            {
+                Millis time{0};
+                for (int i = 0; i < 200; ++i)
+                {
+                    rig.Run(Rig::STEP);
+                    time += aGet(rig.outputs) ? Rig::STEP : Millis{0};
+                }
+                return time;
+            };
+            rig.Do({"panel", "press"});
+            CHECK(count([](const BenchOutputs& someOutputs) { return someOutputs.panel.knob; }) == 100ms);
+            rig.Do({"panel", "right", "2"});
+            CHECK(count([](const BenchOutputs& someOutputs) { return someOutputs.panel.encoderA; }) == 40ms);
+            rig.Do({"button", "reset"}); // From the middle of the first step
+            CHECK(count([](const BenchOutputs& someOutputs) { return someOutputs.isControllerOff; }) == 300ms - Rig::STEP);
+            CHECK(rig.Do({"panel", "start", "hold"}) == "ok\n");
+            CHECK(rig.Do({"panel", "start"}) == "ok, but it's already held\n");
+            CHECK(count([](const BenchOutputs& someOutputs) { return someOutputs.panel.start; }) == 1s);
+            CHECK(rig.Do({"panel", "start", "release"}) == "ok\n");
+            CHECK(count([](const BenchOutputs& someOutputs) { return someOutputs.panel.start; }) == 0s);
+        }
+
+        TEST_CASE("RESET and a power cut start the counts again")
+        {
+            for (const std::initializer_list<std::string_view>& words : {std::initializer_list<std::string_view>{"button", "reset"}, {"power", "on"}})
+            {
+                Rig rig;
+                rig.Heat();
+                rig.inputs.coils.k1 = false;
+                rig.Run(300ms);
+                REQUIRE(rig.Do({"status"}).find("WARNING") != std::string::npos);
+                rig.isSsrOn = false;
+                CHECK(rig.Do(words) == "ok\n");
+                const std::string status = rig.Do({"status"});
+                CHECK(status.find("WARNING") == std::string::npos);
+                CHECK(status.find("  Watchdog    0.0 pulses/s\n") != std::string::npos);
+            }
+        }
+
+        TEST_CASE("A slow SSR passes current later, by the time that was set")
+        {
+            Rig rig;
+            rig.Do({"set", "ssr-delay", "50"});
+            rig.Do({"button", "on"});
+            rig.inputs.coils.k1 = true;
+            rig.Run(300ms);
+            rig.isSsrOn = true;
+            rig.Run(200ms);
+            const auto first = std::find_if(rig.signal.begin(), rig.signal.end(), [](std::uint8_t aSample) { return aSample != 128U; });
+            const double ms = static_cast<double>(first - rig.signal.begin()) * 1000.0 / (60.0 * MainsWave::SAMPLES_PER_CYCLE);
+            CHECK(ms >= 50.0);
+            CHECK(ms <= 59.0); // Up to half a cycle until the next crossing
+        }
+
+        TEST_CASE("Pressing another button lets go of the last one")
+        {
+            Rig rig;
+            rig.Do({"panel", "stop"});
+            rig.Run(5ms);
+            CHECK(rig.outputs.panel.stop);
+            rig.Do({"panel", "start"});
+            rig.Run(5ms);
+            CHECK(rig.outputs.panel.start);
+            CHECK_FALSE(rig.outputs.panel.stop);
+        }
     }
 }

@@ -253,6 +253,12 @@ namespace HeatTreatFurnace::Test
             CHECK_FALSE(ack.success);
             CHECK(ack.error.find("not found") != std::string::npos);
             CHECK(fixture.GetState() == State::Off);
+
+            CHECK(fixture.Send(TestClientEncoder::EncodeSavePreferencesRequest(5, R"({"MAX_Temperature":60})")).success);
+            const auto hot = fixture.Send(TestClientEncoder::EncodeLoadCommand(6, "MyProfile"));
+            CHECK_FALSE(hot.success);
+            CHECK_MESSAGE(hot.error.find("60") != std::string::npos, hot.error);
+            CHECK(fixture.GetState() == State::Off);
         }
 
         TEST_CASE("Setting a temperature holds it in Manual mode")

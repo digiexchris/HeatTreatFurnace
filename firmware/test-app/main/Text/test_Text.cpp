@@ -62,6 +62,113 @@ namespace HeatTreatFurnace::Test
             CHECK(ReadString<4>("\"abc\\u00b0d\"") == "abc");
         }
 
+        TEST_CASE("Characters of every length are unescaped")
+        {
+            CHECK(ReadString(R"("\u0041\u007F")") == "A\x7F");
+            CHECK(ReadString(R"("\u0080\u07FF")") == "\xC2\x80\xDF\xBF");
+            CHECK(ReadString(R"("\u0800\uffff")") == "\xE0\xA0\x80\xEF\xBF\xBF");
+            CHECK(ReadString(R"("\ud800\udc00\udbff\udfff")") == "\xF0\x90\x80\x80\xF4\x8F\xBF\xBF");
+            CHECK(ReadString(R"("\uABcd")") == ReadString(R"("\uabCD")"));
+            for (const char* json : {R"("\u00g0")", R"("\u004")", R"("\ud800\u0041")", R"("\ud800abcdef")", R"("\ud800\ndc00")", R"("\q")"})
+            {
+                CAPTURE(json);
+                CHECK(ReadString(json) == "ERROR");
+            }
+            CHECK(ReadString<2>(R"("a\nb")") == "a\n"); // Exactly full before what's cut
+            CHECK(ReadString<2>(R"("ab\n")") == "ab");
+            CHECK(ReadString<4>("\"abcd\"") == "abcd");
+        }
+
+        TEST_CASE("Numbers that aren't, or don't fit")
+        {
+            const auto read = [](const char* aJson, float& aNumber)
+            {
+                JsonReader reader{etl::string_view(aJson)};
+                return reader.ReadNumber(aNumber) && reader.Finish();
+            };
+            float number = 5.0F;
+            for (const char* json : {"1e99", "-1e99", "\"1\"", "true", "[1]", "", "1x"})
+            {
+                CAPTURE(json);
+                CHECK_FALSE(read(json, number));
+            }
+            CHECK(read("-12.5e1", number));
+            CHECK(number == -125.0F);
+        }
+
+        TEST_CASE("Asking for the wrong thing fails, and stays failed")
+        {
+            etl::string<8> text;
+            JsonReader outside{etl::string_view("1")};
+            CHECK_FALSE(outside.NextItem()); // Not in an array
+            CHECK(outside.HasError());
+            CHECK(outside.GetType() == JsonReader::Type::None);
+            CHECK_FALSE(outside.Skip());
+
+            JsonReader keyless{etl::string_view("1")};
+            CHECK_FALSE(keyless.NextKey(text));
+            CHECK(keyless.HasError());
+
+            const std::string deep(JsonReader::MAX_DEPTH + 1U, '[');
+            JsonReader reader(etl::string_view(deep.data(), deep.size()));
+            for (std::size_t i = 0U; i < JsonReader::MAX_DEPTH; ++i)
+            {
+                REQUIRE(reader.BeginArray());
+                REQUIRE(reader.NextItem());
+            }
+            CHECK_FALSE(reader.BeginArray());
+            CHECK(reader.HasError());
+
+            JsonReader failed{etl::string_view("[1]")};
+            REQUIRE(failed.BeginArray());
+            failed.Fail();
+            CHECK_FALSE(failed.NextItem());
+            CHECK_FALSE(failed.Finish());
+
+            JsonReader word{etl::string_view("nothing")};
+            CHECK(word.GetType() == JsonReader::Type::Word);
+            CHECK_FALSE(word.Skip());
+        }
+
+        TEST_CASE("Control characters can't get into JSON")
+        {
+            etl::string<64> json;
+            AppendJsonString(json, "a\tb\x1F c\r");
+            CHECK(json == "\"a b  c \"");
+        }
+
+        TEST_CASE("One missing field of any type makes a file invalid")
+        {
+            const etl::string_view text("name = a\nratio = 0.5\ncount = 3\nflag = 1\n");
+            etl::string_view name;
+            float ratio = 0.0F;
+            std::int64_t count = 0;
+            bool isSet = false;
+            FieldReader all(text);
+            all.Read("name", name);
+            all.Read("ratio", ratio);
+            all.Read("count", count);
+            all.ReadFlag("flag", isSet);
+            CHECK(all.IsValid());
+            CHECK(name == "a");
+            CHECK(ratio == 0.5F);
+            CHECK(count == 3);
+            CHECK(isSet);
+
+            FieldReader noName(text);
+            noName.Read("nam", name);
+            noName.Read("count", count);
+            CHECK_FALSE(noName.IsValid());
+            FieldReader noRatio(text);
+            noRatio.Read("rate", ratio);
+            noRatio.Read("name", name);
+            CHECK_FALSE(noRatio.IsValid());
+            FieldReader noCount(text);
+            noCount.Read("counts", count);
+            noCount.Read("ratio", ratio);
+            CHECK_FALSE(noCount.IsValid());
+        }
+
         TEST_CASE("Damaged JSON never reads outside the text or gets stuck")
         {
             const std::string json = R"({"description":"a\u00b0\ud83d\ude00","segments":[{"target":100.5,"ramp_time":{"hours":1,"minutes":2},"dwell_time":{"seconds":3}}],"x":[true,null,-1e3]})";

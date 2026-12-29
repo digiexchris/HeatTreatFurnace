@@ -18,7 +18,6 @@ set(FURNACE_SOURCES
         Control/RiseMonitor.cpp
         Control/ControlLoop.cpp
         Log/LogBackend.hpp
-        Log/LogService.cpp
         Log/LogService.hpp
         Log/ConsoleLogBackend.cpp
         Log/ConsoleLogBackend.hpp

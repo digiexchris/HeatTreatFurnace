@@ -787,7 +787,7 @@ For users who don't know PID tuning. Placed after the ESP32 app because its resu
 The design changed a lot along the way. Read every document in the project against the finished code and the decisions here, and correct or delete what's out of date. Phase 7 writes what's missing; this phase checks everything.
 
 - [ ] **Architecture:** `ARCHITECTURE.md` and `control-architecture.md`. Turn "planned" and "proposed" notes into what was built, and remove replaced designs
-- [ ] **Developer:** `API.md`, `DEVELOPMENT.md`, `firmware/README.md`, the simulator README, `Log/API.md`, `misra-deviations.md`, `THIRD-PARTY.md`, and the mockups README. Run every command and example they give, in a fresh dev container
+- [ ] **Developer:** `API.md`, `DEVELOPMENT.md`, `firmware/README.md`, the simulator README, `misra-deviations.md`, `THIRD-PARTY.md`, and the mockups README. Run every command and example they give, in a fresh dev container
 - [ ] **Planning:** this file, `frontend/PLAN_SPA.md`, `frontend/BUGS.md`, and `firmware/docs/web-asset-serving-plan.md`. Move decisions that still matter into the architecture documents, then ask before deleting finished plans
 - [ ] **AI rules:** `CLAUDE.md`, `.claude/rules/`, `.aiassistant/`, and `.github/instructions/`
 - [ ] **Behaviour:** each `bdd/` scenario matches the app, or is marked as not built

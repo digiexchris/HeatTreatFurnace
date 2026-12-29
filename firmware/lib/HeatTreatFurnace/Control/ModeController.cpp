@@ -424,11 +424,6 @@ namespace HeatTreatFurnace::Control
         return myHoldNumber;
     }
 
-    bool ModeController::IsManual() const
-    {
-        return PrivIsManualState(myState);
-    }
-
     Result ModeController::PrivLoad(const Furnace::Profile* aProfile)
     {
         const bool isValid = (aProfile != nullptr) && PrivIsProfileValid(*aProfile);

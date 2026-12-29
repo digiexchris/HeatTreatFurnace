@@ -230,7 +230,7 @@ namespace HeatTreatFurnace::Test
             CHECK(store.Get().GetNumber("Current_Min") == 5.0F);
         }
 
-        TEST_CASE("The limits of each control preference are allowed, and just past them isn't")
+        TEST_CASE("The limits of each preference are allowed, and just past them isn't")
         {
             struct Row
             {
@@ -264,7 +264,22 @@ namespace HeatTreatFurnace::Test
                 {"Current_Max", "0.9", "1", "200", "200.1"},
                 {"Current_Tolerance", "4.9", "5", "90", "90.1"},
                 {"Lid_Switch_Fitted", "-1", "0", "1", "2"},
-                {"Lid_Open_Limit", "0", "1", "120", "121"}};
+                {"Lid_Open_Limit", "0", "1", "120", "121"},
+                {"WiFi_Mode", "-1", "0", "3", "4"},
+                {"WiFi_Retry_cnt", "-1", "0", "3600", "3601"},
+                {"HTTP_Local_JS", "-1", "0", "1", "2"},
+                {"LOG_Window", "-1", "0", "3600", "3601"},
+                {"LOG_Files_Limit", "0", "1", "60", "61"},
+                {"Run_Save_Interval", "9", "10", "3600", "3601"},
+                {"Supply_Voltage", "0.9", "1", "500", "500.1"},
+                {"DBG_Serial", "-1", "0", "1", "2"},
+                {"DBG_Syslog", "-1", "0", "1", "2"},
+                {"DBG_Syslog_Port", "0", "1", "65535", "65536"},
+                {"Alarm_Timeout", "-1", "0", "3600", "3601"},
+                {"Drift_Reminder", "-1", "0", "1", "2"},
+                {"Panel_Timeout", "4", "5", "600", "601"},
+                {"Panel_Unit", "-1", "0", "1", "2"},
+                {"Equipment_Type", "-1", "0", "2", "3"}};
             Preferences preferences;
             Preferences::ErrorText error;
             for (const Row& row : rows)

@@ -78,7 +78,6 @@ namespace HeatTreatFurnace::Control
         [[nodiscard]] Millis GetHoldTime() const;
         /// Changes whenever a manual hold begins, but not after a pause. 0 until the first one
         [[nodiscard]] std::uint32_t GetHoldNumber() const;
-        [[nodiscard]] bool IsManual() const;
 
     private:
         Result PrivLoad(const Furnace::Profile* aProfile);

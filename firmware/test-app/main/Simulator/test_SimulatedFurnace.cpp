@@ -168,6 +168,151 @@ namespace HeatTreatFurnace::Test
             CHECK(readAll() == before);
         }
 
+        TEST_CASE("A broken thermocouple keeps its last reading, which gets older, and starts again once repaired")
+        {
+            Simulator::SimulatedFurnace furnace;
+            furnace.SetCondition(SimulatedCondition::RoomTemp, 30.0F);
+            const auto run = [&furnace](Millis aTime)
+            {
+                for (Millis time{0}; time < aTime; time += 100ms)
+                {
+                    furnace.Advance(100ms);
+                }
+                return furnace.Read();
+            };
+            Readings before = run(1s);
+            CHECK(before.isKilnValid);
+            CHECK(before.isCaseValid);
+            CHECK(before.kilnError == SensorError::None);
+            CHECK(before.caseError == SensorError::None);
+            CHECK(before.kilnAge == 0ms);
+            CHECK(before.caseAge == 0ms);
+
+            furnace.SetFault(SimulatedFault::KilnThermocouple, true);
+            furnace.SetFault(SimulatedFault::CaseThermocouple, true);
+            furnace.SetCondition(SimulatedCondition::RoomTemp, 60.0F); // Warms the kiln and case
+            const Readings broken = run(100s);
+            CHECK_FALSE(broken.isKilnValid);
+            CHECK_FALSE(broken.isCaseValid);
+            CHECK(broken.kilnError == SensorError::OpenCircuit);
+            CHECK(broken.caseError == SensorError::OpenCircuit);
+            CHECK(broken.kilnAge == 100s);
+            CHECK(broken.caseAge == 100s);
+            CHECK(broken.kilnTemp == before.kilnTemp);
+            CHECK(broken.caseTemp == before.caseTemp);
+
+            furnace.SetFault(SimulatedFault::KilnThermocouple, false);
+            const Readings half = run(100ms);
+            CHECK(half.isKilnValid);
+            CHECK(half.kilnError == SensorError::None);
+            CHECK(half.kilnAge == 0ms);
+            CHECK(half.kilnTemp > before.kilnTemp);
+            CHECK_FALSE(half.isCaseValid);
+            CHECK(half.caseAge > 100s);
+            furnace.SetFault(SimulatedFault::CaseThermocouple, false);
+            CHECK(run(100ms).caseTemp > before.caseTemp + 20.0F);
+            CHECK(furnace.GetFaults() == 0U);
+        }
+
+        TEST_CASE("Readings are right before the first cycle")
+        {
+            Simulator::SimulatedFurnace furnace;
+            const Readings readings = furnace.Read();
+            CHECK(readings.kilnTemp == doctest::Approx(20.0F));
+            CHECK(readings.caseTemp == doctest::Approx(20.0F));
+            CHECK(readings.boardTemp == doctest::Approx(25.0F));
+            CHECK(readings.isKilnValid);
+            CHECK(readings.isCaseValid);
+            CHECK(readings.isLidClosed);
+            CHECK_FALSE(readings.isK1Closed);
+            CHECK_FALSE(readings.isK2Closed);
+        }
+
+        TEST_CASE("The highest current is reported once, and the mains is timed while current flows")
+        {
+            Simulator::SimulatedFurnace furnace;
+            furnace.SetK2Hold(true);
+            furnace.SetK1(true);
+            furnace.Advance(100ms);
+            furnace.PressButton(true);
+            for (int i = 0; i < 5; ++i)
+            {
+                furnace.Advance(100ms);
+            }
+            Readings readings = furnace.Read();
+            CHECK(readings.isK1Closed);
+            CHECK(readings.isK2Closed);
+            CHECK(readings.current == 0.0F);
+            CHECK(readings.peakCurrent == 0.0F);
+            CHECK(readings.mainsCycle == 0us);
+
+            SsrCommand on;
+            on.mode = SsrMode::On;
+            furnace.SetSsr(on);
+            furnace.Advance(100ms);
+            readings = furnace.Read();
+            CHECK(readings.current == doctest::Approx(30.0F));
+            CHECK(readings.peakCurrent == doctest::Approx(30.0F));
+            CHECK(readings.mainsCycle == 16666us);
+            furnace.SetSsr(SsrCommand{});
+            furnace.Advance(100ms);
+            readings = furnace.Read();
+            CHECK(readings.current == 0.0F);
+            CHECK(readings.peakCurrent == doctest::Approx(30.0F)); // Since the last reading
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().peakCurrent == 0.0F);
+
+            furnace.PressButton(false);
+            furnace.Advance(100ms);
+            furnace.Advance(100ms);
+            CHECK_FALSE(furnace.Read().isK2Closed);
+        }
+
+        TEST_CASE("Each simulated fault can be set and cleared on its own")
+        {
+            Simulator::SimulatedFurnace furnace;
+            furnace.SetFault(SimulatedFault::CaseOverheated, true);
+            furnace.SetFault(SimulatedFault::StartButtonStuck, true);
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().caseTemp == 90.0F);
+            CHECK(furnace.Read().stuckButton == StuckButton::Start);
+            furnace.SetFault(SimulatedFault::CaseOverheated, false);
+            CHECK(furnace.GetFaults() == 1U << static_cast<unsigned>(SimulatedFault::StartButtonStuck));
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().caseTemp == doctest::Approx(20.0F));
+            CHECK(furnace.Read().stuckButton == StuckButton::Start);
+            furnace.SetFault(SimulatedFault::StartButtonStuck, false);
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().stuckButton == StuckButton::None);
+
+            furnace.SetFault(SimulatedFault::K1StuckClosed, true);
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().isK1Closed);
+            CHECK_FALSE(furnace.Read().isK2Closed);
+            furnace.SetFault(SimulatedFault::K2StuckClosed, true);
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().isK2Closed);
+            furnace.SetFault(SimulatedFault::SsrStuckOn, true);
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().current == doctest::Approx(30.0F));
+            furnace.SetFault(SimulatedFault::ElementFailed, true);
+            furnace.Advance(100ms);
+            CHECK(furnace.Read().current == 0.0F);
+            furnace.SetFault(SimulatedFault::ElementFailed, false);
+            for (int i = 0; i < 600; ++i)
+            {
+                furnace.Advance(100ms);
+            }
+            CHECK(furnace.Read().kilnTemp > 45.0F);
+            furnace.SetFault(SimulatedFault::KilnThermocoupleDisplaced, true);
+            for (int i = 0; i < 600; ++i)
+            {
+                furnace.Advance(100ms);
+            }
+            CHECK(furnace.Read().kilnTemp < 25.0F);
+            CHECK(furnace.GetKilnTemp() > 70.0F);
+        }
+
         TEST_CASE("The board is warmer than the room, and follows the case")
         {
             Rig rig;

@@ -37,6 +37,7 @@ add_executable(test_app
         main/Simulator/test_SimulatedFurnace.cpp
         ../simulator/src/SimulatedFurnace.cpp
         main/Bench/test_Bench.cpp
+        main/Bench/test_FurnaceModel.cpp
         main/Control/test_ElementTable.cpp
         main/Storage/test_ElementStore.cpp
         main/Storage/test_SafetyRecorder.cpp
@@ -47,6 +48,7 @@ add_executable(test_app
         main/App/test_FurnaceApp.cpp
         main/Panel/test_PanelInput.cpp
         main/Panel/test_FrontPanel.cpp
+        main/Panel/test_PanelScreens.cpp
         main/Log/test_LogBackend.cpp
         main/Pid/test_PidController.cpp
         main/Communication/test_MessageCodec.cpp
@@ -71,6 +73,7 @@ target_include_directories(test_app PRIVATE
 target_compile_definitions(test_app PRIVATE
         PROFILE_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../testdata/profiles"
         CONFIG_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../../frontend/config.conf"
+        PANEL_PICTURES="${CMAKE_CURRENT_SOURCE_DIR}/../../testdata/panel/screens.txt"
 )
 
 set_target_properties(test_app PROPERTIES
