@@ -3,6 +3,7 @@
 #include "Control/ElementTable.hpp"
 
 #include <cmath>
+#include <initializer_list>
 
 namespace HeatTreatFurnace::Test
 {
@@ -172,6 +173,111 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("Elements that draw less than an amp are measured too")
+        {
+            ElementTable table;
+            Run(table, 0.4F);
+            CHECK(table.GetCurrent(110.0F).value() == Approx(0.4F));
+            CHECK(table.GetReference(1200.0F).value() == Approx(0.4F));
+            Run(table, 0.36F);
+            CHECK(table.GetReport().runNumber == 2U);
+            CHECK(table.GetReport().runDrift == Approx(-0.1F));
+            CHECK(table.GetReport().ageing == Approx(-0.025F));
+        }
+
+        TEST_CASE("The first and last bands count like the others")
+        {
+            ElementTable table;
+            for (const float temp : {-30.0F, 60.0F, 9000.0F})
+            {
+                Track(table, temp, 10.0F, 2.0F);
+            }
+            table.EndRun(2.0F);
+            CHECK(table.GetReport().runNumber == 1U);
+            CHECK(table.GetCurrent(NAN).value() == Approx(20.0F));
+            CHECK(table.GetCurrent(0.0F).value() == Approx(20.0F));
+            CHECK_FALSE(table.GetCurrent(1349.0F).has_value());
+            CHECK(table.GetCurrent(1350.0F).value() == Approx(20.0F));
+
+            ElementTable first;
+            Track(first, 20.0F, 10.0F);
+            CHECK(first.GetReference(1000.0F).value() == Approx(10.0F));
+            ElementTable second;
+            Track(second, 60.0F, 10.0F);
+            CHECK_FALSE(second.GetCurrent(20.0F).has_value());
+        }
+
+        TEST_CASE("The result of a run is the middle one of its bands, or halfway between the middle two")
+        {
+            const auto getDrift = [](std::initializer_list<float> someCurrents)
+            {
+                ElementTable table;
+                for (const bool isAged : {false, true})
+                {
+                    float temp = 110.0F;
+                    for (const float current : someCurrents)
+                    {
+                        Track(table, temp, isAged ? current : 100.0F);
+                        temp += 50.0F;
+                    }
+                    table.EndRun(1.0F);
+                }
+                return table.GetReport().runDrift;
+            };
+            CHECK(getDrift({90.0F, 99.0F, 95.0F, 98.0F, 91.0F}) == Approx(-0.05F));
+            CHECK(getDrift({90.0F, 99.0F, 95.0F, 97.0F}) == Approx(-0.04F));
+        }
+
+        TEST_CASE("Ageing from only two bands is their average")
+        {
+            ElementBands bands{};
+            bands.at(2) = ElementBand{90.0F, 100.0F};
+            bands.at(3) = ElementBand{80.0F, 100.0F};
+            bands.at(5) = ElementBand{0.0F, 100.0F};
+            ElementTable table;
+            table.Restore(bands);
+            CHECK(table.GetReport().ageing == Approx(-0.15F));
+            table.Restart(0.0F);
+            CHECK(table.GetReport().ageing == 0.0F);
+        }
+
+        TEST_CASE("Five readings in this run are enough to compare a new band with")
+        {
+            ElementTable table;
+            Run(table, 30.0F);
+            Track(table, 210.0F, 24.0F, 1.0F, 5);
+            Track(table, 260.0F, 20.0F);
+            CHECK(table.GetReference(260.0F).value() == Approx(25.0F));
+        }
+
+        TEST_CASE("The change number moves whenever a band is learned, so that it's saved")
+        {
+            ElementTable table;
+            Track(table, 110.0F, 30.0F);
+            CHECK(table.GetReport().changeNumber == 1U);
+            Track(table, 160.0F, 30.0F);
+            CHECK(table.GetReport().changeNumber == 2U);
+            table.EndRun(1.0F);
+            CHECK(table.GetReport().changeNumber == 3U);
+        }
+
+        TEST_CASE("Restoring a backup drops what this run has measured")
+        {
+            ElementTable table;
+            Run(table, 30.0F);
+            for (const float temp : {110.0F, 160.0F, 210.0F})
+            {
+                Track(table, temp, 20.0F);
+            }
+            ElementBands bands{};
+            bands.at(2) = ElementBand{50.0F, 50.0F};
+            table.Replace(bands);
+            CHECK_FALSE(table.HasRun());
+            CHECK(table.GetReport().runNumber == 1U);
+            CHECK(table.GetCurrent(110.0F).value() == Approx(50.0F));
+            CHECK_FALSE(table.GetCurrent(160.0F).has_value());
+        }
+
         TEST_CASE("What was saved comes back")
         {
             ElementTable before;
@@ -304,6 +410,87 @@ namespace HeatTreatFurnace::Test
             fixture.Run(200ms);
             CHECK(fixture.Get().elements.runNumber == 2U);
             CHECK(fixture.Get().elements.runDrift == Approx(-0.1F).epsilon(0.02));
+        }
+
+        TEST_CASE("Pausing for the lid doesn't end the run being measured")
+        {
+            ControlFixture fixture;
+            fixture.furnace.heatRate = 5.0F;
+            fixture.furnace.readings.kilnTemp = 260.0F;
+            Hold(fixture, 900.0F);
+            fixture.Run(10s);
+            REQUIRE(Send(fixture, CommandId::CalibrateCurrent, 20.0F) == Result::Accepted);
+            fixture.Run(60s);
+            fixture.furnace.readings.isLidClosed = false;
+            fixture.Run(5s);
+            REQUIRE(fixture.Get().state == State::ManualPaused);
+            CHECK(fixture.Get().elements.runNumber == 0U);
+            fixture.furnace.readings.isLidClosed = true;
+            REQUIRE(fixture.RunUntil(State::ManualHolding, 10s));
+            fixture.Run(1s);
+            CHECK(fixture.Get().elements.runNumber == 0U);
+            fixture.Send(CommandId::Stop);
+            fixture.Run(200ms);
+            CHECK(fixture.Get().elements.runNumber == 1U);
+        }
+
+        TEST_CASE("A hold started straight after another ends the first one's run")
+        {
+            ControlFixture fixture;
+            fixture.furnace.heatRate = 5.0F;
+            fixture.furnace.readings.kilnTemp = 260.0F;
+            Hold(fixture, 900.0F);
+            fixture.Run(10s);
+            REQUIRE(Send(fixture, CommandId::CalibrateCurrent, 20.0F) == Result::Accepted);
+            fixture.Run(60s);
+            Command command;
+            command.id = CommandId::Stop;
+            REQUIRE(fixture.mailbox.Submit(command));
+            command.id = CommandId::SetTemp;
+            command.targetTemp = 900.0F;
+            REQUIRE(fixture.mailbox.Submit(command));
+            fixture.Run(ControlFixture::CYCLE);
+            REQUIRE(fixture.Get().state == State::ManualChecking);
+            CHECK(fixture.Get().elements.runNumber == 0U);
+            REQUIRE(fixture.RunUntil(State::ManualHolding, 5s));
+            CHECK(fixture.Get().elements.runNumber == 1U);
+        }
+
+        TEST_CASE("A failed check isn't part of the elements' current")
+        {
+            ControlFixture fixture;
+            fixture.furnace.readings.kilnTemp = 300.0F;
+            Hold(fixture, 900.0F);
+            fixture.Run(10s);
+            REQUIRE(Send(fixture, CommandId::CalibrateCurrent, 20.0F) == Result::Accepted);
+            const std::uint32_t before = fixture.Get().failedSsrChecks;
+            fixture.furnace.elementCurrent = 10.0F;
+            for (int i = 0; i < 100 && fixture.Get().failedSsrChecks == before; ++i)
+            {
+                fixture.Run(ControlFixture::CYCLE);
+            }
+            CHECK(fixture.Get().failedSsrChecks == before + 1U);
+            fixture.furnace.elementCurrent = 20.0F;
+            fixture.Run(2s);
+            fixture.Send(CommandId::Stop);
+            fixture.Run(1s);
+            CHECK(fixture.Get().fault == FaultCode::None);
+            CHECK(fixture.Get().expectedCurrent == Approx(20.0F));
+        }
+
+        TEST_CASE("Learning again in the middle of a hold ignores what it measured before")
+        {
+            ControlFixture fixture;
+            fixture.furnace.readings.kilnTemp = 300.0F;
+            fixture.furnace.heatRate = 0.01F;
+            Hold(fixture, 900.0F);
+            fixture.Run(20s);
+            REQUIRE(Send(fixture, CommandId::CalibrateCurrent, 20.0F) == Result::Accepted);
+            fixture.furnace.elementCurrent = 15.0F;
+            fixture.Run(200ms);
+            REQUIRE(Send(fixture, CommandId::LearnCurrent) == Result::Accepted);
+            fixture.Run(20s);
+            CHECK(fixture.Get().expectedCurrent == Approx(15.0F).epsilon(0.01));
         }
     }
 }

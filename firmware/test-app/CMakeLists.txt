@@ -29,6 +29,9 @@ add_executable(test_app
         main/test.cpp
         main/Control/test_StateTable.cpp
         main/Control/test_ControlLoop.cpp
+        main/Control/test_ControlLoopRecords.cpp
+        main/Control/test_ControlParts.cpp
+        main/Control/test_ProfileRunner.cpp
         main/Control/test_SsrTimer.cpp
         main/Control/test_Safety.cpp
         main/Simulator/test_SimulatedFurnace.cpp

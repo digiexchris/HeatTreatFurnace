@@ -270,5 +270,114 @@ namespace HeatTreatFurnace::Test
             CHECK(status.onTime > status.windowsOnTime);
             CHECK(status.switches == 5U); // On at 0, 5 and 10 s, and off between them
         }
+
+        TEST_CASE("A measurement is due exactly when the current has been steady for 2 cycles")
+        {
+            TimerFixture fixture(SsrMode::On, 0.0F, 100ms, 50);
+            const Micros start = fixture.now;
+            fixture.Run(2s);
+            REQUIRE_FALSE(fixture.onChecks.empty());
+            CHECK(fixture.onChecks.front() - start == Micros{60'000});
+        }
+
+        TEST_CASE("A forced check is no longer than it has to be")
+        {
+            TimerFixture fixture(SsrMode::Regulate, 1.0F, 100ms, 50);
+            fixture.Run(6s);
+            Micros longest{0};
+            for (const TimerFixture::Pulse& pulse : fixture.pulses)
+            {
+                longest = std::max(longest, pulse.length);
+            }
+            CHECK(longest == Micros{60'000});
+        }
+
+        TEST_CASE("Windows are rounded to the nearest whole cycle, and are at least one")
+        {
+            struct Case
+            {
+                Millis window;
+                Micros expected;
+            };
+            for (const Case& item : {Case{100ms, 100ms}, Case{110ms, 120ms}, Case{109ms, 100ms}, Case{1ms, 20ms}})
+            {
+                TimerFixture fixture(SsrMode::Regulate, 50.0F, item.window, 50);
+                fixture.Run(2s);
+                const SsrStatus status = fixture.timer.GetStatus();
+                CHECK(status.windowsTime / status.windows == item.expected);
+            }
+        }
+
+        TEST_CASE("Regulating again after a stop starts a new window")
+        {
+            TimerFixture fixture(SsrMode::Regulate, 50.0F, 60s);
+            fixture.Run(1s);
+            fixture.command.mode = SsrMode::Off;
+            fixture.Send();
+            fixture.Run(1s);
+            fixture.command.mode = SsrMode::Regulate;
+            fixture.command.power = 1000;
+            fixture.Send();
+            fixture.Run(20s);
+            CHECK(fixture.pulses.back().length > 5900ms);
+            CHECK(fixture.pulses.back().length < 6100ms);
+        }
+
+        TEST_CASE("Heat saved up before a stop or 0% isn't given afterwards")
+        {
+            for (const bool isStop : {true, false})
+            {
+                // 10% of 100 ms is less than a cycle, so the first window is always off
+                TimerFixture fixture(SsrMode::Regulate, 10.0F, 100ms, 50);
+                fixture.Run(50ms);
+                REQUIRE(fixture.pulses.empty());
+                const SsrCommand before = fixture.command;
+                fixture.command.mode = isStop ? SsrMode::Off : SsrMode::Regulate;
+                fixture.command.power = 0;
+                fixture.Send();
+                fixture.Run(500ms);
+                fixture.command = before;
+                fixture.Send();
+                const Micros start = fixture.now;
+                fixture.Run(1s);
+                REQUIRE_FALSE(fixture.pulses.empty());
+                CHECK(fixture.pulses.front().start - start >= 100ms);
+            }
+        }
+
+        TEST_CASE("Heat given in advance for a check is still owed after 0%")
+        {
+            TimerFixture fixture(SsrMode::Regulate, 1.0F, 100ms, 50);
+            while (fixture.pulses.empty() || fixture.pulses.back().length < 60ms)
+            {
+                REQUIRE(fixture.now < 10s);
+                fixture.Run(10ms);
+            }
+            const std::size_t count = fixture.pulses.size();
+            fixture.command.power = 0;
+            fixture.Run(300ms);
+            fixture.command.power = 1000;
+            const Micros start = fixture.now;
+            fixture.Run(3s);
+            REQUIRE(fixture.pulses.size() > count);
+            CHECK(fixture.pulses[count].start - start > 400ms);
+        }
+
+        TEST_CASE("Forced checks wait 5 s after regulating begins")
+        {
+            for (const bool isMostlyOn : {true, false})
+            {
+                TimerFixture fixture(isMostlyOn ? SsrMode::On : SsrMode::Off, isMostlyOn ? 99.0F : 1.0F, 100ms, 50);
+                fixture.Run(10s);
+                fixture.command.mode = SsrMode::Regulate;
+                fixture.Send();
+                fixture.onChecks.clear();
+                fixture.offChecks.clear();
+                fixture.Run(4s);
+                CHECK((isMostlyOn ? fixture.offChecks : fixture.onChecks).empty());
+                fixture.Run(2s);
+                CHECK_FALSE((isMostlyOn ? fixture.offChecks : fixture.onChecks).empty());
+            }
+        }
     }
 }

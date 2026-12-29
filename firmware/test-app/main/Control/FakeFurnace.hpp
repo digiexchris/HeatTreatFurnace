@@ -16,6 +16,7 @@ namespace HeatTreatFurnace::Test
     {
     public:
         Readings readings;
+        SsrCommand ssrCommand; ///< The last one
         bool ssr = false;
         bool k1 = false;
         bool k2Hold = false;
@@ -62,6 +63,7 @@ namespace HeatTreatFurnace::Test
 
         void SetSsr(const SsrCommand& aCommand) override
         {
+            ssrCommand = aCommand;
             ssrTimer.Set(aCommand, now);
             RunTimer();
         }
@@ -230,6 +232,13 @@ namespace HeatTreatFurnace::Test
             command.id = CommandId::Jump;
             command.seconds = static_cast<std::uint32_t>(aTime.count());
             return Send(command);
+        }
+
+        Result Configure(const ControlSettings& someSettings, const std::optional<Measurements>& someMeasurements = std::nullopt)
+        {
+            const std::uint32_t ticket = nextTicket++;
+            REQUIRE(mailbox.SubmitSettings(ticket, someSettings, someMeasurements));
+            return PrivTakeReply(ticket);
         }
 
         Result Load(const Furnace::Profile& aProfile)
