@@ -30,7 +30,7 @@ namespace HeatTreatFurnace::Control
     };
 
     /// Values are bits in CommandSet
-    enum class CommandId : std::uint32_t
+    enum class CommandId : std::uint16_t
     {
         None = 0x000U,
         Load = 0x001U,

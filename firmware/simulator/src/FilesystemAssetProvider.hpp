@@ -24,7 +24,7 @@ namespace Simulator
 
         ~FilesystemAssetProvider() override = default;
 
-        HeatTreatFurnace::Communication::WebAsset GetAsset(etl::string_view aPath) override;
+        etl::optional<HeatTreatFurnace::Communication::WebAsset> GetAsset(etl::string_view aPath) override;
         void ReleaseAsset(HeatTreatFurnace::Communication::WebAsset& aAsset) override;
 
         /**

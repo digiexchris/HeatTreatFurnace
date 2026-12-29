@@ -14,13 +14,10 @@ namespace Simulator
         }
     }
 
-    HeatTreatFurnace::Communication::WebAsset FilesystemAssetProvider::GetAsset(
+    etl::optional<HeatTreatFurnace::Communication::WebAsset> FilesystemAssetProvider::GetAsset(
         etl::string_view aPath)
     {
         using namespace HeatTreatFurnace::Communication;
-        WebAsset asset;
-        asset.found = false;
-
         // Normalize path
         etl::string<Config::MAX_PATH_LENGTH> normalizedPath;
         PrivNormalizePath(aPath, normalizedPath);
@@ -28,7 +25,7 @@ namespace Simulator
         // Check for directory traversal
         if (!PrivIsPathSafe(normalizedPath))
         {
-            return asset;
+            return etl::nullopt;
         }
 
         // Build full filesystem path
@@ -39,7 +36,7 @@ namespace Simulator
         if (!std::filesystem::exists(fullPath.c_str()) ||
             !std::filesystem::is_regular_file(fullPath.c_str()))
         {
-            return asset;
+            return etl::nullopt;
         }
 
         // Get file size
@@ -48,14 +45,14 @@ namespace Simulator
         // Limit file size to configured maximum
         if (fileSize > Config::MAX_ASSET_SIZE)
         {
-            return asset;
+            return etl::nullopt;
         }
 
         // Read file into buffer
         std::ifstream file(fullPath.c_str(), std::ios::binary);
         if (!file.is_open())
         {
-            return asset;
+            return etl::nullopt;
         }
 
         myBuffer.resize(static_cast<size_t>(fileSize));
@@ -64,25 +61,17 @@ namespace Simulator
         if (!file)
         {
             myBuffer.clear();
-            return asset;
+            return etl::nullopt;
         }
 
-        // Set asset properties
-        asset.data = myBuffer.data();
-        asset.size = myBuffer.size();
-        asset.mimeType = GetMimeType(normalizedPath);
-        asset.found = true;
-
-        return asset;
+        return WebAsset{{myBuffer.data(), myBuffer.size()}, GetMimeType(normalizedPath)};
     }
 
     void FilesystemAssetProvider::ReleaseAsset(
         HeatTreatFurnace::Communication::WebAsset& aAsset)
     {
         // Buffer is reused, just mark asset as released
-        aAsset.data = nullptr;
-        aAsset.size = 0;
-        aAsset.found = false;
+        aAsset = {};
     }
 
     bool FilesystemAssetProvider::IsValid() const

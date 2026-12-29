@@ -19,7 +19,8 @@ Checks: >
   performance-*,
   modernize-use-override,
   modernize-use-nullptr,
+  readability-braces-around-statements,
   readability-implicit-bool-conversion
-HeaderFilterRegex: 'firmware/lib/HeatTreatFurnace/(Communication/[^/]*\.hpp|Furnace|Heater|Log|Pid)'
+HeaderFilterRegex: 'firmware/lib/HeatTreatFurnace/([A-Za-z.]+/)*[A-Za-z]+\.hpp$'
 # Not an error: clang-tidy wants lock guards const, but CodeQL then reports them as unused objects (rule 0.1.1)
 WarningsAsErrors: '*,-misc-const-correctness'

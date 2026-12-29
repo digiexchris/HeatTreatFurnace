@@ -10,6 +10,8 @@ In the dev container:
 firmware/tools/misra/run.sh
 ```
 
+The host build compiles every library header through a generated `AllHeaders.cpp`, so a header that nothing includes is still checked. clang-tidy must be run on that file too.
+
 It fails on any finding. Fix it rather than adding a deviation.
 
 One CodeQL false positive is filtered out in `check_findings.py`: a type alias mismatch (rule 6.9.1) between two declarations that name the same type. It comes and goes between runs on `etl::string_view` parameters and return values. Real mismatches are still reported.
@@ -31,4 +33,5 @@ One CodeQL false positive is filtered out in `check_findings.py`: a type alias m
 | Rule | Gap |
 |---|---|
 | 8.7.1 | The CodeQL query never finishes if any code, including vendor headers, adds to a pointer in a loop: it follows the offset round the loop without a limit. clang-tidy bans all pointer arithmetic and variable indexing of plain arrays in our code instead |
-| Rules marked audit or disabled by default in the query pack | Not run |
+| 9.3.1 | The CodeQL queries cover loops and `switch`, but not `if`. clang-tidy checks `if` |
+| 15.0.1 | The extra audit query isn't run. It only lists classes that CodeQL can't analyse, which would need a manual review |

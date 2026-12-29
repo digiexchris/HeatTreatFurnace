@@ -57,6 +57,7 @@ add_executable(test_app
         main/Communication/test_MessageCodec.cpp
         main/Communication/test_FurnaceMessageHandler.cpp
         main/Communication/test_SnapshotConverter.cpp
+        main/Communication/test_WebAssets.cpp
 )
 
 target_link_libraries(test_app

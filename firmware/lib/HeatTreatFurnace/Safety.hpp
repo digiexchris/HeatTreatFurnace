@@ -9,6 +9,12 @@
 //when transitioning to an emergency state where
 //the result of the transition should be discarded
 //in favor of making sure the transition occurs.
-#define DISCARD(x) (void)(x)
+namespace HeatTreatFurnace
+{
+    template <typename T>
+    constexpr void Discard(const T&) noexcept
+    {
+    }
+}
 
 #endif //TEST_APP_SAFETY_HPP

@@ -94,13 +94,13 @@ namespace Simulator
                 // Get asset from provider
                 auto asset = myAssetProvider->GetAsset(url.c_str());
                 
-                if (asset.found)
+                if (asset.has_value())
                 {
-                    std::cout << "[Simulator] Serving " << url.c_str() << " (" << asset.size << " bytes, " << asset.mimeType.c_str() << ")" << std::endl;
-                    res->writeHeader("Content-Type", std::string_view(asset.mimeType.data(), asset.mimeType.size()));
+                    std::cout << "[Simulator] Serving " << url.c_str() << " (" << asset->content.size() << " bytes, " << std::string_view(asset->mimeType.data(), asset->mimeType.size()) << ")" << std::endl;
+                    res->writeHeader("Content-Type", std::string_view(asset->mimeType.data(), asset->mimeType.size()));
                     res->writeHeader("Cache-Control", "no-cache");
-                    res->end(std::string_view(reinterpret_cast<const char*>(asset.data), asset.size));
-                    myAssetProvider->ReleaseAsset(asset);
+                    res->end(std::string_view(reinterpret_cast<const char*>(asset->content.data()), asset->content.size()));
+                    myAssetProvider->ReleaseAsset(asset.value());
                 }
                 else
                 {

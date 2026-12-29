@@ -1,6 +1,11 @@
 - description: MISRA C++:2023 for the shared library
 - import: codeql-suites/misra-cpp-default.qls
   from: codeql/misra-cpp-coding-standards
+# Not in the default set
+- query: rules/RULE-4-1-2/ImplicitDeclarationOfCopyConstructorAudit.ql
+  from: codeql/misra-cpp-coding-standards
+- query: rules/RULE-4-1-3/StringLiteralPossiblyModifiedAudit.ql
+  from: codeql/misra-cpp-coding-standards
 # Rule 8.7.1: the query never finishes if any code, including vendor headers, adds to a pointer in a loop.
 # clang-tidy bans pointer arithmetic in our code instead.
 - exclude:

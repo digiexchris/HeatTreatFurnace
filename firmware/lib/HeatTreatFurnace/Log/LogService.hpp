@@ -32,7 +32,7 @@ namespace HeatTreatFurnace::Log
         template <typename... Args>
         void Log(LogLevel aLevel, const etl::string_view& aDomain, etl::string_view aFormat, Args&&... aArgs)
         {
-            LogMessage message(fmt::format(fmt::runtime(aFormat), aArgs...).c_str());
+            const LogMessage message(fmt::format(fmt::runtime(aFormat), aArgs...).c_str());
 
             for (auto backend : myBackends)
             {

@@ -102,7 +102,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y clang clang-tidy libclang-rt-18-dev ninja-build ccache
       - run: cmake --preset test-app
-      - run: find firmware/lib/HeatTreatFurnace -name '*.cpp' | xargs -P "$(nproc)" -n 3 clang-tidy -p build/test-app --quiet
+      - run: (find firmware/lib/HeatTreatFurnace -name '*.cpp'; find build/test-app -name AllHeaders.cpp) | xargs -P "$(nproc)" -n 3 clang-tidy -p build/test-app --quiet
 
   misra:
     runs-on: ubuntu-24.04

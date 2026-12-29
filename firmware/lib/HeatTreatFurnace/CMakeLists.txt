@@ -46,6 +46,7 @@ set(FURNACE_SOURCES
         Text/Fields.cpp
         Text/JsonReader.cpp
         Communication/Messages.cpp
+        Communication/WebAssets.cpp
         Communication/MessageCodec.cpp
         Communication/SnapshotConverter.cpp
         Communication/FurnaceMessageHandler.cpp
@@ -66,7 +67,12 @@ else ()
     if (NOT TARGET fmt::fmt)
         add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/../fmt-12.1.0 FMT)
     endif ()
-    add_library(HeatTreatFurnace ${FURNACE_SOURCES})
+    # Compiles every header, so that the MISRA and clang-tidy checks can't miss one that no source includes
+    file(GLOB_RECURSE FURNACE_HEADERS CONFIGURE_DEPENDS RELATIVE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/*.hpp)
+    list(TRANSFORM FURNACE_HEADERS REPLACE "(.+)" "#include \"\\1\"")
+    list(JOIN FURNACE_HEADERS "\n" FURNACE_INCLUDES)
+    file(CONFIGURE OUTPUT AllHeaders.cpp CONTENT "@FURNACE_INCLUDES@\n" @ONLY)
+    add_library(HeatTreatFurnace ${FURNACE_SOURCES} ${CMAKE_CURRENT_BINARY_DIR}/AllHeaders.cpp)
     set(FURNACE_TARGET HeatTreatFurnace)
 endif ()
 
