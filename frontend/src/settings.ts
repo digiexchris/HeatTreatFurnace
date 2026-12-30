@@ -109,8 +109,8 @@ export const SETTING_GROUPS: SettingGroup[] = [
       whole('SSR_Switch_Time', 'SSR switching time, in milliseconds', 0, 2000, "The longest turn-on or turn-off time in your SSR's datasheet. If it says one cycle, enter 17 for 60 Hz or 20 for 50 Hz. If you get SSR or current faults on good hardware, make it longer."),
     ],
   },
-  { title: 'Advanced: furnace thermocouple', settings: thermocouple('Main', 'Furnace', " Type B is only for very hot work. It can't measure a cold furnace, and shows the same low temperature until it's warm enough, so start profiles above that.") },
-  { title: 'Advanced: case thermocouple', settings: thermocouple('Case', 'Case', " Type B can't be used here, because it can't measure temperatures this low.") },
+  { title: 'Hardware: furnace thermocouple', settings: thermocouple('Main', 'Furnace', " Type B is only for very hot work. It can't measure a cold furnace, and shows the same low temperature until it's warm enough, so start profiles above that.") },
+  { title: 'Hardware: case thermocouple', settings: thermocouple('Case', 'Case', " Type B can't be used here, because it can't measure temperatures this low.") },
   {
     title: 'Advanced: safety',
     settings: [
