@@ -63,13 +63,42 @@ namespace FurnaceBench
             {"missing", ChipState::Missing},
         }};
 
-        constexpr std::array<ConsoleCommand, 15> COMMANDS{{
+        struct NamedChip
+        {
+            std::string_view name;
+            SensorChip chip;
+        };
+
+        constexpr std::array<NamedChip, 2> CHIPS{{
+            {"max31855", SensorChip::Max31855},
+            {"max31856", SensorChip::Max31856},
+        }};
+
+        struct NamedType
+        {
+            std::string_view name;
+            ThermocoupleType type;
+        };
+
+        constexpr std::array<NamedType, 8> TYPES{{
+            {"k", ThermocoupleType::K},
+            {"j", ThermocoupleType::J},
+            {"n", ThermocoupleType::N},
+            {"r", ThermocoupleType::R},
+            {"s", ThermocoupleType::S},
+            {"t", ThermocoupleType::T},
+            {"e", ThermocoupleType::E},
+            {"b", ThermocoupleType::B},
+        }};
+
+        constexpr std::array<ConsoleCommand, 16> COMMANDS{{
             {"status", "", "Show what the controller is doing and what it's being told"},
             {"watch", "on|all|off", "Show every change as it happens. All adds each switch of the SSR"},
             {"kiln", "<C> | hold <C> | auto", "Set the kiln temperature; hold keeps it there whatever the heater does"},
             {"case", "<C> | auto", "Hold the case at a temperature, or let it follow the kiln"},
             {"set", "<name> <value>", "Change what the furnace is like. On its own, lists the names and values"},
-            {"sensor", "kiln|case ok|open|gnd|vcc|dead|missing", "Break a thermocouple or its chip"},
+            {"chip", "kiln|case max31855|max31856 [k|j|n|r|s|t|e|b]", "Fit another thermocouple chip and thermocouple. Type K unless you say"},
+            {"sensor", "kiln|case ok|open|gnd|vcc|dead|missing|dip", "Break a thermocouple or its chip. Dip makes a MAX31856 lose its settings"},
             {"fault", "<name> on|off", "Break a part. On its own, lists the parts"},
             {"lid", "open|closed", "Open or close the lid"},
             {"button", "on|off|reset", "Press a button on the furnace"},
@@ -133,6 +162,12 @@ namespace FurnaceBench
             return Find(CHIP_STATES, aState, &NamedChipState::state)->name.data();
         }
 
+        std::string Describe(const ChipOutputs& aChip)
+        {
+            return Format("%s type %s, sensor %s", Find(CHIPS, aChip.chip, &NamedChip::chip)->name.data(),
+                          Find(TYPES, aChip.inputs.type, &NamedType::type)->name.data(), ToText(aChip.inputs.state));
+        }
+
         double ToSeconds(Millis aTime)
         {
             return std::chrono::duration<double>(aTime).count();
@@ -183,9 +218,9 @@ namespace FurnaceBench
 
         BenchOutputs result;
         result.wave = PrivGetWave();
-        const double boardTemp = myModel.GetBoardTemp();
-        result.kilnFrame = EncodeMax31855(ToMax31855Temp(myModel.GetKilnProbeTemp(), boardTemp), boardTemp, myKilnChip);
-        result.caseFrame = EncodeMax31855(ToMax31855Temp(myModel.GetCaseTemp(), boardTemp), boardTemp, myCaseChip);
+        PrivUpdateChips();
+        result.kilnChip = myKilnChip;
+        result.caseChip = myCaseChip;
         result.mainsFrequency = static_cast<std::uint32_t>(std::lround(myModel.GetCondition(Condition::MainsFrequency)));
         result.isK1FeedbackClosed = myModel.IsK1FeedbackClosed();
         result.isK2FeedbackClosed = myModel.IsK2FeedbackClosed();
@@ -194,6 +229,22 @@ namespace FurnaceBench
         result.panel = PrivMovePanel(anElapsed);
         result.isControllerOff = isControllerOff;
         return result;
+    }
+
+    void Bench::PrivUpdateChips()
+    {
+        const auto update = [this](ChipOutputs& aChip, double aTemp)
+        {
+            aChip.inputs.probeTemp = aTemp;
+            aChip.inputs.boardTemp = myModel.GetBoardTemp();
+            if (aChip.chip == SensorChip::Max31855)
+            {
+                const double reported = ToMax31855Temp(aChip.inputs.type, aTemp, aChip.inputs.boardTemp);
+                aChip.frame = EncodeMax31855(reported, aChip.inputs.boardTemp, aChip.inputs.state);
+            }
+        };
+        update(myKilnChip, myModel.GetKilnProbeTemp());
+        update(myCaseChip, myModel.GetCaseTemp());
     }
 
     WaveSettings Bench::PrivGetWave() const
@@ -234,6 +285,10 @@ namespace FurnaceBench
         if (name == "kiln")
         {
             return PrivKiln(arguments);
+        }
+        if (name == "chip")
+        {
+            return PrivChip(arguments);
         }
         if (name == "sensor")
         {
@@ -443,9 +498,9 @@ namespace FurnaceBench
         text += Format("  Watchdog    %.1f pulses/s\n", perSecond(sum.pulses));
         text += Format("  Reads       kiln %.1f/s, case %.1f/s\n", perSecond(sum.kilnReads), perSecond(sum.caseReads));
         text += "Furnace\n";
-        text += Format("  Kiln        %.1f C%s, sensor %s\n", myModel.GetKilnTemp(), myModel.IsKilnHeld() ? " held" : "", ToText(myKilnChip));
+        text += Format("  Kiln        %.1f C%s, %s\n", myModel.GetKilnTemp(), myModel.IsKilnHeld() ? " held" : "", Describe(myKilnChip).c_str());
         text += Format("  Kiln probe  %.1f C\n", myModel.GetKilnProbeTemp());
-        text += Format("  Case        %.1f C%s, sensor %s\n", myModel.GetCaseTemp(), myModel.IsCaseHeld() ? " held" : "", ToText(myCaseChip));
+        text += Format("  Case        %.1f C%s, %s\n", myModel.GetCaseTemp(), myModel.IsCaseHeld() ? " held" : "", Describe(myCaseChip).c_str());
         text += Format("  Current     %.1f A while on, flowing %.1f%% of the time\n", myModel.GetElementCurrent(), static_cast<double>(sum.conducting) * 100.0 / samples);
         text += Format("  K1          %s\n", myModel.IsK1Closed() ? "closed" : "open");
         text += Format("  K2          %s\n", myModel.IsK2Closed() ? "closed" : "open");
@@ -506,6 +561,30 @@ namespace FurnaceBench
         return "ok\n";
     }
 
+    std::string Bench::PrivChip(const Words& someArguments)
+    {
+        if (someArguments.size() != 2U && someArguments.size() != 3U)
+        {
+            return Usage("chip");
+        }
+        const auto isKiln = ParseChoice(someArguments[0], "kiln", "case");
+        const auto* const chip = Find(CHIPS, someArguments[1], &NamedChip::name);
+        const auto* const type = someArguments.size() == 3U ? Find(TYPES, someArguments[2], &NamedType::name) : TYPES.begin();
+        if (!isKiln || chip == CHIPS.end() || type == TYPES.end())
+        {
+            return Usage("chip");
+        }
+        if (chip->chip == SensorChip::Max31855 && type->type == ThermocoupleType::B)
+        {
+            return "error: there's no MAX31855 for type B\n";
+        }
+        ChipOutputs& fitted = *isKiln ? myKilnChip : myCaseChip;
+        fitted.chip = chip->chip;
+        fitted.inputs.type = type->type;
+        ++fitted.inputs.supplyDips; // A new chip has no settings
+        return "ok\n";
+    }
+
     std::string Bench::PrivSensor(const Words& someArguments)
     {
         if (someArguments.size() != 2U)
@@ -513,12 +592,21 @@ namespace FurnaceBench
             return Usage("sensor");
         }
         const auto isKiln = ParseChoice(someArguments[0], "kiln", "case");
-        const auto* const chip = Find(CHIP_STATES, someArguments[1], &NamedChipState::name);
-        if (!isKiln || chip == CHIP_STATES.end())
+        const auto* const state = Find(CHIP_STATES, someArguments[1], &NamedChipState::name);
+        const bool isDip = someArguments[1] == "dip";
+        if (!isKiln || (state == CHIP_STATES.end() && !isDip))
         {
             return Usage("sensor");
         }
-        (*isKiln ? myKilnChip : myCaseChip) = chip->state;
+        Max31856Inputs& inputs = (*isKiln ? myKilnChip : myCaseChip).inputs;
+        if (isDip)
+        {
+            ++inputs.supplyDips;
+        }
+        else
+        {
+            inputs.state = state->state;
+        }
         return "ok\n";
     }
 
@@ -755,8 +843,8 @@ namespace FurnaceBench
         }
         myMillivoltsPerAmp = MILLIVOLTS_PER_AMP;
         myMiddleVolts = MIDDLE_VOLTS;
-        myKilnChip = ChipState::Ok;
-        myCaseChip = ChipState::Ok;
+        myKilnChip.inputs.state = ChipState::Ok;
+        myCaseChip.inputs.state = ChipState::Ok;
         return "ok\n";
     }
 }

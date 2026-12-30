@@ -99,9 +99,10 @@ namespace FurnaceBench::Test
     {
         TEST_CASE("The thermocouple chips' 32 bits match the datasheet's examples")
         {
-            // Held at the K type's limits, and the chip's own
-            CHECK((EncodeMax31855(1600.0, 0.0, ChipState::Ok) >> 18U) == 0b01010100011000U);
-            CHECK((EncodeMax31855(-300.0, 0.0, ChipState::Ok) >> 18U) == 0b11110011100000U);
+            // Held at the most each part can hold
+            CHECK((EncodeMax31855(1600.0, 0.0, ChipState::Ok) >> 18U) == 0b01100100000000U);
+            CHECK((EncodeMax31855(3000.0, 0.0, ChipState::Ok) >> 18U) == 0b01111111111111U);
+            CHECK((EncodeMax31855(-3000.0, 0.0, ChipState::Ok) >> 18U) == 0b10000000000000U);
             CHECK(((EncodeMax31855(0.0, 127.0, ChipState::Ok) >> 4U) & 0xFFFU) == 0b011111010000U);
             CHECK(((EncodeMax31855(0.0, -60.0, ChipState::Ok) >> 4U) & 0xFFFU) == 0b110010010000U);
             CHECK((EncodeMax31855(1000.0, 0.0, ChipState::Ok) >> 18U) == 0b00111110100000U);
@@ -196,11 +197,11 @@ namespace FurnaceBench::Test
             Rig rig;
             rig.Heat();
             rig.Run(20s);
-            CHECK(DecodeProbe(rig.outputs.kilnFrame) == doctest::Approx(30.0).epsilon(0.03));
-            CHECK(DecodeProbe(rig.outputs.caseFrame) == doctest::Approx(20.25).epsilon(0.01));
+            CHECK(DecodeProbe(rig.outputs.kilnChip.frame) == doctest::Approx(30.0).epsilon(0.03));
+            CHECK(DecodeProbe(rig.outputs.caseChip.frame) == doctest::Approx(20.25).epsilon(0.01));
             CHECK(rig.Do({"set", "speed", "100"}) == "ok\n");
             rig.Run(10s);
-            CHECK(DecodeProbe(rig.outputs.kilnFrame) > 400.0);
+            CHECK(DecodeProbe(rig.outputs.kilnChip.frame) > 400.0);
         }
 
         TEST_CASE("K2 needs ON, and any break in its coil circuit drops it until ON is pressed again")
@@ -476,9 +477,9 @@ namespace FurnaceBench::Test
                 "  Watchdog    200.1 pulses/s\n"
                 "  Reads       kiln 200.1/s, case 200.1/s\n"
                 "Furnace\n"
-                "  Kiln        30.0 C, sensor ok\n"
+                "  Kiln        30.0 C, max31855 type k, sensor ok\n"
                 "  Kiln probe  30.0 C\n"
-                "  Case        20.3 C, sensor ok\n"
+                "  Case        20.3 C, max31855 type k, sensor ok\n"
                 "  Current     30.0 A while on, flowing 100.0% of the time\n"
                 "  K1          closed\n"
                 "  K2          closed\n"
@@ -509,9 +510,9 @@ namespace FurnaceBench::Test
                 "  Watchdog    0.0 pulses/s\n"
                 "  Reads       kiln 200.1/s, case 200.1/s\n"
                 "Furnace\n"
-                "  Kiln        600.0 C held, sensor open\n"
+                "  Kiln        600.0 C held, max31855 type k, sensor open\n"
                 "  Kiln probe  600.0 C\n"
-                "  Case        50.0 C held, sensor dead\n"
+                "  Case        50.0 C held, max31855 type k, sensor dead\n"
                 "  Current     29.4 A while on, flowing 0.0% of the time\n"
                 "  K1          open\n"
                 "  K2          open\n"
@@ -646,9 +647,9 @@ namespace FurnaceBench::Test
             }
             refuse({"kiln", "keep", "300"}, "error: use kiln <C> | hold <C> | auto\n");
             refuse({"kiln", "hold", "300", "now"}, "error: use kiln <C> | hold <C> | auto\n");
-            refuse({"sensor", "kiln"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing\n");
-            refuse({"sensor", "room", "ok"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing\n");
-            refuse({"sensor", "kiln", "broken"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing\n");
+            refuse({"sensor", "kiln"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing|dip\n");
+            refuse({"sensor", "room", "ok"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing|dip\n");
+            refuse({"sensor", "kiln", "broken"}, "error: use sensor kiln|case ok|open|gnd|vcc|dead|missing|dip\n");
             refuse({"fault", "element"}, "error: use fault <name> on|off\n");
             refuse({"fault", "element", "maybe"}, "error: use fault <name> on|off\n");
             refuse({"fault", "element", "on", "now"}, "error: use fault <name> on|off\n");
@@ -736,8 +737,8 @@ namespace FurnaceBench::Test
             CHECK_FALSE(model.IsCaseSwitchOpen());
             CHECK_FALSE(rig.outputs.panel.knob);
             const std::string status = rig.Do({"status"});
-            CHECK(status.find("  Kiln        500.0 C, sensor ok\n") != std::string::npos);
-            CHECK(status.find("  Case        34.4 C, sensor ok\n") != std::string::npos);
+            CHECK(status.find("  Kiln        500.0 C, max31855 type k, sensor ok\n") != std::string::npos);
+            CHECK(status.find("  Case        34.4 C, max31855 type k, sensor ok\n") != std::string::npos);
         }
 
         TEST_CASE("A broken sensor sends its own fault")
@@ -745,13 +746,13 @@ namespace FurnaceBench::Test
             Rig rig;
             rig.Do({"sensor", "case", "gnd"});
             rig.Run(5ms);
-            CHECK((rig.outputs.caseFrame & 0x7U) == 2U);
-            CHECK((rig.outputs.kilnFrame & 0x7U) == 0U);
+            CHECK((rig.outputs.caseChip.frame & 0x7U) == 2U);
+            CHECK((rig.outputs.kilnChip.frame & 0x7U) == 0U);
             rig.Do({"sensor", "kiln", "vcc"});
             rig.Do({"sensor", "case", "missing"});
             rig.Run(5ms);
-            CHECK((rig.outputs.kilnFrame & 0x7U) == 4U);
-            CHECK(rig.outputs.caseFrame == 0xFFFFFFFFU);
+            CHECK((rig.outputs.kilnChip.frame & 0x7U) == 4U);
+            CHECK(rig.outputs.caseChip.frame == 0xFFFFFFFFU);
         }
 
         TEST_CASE("The watchdog's time can be set, and is kept while it's off")

@@ -29,37 +29,53 @@ namespace HeatTreatFurnace::Sensors
             return static_cast<double>(value) - (isNegative ? static_cast<double>(range) : 0.0);
         }
 
-        [[nodiscard]] std::uint8_t GetMax31856Type(ThermocoupleType aType)
+        /// What a MAX31856 needs to know about a thermocouple type. The range is from Table 1 of its datasheet
+        struct Max31856Type
         {
-            std::uint8_t code = 0x03U;
+            std::uint8_t code;
+            double lowest;
+            double highest;
+        };
+
+        [[nodiscard]] Max31856Type GetMax31856Type(ThermocoupleType aType)
+        {
+            Max31856Type type{0x03U, -200.0, 1372.0};
             switch (aType)
             {
             case ThermocoupleType::B:
-                code = 0x00U;
+                type = Max31856Type{0x00U, 250.0, 1820.0};
                 break;
             case ThermocoupleType::E:
-                code = 0x01U;
+                type = Max31856Type{0x01U, -200.0, 1000.0};
                 break;
             case ThermocoupleType::J:
-                code = 0x02U;
+                type = Max31856Type{0x02U, -210.0, 1200.0};
                 break;
             case ThermocoupleType::N:
-                code = 0x04U;
+                type = Max31856Type{0x04U, -200.0, 1300.0};
                 break;
             case ThermocoupleType::R:
-                code = 0x05U;
+                type = Max31856Type{0x05U, -50.0, 1768.0};
                 break;
             case ThermocoupleType::S:
-                code = 0x06U;
+                type = Max31856Type{0x06U, -50.0, 1768.0};
                 break;
             case ThermocoupleType::T:
-                code = 0x07U;
+                type = Max31856Type{0x07U, -200.0, 400.0};
                 break;
             case ThermocoupleType::K:
             default:
                 break;
             }
-            return code;
+            return type;
+        }
+
+        /// A temperature limit: 16 bits of two's complement, in steps of 1/16 C
+        [[nodiscard]] std::uint32_t ToMax31856Limit(double aTemp)
+        {
+            constexpr double STEPS = 16.0;
+            constexpr double RANGE = 65536.0;
+            return static_cast<std::uint32_t>((aTemp * STEPS) + ((aTemp < 0.0) ? RANGE : 0.0));
         }
     }
 
@@ -148,13 +164,23 @@ namespace HeatTreatFurnace::Sensors
     {
         constexpr std::uint32_t MEASURE_ALWAYS = 0x80U;
         const std::uint32_t averaging = static_cast<std::uint32_t>(aConfig.averaging) << 4U;
-        const std::uint32_t type = static_cast<std::uint32_t>(GetMax31856Type(aConfig.type));
+        const Max31856Type type = GetMax31856Type(aConfig.type);
+        const std::uint32_t code = static_cast<std::uint32_t>(type.code);
+        const std::uint32_t highest = ToMax31856Limit(type.highest);
+        const std::uint32_t lowest = ToMax31856Limit(type.lowest);
         const std::uint32_t stopped = static_cast<std::uint32_t>(GetMax31856Stopped(aConfig));
 
-        // After the first two: report every fault, no temperature limits, and no change to the board temperature
+        // Some MAX31856s start with their temperature limits at zero instead of the datasheet's values, and report an error at
+        // any temperature until they're set. So every limit is always sent: the board's at the ends of the scale, and the
+        // thermocouple's at the ends of its type's range.
+        // In order after the first two: report every fault, the board's highest and lowest, the thermocouple's highest and
+        // lowest, and no change to the board temperature
         return Max31856Settings{{static_cast<std::uint8_t>(MEASURE_ALWAYS | stopped),
-                                 static_cast<std::uint8_t>(averaging | type),
-                                 0x00U, 0x7FU, 0xC0U, 0x7FU, 0xFFU, 0x80U, 0x00U, 0x00U}};
+                                 static_cast<std::uint8_t>(averaging | code),
+                                 0x00U, 0x7FU, 0xC0U,
+                                 static_cast<std::uint8_t>(highest >> 8U), static_cast<std::uint8_t>(highest % 256U),
+                                 static_cast<std::uint8_t>(lowest >> 8U), static_cast<std::uint8_t>(lowest % 256U),
+                                 0x00U}};
     }
 
     bool HasMax31856Settings(const Max31856Data& someData, const Max31856Settings& someSettings)
@@ -180,7 +206,8 @@ namespace HeatTreatFurnace::Sensors
         constexpr std::size_t TEMP = 12U;
         constexpr std::size_t STATUS = 15U;
         constexpr std::uint32_t OPEN = 0x01U;
-        /// Out of range, a wrong voltage, which also stops it measuring, or open. The rest are the limits, which aren't used
+        /// Out of range, a wrong voltage, which also stops it measuring, or open. The rest are the limits, which are at the
+        /// ends of the range, so they add nothing
         constexpr std::uint32_t FAULTS = 0xC3U;
         constexpr std::uint32_t TYPE_B_FAULTS = 0x83U; ///< Not the thermocouple's range, which a cold one is below
 

@@ -8,12 +8,11 @@
 
 namespace FurnaceBench
 {
-    double ToMax31855Temp(double aProbeTemp, double aChipTemp)
+    double ToMax31855Temp(ThermocoupleType aType, double aProbeTemp, double aChipTemp)
     {
         using namespace HeatTreatFurnace::Sensors;
-        constexpr ThermocoupleType TYPE = ThermocoupleType::K;
-        const double millivolts = ToMillivolts(TYPE, aProbeTemp) - ToMillivolts(TYPE, aChipTemp);
-        return aChipTemp + (millivolts * 1000.0 / GetMax31855Gain(TYPE));
+        const double millivolts = ToMillivolts(aType, aProbeTemp) - ToMillivolts(aType, aChipTemp);
+        return aChipTemp + (millivolts * 1000.0 / GetMax31855Gain(aType));
     }
 
     std::uint32_t EncodeMax31855(double aReportedTemp, double aChipTemp, ChipState aState)
@@ -27,8 +26,8 @@ namespace FurnaceBench
             return 0xFFFFFFFFU;
         }
 
-        // The chip's ranges: 14 bits of 0.25 C from -200 to 1350, and 12 bits of 0.0625 C from -55 to 125
-        const auto probe = static_cast<std::int32_t>(std::lround(std::clamp(aReportedTemp, -200.0, 1350.0) * 4.0));
+        // 14 bits of 0.25 C, and 12 bits of 0.0625 C from -55 to 125. A type R shows more than 1700 C at its real 1600 C
+        const auto probe = static_cast<std::int32_t>(std::lround(std::clamp(aReportedTemp, -2048.0, 2047.75) * 4.0));
         const auto chip = static_cast<std::int32_t>(std::lround(std::clamp(aChipTemp, -55.0, 125.0) * 16.0));
 
         std::uint32_t fault = 0U;

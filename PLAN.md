@@ -681,7 +681,8 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
     8. A missing chip only logs a warning, and setup still reports success. There's no setting for 50 Hz mains
   - **DECIDED:** the driver supports the MAX31855 and the MAX31856, and the kiln and case sensors can be different chips on the same bus. ESP-IDF's SPI driver allows it, because each device has its own SPI mode
   - The MAX31856 needs a data line to the chip as well (SDI), on GPIO 18. The MAX31855 doesn't use it
-  - The hardware simulator only pretends to be MAX31855s. Testing the MAX31856 on the bench needs a real one, or its registers added to the simulator
+  - [x] *The hardware simulator can be either chip, with any thermocouple type* (`chip kiln max31856 b`). It needs one more wire, from the main ESP32's GPIO 18 to the simulator's GPIO 36. It has only been tested on a PC, with our driver reading it
+  - **DECIDED: always set a MAX31856's temperature limits to the range of its thermocouple type.** Some chips start with them at zero instead of the datasheet's values, and then report an error at any temperature. The driver sends them each time it sets up a chip, and every read checks that they're still there. The simulated chip starts with them at zero too
   - **DECIDED:** our own driver for both chips, on Espressif's SPI driver, instead of the component. *Built* as `Sensors/Thermocouple` in the shared library, and `SpiDevice` for the ESP32. Only the simulators and unit tests have used it so far
     - GPIO 10 selects the kiln's chip and GPIO 11 the case's. In the preferences, each has its own chip, thermocouple type (K, J, N, R, S, T, E, or B), offset, averaging (MAX31856 only), and how many bad readings in how long make a fault. These replace the shared `MAX31855_Error_*` preferences. The mains frequency is shared
     - `MAX_Temperature` can't be above what the kiln's thermocouple type can measure: 760°C for J, 400°C for T, and 1000°C for E
@@ -697,7 +698,7 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
 
   - Reading low at the top is the dangerous direction: when it shows 1200°C the furnace is hotter than that, and the maximum temperature limit acts late too
   - *Built* in the shared library for every type except B, from the chip's reading and board temperature, with NIST's equations. Tested against values from NIST's tables
-  - The hardware simulator sends what a real MAX31855K would, with the same error
+  - The hardware simulator sends what a real MAX31855 would, with the same error
 - [ ] Ignore contact bounce on the K1, K2, watchdog latch, and lid inputs, by reading them every millisecond and accepting a change after 20 ms. The panel's buttons and knob already are. It matters most for K2: one reading of "open" while heating is a fault that has to be cleared at the furnace
   - If the inputs are isolated from AC, they may pulse at the line frequency even while closed. Check with a scope, and wait longer than one cycle
 - [x] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the chip's fault bits. The MAX31856 only reports open circuits. Messages already show it

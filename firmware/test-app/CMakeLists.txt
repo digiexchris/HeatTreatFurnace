@@ -38,6 +38,7 @@ add_executable(test_app
         ../simulator/src/SimulatedFurnace.cpp
         main/Bench/test_Bench.cpp
         main/Bench/test_FurnaceModel.cpp
+        main/Bench/test_BenchChips.cpp
         main/Control/test_ElementTable.cpp
         main/Storage/test_ElementStore.cpp
         main/Storage/test_SafetyRecorder.cpp

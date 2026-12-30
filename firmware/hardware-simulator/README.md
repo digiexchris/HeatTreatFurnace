@@ -12,7 +12,7 @@ You control it from a text console: set a temperature, break a part, open the li
 
 - An original ESP32 board, such as one with an ESP32-WROOM-32. The current signal comes from its DAC. Newer chips, such as the S3 used for the main controller, don't have one
 - Series resistors: 1 kΩ for each signal wire. They protect both boards if a pin is set up wrongly, or if only one board has power
-- Three 10 kΩ resistors, from the simulator's GPIO 34, 35, and 39 to ground. Those pins have no pull-downs of their own, so without them a loose wire reads as anything
+- Four 10 kΩ resistors, from the simulator's GPIO 34, 35, 36, and 39 to ground. Those pins have no pull-downs of their own, so without them a loose wire reads as anything
 
 ## Build and flash
 
@@ -35,7 +35,8 @@ Connect the two boards' grounds first. The `wiring` command shows this table wit
 | K1 coil | from main | 39 | 5 | on |
 | K2 trip relay | from main | 34 | 6 | enabled |
 | Watchdog pulse | from main | 35 | 7 | counts falling edges |
-| MAX31855 clock | from main | 18 | 12 | |
+| Thermocouple chips' clock | from main | 18 | 12 | |
+| MAX31856 settings (SDI) | from main | 36 | 18 | not needed for a MAX31855 |
 | Kiln chip select | from main | 19 | 10 | not selected |
 | Case chip select | from main | 21 | 11 | not selected |
 | Kiln chip data | to main | 22 | 13 | |
@@ -60,9 +61,14 @@ The main ESP32's pins are the placeholders in [control-architecture.md](../docs/
 
 ### The thermocouple data line
 
-Both simulated chips are MAX31855Ks, so choose MAX31855 and type K for both sensors in the preferences. They have the real chip's straight-line error, which the controller corrects.
+Each simulated chip can be a MAX31855 or a MAX31856, with any thermocouple type. They start as MAX31855s with type K. Choose the same chips and types in the web page's preferences, or a different one to see what the wrong setting does:
 
-The real furnace needs nothing special here: a MAX31855 lets go of the data wire while its chip select is off, so two can share it.
+- **MAX31855:** has the real chip's straight-line error, which the controller corrects
+- **MAX31856:** its registers behave as the datasheet describes, so it needs the settings wire to GPIO 36. It powers up with its temperature limits at zero, as some real chips do, and so reports an error until the controller sets them
+
+After `chip`, the simulated chip changes over at the controller's next read.
+
+The real furnace needs nothing special here: both chips let go of the data wire while their chip select is off, so two can share it.
 
 The simulator is an ESP32 pretending to be both chips, on two pins. Whether those pins let go in the same way isn't confirmed. Join both to the main ESP32's GPIO 13, each through its own 1 kΩ resistor, which keeps it harmless if they don't. Then check:
 
@@ -80,7 +86,7 @@ The simulator is an ESP32 pretending to be both chips, on two pins. Whether thos
 | 2Y | Main GPIO 13 |
 | VCC / GND | 3.3 V / ground. Tie the unused gates' inputs and OE to 3.3 V |
 
-Start with a clock of 1 MHz or less. An ESP32 answers more slowly than a real MAX31855.
+Start with a clock of 1 MHz or less. An ESP32 answers more slowly than a real chip.
 
 ### Debugging the main ESP32 with JTAG
 
@@ -97,7 +103,9 @@ Stopping in the debugger also stops the watchdog pulses, and the simulated watch
 | `kiln 500` | Put the kiln at 500°C and let it carry on from there |
 | `kiln hold 500` / `kiln auto` | Keep it there whatever the heater does / let it go |
 | `case 80` / `case auto` | Hold the case at 80°C / let it follow the kiln |
+| `chip kiln max31856 b` | Fit another chip and thermocouple. `kiln` or `case`, then `max31855` or `max31856`, then the type: `k`, `j`, `n`, `r`, `s`, `t`, `e`, or `b`. It's type K if you leave that out, and there's no MAX31855 for type B |
 | `sensor kiln open` | Break a thermocouple or its chip. `kiln` or `case`, then `ok`, `open`, `gnd`, `vcc`, `dead`, or `missing` |
+| `sensor kiln dip` | Dip the chip's supply for a moment, so that a MAX31856 loses its settings. The controller should set it up again within about a second |
 | `fault` | List the parts that can break |
 | `fault ssr-stuck-on on` / `off` | Break or repair one |
 | `set` | List the furnace's settings, such as room temperature, line voltage, element wear, and how long the SSR, K1, and K2 take to switch |
@@ -111,7 +119,7 @@ Stopping in the debugger also stops the watchdog pulses, and the simulated watch
 | `thermal open` / `closed` | The case's thermal switch |
 | `watchdog off` / `on` / `5` | Switch the watchdog off, on, or set its timeout in seconds |
 | `power off` / `on` | Cut the controller's power, by holding it in reset |
-| `normal` | Undo every fault, setting, and held temperature. The watchdog keeps its setting |
+| `normal` | Undo every fault, setting, and held temperature. The watchdog and the thermocouple chips keep their settings |
 | `wiring` | Show each wire and its level now |
 
 `status` warns if K1 moved while the SSR was on. The controller should always switch the SSR off first, so that the contactor never breaks the current. Opening the lid doesn't count, because the lid switch cuts K1 by itself.
@@ -140,6 +148,7 @@ GPIO 25 gives a 50 or 60 Hz wave around 1.65 V, as a current transformer and bur
 ## How it differs from real parts
 
 - Contactors take their whole delay and then switch at once. Real contacts bounce
+- A MAX31856 is always read from its first register, which is how the controller reads it. A real one can start anywhere. It also has a new measurement ready for every read, where a real one takes 0.1 to 0.35 s
 - A sensor read returns the temperature from just after the read before it. At 10 reads a second that's 0.1 s old, but after a long gap, the first read is out of date
 - Holding the main ESP32 in reset stands in for cutting its power. Its memory that survives a reset isn't cleared
 - If the simulator itself loses power or restarts, K2 opens and the kiln starts again from room temperature
@@ -152,3 +161,4 @@ Do these on the real boards before relying on it. Nothing here has been measured
 2. **Watch line:** connect GPIO 35 to 3.3 V and then ground a few times, and check that `status` counts the pulses
 3. **With the controller:** run `wiring`, and switch each output to check that every wire is in the right place
 4. **Data line:** the check in [The thermocouple data line](#the-thermocouple-data-line)
+5. **MAX31856:** run `chip kiln max31856`, choose MAX31856 in the preferences, and check that the temperature is right. `wiring` should count about 10 reads a second

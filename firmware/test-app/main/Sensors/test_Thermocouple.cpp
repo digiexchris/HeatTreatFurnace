@@ -27,14 +27,6 @@ namespace HeatTreatFurnace::Test
             return Max31855Data{{byte(24U), byte(16U), byte(8U), byte(0U)}};
         }
 
-        /// Without the type K's limits, which EncodeMax31855 has
-        std::uint32_t ToFrame(double aReportedTemp, double aBoardTemp)
-        {
-            const auto probe = static_cast<std::uint32_t>(std::lround(aReportedTemp * 4.0)) & 0x3FFFU;
-            const auto board = static_cast<std::uint32_t>(std::lround(aBoardTemp * 16.0)) & 0xFFFU;
-            return (probe << 18U) | (board << 4U);
-        }
-
         /// Sends the same 32 bits each time
         class FakeMax31855 : public ISpiDevice
         {
@@ -214,7 +206,7 @@ namespace HeatTreatFurnace::Test
                         CAPTURE(board);
                         CAPTURE(temp);
                         const double reported = board + ((ToMillivolts(type, temp) - ToMillivolts(type, board)) * 1000.0 / GetMax31855Gain(type));
-                        const Sample sample = DecodeMax31855(ToBytes(ToFrame(reported, board)), type);
+                        const Sample sample = DecodeMax31855(ToBytes(FurnaceBench::EncodeMax31855(reported, board, FurnaceBench::ChipState::Ok)), type);
                         CHECK(sample.isValid);
                         CHECK(std::abs(sample.temp - temp) < 0.6); // It reports steps of 0.25
                         CHECK(sample.boardTemp == doctest::Approx(board));
@@ -225,7 +217,7 @@ namespace HeatTreatFurnace::Test
 
         TEST_CASE("A type K at 1200 reads 16 low without the correction")
         {
-            CHECK(FurnaceBench::ToMax31855Temp(1200.0, 25.0) == doctest::Approx(1184.0).epsilon(0.0002));
+            CHECK(FurnaceBench::ToMax31855Temp(ThermocoupleType::K, 1200.0, 25.0) == doctest::Approx(1184.0).epsilon(0.0002));
         }
 
         TEST_CASE("A MAX31855's faults give a reason, and never a temperature")
@@ -291,7 +283,7 @@ namespace HeatTreatFurnace::Test
             CHECK(chip.mode == 1);
             CHECK_FALSE(sensor.HasAnswered());
 
-            Run(sensor, 900ms);
+            Run(sensor, 1000ms);
             CHECK(sensor.HasAnswered());
             CHECK(sensor.IsValid());
             CHECK(sensor.GetTemp() == doctest::Approx(1234.5F));
@@ -299,11 +291,13 @@ namespace HeatTreatFurnace::Test
             CHECK(chip.registers[0] == 0x91U); // Always measuring, open circuit check, 50 Hz
             CHECK(chip.registers[1] == 0x24U); // Average 4, type N
             CHECK((chip.registers[2] & 0x3U) == 0U); // Reports open circuits and wrong voltages
+            CHECK(chip.registers[3] == 0x7FU); // The board's limits: 127 and -64
+            CHECK(chip.registers[4] == 0xC0U);
 
             config.isMains50Hz = false;
             config.averaging = Averaging::Two;
             sensor.Configure(config);
-            Run(sensor, 900ms);
+            Run(sensor, 1000ms);
             CHECK(chip.registers[0] == 0x90U);
             CHECK(chip.registers[1] == 0x14U);
             CHECK(chip.changesWhileMeasuring == 0);
@@ -325,6 +319,36 @@ namespace HeatTreatFurnace::Test
             }
         }
 
+        TEST_CASE("A MAX31856's temperature limits are always set to its thermocouple's range")
+        {
+            struct Row
+            {
+                ThermocoupleType type;
+                double lowest;
+                double highest;
+            };
+            for (const Row& row : {Row{ThermocoupleType::B, 250.0, 1820.0}, Row{ThermocoupleType::E, -200.0, 1000.0},
+                                   Row{ThermocoupleType::J, -210.0, 1200.0}, Row{ThermocoupleType::K, -200.0, 1372.0},
+                                   Row{ThermocoupleType::N, -200.0, 1300.0}, Row{ThermocoupleType::R, -50.0, 1768.0},
+                                   Row{ThermocoupleType::S, -50.0, 1768.0}, Row{ThermocoupleType::T, -200.0, 400.0}})
+            {
+                CAPTURE(static_cast<int>(row.type));
+                FakeMax31856 chip;
+                std::fill(chip.registers.begin() + 3, chip.registers.begin() + 9, std::uint8_t{0}); // As some chips start
+                Thermocouple sensor(chip);
+                SensorConfig config = ForMax31856();
+                config.type = row.type;
+                sensor.Configure(config);
+                Run(sensor, 1000ms);
+                const auto getLimit = [&chip](std::size_t anIndex)
+                { return static_cast<std::int16_t>((chip.registers[anIndex] << 8) | chip.registers[anIndex + 1U]) / 16.0; };
+                CHECK(getLimit(5U) == row.highest);
+                CHECK(getLimit(7U) == row.lowest);
+                CHECK(chip.registers[3] == 0x7FU);
+                CHECK(chip.registers[4] == 0xC0U);
+            }
+        }
+
         TEST_CASE("A MAX31856 reads below zero")
         {
             FakeMax31856 chip;
@@ -332,18 +356,18 @@ namespace HeatTreatFurnace::Test
             chip.boardTemp = -5.5;
             Thermocouple sensor(chip);
             sensor.Configure(ForMax31856());
-            Run(sensor, 900ms);
+            Run(sensor, 1000ms);
             CHECK(sensor.GetTemp() == doctest::Approx(-10.5F));
             CHECK(sensor.GetBoardTemp() == doctest::Approx(-5.5F));
         }
 
-        TEST_CASE("A MAX31856's faults are bad readings, but its unused limits aren't")
+        TEST_CASE("A MAX31856's faults are bad readings, but its limits alone aren't")
         {
             FakeMax31856 chip;
             chip.temp = 500.0;
             Thermocouple sensor(chip);
             sensor.Configure(ForMax31856());
-            Run(sensor, 900ms);
+            Run(sensor, 1000ms);
             chip.temp = 900.0;
             for (const std::uint8_t status : {0x01, 0x02, 0x40, 0x80})
             {
@@ -369,7 +393,7 @@ namespace HeatTreatFurnace::Test
             SensorConfig config = ForMax31856();
             config.type = ThermocoupleType::B;
             sensor.Configure(config);
-            Run(sensor, 900ms);
+            Run(sensor, 1000ms);
             CHECK(sensor.IsValid());
             CHECK(sensor.GetTemp() == 250.0F);
             for (const std::uint8_t status : {0x01, 0x02, 0x80})
@@ -386,14 +410,14 @@ namespace HeatTreatFurnace::Test
             chip.temp = 800.0;
             Thermocouple sensor(chip);
             sensor.Configure(ForMax31856());
-            Run(sensor, 900ms);
+            Run(sensor, 1000ms);
             REQUIRE(sensor.GetTemp() == 800.0F);
 
             chip.CutPower();
             chip.temp = 790.0;
             int badReadings = 0;
             Millis oldest{0};
-            for (int i = 0; i < 10; ++i)
+            for (int i = 0; i < 11; ++i)
             {
                 sensor.Update(CYCLE);
                 badReadings += sensor.IsValid() ? 0 : 1;
@@ -403,7 +427,7 @@ namespace HeatTreatFurnace::Test
             CHECK(sensor.GetTemp() == 790.0F);
             CHECK(badReadings == 1); // Not enough for a fault by itself
             CHECK(oldest >= 700ms); // It's known to be old
-            CHECK(oldest < 1000ms);
+            CHECK(oldest <= 1000ms);
             CHECK(chip.starts == 2);
         }
 
@@ -430,7 +454,7 @@ namespace HeatTreatFurnace::Test
                 } other;
                 Thermocouple sensor(isOtherChip ? static_cast<ISpiDevice&>(other) : missing);
                 sensor.Configure(ForMax31856());
-                Run(sensor, 4s);
+                Run(sensor, 5s);
                 CHECK(sensor.HasAnswered());
                 CHECK(sensor.GetAge() > 3s);
                 CHECK(sensor.GetTemp() == 0.0F);
@@ -459,7 +483,7 @@ namespace HeatTreatFurnace::Test
             sensors[1].Configure(ForMax31856());
             for (Thermocouple& sensor : sensors)
             {
-                Run(sensor, 900ms);
+                Run(sensor, 1000ms);
                 CHECK(sensor.IsValid());
             }
             first.isBusWorking = false;
@@ -480,11 +504,11 @@ namespace HeatTreatFurnace::Test
             chip.temp = 300.0;
             Thermocouple sensor(chip);
             sensor.Configure(ForMax31856());
-            Run(sensor, 900ms);
+            Run(sensor, 1000ms);
             SensorConfig config = ForMax31856();
             config.offset = -4.5F;
             sensor.Configure(config);
-            for (int i = 0; i < 7; ++i)
+            for (int i = 0; i < 8; ++i)
             {
                 sensor.Update(CYCLE);
                 CHECK(sensor.IsValid());

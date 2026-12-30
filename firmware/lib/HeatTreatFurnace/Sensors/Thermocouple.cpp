@@ -52,7 +52,11 @@ namespace HeatTreatFurnace::Sensors
             {
             case Step::Stop:
                 mySample.isValid = PrivStop();
-                PrivWait(Step::Start, MAX31856_TIME);
+                PrivWait(Step::Send, MAX31856_TIME);
+                break;
+            case Step::Send:
+                mySample.isValid = PrivSend();
+                PrivWait(Step::Start, Millis{0});
                 break;
             case Step::Start:
                 mySample.isValid = PrivStart();
@@ -131,19 +135,21 @@ namespace HeatTreatFurnace::Sensors
         return myDevice.Transfer(etl::span<const std::uint8_t>(request), etl::span<std::uint8_t>(ignored));
     }
 
-    bool Thermocouple::PrivStart()
+    bool Thermocouple::PrivSend()
     {
-        // All but the first setting, and then the first, which starts it measuring
-        const Max31856Settings settings = GetMax31856Settings(myConfig);
-        Max31856Settings request = settings;
+        // All but the first setting, which starts it measuring
+        Max31856Settings request = GetMax31856Settings(myConfig);
         request.at(0U) = static_cast<std::uint8_t>(WRITE + 1U);
         Max31856Settings ignored{};
-        const bool isSet = myDevice.Transfer(etl::span<const std::uint8_t>(request), etl::span<std::uint8_t>(ignored));
+        return myDevice.Transfer(etl::span<const std::uint8_t>(request), etl::span<std::uint8_t>(ignored));
+    }
 
-        const etl::array<std::uint8_t, 2U> start{{WRITE, settings.at(0U)}};
-        etl::array<std::uint8_t, 2U> alsoIgnored{};
-        const bool isStarted = myDevice.Transfer(etl::span<const std::uint8_t>(start), etl::span<std::uint8_t>(alsoIgnored));
-        return isSet && isStarted;
+    bool Thermocouple::PrivStart()
+    {
+        const Max31856Settings settings = GetMax31856Settings(myConfig);
+        const etl::array<std::uint8_t, 2U> request{{WRITE, settings.at(0U)}};
+        etl::array<std::uint8_t, 2U> ignored{};
+        return myDevice.Transfer(etl::span<const std::uint8_t>(request), etl::span<std::uint8_t>(ignored));
     }
 
     bool Thermocouple::HasAnswered() const

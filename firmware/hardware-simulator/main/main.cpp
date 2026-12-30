@@ -10,9 +10,11 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -27,6 +29,7 @@ namespace
     constexpr gpio_num_t K2_HOLD = GPIO_NUM_34;
     constexpr gpio_num_t WATCHDOG = GPIO_NUM_35;
     constexpr gpio_num_t THERMOCOUPLE_CLOCK = GPIO_NUM_18;
+    constexpr gpio_num_t THERMOCOUPLE_SETTINGS = GPIO_NUM_36; ///< To a MAX31856. A MAX31855 doesn't use it
     constexpr gpio_num_t KILN_SELECT = GPIO_NUM_19;
     constexpr gpio_num_t CASE_SELECT = GPIO_NUM_21;
     constexpr gpio_num_t KILN_DATA = GPIO_NUM_22;
@@ -79,7 +82,8 @@ namespace
         gpio_num_t select;
         gpio_num_t data;
         const char* name;
-        std::atomic<std::uint32_t> frame{0U};
+        std::mutex mutex{};
+        ChipOutputs outputs{}; ///< Shared, so lock the mutex
         std::atomic<std::uint32_t> reads{0U};
     };
 
@@ -148,18 +152,84 @@ namespace
         return timer;
     }
 
-    /// Answers reads from the controller. Each read gets the reading from just after the one before
+    void StartSpi(const Chip& aChip, SensorChip aKind)
+    {
+        spi_bus_config_t bus{};
+        bus.mosi_io_num = THERMOCOUPLE_SETTINGS;
+        bus.miso_io_num = aChip.data;
+        bus.sclk_io_num = THERMOCOUPLE_CLOCK;
+        bus.quadwp_io_num = -1;
+        bus.quadhd_io_num = -1;
+        spi_slave_interface_config_t slave{};
+        slave.mode = aKind == SensorChip::Max31856 ? 1U : 0U;
+        slave.spics_io_num = aChip.select;
+        slave.queue_size = 1;
+        ESP_ERROR_CHECK(spi_slave_initialize(aChip.host, &bus, &slave, SPI_DMA_DISABLED));
+        ESP_ERROR_CHECK(gpio_set_pull_mode(aChip.select, GPIO_PULLUP_ONLY)); // Not selected while the controller is in reset
+    }
+
+    ChipOutputs GetOutputs(Chip& aChip)
+    {
+        const std::scoped_lock lock(aChip.mutex);
+        return aChip.outputs;
+    }
+
+    void SetOutputs(Chip& aChip, const ChipOutputs& someOutputs)
+    {
+        const std::scoped_lock lock(aChip.mutex);
+        aChip.outputs = someOutputs;
+    }
+
+    /// Answers the controller. An ESP32 can't look up an answer during a transfer, so each one is ready before the transfer
+    /// starts, from just after the one before. For a MAX31856 it's always register 0 onwards, which is all the controller asks for
     void RunChip(void* aContext)
     {
+        constexpr std::size_t MAX31855_BYTES = 4U;
+        constexpr std::size_t MAX31856_BYTES = Max31856::REGISTERS + 1U;
+        constexpr std::size_t BUFFER = 20U; // Whole words, as the SPI driver needs
         Chip& chip = *static_cast<Chip*>(aContext);
+        Max31856 registers;
+        SensorChip kind = GetOutputs(chip).chip;
+        StartSpi(chip, kind);
+
         while (true)
         {
-            const std::uint32_t frame = __builtin_bswap32(chip.frame.load()); // The top bit goes first
+            const ChipOutputs outputs = GetOutputs(chip);
+            if (outputs.chip != kind)
+            {
+                kind = outputs.chip;
+                ESP_ERROR_CHECK(spi_slave_free(chip.host));
+                StartSpi(chip, kind);
+            }
+            const bool isMax31856 = kind == SensorChip::Max31856;
+            registers.SetInputs(outputs.inputs);
+
+            alignas(4) std::array<std::uint8_t, BUFFER> answer{};
+            alignas(4) std::array<std::uint8_t, BUFFER> request{};
+            if (isMax31856)
+            {
+                const auto bytes = registers.GetAnswer();
+                std::copy(bytes.begin(), bytes.end(), answer.begin());
+            }
+            else
+            {
+                const std::uint32_t frame = __builtin_bswap32(outputs.frame); // The top bit goes first
+                std::memcpy(answer.data(), &frame, MAX31855_BYTES);
+            }
+
             spi_slave_transaction_t transaction{};
-            transaction.length = 32U;
-            transaction.tx_buffer = &frame;
+            transaction.length = BUFFER * 8U;
+            transaction.tx_buffer = answer.data();
+            transaction.rx_buffer = request.data();
             ESP_ERROR_CHECK(spi_slave_transmit(chip.host, &transaction, portMAX_DELAY));
-            if (transaction.trans_len == 32U)
+
+            const std::size_t count = transaction.trans_len / 8U;
+            const bool isWriting = isMax31856 && (request[0] & 0x80U) != 0U;
+            if (isMax31856)
+            {
+                registers.Receive(request.data(), std::min(count, BUFFER));
+            }
+            if (transaction.trans_len == (isMax31856 ? MAX31856_BYTES : MAX31855_BYTES) * 8U && !isWriting)
             {
                 chip.reads.fetch_add(1U);
             }
@@ -168,19 +238,7 @@ namespace
 
     void StartChip(Chip& aChip)
     {
-        spi_bus_config_t bus{};
-        bus.mosi_io_num = -1;
-        bus.miso_io_num = aChip.data;
-        bus.sclk_io_num = THERMOCOUPLE_CLOCK;
-        bus.quadwp_io_num = -1;
-        bus.quadhd_io_num = -1;
-        spi_slave_interface_config_t slave{};
-        slave.mode = 0;
-        slave.spics_io_num = aChip.select;
-        slave.queue_size = 1;
-        ESP_ERROR_CHECK(spi_slave_initialize(aChip.host, &bus, &slave, SPI_DMA_DISABLED));
-        ESP_ERROR_CHECK(gpio_set_pull_mode(aChip.select, GPIO_PULLUP_ONLY)); // Not selected while the controller is in reset
-        xTaskCreatePinnedToCore(RunChip, aChip.name, 3072, &aChip, 10, nullptr, 1);
+        xTaskCreatePinnedToCore(RunChip, aChip.name, 4096, &aChip, 10, nullptr, 1);
     }
 
     void SetUpPins()
@@ -251,8 +309,8 @@ namespace
             portENTER_CRITICAL(&ourWaveLock);
             ourWaveSettings = outputs.wave;
             portEXIT_CRITICAL(&ourWaveLock);
-            ourKilnChip.frame = outputs.kilnFrame;
-            ourCaseChip.frame = outputs.caseFrame;
+            SetOutputs(ourKilnChip, outputs.kilnChip);
+            SetOutputs(ourCaseChip, outputs.caseChip);
             gpio_set_level(K1_FEEDBACK, outputs.isK1FeedbackClosed ? 1U : 0U);
             gpio_set_level(K2_FEEDBACK, outputs.isK2FeedbackClosed ? 1U : 0U);
             gpio_set_level(LID, outputs.isLidClosed ? 1U : 0U);
@@ -297,6 +355,7 @@ namespace
             std::printf("%-18s %-10d %-10s %s\n", wire.name, static_cast<int>(wire.pin), wire.controllerPin,
                         gpio_get_level(wire.pin) != 0 ? wire.high : wire.low);
         }
+        std::printf("%-18s %-10d %-10s %s\n", "Chip settings", static_cast<int>(THERMOCOUPLE_SETTINGS), "18", "only for a MAX31856");
         std::printf("%-18s %-10d %-10s %lu whole reads\n", "Kiln chip select", static_cast<int>(KILN_SELECT), "10",
                     static_cast<unsigned long>(ourKilnChip.reads.load()));
         std::printf("%-18s %-10d %-10s %lu whole reads\n", "Case chip select", static_cast<int>(CASE_SELECT), "11",
@@ -337,8 +396,8 @@ extern "C" void app_main()
 {
     SetUpPins();
     const BenchOutputs start = GetBench().Update(Millis{0}, BenchInputs{});
-    ourKilnChip.frame = start.kilnFrame; // The first reads are answered with these
-    ourCaseChip.frame = start.caseFrame;
+    SetOutputs(ourKilnChip, start.kilnChip); // The first reads are answered with these
+    SetOutputs(ourCaseChip, start.caseChip);
     StartChip(ourKilnChip);
     StartChip(ourCaseChip);
     // On the other core from the console, so that printing doesn't delay the wave

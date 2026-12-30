@@ -13,7 +13,7 @@ namespace HeatTreatFurnace::Sensors
     /**
      * @brief Reads one thermocouple through a MAX31855 or MAX31856
      *
-     * Call Update every control cycle, and copy the results to Control::Readings. A bad reading is never passed on as a
+     * Call Update every control cycle, which makes one transfer at most, and copy the results to Control::Readings. A bad reading is never passed on as a
      * temperature: the last good one stays, and its age grows.
      *
      * If a MAX31856 loses its settings, such as after a dip in its supply, they are sent again. Until it answers properly the
@@ -43,6 +43,7 @@ namespace HeatTreatFurnace::Sensors
         enum class Step : std::uint8_t
         {
             Stop,
+            Send,
             Start,
             Read
         };
@@ -51,6 +52,7 @@ namespace HeatTreatFurnace::Sensors
         [[nodiscard]] Sample PrivReadMax31855();
         [[nodiscard]] Sample PrivReadMax31856();
         [[nodiscard]] bool PrivStop();
+        [[nodiscard]] bool PrivSend();
         [[nodiscard]] bool PrivStart();
         void PrivWait(Step aNextStep, Control::Millis aTime);
 

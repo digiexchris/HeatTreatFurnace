@@ -3,6 +3,7 @@
 #include "FurnaceBench/FurnaceModel.hpp"
 #include "FurnaceBench/MainsWave.hpp"
 #include "FurnaceBench/Max31855.hpp"
+#include "FurnaceBench/Max31856.hpp"
 
 #include <array>
 #include <cstddef>
@@ -33,12 +34,20 @@ namespace FurnaceBench
         bool encoderB = false;
     };
 
+    /// One thermocouple chip, and what's connected to it
+    struct ChipOutputs
+    {
+        SensorChip chip = SensorChip::Max31855;
+        std::uint32_t frame = 0U; ///< What a MAX31855 sends. See EncodeMax31855
+        Max31856Inputs inputs; ///< For a MAX31856
+    };
+
     /// What the controller should see
     struct BenchOutputs
     {
         WaveSettings wave;
-        std::uint32_t kilnFrame = 0U; ///< See EncodeMax31855
-        std::uint32_t caseFrame = 0U;
+        ChipOutputs kilnChip;
+        ChipOutputs caseChip;
         std::uint32_t mainsFrequency = 60U;
         bool isK1FeedbackClosed = false;
         bool isK2FeedbackClosed = false;
@@ -101,11 +110,13 @@ namespace FurnaceBench
         void PrivReportChanges(Millis anElapsed, const BenchInputs& anInputs);
         void PrivReportSilence(Millis& aTime, Millis anElapsed, std::uint32_t aCount, std::string_view aName);
         void PrivReset();
+        void PrivUpdateChips();
         [[nodiscard]] WaveSettings PrivGetWave() const;
 
         [[nodiscard]] std::string PrivStatus() const;
         std::string PrivKiln(const Words& someArguments);
         std::string PrivCase(std::string_view aValue);
+        std::string PrivChip(const Words& someArguments);
         std::string PrivSensor(const Words& someArguments);
         std::string PrivFault(const Words& someArguments);
         std::string PrivSet(const Words& someArguments);
@@ -137,8 +148,8 @@ namespace FurnaceBench
         double myMiddleVolts;
         Coils myCoils;
         std::uint32_t myLoadedMoves = 0U; ///< Of K1, while current was flowing
-        ChipState myKilnChip = ChipState::Ok;
-        ChipState myCaseChip = ChipState::Ok;
+        ChipOutputs myKilnChip;
+        ChipOutputs myCaseChip;
         Watch myWatch = Watch::Off;
         bool myWasK1Closed = false;
         bool myWasK2Closed = false;
