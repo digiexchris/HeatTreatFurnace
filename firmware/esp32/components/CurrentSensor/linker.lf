@@ -1,0 +1,5 @@
+# Its interrupt carries on while the flash is being written and code there can't be read
+[mapping:furnace_currentsensor]
+archive: libCurrentSensor.a
+entries:
+    CurrentSensor (noflash)

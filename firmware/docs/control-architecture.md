@@ -228,7 +228,7 @@ Any fault, from any state including Checking, goes to the **Fault** state. Clear
 | 302 | No or low current while commanded on: failed element, open circuit, SSR stuck off, or current sensor |
 | 303 | Current too high |
 | 304 | Heater contactor (K1) not blocking current |
-| 305 | Current sensor zero out of range |
+| 305 | Current sensor fault: its zero is out of range, or its signal is missing or doesn't rest near its middle |
 | 401 | Heater contactor (K1) did not close |
 | 402 | Heater contactor (K1) did not open |
 | 403 | Main contactor (K2) did not open when tripped |

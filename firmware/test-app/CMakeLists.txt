@@ -44,6 +44,8 @@ add_executable(test_app
         main/Storage/test_SafetyRecorder.cpp
         main/Storage/test_Profiles.cpp
         main/Storage/test_Stores.cpp
+        main/Sensors/test_CurrentSampler.cpp
+        main/Sensors/test_Debouncer.cpp
         main/Sensors/test_Thermocouple.cpp
         main/Settings/test_Preferences.cpp
         main/Text/test_Text.cpp

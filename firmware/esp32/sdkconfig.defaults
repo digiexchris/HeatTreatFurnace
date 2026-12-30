@@ -22,5 +22,11 @@ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 
 CONFIG_FREERTOS_HZ=1000
 
-# The storage code needs more than the default 3584, mostly to clean up after a power cut
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+# The storage code needs up to 2.8 KB, mostly to clean up after a power cut, and the drivers in app_main about 2.5 KB
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# The SSR's timer and the current's samples carry on while the flash is being written, which can take 0.4 s
+CONFIG_GPTIMER_ISR_CACHE_SAFE=y
+CONFIG_GPTIMER_CTRL_FUNC_IN_IRAM=y
+CONFIG_GPIO_CTRL_FUNC_IN_IRAM=y
+CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE=y

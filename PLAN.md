@@ -699,22 +699,25 @@ So the furnace can be run while standing at it, with no computer, phone, or Wi-F
   - Reading low at the top is the dangerous direction: when it shows 1200°C the furnace is hotter than that, and the maximum temperature limit acts late too
   - *Built* in the shared library for every type except B, from the chip's reading and board temperature, with NIST's equations. Tested against values from NIST's tables
   - The hardware simulator sends what a real MAX31855 would, with the same error
-- [ ] Ignore contact bounce on the K1, K2, watchdog latch, and lid inputs, by reading them every millisecond and accepting a change after 20 ms. The panel's buttons and knob already are. It matters most for K2: one reading of "open" while heating is a fault that has to be cleared at the furnace
-  - If the inputs are isolated from AC, they may pulse at the line frequency even while closed. Check with a scope, and wait longer than one cycle
+- [x] Ignore contact bounce on the K1, K2, watchdog latch, and lid inputs, by reading them every millisecond and accepting a change after 20 ms. *Built* as `ContactInputs`, and `Sensors/Debouncer` in the shared library, which the panel's buttons use too. The panel's buttons and knob already are. It matters most for K2: one reading of "open" while heating is a fault that has to be cleared at the furnace
+  - [ ] *On the bench:* if the inputs are isolated from AC, they may pulse at the line frequency even while closed. Check with a scope, and wait longer than one cycle
 - [x] Report why a thermocouple can't be read (`Readings::kilnError` and `caseError`: open circuit, shorted to ground, or shorted to the supply) from the chip's fault bits. The MAX31856 only reports open circuits. Messages already show it
-- [ ] Components: connect `Thermocouple` to the control loop's readings, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
-- [ ] **SSR driver:** run `SsrTimer` from a GPTimer callback, which runs in the interrupt, and set the alarm to the time it returns
-  - Set `CONFIG_GPTIMER_ISR_CACHE_SAFE`, and keep `SsrTimer` and what it calls in RAM, so a flash write can't make a pulse up to 0.4 s too long
+- [ ] Components: connect `Thermocouple`, `SsrDriver`, `CurrentSensor`, and `ContactInputs` to the control loop through `IFurnaceIo`. `app_main` only starts the last three so far. The full list: the thermocouple readings, SSR, K1, and K2 trip relay outputs (energised while there's no fault), feedback from both contactors, current sensor on ADC1, watchdog pulse, storage, Wi-Fi, HTTP/WebSocket transport, time sync
+- [x] **SSR driver:** run `SsrTimer` from a GPTimer callback, which runs in the interrupt, and set the alarm to the time it returns
+  - *Built* as `SsrDriver`. On an emulated board it kept switching while the flash was held for 95 ms out of every 100, and switched off 999 ms after the last command
+  - `CONFIG_GPTIMER_ISR_CACHE_SAFE` is set, and `SsrTimer` and what it calls are in RAM, so a flash write can't make a pulse up to 0.4 s too long. `firmware/tools/check_interrupts.py` follows every call from the interrupts and fails if any uses the flash
   - Keep the interrupt out while the control loop passes a command or reads the status
   - Off switches the pin off directly, before anything else
   - When it asks for a measurement, note the time, and take the RMS of the 2 mains cycles that ended then. Also report the highest 2 cycle RMS since the last read, for fault 303
-  - Test each case: stop the loop with the SSR on and with it off, block interrupts, and write to flash during a pulse
-- [ ] **Sample the element current fast enough to measure it.** Use the ADC's continuous mode at 20,000 samples a second, about 333 per mains cycle at 60 Hz. The ESP32-S3 allows 611 to 83,333. The minimum to see 60 Hz at all is 120 a second, but an accurate RMS needs 20 or more per cycle
+  - [ ] *On the bench*, with a scope on the SSR's pin, which the emulator doesn't have: stop the loop with the SSR on and with it off, block interrupts, and write to flash during a pulse
+- [x] **Sample the element current fast enough to measure it.** *Built* as `CurrentSensor`, and `Sensors/CurrentSampler` in the shared library. Only the shared part is tested, because the emulator has no ADC. Use the ADC's continuous mode at 20,000 samples a second, about 333 per mains cycle at 60 Hz. The ESP32-S3 allows 611 to 83,333. The minimum to see 60 Hz at all is 120 a second, but an accurate RMS needs 20 or more per cycle
   - Work out the RMS over 2 whole mains cycles, with the zero offset removed: 33 ms at 60 Hz, 40 ms at 50 Hz. Measure the line frequency from the same samples during the power self-test. Start timing from when the SSR's pin changes, not from the control loop
-  - Keep sampling during flash writes (`CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE`), with a buffer longer than the longest write
-  - *On the bench:* run the self-test and SSR checks 100 times on good hardware with the datasheet times. There should be no failed checks. If there are, look at the current sensor's settling time first
-  - Treat a signal resting away from its mid-point as a sensor fault (305)
-  - *Proposed:* refuse a `Current_Max` above what the sensor can measure, because it would never trip. Work out how the firmware knows that limit when the current transformer is chosen, see Phase 9
+  - It keeps sampling during flash writes (`CONFIG_ADC_CONTINUOUS_ISR_IRAM_SAFE`). The interrupt does the adding up every 5 ms, so no long buffer is needed
+  - The scale is a placeholder in Kconfig until the current transformer is chosen: 18 mV per amp around 1.65 V, the same as the hardware simulator
+  - [ ] *On the bench:* run the app on a real ESP32-S3 and check the current against the hardware simulator's. Measure how long the interrupt takes
+  - [ ] *On the bench:* run the self-test and SSR checks 100 times on good hardware with the datasheet times. There should be no failed checks. If there are, look at the current sensor's settling time first
+  - A signal that is missing, or rests more than 0.2 V from its mid-point, is a sensor fault (305), in any mode
+  - [ ] *Proposed:* refuse a `Current_Max` above what the sensor can measure, because it would never trip. Work out how the firmware knows that limit when the current transformer is chosen, see Phase 9
 - [ ] **Choose the default PID window on the real furnace.** Hold a temperature, with the same load, at windows of 0.05, 0.1, 0.5, 1, 2, and 5 s
   - Record the temperature ripple, the power needed to hold, the current reading and failed checks, the SSR's heatsink temperature, and whether lights flicker on the same supply
   - Element life can't be tested this way. It would take thousands of hours, so that part rests on Watlow's tests

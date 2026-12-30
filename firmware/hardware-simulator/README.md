@@ -142,7 +142,7 @@ GPIO 25 gives a 50 or 60 Hz wave around 1.65 V, as a current transformer and bur
 **The size is a placeholder**, because the current transformer isn't chosen yet: 18 mV per amp, from a 1000:1 transformer and an 18 Ω resistor. Once it's chosen, use `set ct` and `set ct-middle`.
 
 - **Past the sensor's range:** `set ct 100` flattens the tops of the wave, as too much current would. The pin can't go above 3.3 V, so it can't harm the input
-- **A failed bias:** `set ct-middle 0.5` should give fault 305
+- **A failed bias:** `set ct-middle 0.5` should give fault 305 within a second or so
 - **Steps:** the DAC has 256 levels of 13 mV each, or about 0.7 A at 18 mV per amp. Readings of a few amps are rough
 
 ## How it differs from real parts

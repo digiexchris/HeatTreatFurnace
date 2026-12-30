@@ -27,6 +27,8 @@ set(FURNACE_SOURCES
         Panel/PanelScreen.cpp
         Panel/PanelText.cpp
         Pid/PidController.cpp
+        Sensors/CurrentSampler.cpp
+        Sensors/Debouncer.cpp
         Sensors/Thermocouple.cpp
         Sensors/ThermocoupleChips.cpp
         Sensors/ThermocoupleCurve.cpp
@@ -56,7 +58,7 @@ set(FURNACE_SOURCES
 
 if (ESP_PLATFORM)
     # ETL and fmt are used as headers only. An error in either throws, nothing catches it, and the ESP32 restarts with its outputs off
-    idf_component_register(SRCS ${FURNACE_SOURCES} INCLUDE_DIRS .)
+    idf_component_register(SRCS ${FURNACE_SOURCES} INCLUDE_DIRS . LDFRAGMENTS linker.lf)
     target_include_directories(${COMPONENT_LIB} SYSTEM PUBLIC
             ../etl-20.44.2/include ../fmt-12.1.0/include ../flatbuffers-23.5.26/include)
     target_compile_definitions(${COMPONENT_LIB} PUBLIC FMT_HEADER_ONLY=1)

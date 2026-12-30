@@ -36,4 +36,42 @@ menu "Furnace pins"
         int "Case thermocouple chip select (CS)"
         default 11
 
+    config FURNACE_PIN_CURRENT
+        int "Element current (GPIO 1 to 10, which are on ADC1)"
+        range 1 10
+        default 1
+
+    config FURNACE_PIN_K1_FEEDBACK
+        int "K1 feedback (high while closed)"
+        default 15
+
+    config FURNACE_PIN_K2_FEEDBACK
+        int "K2 feedback (high while closed)"
+        default 16
+
+    config FURNACE_PIN_WATCHDOG_LATCH
+        int "Watchdog latch (high once it has tripped)"
+        default 17
+
+    config FURNACE_PIN_LID
+        int "Lid switch (high while closed)"
+        default 21
+
+endmenu
+
+menu "Furnace current sensor"
+
+    config FURNACE_CURRENT_MICROVOLTS_PER_AMP
+        int "Signal in microvolts for each amp"
+        range 100 1000000
+        default 18000
+        help
+            A placeholder until the current transformer is chosen: 1000:1 with an 18 ohm resistor. Calibrating in the
+            preferences corrects it by up to half or double.
+
+    config FURNACE_CURRENT_MIDDLE
+        int "Signal in millivolts when no current flows"
+        range 500 2500
+        default 1650
+
 endmenu

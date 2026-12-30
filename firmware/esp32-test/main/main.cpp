@@ -1,8 +1,12 @@
-// Checks the file store on an ESP32-S3, then writes until the power is cut. run.sh does the cutting, and reads the output
+// Checks the SSR's driver and the file store on an ESP32-S3, then writes until the power is cut. run.sh does the cutting, and reads the output
 #include "EspLogBackend.hpp"
 #include "LittleFsFileStore.hpp"
+#include "SsrDriver.hpp"
 
+#include <esp_attr.h>
+#include <esp_private/cache_utils.h>
 #include <esp_rom_uart.h>
+#include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -40,6 +44,89 @@ namespace
     {
         gFiles.List(aFolder, gList);
         return std::any_of(gList.begin(), gList.end(), [aName](const auto& aFile) { return aFile.name == aName; });
+    }
+
+    using HeatTreatFurnace::Control::Micros;
+    using HeatTreatFurnace::Control::SsrCommand;
+    using HeatTreatFurnace::Control::SsrMode;
+    using HeatTreatFurnace::Control::SsrStatus;
+
+    Esp32::CurrentSensor gCurrent;
+    Esp32::SsrDriver gSsr(GPIO_NUM_4, gCurrent);
+
+    /// What the driver last set the pin to. The emulator has no pins to read
+    bool IsOn()
+    {
+        return gSsr.GetStatus().isOn;
+    }
+
+    /// As a flash write does: nothing in flash can run, on either core
+    IRAM_ATTR void HoldFlash(Micros aTime)
+    {
+        spi_flash_disable_interrupts_caches_and_other_cpu();
+        const std::int64_t end = esp_timer_get_time() + aTime.count();
+        while (esp_timer_get_time() < end)
+        {
+        }
+        spi_flash_enable_interrupts_caches_and_other_cpu();
+    }
+
+    /// Renews the command every 100 ms, as the control loop does
+    void Regulate(SsrCommand aCommand, int aCycles, bool anIsFlashBusy)
+    {
+        for (int i = 0; i < aCycles; ++i)
+        {
+            gSsr.Set(aCommand);
+            if (anIsFlashBusy)
+            {
+                HoldFlash(Micros{95'000});
+            }
+            vTaskDelay(pdMS_TO_TICKS(anIsFlashBusy ? 5 : 100)); // The tick stops while the flash is held
+        }
+    }
+
+    void CheckSsr()
+    {
+        Check(gSsr.Start() == ESP_OK, "start the SSR's timer");
+        SsrCommand command;
+        command.mode = SsrMode::Regulate;
+        command.power = 3333; // 2 cycles of the 6 in each window
+        for (const bool isFlashBusy : {false, true})
+        {
+            const SsrStatus before = gSsr.GetStatus();
+            Regulate(command, 20, isFlashBusy);
+            const SsrStatus after = gSsr.GetStatus();
+            const double share = static_cast<double>((after.windowsOnTime - before.windowsOnTime).count()) /
+                                 static_cast<double>((after.windowsTime - before.windowsTime).count());
+            std::printf("SSR flash %s: %u windows, on for %.1f%%\n", isFlashBusy ? "busy" : "free",
+                        static_cast<unsigned>(after.windows - before.windows), share * 100.0);
+            Check(after.windows - before.windows >= 15U, "SSR windows");
+            Check(share > 0.30 && share < 0.37, "SSR power");
+        }
+
+        // These pulses are too short to measure, so the timer makes a longer one every 5 s
+        Regulate(command, 25, false);
+        Check(gCurrent.onRequests > 0 && gCurrent.offRequests > 0, "SSR asks for measurements");
+
+        // The control loop stops, with the SSR on
+        command.mode = SsrMode::On;
+        gSsr.Set(command);
+        const std::int64_t start = esp_timer_get_time();
+        HoldFlash(Micros{400'000});
+        Check(IsOn(), "SSR stays on through a flash write");
+        while (IsOn() && esp_timer_get_time() - start < 3'000'000)
+        {
+            vTaskDelay(1);
+        }
+        const int offAfter = static_cast<int>((esp_timer_get_time() - start) / 1000);
+        std::printf("SSR off %d ms after the last command\n", offAfter);
+        Check(offAfter >= 990 && offAfter < 1100, "SSR switches off by itself");
+
+        gSsr.Set(command);
+        Check(IsOn(), "SSR on again");
+        command.mode = SsrMode::Off;
+        gSsr.Set(command);
+        Check(!IsOn(), "SSR off at once");
     }
 
     void CheckStore()
@@ -160,6 +247,7 @@ extern "C" void app_main()
     }
     if (!gFiles.GetSize(Folder::State, REPLACED))
     {
+        CheckSsr();
         CheckStore();
         std::printf("CHECKED failures=%d\n", gFailures);
         Check(gFiles.Write(Folder::State, REPLACED, "0000000\n"), "first write");

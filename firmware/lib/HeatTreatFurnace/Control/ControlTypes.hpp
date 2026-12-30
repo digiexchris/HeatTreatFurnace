@@ -90,7 +90,7 @@ namespace HeatTreatFurnace::Control
         NoHeatingCurrent = 302U,
         CurrentTooHigh = 303U,
         K1NotBlocking = 304U,
-        CurrentSensorZero = 305U,
+        CurrentSensor = 305U,
         K1DidNotClose = 401U,
         K1DidNotOpen = 402U,
         K2DidNotOpen = 403U,
@@ -178,6 +178,7 @@ namespace HeatTreatFurnace::Control
         bool isK1Closed = false;
         bool isK2Closed = false;
         bool isLidClosed = false;
+        bool isCurrentValid = true; ///< False if the current sensor's signal is missing, or doesn't rest near its middle
         StuckButton stuckButton = StuckButton::None; ///< From PanelInput
     };
 

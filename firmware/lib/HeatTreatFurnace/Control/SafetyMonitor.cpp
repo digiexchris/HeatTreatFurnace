@@ -115,7 +115,11 @@ namespace HeatTreatFurnace::Control
     {
         FaultCode cause = FaultCode::None;
 
-        if (!(aReadings.current < myConfig.minOnCurrent))
+        if (!aReadings.isCurrentValid)
+        {
+            cause = FaultCode::CurrentSensor;
+        }
+        else if (!(aReadings.current < myConfig.minOnCurrent))
         {
             cause = FaultCode::SsrStuckOn;
         }
@@ -197,9 +201,13 @@ namespace HeatTreatFurnace::Control
         const Millis currentStopTime = myConfig.contactorSettleTime + myConfig.ssrSwitchTime + CURRENT_MEASURING_TIME;
         FaultCode fault = FaultCode::None;
 
-        // The peak, because a short pulse can start and end between two readings
-        if (!(aReadings.peakCurrent <= aLimits.maxOn))
+        if (!aReadings.isCurrentValid)
         {
+            fault = FaultCode::CurrentSensor;
+        }
+        else if (!(aReadings.peakCurrent <= aLimits.maxOn))
+        {
+            // The peak, because a short pulse can start and end between two readings
             fault = FaultCode::CurrentTooHigh;
         }
         else if ((myK1OpenTime.count() > currentStopTime.count()) && (aReadings.current >= myConfig.minOnCurrent))

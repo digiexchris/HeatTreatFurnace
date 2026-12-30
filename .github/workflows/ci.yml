@@ -68,6 +68,7 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           idf.py -C firmware/esp32 -B "$RUNNER_TEMP/esp32" build
+          python firmware/tools/check_interrupts.py "$RUNNER_TEMP/esp32/furnace.elf"
           firmware/esp32-test/run.sh "$RUNNER_TEMP/esp32-test"
 
   frontend:

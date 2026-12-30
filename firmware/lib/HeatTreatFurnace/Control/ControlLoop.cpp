@@ -328,7 +328,7 @@ namespace HeatTreatFurnace::Control
             if ((before == PowerSelfTest::Step::AllOff) && (mySelfTest.GetStep() == PowerSelfTest::Step::K1Blocks) &&
                 (!myMeter.TrySetZero(aRawCurrent)))
             {
-                mySafety.Trip(FaultCode::CurrentSensorZero);
+                mySafety.Trip(FaultCode::CurrentSensor);
                 PrivHandleFault(aReadings);
             }
             else if (mySelfTest.GetStep() == PowerSelfTest::Step::Passed)

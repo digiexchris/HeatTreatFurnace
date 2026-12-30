@@ -1,0 +1,6 @@
+# These run in interrupts, which carry on while the flash is being written and its code can't be read
+[mapping:furnace_interrupts]
+archive: libHeatTreatFurnace.a
+entries:
+    SsrTimer (noflash)
+    CurrentSampler (noflash)

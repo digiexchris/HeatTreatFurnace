@@ -54,7 +54,7 @@ The SSR (solid-state relay) switches the elements on and off to control the heat
 | 302 | No or low current while commanded on | The elements aren't drawing enough current | Look for a broken element, a loose connection, a blown fuse, a failed SSR, or a disconnected current sensor |
 | 303 | Current too high | The elements are drawing more current than allowed | Look for a shorted element or damaged wiring. If the elements were changed, check the current limits in Preferences and calibrate again |
 | 304 | Heater contactor (K1) not blocking current | Current is flowing although the heater contactor (K1) should be open | **Switch off at the disconnect.** K1's contacts may be welded shut |
-| 305 | Current sensor zero out of range | The current sensor doesn't read close to zero with the power off | Check the current sensor and its wiring |
+| 305 | Current sensor fault | The current sensor doesn't read close to zero with the power off, or its signal is missing or out of place | Check the current sensor and its wiring |
 
 ## Contactors
 

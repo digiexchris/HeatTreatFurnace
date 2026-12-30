@@ -2,3 +2,5 @@
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../esp32/partitions.csv"
 CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# What the storage code gets in the real app, without the drivers that share its stack there
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=5632

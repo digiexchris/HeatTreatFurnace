@@ -1,0 +1,5 @@
+# Its interrupt carries on while the flash is being written and code there can't be read
+[mapping:furnace_ssrdriver]
+archive: libSsrDriver.a
+entries:
+    SsrDriver (noflash)

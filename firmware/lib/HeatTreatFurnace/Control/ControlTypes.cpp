@@ -66,8 +66,8 @@ namespace HeatTreatFurnace::Control
             return "Current too high";
         case FaultCode::K1NotBlocking:
             return "Heater contactor (K1) not blocking current";
-        case FaultCode::CurrentSensorZero:
-            return "Current sensor zero out of range";
+        case FaultCode::CurrentSensor:
+            return "Current sensor fault";
         case FaultCode::K1DidNotClose:
             return "Heater contactor (K1) did not close";
         case FaultCode::K1DidNotOpen:

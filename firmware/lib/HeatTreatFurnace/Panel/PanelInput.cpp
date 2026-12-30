@@ -134,24 +134,9 @@ namespace HeatTreatFurnace::Panel
 
     bool PanelInput::Button::Update(bool anIsClosed, Control::Millis anElapsed)
     {
-        constexpr Control::Millis SETTLE_TIME{20};
-        bool isPressed = false;
-        if (anIsClosed == myIsClosed)
-        {
-            myTime = Control::Millis{0};
-        }
-        else
-        {
-            myTime += anElapsed;
-            if (myTime.count() >= SETTLE_TIME.count())
-            {
-                myTime = Control::Millis{0};
-                myIsClosed = anIsClosed;
-                isPressed = anIsClosed;
-                myHasOpened = myHasOpened || (!anIsClosed);
-            }
-        }
-        return isPressed;
+        const bool hasChanged = myContact.Update(anIsClosed, anElapsed);
+        myHasOpened = myHasOpened || (hasChanged && (!anIsClosed));
+        return hasChanged && anIsClosed;
     }
 
     bool PanelInput::Button::HasOpened() const
@@ -161,6 +146,6 @@ namespace HeatTreatFurnace::Panel
 
     bool PanelInput::Button::IsClosed() const
     {
-        return myIsClosed;
+        return myContact.IsClosed();
     }
 }

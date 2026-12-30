@@ -100,7 +100,7 @@ function describeK2(): [Status, string] {
 }
 
 function describeSensor(): [Status, string] {
-  if (state.fault_code === 305) return ['bad', 'Reads current when there is none'];
+  if (state.fault_code === 305) return ['bad', 'Not reading properly'];
   return state.current_calibrated ? ['good', 'Calibrated'] : ['quiet', 'Not calibrated. See Preferences'];
 }
 

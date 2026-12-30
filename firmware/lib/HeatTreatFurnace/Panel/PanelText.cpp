@@ -181,7 +181,7 @@ namespace HeatTreatFurnace::Panel
         case Control::FaultCode::K1NotBlocking:
             text = "K1 is not blocking";
             break;
-        case Control::FaultCode::CurrentSensorZero:
+        case Control::FaultCode::CurrentSensor:
             text = "Current sensor reads wrong when off";
             break;
         case Control::FaultCode::K1DidNotClose:

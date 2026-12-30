@@ -2,6 +2,7 @@
 #define HEATTREATFURNACE_PANEL_PANEL_INPUT_HPP
 
 #include "Control/ControlTypes.hpp"
+#include "Sensors/Debouncer.hpp"
 
 namespace HeatTreatFurnace::Panel
 {
@@ -53,8 +54,7 @@ namespace HeatTreatFurnace::Panel
             [[nodiscard]] bool HasOpened() const;
 
         private:
-            Control::Millis myTime{0}; ///< Since it last differed from the settled state
-            bool myIsClosed = true; ///< Settled. Starts closed, so it must be seen open before a press counts
+            Sensors::Debouncer myContact{true}; ///< Starts closed, so it must be seen open before a press counts
             bool myHasOpened = false; ///< Since startup
         };
 

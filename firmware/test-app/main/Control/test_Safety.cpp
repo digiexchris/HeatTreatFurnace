@@ -438,8 +438,28 @@ namespace HeatTreatFurnace::Test
             large.Send(CommandId::SelectManual);
             REQUIRE(large.SetTemp(200.0F) == Result::Accepted);
             CHECK(large.RunUntil(State::Fault, 5s));
-            CHECK(large.Get().fault == FaultCode::CurrentSensorZero);
+            CHECK(large.Get().fault == FaultCode::CurrentSensor);
             CHECK(large.Get().faultRecord.selfTestStep == 1U);
+        }
+
+        TEST_CASE("A current sensor without a good signal is a fault in any mode, and blocks clearing it")
+        {
+            for (const bool isHeating : {false, true})
+            {
+                ControlFixture fixture;
+                if (isHeating)
+                {
+                    Hold(fixture, 200.0F);
+                }
+                fixture.furnace.readings.isCurrentValid = false;
+                fixture.Run(100ms);
+                CHECK(fixture.Get().fault == FaultCode::CurrentSensor);
+                fixture.Run(1s);
+                CHECK(fixture.Send(CommandId::ClearFault) == Result::FaultCausePresent);
+                fixture.furnace.readings.isCurrentValid = true;
+                fixture.Run(1s);
+                CHECK(fixture.Send(CommandId::ClearFault) == Result::Accepted);
+            }
         }
 
         TEST_CASE("A clamp meter reading corrects the amps")
